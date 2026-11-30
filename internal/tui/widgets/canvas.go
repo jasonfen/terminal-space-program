@@ -512,6 +512,9 @@ func (c *Canvas) FillColoredDiskTagged(center orbital.Vec3, pxRadius int, tag Ce
 	// leak: an unbounded version measured ~1.22 GB retained after a
 	// radius-1..384 zoom sweep).
 	r2 := pxRadius * pxRadius
+	// A vessel mark in a solid look stays inside its glyph's cell: a pixel in
+	// a neighbour would redraw that cell (a limb square) behind the glyph.
+	inCell := c.look != LookDots && tag.IsVessel
 	for dy := -pxRadius; dy <= pxRadius; dy++ {
 		for dx := -pxRadius; dx <= pxRadius; dx++ {
 			if dx*dx+dy*dy > r2 {
@@ -519,6 +522,9 @@ func (c *Canvas) FillColoredDiskTagged(center orbital.Vec3, pxRadius int, tag Ce
 			}
 			px, py := cx+dx, cy+dy
 			if px < 0 || px >= c.pxW || py < 0 || py >= c.pxH {
+				continue
+			}
+			if inCell && (px/2 != cx/2 || py/4 != cy/4) {
 				continue
 			}
 			c.dc.Set(px, py)

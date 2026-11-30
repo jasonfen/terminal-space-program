@@ -338,21 +338,32 @@ func TestSolidLookVesselGlyphKeepsItsLookInOpenSpaceAndOverABody(t *testing.T) {
 		name   string
 		x      float64
 		wantBG string
+		limb   bool // body edge plus an atmosphere ring; neighbours must equal the no-vessel frame
 	}{
-		{"open space", 25, ""},
-		{"over a body", -10, rgb(bodyHex)},
+		{"open space", 25, "", false},
+		{"over a body", -10, rgb(bodyHex), false},
+		{"on the limb", -1, "", true},
+		{"on the atmosphere ring", 1, "", true},
 	} {
 		for dx := 0.0; dx < 2; dx++ {
 			for dy := 0.0; dy < 4; dy++ {
 				at := orbital.Vec3{X: tc.x + dx, Y: dy}
-				c := NewCanvas(40, 12)
-				c.SetLook(LookSolidFine)
-				c.SetScale(1)
-				c.Clear()
-				c.FillColoredDiskTagged(body, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
-				c.FillColoredDiskTagged(at, 1, CellTag{Color: lineHex, IsVessel: true})
-				c.SetCellOverlayColored(at, '▲', lipgloss.Color(lineHex))
-				rows := parseCells(c.String())
+				draw := func(vessel bool) [][]styledCell {
+					c := NewCanvas(40, 12)
+					c.SetLook(LookSolidFine)
+					c.SetScale(1)
+					c.Clear()
+					c.FillColoredDiskTagged(body, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+					if tc.limb {
+						c.RingColoredOutlineTagged(body, 11, CellTag{Color: tintHex, Backdrop: true})
+					}
+					if vessel {
+						c.FillColoredDiskTagged(at, 1, CellTag{Color: lineHex, IsVessel: true})
+						c.SetCellOverlayColored(at, '▲', lipgloss.Color(lineHex))
+					}
+					return parseCells(c.String())
+				}
+				rows, ref := draw(true), draw(false)
 				found := false
 				for y, row := range rows {
 					for x, cell := range row {
@@ -360,10 +371,19 @@ func TestSolidLookVesselGlyphKeepsItsLookInOpenSpaceAndOverABody(t *testing.T) {
 							continue
 						}
 						found = true
-						if cell.fg != rgb(lineHex) || cell.bg != tc.wantBG {
+						if cell.fg != rgb(lineHex) || (!tc.limb && cell.bg != tc.wantBG) {
 							t.Errorf("%s %v: glyph fg %q bg %q, want fg %q bg %q", tc.name, at, cell.fg, cell.bg, rgb(lineHex), tc.wantBG)
 						}
-						if tc.wantBG != "" {
+						if tc.limb {
+							for ny := range rows {
+								for nx := range rows[ny] {
+									if (nx != x || ny != y) && rows[ny][nx] != ref[ny][nx] {
+										t.Errorf("%s %v: cell (%d,%d) is %+v, want the no-vessel %+v", tc.name, at, nx, ny, rows[ny][nx], ref[ny][nx])
+									}
+								}
+							}
+						}
+						if tc.wantBG != "" || tc.limb {
 							continue
 						}
 						for ny := y - 1; ny <= y+1; ny++ {
