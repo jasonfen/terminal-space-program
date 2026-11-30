@@ -323,3 +323,62 @@ func TestSolidLookMarkerOverBodyTakesBodyBackground(t *testing.T) {
 		}
 	}
 }
+
+// Guard (checkpoint 1 defect): a vessel mark is dot ink, never an area. The
+// active vessel is a 3x3 disk tagged IsVessel plus a pinned glyph overlay; in
+// solid fine the glyph must keep its rune and the vessel colour, on a
+// background that is not the vessel colour (none in open space, the body's
+// over a body). In open space the cells around it stay braille. The disk is
+// tried at every sub-cell offset: how many of its pixels land in the glyph's
+// cell depends on the alignment, and 4 or more is what used to fill it.
+func TestSolidLookVesselGlyphKeepsItsLookInOpenSpaceAndOverABody(t *testing.T) {
+	trueColour(t)
+	body := orbital.Vec3{X: -10}
+	for _, tc := range []struct {
+		name   string
+		x      float64
+		wantBG string
+	}{
+		{"open space", 25, ""},
+		{"over a body", -10, rgb(bodyHex)},
+	} {
+		for dx := 0.0; dx < 2; dx++ {
+			for dy := 0.0; dy < 4; dy++ {
+				at := orbital.Vec3{X: tc.x + dx, Y: dy}
+				c := NewCanvas(40, 12)
+				c.SetLook(LookSolidFine)
+				c.SetScale(1)
+				c.Clear()
+				c.FillColoredDiskTagged(body, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+				c.FillColoredDiskTagged(at, 1, CellTag{Color: lineHex, IsVessel: true})
+				c.SetCellOverlayColored(at, '▲', lipgloss.Color(lineHex))
+				rows := parseCells(c.String())
+				found := false
+				for y, row := range rows {
+					for x, cell := range row {
+						if cell.r != '▲' {
+							continue
+						}
+						found = true
+						if cell.fg != rgb(lineHex) || cell.bg != tc.wantBG {
+							t.Errorf("%s %v: glyph fg %q bg %q, want fg %q bg %q", tc.name, at, cell.fg, cell.bg, rgb(lineHex), tc.wantBG)
+						}
+						if tc.wantBG != "" {
+							continue
+						}
+						for ny := y - 1; ny <= y+1; ny++ {
+							for nx := x - 1; nx <= x+1; nx++ {
+								if n := rows[ny][nx]; (nx != x || ny != y) && (n.r < 0x2800 || n.r > 0x28FF || n.bg != "") {
+									t.Errorf("%s %v: neighbour (%d,%d) is %U bg %q, want braille", tc.name, at, nx, ny, n.r, n.bg)
+								}
+							}
+						}
+					}
+				}
+				if !found {
+					t.Errorf("%s %v: the glyph rune is not in the frame", tc.name, at)
+				}
+			}
+		}
+	}
+}
