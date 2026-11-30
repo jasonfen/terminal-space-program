@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -913,5 +914,57 @@ func TestLandingFlashesInConsecutiveTicksBothStayReadable(t *testing.T) {
 	a.flashJoin(strings.Repeat("b", 67))
 	if got := lipgloss.Width(a.statusMsg); got > a.width-6 || strings.Contains(a.statusMsg, "a") {
 		t.Errorf("overflow kept %q (%d wide), want only the newest within %d", a.statusMsg, got, a.width-6)
+	}
+}
+
+// F8 (ADR 0072 slice 1) flips the player's Look: the map canvas follows, a
+// flash names the look, and the choice lands in settings.json. A guest's F8
+// flips only their own seat and never writes the host's file, and does not
+// touch another seat's look.
+func TestF8FlipsLookNamesItAndSavesForLocalPlayer(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.orbitView.Settings().LookMode() != settings.LookDots {
+		t.Fatal("a fresh player does not start on dots")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if got := a.orbitView.Settings().LookMode(); got != settings.LookSolidFine {
+		t.Fatalf("after F8 look = %q, want solid-fine", got)
+	}
+	if a.statusMsg != "look: solid, fine" {
+		t.Errorf("flash = %q, want %q", a.statusMsg, "look: solid, fine")
+	}
+	if saved, _ := settings.Load(); saved.LookMode() != settings.LookSolidFine {
+		t.Errorf("settings.json look = %q, want solid-fine", saved.LookMode())
+	}
+	if other.orbitView.Settings().LookMode() != settings.LookDots {
+		t.Error("another seat's look moved with this seat's F8")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if a.orbitView.Settings().LookMode() != settings.LookDots || a.statusMsg != "look: dots" {
+		t.Errorf("second F8: look %q flash %q, want dots", a.orbitView.Settings().LookMode(), a.statusMsg)
+	}
+}
+
+func TestF8InAGuestSessionNeverWritesTheHostsSettings(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.guestSave = func(*sim.World) error { return nil }
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if a.orbitView.Settings().LookMode() != settings.LookSolidFine {
+		t.Fatal("the guest's own look did not flip")
+	}
+	if _, err := os.Stat(settings.Path()); !os.IsNotExist(err) {
+		t.Errorf("a guest's F8 wrote the host's settings.json (stat err %v)", err)
 	}
 }

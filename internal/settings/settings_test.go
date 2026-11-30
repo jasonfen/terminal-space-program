@@ -583,3 +583,35 @@ func TestNextRecordingWindowCyclesSteps(t *testing.T) {
 		t.Errorf("Next(5) = %d, want 1 (off-list re-enters)", got)
 	}
 }
+
+func TestLookDefaultsToDotsCyclesAndRoundTrips(t *testing.T) {
+	for _, raw := range []string{"", "bogus", "SOLID-FINE"} {
+		if got := (Settings{LookName: raw}).LookMode(); got != LookDots {
+			t.Errorf("look %q reads %q, want dots", raw, got)
+		}
+	}
+	if NextLook(LookDots) != LookSolidFine || NextLook(LookSolidFine) != LookDots || NextLook("bogus") != LookSolidFine {
+		t.Error("F8 cycle is not dots -> solid-fine -> dots")
+	}
+	if strings.Contains(string(mustJSON(t, Default())), "look") {
+		t.Error("an unset look must cost no bytes on disk")
+	}
+	withConfigRoot(t, "")
+	s := Default()
+	s.SetLook(LookSolidFine)
+	if err := Save(s); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load(); got.LookMode() != LookSolidFine {
+		t.Errorf("round trip = %q, want solid-fine", got.LookMode())
+	}
+}
+
+func mustJSON(t *testing.T, s Settings) []byte {
+	t.Helper()
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
