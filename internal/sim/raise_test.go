@@ -236,6 +236,24 @@ func TestRaiseArgonExhaustionCoasts(t *testing.T) {
 	}
 }
 
+// ADR 0073 guard 8: a lone PPE's flash names its own propellant, xenon.
+func TestRaiseXenonExhaustionFlash(t *testing.T) {
+	w, c := raiseSat(t, 290e3)
+	c.Name = "PPE"
+	c.Stages = []spacecraft.Stage{stageOf(t, "ppe")}
+	c.Stages[0].FuelMass = 1
+	c.SyncFields()
+	c.State = circularAt(c, 290e3)
+	if err := w.CommandRaise(0, 550e3); err != nil {
+		t.Fatal(err)
+	}
+	runRaise(t, w, c)
+	alt := (semiMajor(c) - c.Primary.RadiusMeters()) / 1000
+	if got, want := drainRaiseText(w), fmt.Sprintf("PPE: xenon exhausted at %.0f km", alt); len(got) != 1 || got[0] != want {
+		t.Errorf("flashes %q, want %q", got, want)
+	}
+}
+
 // Guard 5: a raise caps nothing; a planted node on the same vessel does.
 func TestRaiseDoesNotCapWarp(t *testing.T) {
 	w, c := raiseSat(t, 290e3)

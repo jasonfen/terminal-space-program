@@ -169,6 +169,24 @@
       ]
     },
     {
+      "id": "Falcon-Heavy-Gateway",
+      "name": "Falcon Heavy + Gateway",
+      "role": "mission-stack",
+      "category": "mission-stacks",
+      "glyph": "➤",
+      "color": "#E8E8E8",
+      "parts": [
+        { "part_id": "fh-boosters", "lit_with_above": true },
+        { "part_id": "f9-s1" },
+        { "part_id": "f9-s2" },
+        { "part_id": "ppe" },
+        { "part_id": "halo" }
+      ],
+      "nose_payload_plan": [1],
+      "nose_payload_names": ["HALO"],
+      "decouple_plan": [1, 1, 1, 2]
+    },
+    {
       "id": "Apollo-Stack",
       "name": "Apollo Stack",
       "role": "mission-stack",
@@ -361,6 +379,21 @@
           "part_id": "ntr-tug"
         }
       ]
+    },
+    {
+      "id": "Gateway",
+      "name": "Gateway",
+      "role": "tug",
+      "category": "tugs-relays",
+      "glyph": "➤",
+      "color": "#E8D8A0",
+      "parts": [
+        { "part_id": "ppe" },
+        { "part_id": "halo" }
+      ],
+      "nose_payload_plan": [1],
+      "nose_payload_names": ["HALO"],
+      "decouple_plan": [2]
     },
     {
       "id": "Station-Keeper",

@@ -437,6 +437,8 @@ var adrDiameters = map[string]float64{
 	"ntr-tug":               5.0,
 	"nudge-tug":             1.0,
 	"orion-cm":              5.03,
+	"ppe":                   3.0, // ADR 0073: widest published extent, PPE borrows HALO's until a figure is found
+	"halo":                  3.0,
 	"orion-esm":             4.5,
 	"packet-1":              3.66,
 	"packet-2":              3.66,
@@ -471,8 +473,8 @@ func TestEveryPartCarriesItsPublishedDiameter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(adrDiameters) != 60 {
-		t.Fatalf("table has %d rows, want 60", len(adrDiameters))
+	if len(adrDiameters) != 62 {
+		t.Fatalf("table has %d rows, want 62", len(adrDiameters))
 	}
 	for id, want := range adrDiameters {
 		p, ok := parts[id]

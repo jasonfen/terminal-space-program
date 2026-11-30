@@ -353,6 +353,7 @@ func TestStackWidthMReadsTheWidestPartInMetres(t *testing.T) {
 		"Apollo-TLI": 6.6, "Saturn-V": 10.06, "SLS-Block1": 18.8, "SLS-Orion": 18.8, "Raster-LS": 18.8,
 		"Falcon-9": 3.7, "Falcon-Heavy": 14.1, "Dragon": 4.0, "Falcon-9-Dragon": 4.0, "Falcon-9-Starlink-24": 4.1,
 		"RCS-tug": 1.0, "Endpoint-Station": 4.76,
+		"Falcon-Heavy-Gateway": 14.1, "Gateway": 3.0, // ADR 0073: the boosters set the first, PPE/HALO 3.0 m the second
 	}
 	for id, w := range want {
 		c := spacecraft.NewFromLoadout(id)

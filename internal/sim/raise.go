@@ -183,7 +183,7 @@ func (w *World) raiseChunk(c *spacecraft.Spacecraft, mu, chunk float64) bool {
 		mdot := c.MassFlowRateAt(1)
 		fuel := c.ActiveStageFuel()
 		if mdot <= 0 || fuel <= 0 {
-			w.endRaise(c, "argon exhausted at %.0f km")
+			w.endRaise(c, c.LitPropellant()+" exhausted at %.0f km")
 			left += dt
 			continue
 		}
@@ -216,7 +216,7 @@ func (w *World) raiseChunk(c *spacecraft.Spacecraft, mu, chunk float64) bool {
 				c.State = ns
 			}
 		case tb < dt:
-			w.endRaise(c, "argon exhausted at %.0f km")
+			w.endRaise(c, c.LitPropellant()+" exhausted at %.0f km")
 			ns, ok := physics.KeplerStep(c.State, mu, dt-tb)
 			if !ok {
 				return false
