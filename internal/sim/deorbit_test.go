@@ -1110,4 +1110,13 @@ func TestStagelessVesselBoostbackPathsDoNotPanic(t *testing.T) {
 		t.Error("solveBoostback on a stageless vessel returned no error")
 	}
 	w.entryFor(c, st0, tS, 100, 0)
+
+	// #1044: the same vessel over the site, a fall that already reaches it: the reach test
+	// passes and only planBoostback's own stageless guard stands before c.Stages[0].
+	w, c, lc13 := fallWorld(t, spacecraft.StageModuleF9S1ID, boosterFall{altM: 20e3, downMps: -300, fuelKg: 24000})
+	c.Stages = nil
+	la, lo := lc13.lzLatLon(1, c.Primary.RadiusMeters())
+	if p, err := w.planBoostback(c, la, lo, "x"); p != nil || err != nil {
+		t.Errorf("planBoostback over the site = %+v, %v, want nil, nil", p, err)
+	}
 }

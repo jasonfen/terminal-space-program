@@ -1306,6 +1306,9 @@ func TestRecoveryShipFollowsTheHeadingUntilTheCutoff(t *testing.T) {
 // review's climb fitted to the real game (1 degree kick T+8 to T+23, the recording's
 // trims, core pitched down from T+134); else the standard padClimb ascent. It returns
 // at the tick after the cutoff, the boosters already staged away.
+// fhFinalPitchDeg is the fitted climb's last pitch-down; a test may set it and restore it.
+var fhFinalPitchDeg = -15.0
+
 func fhAutoClimb(t *testing.T, fitted bool, pick RecoverPick, worst ...*time.Duration) (w *World, c *spacecraft.Spacecraft, moves int) {
 	t.Helper()
 	const deg = math.Pi / 180
@@ -1321,7 +1324,7 @@ func fhAutoClimb(t *testing.T, fitted bool, pick RecoverPick, worst ...*time.Dur
 	c.Throttle, c.EngineMode, c.AttitudeMode = 1, spacecraft.EngineMain, spacecraft.BurnRadialOut
 	w.StartManualBurn()
 	t0 := w.Clock.SimTime
-	steps := []struct{ at, deg float64 }{{8, 1}, {23, 0}, {65, -5}, {74, 0}, {114, -1}, {128, 0}, {134, -5}, {134.5, -10}, {138, -15}}
+	steps := []struct{ at, deg float64 }{{8, 1}, {23, 0}, {65, -5}, {74, 0}, {114, -1}, {128, 0}, {134, -5}, {134.5, -10}, {138, fhFinalPitchDeg}}
 	trim := func() {
 		el := w.Clock.SimTime.Sub(t0).Seconds()
 		if fitted {
@@ -1710,5 +1713,27 @@ func TestThreeEngineCutHoldsWhenThePlanShutsInsideTheGrace(t *testing.T) {
 			}
 			t.Fatalf("no tick with the plan closing now and (after the grace shut=%v) before the stage cut or burned dry", tc.shutsIn)
 		})
+	}
+}
+
+// #1044 (F9): the forecast sets the three-engine commit by itself. The fitted climb
+// with its last pitch-down at 20 degrees (not 15) is a `ship auto` core the one-engine
+// forecast cannot land: it cuts at MECO on three engines, and the flown stage lands.
+// (The test above sets autoThree by hand, so a forecast that never set it passed.)
+func TestRecoveryShipAutoForecastCommitsThreeEngines(t *testing.T) {
+	defer func(d float64) { fhFinalPitchDeg = d }(fhFinalPitchDeg)
+	fhFinalPitchDeg = -20
+	w, c, _ := fhAutoClimb(t, true, RecoverPick{Mode: spacecraft.RecoverShip})
+	if got := c.Stages[0].LandingThrottle; math.Abs(got-ThreeEngineLandingThrottle) > 1e-9 {
+		t.Fatalf("core landing throttle at MECO %.4f, want three engines %.4f", got, ThreeEngineLandingThrottle)
+	}
+	n := len(w.Crafts)
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+	core := w.Crafts[n]
+	flyDown(w, core)
+	if d := distToLZ(t, w, core, core.Stages[0].RecoverSiteID, 1); !core.Landed || d > SiteLZRadiusM {
+		t.Errorf("core landed=%v %.1f m out, want inside %v m", core.Landed, d, SiteLZRadiusM)
 	}
 }

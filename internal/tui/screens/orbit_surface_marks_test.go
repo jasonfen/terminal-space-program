@@ -317,4 +317,16 @@ func TestSurfaceMarksShipGlyph(t *testing.T) {
 			t.Errorf("kind %d at LZ zoom: LZ-1 %q LZ-2 %q, want %q and the digit 2", kind, c[1], c[2], want)
 		}
 	}
+
+	// Untargeted (#1043): a ship keeps its own mark on LZ-1, a land site its digit.
+	for kind, want := range map[sim.SiteKind]rune{sim.SitePoint: shipGlyph, sim.SiteFlag: '1'} {
+		w := lzRingWorld(t, 3)
+		w.Sites[0].Kind = kind
+		w.Focus = sim.Focus{Kind: sim.FocusCraft}
+		w.ClearTarget()
+		c, _ := lzMapCells(t, NewOrbitView(Theme{}), w, w.Sites[0], 2)
+		if c[1] != want || c[2] != '2' {
+			t.Errorf("untargeted kind %d at LZ zoom: LZ-1 %q LZ-2 %q, want %q and the digit 2", kind, c[1], c[2], want)
+		}
+	}
 }
