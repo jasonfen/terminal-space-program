@@ -75,14 +75,7 @@ func (s *SpawnCraft) recoverPick(k int) spacecraft.RecoverPick {
 	if p, ok := s.recoverSet[groups[k]]; ok && s.recoverModeOffered(k, p.Mode) {
 		return p
 	}
-	lz := s.recoverLZName(k) != ""
-	switch {
-	case k == 0 && lz:
-		return spacecraft.RecoverPick{Mode: spacecraft.RecoverLZ}
-	case k > 0 && lz:
-		return spacecraft.RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: s.defaultShipKm(k)}
-	}
-	return spacecraft.RecoverPick{}
+	return sim.DefaultRecoverPick(s.selectedCraftStages(), groups, k, s.recoverLZName(k) != "")
 }
 
 // defaultShipKm is the distance a new `ship` choice for group k starts at: 0 is
