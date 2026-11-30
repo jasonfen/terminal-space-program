@@ -7,8 +7,10 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
@@ -366,7 +368,6 @@ func checkPortMark(t *testing.T, basis widgets.Basis, stack []spacecraft.Stage, 
 	}
 }
 
-
 // Compact Form (80x24): port: and align: survive the shrink only inside
 // 50 m and out of gate; off-axis: never does.
 func TestProximityCompactFormPortRows(t *testing.T) {
@@ -490,5 +491,29 @@ func TestProximityGhostTargetPortUnknown(t *testing.T) {
 	}
 	if chipLine(chip, "misalign:") != "" || chipLine(chip, "lateral:") != "" {
 		t.Error("a ghost with no known shape must not draw align/off-axis")
+	}
+}
+
+// ADR 0072 slice 3: the Proximity View's hulls are filled areas in the solid
+// looks (full blocks), and stay braille in the dots look. Forced colour
+// profile, or lipgloss would render the frame without any escapes.
+func TestProximityHullsDrawAsBlocksInTheSolidLooks(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	blocks := func(look settings.Look) int {
+		w := portedPairWorld(t, []string{"rcs-tug"}, []string{"rcs-tug"}, orbital.Vec3{X: 3}, 0)
+		v := newProximityTestView(t, DesignWidth, DesignHeight)
+		s := settings.Default()
+		s.SetLook(look)
+		v.SetSettings(s)
+		v.Render(w, 0, DesignWidth, DesignHeight) // the entry fit
+		v.userZoom *= 8                           // close in until a hull is cells across
+		return strings.Count(v.Render(w, 0, DesignWidth, DesignHeight), "█")
+	}
+	dots := blocks(settings.LookDots)
+	for _, l := range []settings.Look{settings.LookSolidCoarse, settings.LookSolidFine} {
+		if got := blocks(l); got < dots+3 {
+			t.Errorf("%s: %d full blocks against %d in dots; the hulls are not areas", l, got, dots)
+		}
 	}
 }

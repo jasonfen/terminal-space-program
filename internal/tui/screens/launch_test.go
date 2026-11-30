@@ -14,8 +14,10 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/render"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 	"github.com/jasonfen/terminal-space-program/internal/version"
 )
 
@@ -1516,6 +1518,31 @@ func TestShipSeaNearBoundary(t *testing.T) {
 	} {
 		if got := shipSeaNear(c.onShip, c.rng); got != c.want {
 			t.Errorf("shipSeaNear(%v, %g) = %v, want %v", c.onShip, c.rng, got, c.want)
+		}
+	}
+}
+
+// ADR 0072 slice 3: the launch view's canvas follows the player's Look, read
+// from the OrbitView it shares settings with.
+func TestLaunchViewCanvasFollowsTheLookSetting(t *testing.T) {
+	th := launchThemeForTest()
+	hud := NewOrbitView(th)
+	v := NewLaunchView(th, hud)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for set, want := range map[settings.Look]widgets.Look{
+		settings.LookSolidCoarse: widgets.LookSolidCoarse,
+		settings.LookSolidFine:   widgets.LookSolidFine,
+		settings.LookDots:        widgets.LookDots,
+	} {
+		s := settings.Default()
+		s.SetLook(set)
+		hud.SetSettings(s)
+		v.Render(w, 120, 40)
+		if got := v.canvas.Look(); got != want {
+			t.Errorf("%s: launch canvas look %d, want %d", set, got, want)
 		}
 	}
 }

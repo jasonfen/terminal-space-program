@@ -199,13 +199,13 @@ func (g *pixelTagGrid) clear() {
 
 // setArea is set for a filled area (a disk, the ground, a hull): in a solid
 // look it also records the tag in the under layer, so a line drawn over the
-// area later still knows what lies beneath it (ADR 0072). Only Backdrop ink
-// is an area (a body's disk, the ground and sky bands): a vessel or ghost
-// mark, a marker disk or a hull stamped through the same fill calls is dot
-// ink and must stay one, or its glyph cell turns into a solid block.
+// area later still knows what lies beneath it (ADR 0072). Only Backdrop and
+// Area ink is an area (a body's disk, the ground and sky bands, a hull): a
+// vessel or ghost mark or a marker disk stamped through the same fill calls
+// is dot ink and must stay one, or its glyph cell turns into a solid block.
 func (g *pixelTagGrid) setArea(px, py int, tag CellTag) {
 	g.set(px, py, tag)
-	if g.under == nil || !tag.Backdrop || px < 0 || px >= g.w || py < 0 || py >= g.h {
+	if g.under == nil || !(tag.Backdrop || tag.Area) || px < 0 || px >= g.w || py < 0 || py >= g.h {
 		return
 	}
 	g.under[py*g.w+px] = g.tagIdx[py*g.w+px]

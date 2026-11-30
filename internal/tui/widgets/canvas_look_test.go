@@ -481,3 +481,58 @@ func TestSolidCoarseSextantTableRowFoldAndNoOctants(t *testing.T) {
 		t.Error("no sextant drawn; the check is blind")
 	}
 }
+
+// Guard (ADR 0072 slice 3): a hull is a filled area in the solid looks (a
+// full block in the hull's colour, whether it is stamped as a rectangle or
+// as scanlines) and dot ink in the dots look; a Backdrop-and-Sparse scenery
+// line (the Proximity V-bar) is never an area, so it stays braille.
+func TestSolidLookHullIsAnAreaButSceneryLinesAreNot(t *testing.T) {
+	trueColour(t)
+	const hullHex = "#C04040"
+	hullAt := func(c *Canvas, scan bool) {
+		if scan {
+			for py := 4; py < 12; py++ {
+				c.PlotDenseLineTagged(orbital.Vec3{X: 0, Y: -float64(py)}, orbital.Vec3{X: 7, Y: -float64(py)}, CellTag{Color: hullHex, IsVessel: true, Area: true})
+			}
+			return
+		}
+		c.FillRectAnchored(orbital.Vec3{}, orbital.Vec3{X: 4, Y: -8}, 8, 8, hullHex)
+	}
+	for _, scan := range []bool{false, true} {
+		for _, l := range []Look{LookDots, LookSolidCoarse, LookSolidFine} {
+			c := NewCanvas(20, 8)
+			c.SetLook(l)
+			c.SetScale(1)
+			c.Clear()
+			hullAt(c, scan)
+			c.PlotPolylineClass([]orbital.Vec3{{X: -30, Y: 8}, {X: 30, Y: 8}}, lipgloss.Color(lineHex), ClassScenery)
+			full, hullBraille, sceneryBlocks, sceneryDots := 0, 0, 0, 0
+			for _, row := range parseCells(c.String()) {
+				for _, cell := range row {
+					switch {
+					case cell.fg == rgb(hullHex) && cell.r == 0x2588:
+						full++
+					case cell.fg == rgb(hullHex) && cell.r >= 0x2800 && cell.r <= 0x28FF:
+						hullBraille++
+					case cell.fg == rgb(lineHex) && !(cell.r >= 0x2800 && cell.r <= 0x28FF):
+						sceneryBlocks++
+					case cell.fg == rgb(lineHex):
+						sceneryDots++
+					}
+				}
+			}
+			if sceneryBlocks != 0 {
+				t.Errorf("scan=%v look %d: %d scenery cells drew as blocks", scan, l, sceneryBlocks)
+			}
+			if sceneryDots+sceneryBlocks == 0 {
+				t.Fatalf("scan=%v look %d: the scenery line is not on the canvas; the control is blind", scan, l)
+			}
+			if l == LookDots && (full != 0 || hullBraille == 0) {
+				t.Errorf("scan=%v dots: hull full blocks %d braille %d, want braille only", scan, full, hullBraille)
+			}
+			if l != LookDots && full == 0 {
+				t.Errorf("scan=%v look %d: the hull drew no full block", scan, l)
+			}
+		}
+	}
+}

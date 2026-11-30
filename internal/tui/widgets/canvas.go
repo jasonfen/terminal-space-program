@@ -65,6 +65,11 @@ type CellTag struct {
 	// disk's 8 dots outvoted a line's 1-3 (Jason 2026-10-10). Hit-testing is
 	// unchanged.
 	Backdrop bool
+	// Area marks a filled hull (the launch view's rocket, the Proximity
+	// View's hulls) as a filled area in the solid looks (ADR 0072): the cell
+	// rule treats it like a body's disk. Unlike Backdrop it is still strong
+	// ink in the dots look, where it changes nothing.
+	Area bool
 	// Sparse marks dotted or dashed ink (a Planned leg, the CommNet beam):
 	// it does not win its cells over Backdrop, so it votes by majority as
 	// before. Set by the canvas's dotted and dashed drawers, never by
@@ -1175,7 +1180,11 @@ func (c *Canvas) walkPixelSegment(ax, ay, bx, by float64, tag CellTag, step int,
 		}
 		c.dc.Set(px, py)
 		if tagged {
-			c.pixelTags.set(px, py, tag)
+			if tag.Area { // a hull's scanline: a filled area in the solid looks
+				c.pixelTags.setArea(px, py, tag)
+			} else {
+				c.pixelTags.set(px, py, tag)
+			}
 		}
 		if record != nil {
 			record(px, py)
@@ -1495,7 +1504,7 @@ func (c *Canvas) FillRectAnchored(anchor, centerOffset orbital.Vec3, wM, hM floa
 		pyBottom = pyTop + 1
 	}
 
-	tag := CellTag{Color: color}
+	tag := CellTag{Color: color, Area: true}
 	for py := pyTop; py < pyBottom; py++ {
 		if py < 0 || py >= c.pxH {
 			continue
