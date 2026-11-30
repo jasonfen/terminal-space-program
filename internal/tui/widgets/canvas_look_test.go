@@ -73,6 +73,9 @@ func rgb(hex string) string {
 	return fmt.Sprintf("%d;%d;%d", r, g, b)
 }
 
+// solidLooks are the looks that draw filled areas as blocks.
+var solidLooks = []Look{LookSolidCoarse, LookSolidFine}
+
 // planetScene is a body disk with one solid orbit line drawn across it.
 func planetScene(l Look) *Canvas {
 	c := NewCanvas(40, 12)
@@ -88,16 +91,18 @@ func planetScene(l Look) *Canvas {
 // rule, which knocks the body out of the line's cells.
 func TestSolidLookLineOverBodyKeepsBodyBehind(t *testing.T) {
 	trueColour(t)
-	n := 0
-	for _, row := range parseCells(planetScene(LookSolidFine).String()) {
-		for _, cell := range row {
-			if cell.fg == rgb(lineHex) && cell.bg == rgb(bodyHex) {
-				n++
+	for _, l := range solidLooks {
+		n := 0
+		for _, row := range parseCells(planetScene(l).String()) {
+			for _, cell := range row {
+				if cell.fg == rgb(lineHex) && cell.bg == rgb(bodyHex) {
+					n++
+				}
 			}
 		}
-	}
-	if n == 0 {
-		t.Fatal("no cell has the line as foreground over the body as background")
+		if n == 0 {
+			t.Fatalf("look %d: no cell has the line as foreground over the body as background", l)
+		}
 	}
 	dots := 0
 	for _, row := range parseCells(planetScene(LookDots).String()) {
@@ -116,8 +121,15 @@ func TestSolidLookLineOverBodyKeepsBodyBehind(t *testing.T) {
 // no line, so every lit pixel is the disk's.
 func TestSolidLookEdgeCellIsTheDisksOwnPixels(t *testing.T) {
 	trueColour(t)
+	for _, l := range solidLooks {
+		testEdgeCellIsTheDisksOwnPixels(t, l)
+	}
+}
+
+func testEdgeCellIsTheDisksOwnPixels(t *testing.T, l Look) {
+	t.Helper()
 	c := NewCanvas(40, 12)
-	c.SetLook(LookSolidFine)
+	c.SetLook(l)
 	c.SetScale(1)
 	c.Clear()
 	c.FillColoredDiskTagged(orbital.Vec3{X: -10}, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
@@ -131,13 +143,16 @@ func TestSolidLookEdgeCellIsTheDisksOwnPixels(t *testing.T) {
 			}
 			edges++
 			want, _, _ := solidGlyph(lit, bodyHex, "")
+			if l == LookSolidCoarse {
+				want, _, _ = coarseGlyph(lit, bodyHex, "")
+			}
 			if cell.r != want {
-				t.Errorf("edge cell (%d,%d) lit %08b drew %U, want %U", x, y, lit, cell.r, want)
+				t.Errorf("look %d: edge cell (%d,%d) lit %08b drew %U, want %U", l, x, y, lit, cell.r, want)
 			}
 		}
 	}
 	if edges < 8 {
-		t.Fatalf("only %d edge cells; the fixture does not exercise the rule", edges)
+		t.Fatalf("look %d: only %d edge cells; the fixture does not exercise the rule", l, edges)
 	}
 }
 
@@ -152,7 +167,7 @@ func TestDottedLineOverBodyIsNotDrawnInAnyLook(t *testing.T) {
 
 func testDottedOverBody(t *testing.T, acrossBody []orbital.Vec3, class LineClass) {
 	t.Helper()
-	for _, l := range []Look{LookDots, LookSolidFine} {
+	for _, l := range []Look{LookDots, LookSolidCoarse, LookSolidFine} {
 		c := NewCanvas(40, 12)
 		c.SetLook(l)
 		c.SetScale(1)
@@ -180,10 +195,10 @@ func testDottedOverBody(t *testing.T, acrossBody []orbital.Vec3, class LineClass
 // edgeCell builds one cell: the line on the top row, `body` pixels of body
 // below it, the rest empty, and reports whether the body fills the cell's
 // background.
-func edgeCell(t *testing.T, bodyPx [][2]int) bool {
+func edgeCell(t *testing.T, l Look, bodyPx [][2]int) bool {
 	t.Helper()
 	c := NewCanvas(4, 4)
-	c.SetLook(LookSolidFine)
+	c.SetLook(l)
 	c.Clear()
 	for _, p := range bodyPx {
 		c.dc.Set(p[0], p[1])
@@ -213,9 +228,11 @@ func TestSolidLookEdgeCellMajorityRule(t *testing.T) {
 		{"body 3, empty 3: equal, kept", [][2]int{{0, 1}, {1, 1}, {0, 2}}, true},
 		{"body 4, empty 2: kept", [][2]int{{0, 1}, {1, 1}, {0, 2}, {1, 2}}, true},
 	}
-	for _, tc := range cases {
-		if got := edgeCell(t, tc.body); got != tc.want {
-			t.Errorf("%s: body behind the line = %v, want %v", tc.name, got, tc.want)
+	for _, l := range solidLooks {
+		for _, tc := range cases {
+			if got := edgeCell(t, l, tc.body); got != tc.want {
+				t.Errorf("look %d, %s: body behind the line = %v, want %v", l, tc.name, got, tc.want)
+			}
 		}
 	}
 }
@@ -303,7 +320,7 @@ func TestDotsLookKeepsNoUnderLayer(t *testing.T) {
 // black square. The cell is in the body's interior.
 func TestSolidLookMarkerOverBodyTakesBodyBackground(t *testing.T) {
 	trueColour(t)
-	for _, l := range []Look{LookDots, LookSolidFine} {
+	for _, l := range []Look{LookDots, LookSolidCoarse, LookSolidFine} {
 		c := NewCanvas(40, 12)
 		c.SetLook(l)
 		c.SetScale(1)
@@ -315,7 +332,7 @@ func TestSolidLookMarkerOverBodyTakesBodyBackground(t *testing.T) {
 			t.Fatalf("look %d: marker not at the cell: %q", l, cell.r)
 		}
 		wantBG := ""
-		if l == LookSolidFine {
+		if l != LookDots {
 			wantBG = rgb(bodyHex)
 		}
 		if cell.bg != wantBG {
@@ -333,6 +350,13 @@ func TestSolidLookMarkerOverBodyTakesBodyBackground(t *testing.T) {
 // cell depends on the alignment, and 4 or more is what used to fill it.
 func TestSolidLookVesselGlyphKeepsItsLookInOpenSpaceAndOverABody(t *testing.T) {
 	trueColour(t)
+	for _, look := range solidLooks {
+		testVesselGlyph(t, look)
+	}
+}
+
+func testVesselGlyph(t *testing.T, look Look) {
+	t.Helper()
 	body := orbital.Vec3{X: -10}
 	for _, tc := range []struct {
 		name   string
@@ -350,7 +374,7 @@ func TestSolidLookVesselGlyphKeepsItsLookInOpenSpaceAndOverABody(t *testing.T) {
 				at := orbital.Vec3{X: tc.x + dx, Y: dy}
 				draw := func(vessel bool) [][]styledCell {
 					c := NewCanvas(40, 12)
-					c.SetLook(LookSolidFine)
+					c.SetLook(look)
 					c.SetScale(1)
 					c.Clear()
 					c.FillColoredDiskTagged(body, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
@@ -400,5 +424,60 @@ func TestSolidLookVesselGlyphKeepsItsLookInOpenSpaceAndOverABody(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Guard: the sextant table is Unicode's (checked by name, "SEXTANT-<cells>",
+// cells numbered 1 2 / 3 4 / 5 6), and the coarse look folds pixel rows 0,
+// 1 or 2, 3 onto sextant rows 0, 1, 2 with every block one cell wide and no
+// octant anywhere in the frame.
+func TestSolidCoarseSextantTableRowFoldAndNoOctants(t *testing.T) {
+	trueColour(t)
+	want := [64]rune{0x20, 0x1FB00, 0x1FB01, 0x1FB02, 0x1FB03, 0x1FB04, 0x1FB05, 0x1FB06, 0x1FB07, 0x1FB08, 0x1FB09, 0x1FB0A, 0x1FB0B, 0x1FB0C, 0x1FB0D, 0x1FB0E, 0x1FB0F, 0x1FB10, 0x1FB11, 0x1FB12, 0x1FB13, 0x258C, 0x1FB14, 0x1FB15, 0x1FB16, 0x1FB17, 0x1FB18, 0x1FB19, 0x1FB1A, 0x1FB1B, 0x1FB1C, 0x1FB1D, 0x1FB1E, 0x1FB1F, 0x1FB20, 0x1FB21, 0x1FB22, 0x1FB23, 0x1FB24, 0x1FB25, 0x1FB26, 0x1FB27, 0x2590, 0x1FB28, 0x1FB29, 0x1FB2A, 0x1FB2B, 0x1FB2C, 0x1FB2D, 0x1FB2E, 0x1FB2F, 0x1FB30, 0x1FB31, 0x1FB32, 0x1FB33, 0x1FB34, 0x1FB35, 0x1FB36, 0x1FB37, 0x1FB38, 0x1FB39, 0x1FB3A, 0x1FB3B, 0x2588}
+	for m := range want {
+		if got := sextantRune(uint8(m)); got != want[m] {
+			t.Errorf("sextant pattern %06b = %U, want %U", m, got, want[m])
+		}
+	}
+	// Row fold: a lone lit pixel on row 0 is sextant cell 1 (left) / 2, rows 1
+	// and 2 both light the middle row, row 3 the bottom.
+	for dy, wantRow := range []int{0, 1, 1, 2} {
+		for dx := 0; dx < 2; dx++ {
+			r, _, _ := coarseGlyph(uint8(brailleDotBit[dy][dx]), bodyHex, "")
+			if exp := sextantRune(1 << (wantRow*2 + dx)); r != exp {
+				t.Errorf("pixel row %d col %d drew %U, want %U", dy, dx, r, exp)
+			}
+		}
+	}
+	c := NewCanvas(16, 16)
+	c.SetLook(LookSolidCoarse)
+	c.Clear()
+	for m := 0; m < 256; m++ {
+		for dy := 0; dy < 4; dy++ {
+			for dx := 0; dx < 2; dx++ {
+				if uint8(m)&uint8(brailleDotBit[dy][dx]) != 0 {
+					px, py := (m%16)*2+dx, (m/16)*4+dy
+					c.dc.Set(px, py)
+					c.pixelTags.setArea(px, py, CellTag{Color: bodyHex, Backdrop: true})
+				}
+			}
+		}
+	}
+	seen := false
+	for _, row := range parseCells(c.String()) {
+		for _, cell := range row {
+			if cell.r >= 0x1CD00 && cell.r <= 0x1CEFF || cell.r == 0x1FBE6 || cell.r == 0x1FBE7 {
+				t.Errorf("coarse frame emitted the octant-range character %U", cell.r)
+			}
+			if cell.r >= 0x1FB00 && cell.r <= 0x1FB3B {
+				seen = true
+			}
+			if w := lipgloss.Width(string(cell.r)); w != 1 {
+				t.Errorf("%U measures %d cells", cell.r, w)
+			}
+		}
+	}
+	if !seen {
+		t.Error("no sextant drawn; the check is blind")
 	}
 }

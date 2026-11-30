@@ -811,10 +811,12 @@ func TestOrbitViewCanvasFollowsTheLookSetting(t *testing.T) {
 		t.Fatal("a fresh map is not on dots")
 	}
 	s := settings.Default()
-	s.SetLook(settings.LookSolidFine)
-	v.SetSettings(s)
-	if v.canvas.Look() != widgets.LookSolidFine {
-		t.Error("the canvas did not follow the solid look")
+	for set, want := range map[settings.Look]widgets.Look{settings.LookSolidCoarse: widgets.LookSolidCoarse, settings.LookSolidFine: widgets.LookSolidFine} {
+		s.SetLook(set)
+		v.SetSettings(s)
+		if v.canvas.Look() != want {
+			t.Errorf("the canvas did not follow %q", set)
+		}
 	}
 	v.SetSettings(settings.Default())
 	if v.canvas.Look() != widgets.LookDots {

@@ -499,7 +499,10 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	v.settings = s
 	// The map canvas follows the player's Look (ADR 0072).
 	look := widgets.LookDots
-	if s.LookMode() == settings.LookSolidFine {
+	switch s.LookMode() {
+	case settings.LookSolidCoarse:
+		look = widgets.LookSolidCoarse
+	case settings.LookSolidFine:
 		look = widgets.LookSolidFine
 	}
 	v.canvas.SetLook(look)
