@@ -2,7 +2,35 @@
   "parts": [
     {
       "id": "s-ic",
-      "vab_seed": ["f1-booster", "f1-booster", "f1-booster", "f1-booster", "f1-booster", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "adapter-tr2"],
+      "vab_seed": [
+        "f1-booster",
+        "f1-booster",
+        "f1-booster",
+        "f1-booster",
+        "f1-booster",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "adapter-tr2"
+      ],
       "name": "S-IC",
       "glyph": "➤",
       "color": "#FF8C42",
@@ -16,7 +44,7 @@
       "isp_sl_s": 263,
       "isp_vac_s": 304,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.000008,
+      "ballistic_coeff": 8e-06,
       "launch_sprite_rows_px": 24,
       "launch_sprite_width_px": 5,
       "launch_sprite_color": "#F0EAD6",
@@ -24,7 +52,31 @@
     },
     {
       "id": "s-ii",
-      "vab_seed": ["j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k"],
+      "vab_seed": [
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k"
+      ],
       "name": "S-II",
       "glyph": "➤",
       "color": "#FFC042",
@@ -38,7 +90,7 @@
       "isp_sl_s": 200,
       "isp_vac_s": 421,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.000025,
+      "ballistic_coeff": 2.5e-05,
       "launch_sprite_rows_px": 20,
       "launch_sprite_width_px": 4,
       "launch_sprite_color": "#C7D1D9",
@@ -46,7 +98,13 @@
     },
     {
       "id": "s-ivb",
-      "vab_seed": ["j2-upper", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k"],
+      "vab_seed": [
+        "j2-upper",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k"
+      ],
       "name": "S-IVB",
       "glyph": "➤",
       "color": "#FFD93D",
@@ -60,7 +118,7 @@
       "isp_sl_s": 200,
       "isp_vac_s": 421,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.0000625,
+      "ballistic_coeff": 6.25e-05,
       "launch_sprite_rows_px": 12,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#8C9096",
@@ -68,7 +126,10 @@
     },
     {
       "id": "icps",
-      "vab_seed": ["rl10-vac", "hydro-tank-25k"],
+      "vab_seed": [
+        "rl10-vac",
+        "hydro-tank-25k"
+      ],
       "name": "ICPS",
       "glyph": "➤",
       "color": "#5BB3FF",
@@ -82,7 +143,7 @@
       "isp_sl_s": 219,
       "isp_vac_s": 462,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.0000625,
+      "ballistic_coeff": 6.25e-05,
       "launch_sprite_rows_px": 8,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#C0C8D0",
@@ -90,7 +151,48 @@
     },
     {
       "id": "srb",
-      "vab_seed": ["srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing"],
+      "vab_seed": [
+        "srb-solid",
+        "srb-solid",
+        "srb-solid",
+        "srb-solid",
+        "srb-solid",
+        "srb-solid",
+        "srb-solid",
+        "srb-solid",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing",
+        "solid-casing"
+      ],
       "name": "SRBs",
       "glyph": "➤",
       "color": "#E0E0E0",
@@ -104,14 +206,63 @@
       "isp_sl_s": 242,
       "isp_vac_s": 268,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.000008,
+      "ballistic_coeff": 8e-06,
       "launch_sprite_rows_px": 28,
       "launch_sprite_width_px": 5,
       "fuel_type": "solid"
     },
     {
       "id": "core-rs25",
-      "vab_seed": ["j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k"],
+      "vab_seed": [
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "j2-upper",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k",
+        "hydro-tank-25k"
+      ],
       "name": "Core",
       "glyph": "➤",
       "color": "#FF6B35",
@@ -125,7 +276,7 @@
       "isp_sl_s": 366,
       "isp_vac_s": 452,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.000025,
+      "ballistic_coeff": 2.5e-05,
       "launch_sprite_rows_px": 34,
       "launch_sprite_width_px": 4,
       "launch_sprite_color": "#C45A2B",
@@ -133,7 +284,21 @@
     },
     {
       "id": "f9-s1",
-      "vab_seed": ["merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k"],
+      "vab_seed": [
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k"
+      ],
       "name": "F9-S1",
       "glyph": "➤",
       "color": "#E8E8E8",
@@ -147,18 +312,48 @@
       "isp_sl_s": 282,
       "isp_vac_s": 311,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.0000074,
+      "ballistic_coeff": 7.4e-06,
       "launch_sprite_rows_px": 20,
       "launch_sprite_width_px": 3,
       "fuel_type": "kerolox",
       "command_source": "probe",
-      "antenna": {"kind": "direct", "range_m": 10000000},
+      "antenna": {
+        "kind": "direct",
+        "range_m": 10000000
+      },
       "can_soft_land": true,
       "landing_throttle": 0.1111111111111111
     },
     {
       "id": "fh-boosters",
-      "vab_seed": ["merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k"],
+      "vab_seed": [
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "merlin-sustainer",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k",
+        "kero-tank-100k"
+      ],
       "name": "Side Boosters",
       "glyph": "➤",
       "color": "#E8E8E8",
@@ -172,18 +367,24 @@
       "isp_sl_s": 282,
       "isp_vac_s": 311,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.0000074,
+      "ballistic_coeff": 7.4e-06,
       "launch_sprite_rows_px": 20,
       "launch_sprite_width_px": 6,
       "fuel_type": "kerolox",
       "command_source": "probe",
-      "antenna": {"kind": "direct", "range_m": 10000000},
+      "antenna": {
+        "kind": "direct",
+        "range_m": 10000000
+      },
       "can_soft_land": true,
       "landing_throttle": 0.1111111111111111
     },
     {
       "id": "f9-s2",
-      "vab_seed": ["merlin-sustainer", "kero-tank-100k"],
+      "vab_seed": [
+        "merlin-sustainer",
+        "kero-tank-100k"
+      ],
       "name": "F9-S2",
       "glyph": "➤",
       "color": "#B0D8FF",
@@ -197,12 +398,15 @@
       "isp_sl_s": 191,
       "isp_vac_s": 348,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.00005,
+      "ballistic_coeff": 5e-05,
       "launch_sprite_rows_px": 8,
       "launch_sprite_width_px": 3,
       "fuel_type": "kerolox",
       "command_source": "probe",
-      "antenna": {"kind": "direct", "range_m": 10000000}
+      "antenna": {
+        "kind": "direct",
+        "range_m": 10000000
+      }
     },
     {
       "id": "lander",
@@ -254,8 +458,15 @@
       "id": "lander-ascent",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 93.1,
-      "antenna": {"kind": "direct", "range_m": 100000000},
-      "ports": [{"end": "top"}],
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Ascent",
       "glyph": "➤",
       "color": "#7BFFA0",
@@ -279,11 +490,21 @@
       "id": "lander-ascent-crewed",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 93.1,
-      "nav_sigma_m": [2000, 1000],
-      "ports": [{"end": "top"}],
+      "nav_sigma_m": [
+        2000,
+        1000
+      ],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Ascent",
       "command_source": "crewed",
-      "antenna": {"kind": "direct", "range_m": 100000000},
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
       "glyph": "➤",
       "color": "#7BFFA0",
       "tier": "payload",
@@ -304,9 +525,31 @@
     },
     {
       "id": "csm",
-      "antenna": {"kind": "direct", "range_m": 100000000},
-      "ports": [{"end": "top"}],
-      "vab_seed": ["sps-transfer", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "crew-capsule"],
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
+      "vab_seed": [
+        "sps-transfer",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "hyper-tank-15",
+        "crew-capsule"
+      ],
       "name": "CSM",
       "command_source": "crewed",
       "glyph": "➤",
@@ -349,8 +592,15 @@
     },
     {
       "id": "command-module",
-      "antenna": {"kind": "direct", "range_m": 100000000},
-      "ports": [{"end": "top"}],
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "CM",
       "command_source": "crewed",
       "glyph": "➤",
@@ -365,8 +615,15 @@
     },
     {
       "id": "csm-lm",
-      "antenna": {"kind": "direct", "range_m": 100000000},
-      "ports": [{"end": "top"}],
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "CSM+LM",
       "glyph": "➤",
       "color": "#C0C0FF",
@@ -387,7 +644,11 @@
     },
     {
       "id": "capsule",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Capsule",
       "command_source": "crewed",
       "glyph": "➤",
@@ -402,10 +663,17 @@
     },
     {
       "id": "dragon-crew",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Dragon",
       "command_source": "crewed",
-      "antenna": {"kind": "direct", "range_m": 100000000},
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
       "glyph": "➤",
       "color": "#DCE4F0",
       "tier": "payload",
@@ -431,10 +699,17 @@
     },
     {
       "id": "dragon-cargo",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Cargo Dragon",
       "command_source": "probe",
-      "antenna": {"kind": "direct", "range_m": 100000000},
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
       "glyph": "➤",
       "color": "#DCE4F0",
       "tier": "payload",
@@ -473,8 +748,14 @@
     },
     {
       "id": "rcs-tug",
-      "ports": [{"end": "top"}],
-      "vab_seed": ["ballast-plate"],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
+      "vab_seed": [
+        "ballast-plate"
+      ],
       "name": "RCS Tug",
       "glyph": "➤",
       "color": "#FF87D7",
@@ -567,10 +848,17 @@
     },
     {
       "id": "orion-cm",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Orion",
       "command_source": "crewed",
-      "antenna": {"kind": "direct", "range_m": 100000000},
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
       "glyph": "➤",
       "color": "#E4E8F0",
       "tier": "payload",
@@ -596,7 +884,7 @@
       "isp_sl_s": 219,
       "isp_vac_s": 462,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.0000625,
+      "ballistic_coeff": 6.25e-05,
       "launch_sprite_rows_px": 8,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#C0C8D0",
@@ -630,9 +918,19 @@
       "id": "apollo-ascent",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 93.1,
-      "nav_sigma_m": [2000, 1000],
-      "antenna": {"kind": "direct", "range_m": 100000000},
-      "ports": [{"end": "top"}],
+      "nav_sigma_m": [
+        2000,
+        1000
+      ],
+      "antenna": {
+        "kind": "direct",
+        "range_m": 100000000
+      },
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Ascent",
       "tier": "payload",
       "command_source": "crewed",
@@ -688,7 +986,7 @@
       "isp_sl_s": 285,
       "isp_vac_s": 320,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.000007,
+      "ballistic_coeff": 7e-06,
       "launch_sprite_rows_px": 14,
       "launch_sprite_width_px": 4,
       "launch_sprite_color": "#DCEAF5",
@@ -709,7 +1007,7 @@
       "isp_sl_s": 166,
       "isp_vac_s": 350,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.000025,
+      "ballistic_coeff": 2.5e-05,
       "launch_sprite_rows_px": 10,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#7C96AC",
@@ -739,8 +1037,15 @@
     },
     {
       "id": "kern-pod",
-      "nav_sigma_m": [2000, 1000],
-      "ports": [{"end": "top"}],
+      "nav_sigma_m": [
+        2000,
+        1000
+      ],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Pod",
       "tier": "payload",
       "command_source": "crewed",
@@ -755,7 +1060,11 @@
     },
     {
       "id": "ntr-tug",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "NTR Tug",
       "glyph": "➤",
       "color": "#8CE0C0",
@@ -781,7 +1090,11 @@
     },
     {
       "id": "ion-keeper",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Ion Keeper",
       "glyph": "➤",
       "color": "#C49BFF",
@@ -807,7 +1120,11 @@
     },
     {
       "id": "deep-space-relay",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Deep-Space Relay",
       "glyph": "➤",
       "color": "#FFD27F",
@@ -944,7 +1261,11 @@
     },
     {
       "id": "probe-sat-stage",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Probe Sat",
       "glyph": "➤",
       "color": "#5BB3FF",
@@ -974,7 +1295,7 @@
       "isp_sl_s": 282,
       "isp_vac_s": 317,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.000007,
+      "ballistic_coeff": 7e-06,
       "launch_sprite_rows_px": 16,
       "launch_sprite_width_px": 4,
       "launch_sprite_color": "#E2EEF7",
@@ -995,7 +1316,7 @@
       "isp_sl_s": 157,
       "isp_vac_s": 330,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.000025,
+      "ballistic_coeff": 2.5e-05,
       "launch_sprite_rows_px": 12,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#9AB4C8",
@@ -1016,7 +1337,7 @@
       "isp_sl_s": 255,
       "isp_vac_s": 282,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.000007,
+      "ballistic_coeff": 7e-06,
       "launch_sprite_rows_px": 18,
       "launch_sprite_width_px": 4,
       "launch_sprite_color": "#E4E9EE",
@@ -1037,7 +1358,7 @@
       "isp_sl_s": 340,
       "isp_vac_s": 420,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.000025,
+      "ballistic_coeff": 2.5e-05,
       "launch_sprite_rows_px": 14,
       "launch_sprite_width_px": 4,
       "launch_sprite_color": "#8CA0B4",
@@ -1058,12 +1379,15 @@
       "isp_sl_s": 282,
       "isp_vac_s": 317,
       "thrust_at": "sl",
-      "ballistic_coeff": 0.0000074,
+      "ballistic_coeff": 7.4e-06,
       "launch_sprite_rows_px": 14,
       "launch_sprite_width_px": 3,
       "fuel_type": "kerolox",
       "command_source": "probe",
-      "antenna": {"kind": "direct", "range_m": 10000000},
+      "antenna": {
+        "kind": "direct",
+        "range_m": 10000000
+      },
       "can_soft_land": true,
       "landing_throttle": 0.4
     },
@@ -1082,12 +1406,15 @@
       "isp_sl_s": 190,
       "isp_vac_s": 345,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.00005,
+      "ballistic_coeff": 5e-05,
       "launch_sprite_rows_px": 8,
       "launch_sprite_width_px": 3,
       "fuel_type": "kerolox",
       "command_source": "probe",
-      "antenna": {"kind": "direct", "range_m": 10000000}
+      "antenna": {
+        "kind": "direct",
+        "range_m": 10000000
+      }
     },
     {
       "id": "buffer-stage",
@@ -1104,7 +1431,7 @@
       "isp_sl_s": 166,
       "isp_vac_s": 350,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.0000625,
+      "ballistic_coeff": 6.25e-05,
       "launch_sprite_rows_px": 8,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#5E7488",
@@ -1125,7 +1452,7 @@
       "isp_sl_s": 171,
       "isp_vac_s": 360,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.0000625,
+      "ballistic_coeff": 6.25e-05,
       "launch_sprite_rows_px": 7,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#57697A",
@@ -1146,7 +1473,7 @@
       "isp_sl_s": 190,
       "isp_vac_s": 345,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.00005,
+      "ballistic_coeff": 5e-05,
       "launch_sprite_rows_px": 5,
       "launch_sprite_width_px": 3,
       "launch_sprite_color": "#5FA890",
@@ -1156,8 +1483,15 @@
     },
     {
       "id": "socket-ascent",
-      "nav_sigma_m": [2000, 1000],
-      "ports": [{"end": "top"}],
+      "nav_sigma_m": [
+        2000,
+        1000
+      ],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Ascent",
       "glyph": "➤",
       "color": "#7BFFD0",
@@ -1171,7 +1505,7 @@
       "isp_sl_s": 190,
       "isp_vac_s": 345,
       "thrust_at": "vac",
-      "ballistic_coeff": 0.00005,
+      "ballistic_coeff": 5e-05,
       "launch_sprite_rows_px": 3,
       "launch_sprite_width_px": 2,
       "launch_sprite_color": "#D8F0E4",
@@ -1180,7 +1514,11 @@
     },
     {
       "id": "nudge-tug",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Nudge Tug",
       "glyph": "➤",
       "color": "#C49BFF",
@@ -1192,7 +1530,11 @@
     },
     {
       "id": "thread-relay",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Thread Relay",
       "glyph": "➤",
       "color": "#8CE0C0",
@@ -1218,7 +1560,11 @@
     },
     {
       "id": "heartbeat-keeper",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Heartbeat Keeper",
       "glyph": "➤",
       "color": "#C49BFF",
@@ -1244,7 +1590,11 @@
     },
     {
       "id": "uplink-relay",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Uplink Relay",
       "glyph": "➤",
       "color": "#FFD27F",
@@ -1287,7 +1637,11 @@
     },
     {
       "id": "endpoint-station",
-      "ports": [{"end": "top"}],
+      "ports": [
+        {
+          "end": "top"
+        }
+      ],
       "name": "Endpoint Station",
       "glyph": "➤",
       "color": "#C0E0A0",
@@ -1329,6 +1683,80 @@
         "kind": "direct",
         "range_m": 10000000
       }
+    },
+    {
+      "id": "europa-clipper",
+      "name": "Europa Clipper",
+      "glyph": "➤",
+      "color": "#D8C8A0",
+      "tier": "payload",
+      "diameter_m": 4.0,
+      "dry_mass_kg": 3050,
+      "fuel_mass_kg": 2750,
+      "fuel_capacity_kg": 2750,
+      "thrust_n": 220,
+      "isp_s": 297,
+      "fuel_type": "hypergolic",
+      "launch_sprite_rows_px": 3,
+      "launch_sprite_width_px": 3,
+      "launch_sprite_color": "#D8C8A0",
+      "command_source": "probe",
+      "antenna": {
+        "kind": "direct",
+        "range_m": 200000000000000
+      },
+      "isp_vac_s": 297,
+      "isp_sl_s": 163,
+      "thrust_at": "vac"
+    },
+    {
+      "id": "ppe",
+      "name": "PPE",
+      "glyph": "➤",
+      "color": "#C8B070",
+      "tier": "payload",
+      "diameter_m": 3.0,
+      "dry_mass_kg": 5880,
+      "fuel_mass_kg": 2770,
+      "fuel_capacity_kg": 2770,
+      "thrust_n": 2.33,
+      "isp_s": 2670,
+      "fuel_type": "xenon",
+      "launch_sprite_rows_px": 4,
+      "launch_sprite_width_px": 2,
+      "launch_sprite_color": "#C8B070",
+      "command_source": "probe",
+      "antenna": {
+        "kind": "relay",
+        "range_m": 100000000
+      },
+      "ports": [
+        {
+          "end": "top"
+        }
+      ]
+    },
+    {
+      "id": "halo",
+      "name": "HALO",
+      "glyph": "➤",
+      "color": "#E8E8EE",
+      "tier": "payload",
+      "diameter_m": 3.0,
+      "dry_mass_kg": 8447,
+      "launch_sprite_rows_px": 4,
+      "launch_sprite_width_px": 2,
+      "launch_sprite_color": "#E8E8EE",
+      "command_source": "probe",
+      "antenna": {
+        "kind": "direct",
+        "range_m": 10000000
+      },
+      "ports": [
+        {
+          "end": "top"
+        }
+      ]
     }
   ]
 }
