@@ -126,6 +126,24 @@ func TestVABInspectorNamesTierAndFleet(t *testing.T) {
 	if got := inspect("s-ic"); !strings.Contains(got, "catalog part · booster") || strings.Contains(got, "Lumen") {
 		t.Errorf("S-IC inspector:\n%s", got)
 	}
+	// ADR 0073 decision 8: an engine part under 1 kN never reads 0 kN; 1 kN is the equal case.
+	c := v.comps["j2-upper"]
+	for _, tc := range []struct {
+		n    float64
+		want string
+	}{{2.33, "2.33N · Isp"}, {999, "999N · Isp"}, {1000, "1 kN · Isp"}} {
+		c.ThrustN = tc.n
+		v.comps["j2-upper"] = c
+		for i, it := range v.palette {
+			if it.isComponent && it.id == "j2-upper" {
+				v.paletteIdx = i
+			}
+		}
+		v.focus = focusPalette
+		if got := strings.Join(v.renderInspector(52), "\n"); !strings.Contains(got, tc.want) {
+			t.Errorf("engine part at %v N: inspector lacks %q:\n%s", tc.n, tc.want, got)
+		}
+	}
 }
 
 // paletteBoxRows renders the real VAB at the Design Size and returns the
