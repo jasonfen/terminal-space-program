@@ -223,5 +223,7 @@ func (m guestFlow) View() string {
 		"",
 		"  Can you see smooth braille dots and six distinct colors? [y/n]",
 		"",
+		"  In the game, F8 changes the look. If planets show as boxes, press F8 again.",
+		"",
 	}, "\n")
 }

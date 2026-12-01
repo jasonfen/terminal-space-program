@@ -44,8 +44,8 @@ func pressEnter(m tea.Model) tea.Model {
 func TestFlowCardDecline(t *testing.T) {
 	_, m := newFlowFixture(t)
 	out := stripANSI(m.View())
-	if !strings.Contains(out, "connection check") || !strings.Contains(out, "[y/n]") {
-		t.Fatalf("expected the calibration card first, got:\n%s", out)
+	if !strings.Contains(out, "connection check") || !strings.Contains(out, "[y/n]") || !strings.Contains(out, "F8") {
+		t.Fatalf("expected the calibration card first, naming F8, got:\n%s", out)
 	}
 	m = typeString(m, "n")
 	if out := stripANSI(m.View()); !strings.Contains(out, "braille glyphs") {

@@ -82,6 +82,24 @@ The game is designed for a 140×40 terminal. It runs down to 104×24 and shows a
 shrink to a compact form and, at worst, collapse behind a `▸ +N hidden`
 marker so they never overlap.
 
+Press `F8` to change the look. Dots (braille) draw in any terminal and are
+the default. The two solid looks draw planets, moons, hulls and the navball as
+filled squares: "solid coarse" needs sextant blocks and "solid fine" needs
+octant blocks. No font is shipped or needed on a terminal that draws them
+itself. The look is yours alone, and the game cannot tell whether your
+terminal draws it: boxes on screen mean press `F8` again.
+
+| Terminal | Solid fine (octants) | Solid coarse (sextants) |
+|---|---|---|
+| Ghostty 1.1.1+, kitty 0.40+, foot 1.20+, GNOME Terminal and other VTE 0.78+, Windows Terminal (default font) | draws them | draws them |
+| WezTerm, iTerm2 3.6.7+, Alacritty 0.13.2+, Konsole, VS Code 1.108+ | needs a font that has them | draws them |
+| Apple Terminal, Warp | likely boxes | unconfirmed, likely boxes |
+
+A font that has the octant blocks fixes "solid fine" where the terminal does
+not draw them itself: Cascadia Mono, Iosevka and JuliaMono do. Through `mosh`
+the octants are dropped on a Mac client and on older Linux servers (use
+solid coarse there).
+
 Over ssh (a game on another machine, or a `--serve` guest), the game draws in
 full 24-bit colour only if your terminal's `COLORTERM` reaches the far end;
 otherwise it drops to 256 colours and planet textures band. Add

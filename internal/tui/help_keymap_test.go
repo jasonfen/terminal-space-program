@@ -139,3 +139,24 @@ func TestControlsDocNamesBrakeCueWarp(t *testing.T) {
 		t.Errorf("docs/controls.md lacks %q", want)
 	}
 }
+
+// TestControlsDocNamesLookRow (ADR 0072 decision 2): the F8 row names all three
+// looks, says the look is the player's own, and what boxes on screen mean.
+// A new controls.md row gets its own pin (repo convention), scoped to the row.
+func TestControlsDocNamesLookRow(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/controls.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := ""
+	for _, ln := range strings.Split(string(doc), "\n") {
+		if strings.HasPrefix(ln, "| `F8` |") {
+			row = ln
+		}
+	}
+	for _, want := range []string{"| `F8` | Look:", "solid coarse", "solid fine", "Your own", "hulls", "navball", "press `F8` again", "Cascadia Mono"} {
+		if !strings.Contains(row, want) {
+			t.Errorf("docs/controls.md F8 row lacks %q", want)
+		}
+	}
+}

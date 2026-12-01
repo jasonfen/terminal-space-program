@@ -665,6 +665,14 @@ beyond bodies. Ephemeral TUI state; answers "whose is this line" so that
 color never has to carry identity.
 _Avoid_: Hover, Selection.
 
+**Look** (ADR 0072):
+How every picture the game draws turns its pixels into characters. **Dots** is braille and draws in
+any terminal. **Solid, coarse** and **Solid, fine** draw filled areas (a Body's disk, a hull, the
+ground, the navball) as solid squares with two colours a cell, at 3 or 4 rows a cell; lines stay
+dots. The player flips it with F8 and it is theirs alone. A look the terminal cannot draw shows
+boxes; the game does not detect this.
+_Avoid_: glyph set, render mode, theme, font.
+
 **Line Class** (ADR 0041):
 Which of three families a drawn trajectory belongs to, carried by line
 style alone: **Real** (solid — a live orbit; bright for the active
@@ -689,6 +697,7 @@ a background colour on every cell of the canvas (haze at the horizon fading
 to deep blue overhead, black past the atmosphere's Cutoff Altitude, none over
 an airless Body), so every dot of every class draws over them unchanged and a
 dashed climb path keeps its cells.
+In a solid look a line over a body shows with the body behind it.
 _Avoid_: Line type, Stroke.
 
 **Pan** (ADR 0042):
