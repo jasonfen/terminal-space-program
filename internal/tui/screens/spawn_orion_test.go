@@ -23,11 +23,11 @@ func TestSpawnFormOrionRows(t *testing.T) {
 		}
 		txt := strings.TrimSpace(strings.Trim(ln, "│ "))
 		switch txt {
-		case "Launch Vehicles", "Mission Stacks", "Landers & Capsules", "Tugs & Relays":
+		case "Launch Vehicles", "Mission Stacks", "Landers & Capsules", "Tugs & Relays", "Satellites & Payloads":
 			group = txt
 			continue
 		}
-		for _, name := range []string{"SLS Block 1", "SLS + Orion", "Orion", "Falcon 9", "Falcon Heavy", "Falcon Heavy + Gateway", "Gateway"} {
+		for _, name := range []string{"SLS Block 1", "SLS + Orion", "Orion", "Falcon 9", "Falcon Heavy", "Falcon Heavy + Gateway", "Gateway", "Falcon Heavy + Clipper", "Europa Clipper"} {
 			if strings.HasPrefix(strings.TrimLeft(txt, "▸ "), name+" ") && strings.Contains(txt, "dry ") && rows[name] == "" { // first row wins: "Falcon 9 + Dragon" shares the prefix
 				rows[name] = txt
 				groupOf[name] = group
@@ -43,6 +43,9 @@ func TestSpawnFormOrionRows(t *testing.T) {
 		// ADR 0073 guard 10: the Gateway pair; the engine cell of Gateway waits for S4 (2.33N).
 		"Falcon Heavy + Gateway": {"Mission Stacks", `^▸?\s*Falcon Heavy \+ Gateway\s+uncrewed\s.*22821kN @ Isp 282s\s+5 stages`},
 		"Gateway":                {"Tugs & Relays", `^▸?\s*Gateway\s+uncrewed\s+dry 14\.33 t\s.*\s+2 stages`},
+		// ADR 0073 guard S2.5: the Clipper pair under Satellites & Payloads.
+		"Falcon Heavy + Clipper": {"Satellites & Payloads", `^▸?\s*Falcon Heavy \+ Clipper\s+uncrewed\s+dry 83\.85 t\s.*22821kN @ Isp 282s\s+4 stages`},
+		"Europa Clipper":         {"Satellites & Payloads", `^▸?\s*Europa Clipper\s+uncrewed\s+dry 3\.050 t\s.*@ Isp 297s`},
 		"SLS Block 1":            {"Launch Vehicles", `^▸?\s*SLS Block 1\s+uncrewed\s.*39440kN @ Isp 259s\s+3 stages`},
 	}
 	for name, w := range want {

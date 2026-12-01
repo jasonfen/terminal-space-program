@@ -49,7 +49,7 @@ func f9Rows() []string {
 	return rows
 }
 
-// Re-captured 2026-11-30 for ADR 0073 S1: Falcon-Heavy-Gateway joins (matched by stage name); every
+// Re-captured 2026-11-30 for ADR 0073 S1/S2: Falcon-Heavy-Gateway and Falcon-Heavy-Europa-Clipper join (matched by stage name); every
 // other row is unchanged. Re-captured 2026-11-04 for ADR 0064 decision 3 (f9-s2 4,000 kg / 981 kN, both
 // diameters 3.7 m; f9-s1 rows unchanged). Originally taken before the F9 stages gained their flight computer and
 // S-band antenna. SpaceX's published dry masses already include the avionics
@@ -64,6 +64,7 @@ var f9Golden = []string{
 	"loadout:Falcon-Heavy-Gateway|5|95127.000|1343270.000|1444623.495|16179.381172|1.610866|craft 1444623.495",
 	"loadout:Falcon-9-Dragon|4|39100.000|521062.000|563521.273|11312.494277|1.376520|craft 563521.273",
 	"loadout:Falcon-9-Cargo-Dragon|4|39100.000|521062.000|566028.273|10687.875847|1.370423|craft 566028.273",
+	"loadout:Falcon-Heavy-Europa-Clipper|4|83850.000|1343250.000|1432588.364|15860.714405|1.624398|craft 1432588.364",
 	"loadout:Falcon-9-Starlink-24|26|47360.000|518980.000|569439.927|11948.111209|1.362212|craft 569439.927",
 }
 
