@@ -223,6 +223,7 @@ func flightMinGap(t *testing.T, w *World, lead *spacecraft.Spacecraft, orbits fl
 // 10 degrees off the velocity and with the stack radial. Sabotage: omega
 // 1.5e-3 rad/s sends both rows red (a bump on the first tick).
 func TestBatchFanNeverTouches(t *testing.T) {
+	slowTest(t)
 	for _, c := range []struct {
 		name  string
 		angle float64

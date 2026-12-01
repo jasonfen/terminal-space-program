@@ -177,6 +177,7 @@ func TestLandBesideReadsTheStopPointForAVesselThatCanStop(t *testing.T) {
 // if you straightened now, so it closes toward 0 monotonically and does not flip
 // sign until it is under 1 km; with no trim it stays put (the equal case).
 func TestLandBesideCrossClosesUnderAHeldTrim(t *testing.T) {
+	slowTest(t)
 	series := func(trimDeg float64) []float64 {
 		w, c := deorbitWorld(t, 150, 0)
 		if _, err := w.PlanDeorbitOntoSite(); err != nil {
