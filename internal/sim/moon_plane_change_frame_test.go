@@ -278,6 +278,7 @@ func moonTransferEpochs() []struct {
 // TLI-1: 6 of 8 starts ignite it inside the Moon's SOI and 1 more crosses
 // in mid-burn.
 func TestSplitPlaneChangeBurnsInTheFrameItWasPlannedFor(t *testing.T) {
+	slowTest(t)
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
 		if !f.planned {
@@ -298,6 +299,7 @@ func TestSplitPlaneChangeBurnsInTheFrameItWasPlannedFor(t *testing.T) {
 // on the boundary is one tick or one ephemeris wobble from running across it
 // (#701).
 func TestSplitPlaneChangeEndsWellBeforeSOIEntry(t *testing.T) {
+	slowTest(t)
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
 		if !f.planned || f.entryAt.IsZero() || f.pcEndAt.IsZero() {
@@ -320,6 +322,7 @@ func TestSplitPlaneChangeEndsWellBeforeSOIEntry(t *testing.T) {
 // the executor re-aims the chord at the current velocity every tick
 // (SimulateFiniteBurn re-aimed: 135.6; held fixed: 208.7).
 func TestPlaneChangeBurnTurnsTheVelocityInsteadOfBleedingIt(t *testing.T) {
+	slowTest(t) // shares flownSplitPC's flight; whichever runs first pays ~3 s
 	checked := 0
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
@@ -347,6 +350,7 @@ func TestPlaneChangeBurnTurnsTheVelocityInsteadOfBleedingIt(t *testing.T) {
 // km, flown -928 to +1868 km (7 of 8 starts more than 500 km off, 4 of them
 // into the surface).
 func TestFlownMoonPeriluneIsTheOneTheHUDShows(t *testing.T) {
+	slowTest(t)
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
 		if !f.planned {
@@ -374,6 +378,7 @@ func TestFlownMoonPeriluneIsTheOneTheHUDShows(t *testing.T) {
 // capture 1.17 h after the perilune; every capture ignites 1.2 to 2.2 h
 // late.
 func TestHMoonTransferEndsInAClearLunarOrbit(t *testing.T) {
+	slowTest(t)
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
 		if !f.planned || !f.capFlown {

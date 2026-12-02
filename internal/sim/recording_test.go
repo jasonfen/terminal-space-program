@@ -1165,6 +1165,7 @@ func TestBackgroundVesselBurnWritesItsOwnRows(t *testing.T) {
 // gets the lander's touchdown. Equal case: a coasting background vessel
 // writes no numbers rows over a span where the Active Vessel writes one.
 func TestBackgroundAutopilotLandingIsRecorded(t *testing.T) {
+	slowTest(t)
 	w, c, dir := bgLander(t)
 	if _, err := w.PlanDeorbitOntoSite(); err != nil {
 		t.Fatal(err)
@@ -1396,6 +1397,7 @@ func TestBackgroundRowFillsApproachColumns(t *testing.T) {
 // ENGINE box's eng: cell. Equal cases: the count is read on the brake's phase,
 // not the coast, and a throttle of 1 or 0.4 is no count of nine.
 func TestLandingBurnRowAbsentOnAnUnmarkedLander(t *testing.T) {
+	slowTest(t)
 	w, c, dir := bgLander(t)
 	if _, err := w.PlanDeorbitOntoSite(); err != nil {
 		t.Fatal(err)
