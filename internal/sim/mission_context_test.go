@@ -310,6 +310,7 @@ func ellipseRelay(w *World, omegaDeg, mDeg float64) *spacecraft.Spacecraft {
 // relays min 1.0000 (so the rung's pass_frac stays 1.0), one relay 0.856 to 0.860.
 // The callback missionEvalContext hands the evaluator reads the same sampler.
 func TestFarSideRelayThreshold(t *testing.T) {
+	slowTest(t)
 	wall := time.Unix(1000, 0)
 	siteCovWallNow = func() time.Time { wall = wall.Add(time.Hour); return wall }
 	defer func() { siteCovWallNow = time.Now }()

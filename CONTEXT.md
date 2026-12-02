@@ -2305,18 +2305,21 @@ Hall or ion thruster, not the Ion Keeper's 2,500 N) to climb or descend to
 a typed circular altitude by itself. Set with `L` (an altitude box, then a
 card). The Vessel flies an analytic tangential-thrust spiral, propagated
 per tick in closed form like a Kepler coast, so warp is never capped: it
-is not a **Burn** (no `ActiveBurn`, no 10x cap, `G` ignores it). Argon is
-debited from the lit tank as it goes (the mass falls with it; 290 km to
-550 km takes 146.7 m/s, 5.0 kg and 8d01h at 0.17 N). It ends with an
+is not a **Burn** (no `ActiveBurn`, no 10x cap, `G` ignores it). The lit
+tank's propellant is debited as it goes (argon on a Starlink, xenon on the
+Gateway pair; the mass falls with it; 290 km to 550 km takes 146.7 m/s,
+5.0 kg and 8d01h at 0.17 N). `U` or dropping a stage (`space`) stops it. It ends with an
 Event Flash (`raise complete, 550 km`; a descent reads `lower complete,
 N km`), on `L` again (`raise stopped at 412 km`) or when the tank is dry
-(`argon exhausted at 412 km`). ENGINE's title reads `● RAISE` and its node
+(`argon exhausted at 412 km`, `xenon exhausted at 412 km` on a xenon one). ENGINE's title reads `● RAISE` and its node
 row `▸ raise → 550 km  now 412 km  T-4d06h` (`starts in 4h12m` while the
 order waits); a descent reads `lower →` and wears the same badge.
 Refused, with the reason flashed, on a chemical engine (`raise: thrust
 too high for a spiral`), no engine, an orbit with e > 0.05, a target
 below the atmosphere or beyond half the SOI, a vessel that is landed,
-docked or mid-burn (`raise: not free`), and for a probe with no link
+mid-burn or docked in a stack with another player's vessel (`raise: not
+free`; a docked stack that is all yours is accepted, the lit stage's thrust
+decides), and for a probe with no link
 (`NO SIGNAL`). A node burn pauses a running raise; it resumes after.
 _Avoid_: Autopilot (it is an order the sat executes, not a hold), Burn
 (it is not one; nothing caps warp), Spiral (the mechanism, fine in prose),
@@ -2351,8 +2354,9 @@ The fifth `FuelType` (`argon`), the propellant of the `starlink` part's
 Hall thruster (0.17 N at Isp 2,400 s; 20 kg aboard, 5.0 kg per raise from
 290 km to 550 km). Reads in PROPELLANT like any tank; sprite colour
 `#9FA8FF`.
-_Avoid_: Krypton (the first-generation gas, not modelled), Xenon, Electric
-propellant.
+_Avoid_: Krypton (the first-generation gas, not modelled), Electric
+propellant. Xenon is its own `FuelType`, the Gateway pair's propellant
+(PPE, 2.33 N at 2,670 s).
 
 **Role**:
 A descriptive UI string on `Spacecraft` and `Loadout` (`"relay-sat"`,

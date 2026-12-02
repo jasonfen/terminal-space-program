@@ -35,6 +35,7 @@ func TestWorldSpawnsSpacecraft(t *testing.T) {
 // orbits, SMA drift < 1%. Mirrors verlet_test but through the world-tick
 // path, which is what the TUI exercises.
 func TestWorldIntegrationStableOverOrbits(t *testing.T) {
+	slowTest(t)
 	w, _ := NewWorld()
 	mu := w.ActiveCraft().Primary.GravitationalParameter()
 	r0 := w.ActiveCraft().State.R.Norm()
@@ -589,5 +590,15 @@ func TestFirstStageGainsIspAndThrustAsTheAirThins(t *testing.T) {
 	}
 	if got := c.Thrust / (c.Isp * 9.80665); math.Abs(got-flow) > 1e-6*flow {
 		t.Errorf("mass flow %v, want the pad's %v", got, flow)
+	}
+}
+
+// slowTest skips a >=1 s test under -short. nixpkgs builds with -short so
+// internal/sim stays under Go's 10 min limit on Hydra; CI runs everything
+// and fails on any skip.
+func slowTest(t *testing.T) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("slow; skipped under -short")
 	}
 }
