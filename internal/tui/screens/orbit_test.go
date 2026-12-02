@@ -823,3 +823,19 @@ func TestOrbitViewCanvasFollowsTheLookSetting(t *testing.T) {
 		t.Error("the canvas did not return to dots")
 	}
 }
+
+// ADR 0072 slice 3: the Proximity scope and the OVERHEAD inset canvases are
+// made lazily, so they read the player's Look when asked for, not at creation.
+func TestInsetCanvasesFollowTheLookSetting(t *testing.T) {
+	v := NewOrbitView(Theme{})
+	s := settings.Default()
+	s.SetLook(settings.LookSolidFine)
+	v.SetSettings(s)
+	if v.centerlineCanvas().Look() != widgets.LookSolidFine || v.overheadCanvas().Look() != widgets.LookSolidFine {
+		t.Error("an inset canvas did not follow the solid look")
+	}
+	v.SetSettings(settings.Default())
+	if v.centerlineCanvas().Look() != widgets.LookDots || v.overheadCanvas().Look() != widgets.LookDots {
+		t.Error("an inset canvas did not return to dots")
+	}
+}
