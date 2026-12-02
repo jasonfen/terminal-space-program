@@ -103,6 +103,9 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	if BoosterSolidsLit(c) {
 		return 0, 0, ErrStageSolidsLit
 	}
+	// ADR 0073 decision 4 (staging too): what is left must not keep a spiral
+	// ordered for the stack that was; the same stop and flash as U.
+	w.StopRaise(craftIdx)
 	vesselName := c.Name // a booster pair is named for the vessel at the press, before the rename below
 
 	// Pop the bottom `groupSize` stages (Stages[:groupSize]) and build
