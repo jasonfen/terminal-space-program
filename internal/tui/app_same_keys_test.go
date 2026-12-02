@@ -710,6 +710,21 @@ func typeAltitude(a *App, s string) {
 	a.Update(keyType(tea.KeyEnter))
 }
 
+// ADR 0073 guard 8: the raise card prints the lit tank's propellant, so a lone
+// PPE reads xenon where a Starlink reads argon.
+func TestLRaiseCardNamesXenonForPPE(t *testing.T) {
+	a, c := starlinkApp(t, 290e3)
+	c.Stages = []spacecraft.Stage{spacecraft.NewFromLoadout("Gateway").Stages[0]}
+	c.Name = "PPE"
+	c.SyncFields()
+	c.State.M = c.TotalMass()
+	typeAltitude(a, "550")
+	view := a.View()
+	if !strings.Contains(view, "kg xenon") || strings.Contains(view, "argon") || !strings.Contains(view, "at 2.33 N") {
+		t.Fatalf("PPE raise card lacks kg xenon / 2.33 N, or names argon:\n%s", view)
+	}
+}
+
 // L opens the altitude box; enter on a number asks with the computed cost; two
 // y orders the raise. The 290 km fixture's 147 m/s and 5.0 kg are the ADR's;
 // the time is 697,5xx s (8d01h), not the ADR's 8d 02h, which divided the

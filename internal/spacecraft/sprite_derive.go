@@ -66,6 +66,8 @@ func derivedSpriteColor(fuelType string) string {
 		return "#A89CB8" // slate mauve
 	case FuelTypeArgon:
 		return "#9FA8FF" // blue-violet plasma
+	case FuelTypeXenon:
+		return "#B4A0F0" // violet plasma, apart from argon
 	}
 	return "#C8C8C8"
 }

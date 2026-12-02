@@ -11,6 +11,7 @@ const (
 	FuelTypeHypergolic = "hypergolic" // Aerozine 50 + N2O4 (LM, SPS) — yellow-amber
 	FuelTypeSolid      = "solid"      // APCP (SLS SRB) — orange-red
 	FuelTypeArgon      = "argon"      // Hall thruster (Starlink) — blue-violet
+	FuelTypeXenon      = "xenon"      // Hall thruster (Gateway PPE) — blue-violet
 )
 
 // Command-source constants (v0.23 / ADR 0027). A stage's CommandSource
@@ -518,6 +519,18 @@ func LitStageOf(stages []Stage) Stage {
 		return Stage{}
 	}
 	return stages[LitStageIdx(stages)]
+}
+
+// LitPropellant is the lit stage's propellant word for the spiral's card and
+// flashes (ADR 0073 decision 4); a stage that names none reads "argon", the
+// word every spiral used before xenon.
+func (s *Spacecraft) LitPropellant() string {
+	if len(s.Stages) > 0 {
+		if ft := s.Stages[s.LitStage()].FuelType; ft != "" {
+			return ft
+		}
+	}
+	return FuelTypeArgon
 }
 
 // LitStage returns the lit stage's index on s (see LitStageIdx).
