@@ -239,6 +239,19 @@ func TestComposeFlame_MidThrottleEmitsMidLength(t *testing.T) {
 	}
 }
 
+// ADR 0073: xenon (Gateway PPE) has its own flame colour, apart from every other fuel's.
+func TestXenonFlameHasItsOwnColour(t *testing.T) {
+	xe := flameColorForFuelType(spacecraft.FuelTypeXenon)
+	if xe == flameColorForFuelType("") {
+		t.Fatal("xenon falls back to the unknown-fuel colour")
+	}
+	for ft, c := range fuelTypeFlameColor {
+		if ft != spacecraft.FuelTypeXenon && c == xe {
+			t.Errorf("xenon flame shares %s with %s", c, ft)
+		}
+	}
+}
+
 // TestComposeFlameTwoColourCore (v0.12 Slice 4): a flame wide enough to
 // resolve a core paints a hot warm-white centre stripe (flameCoreColor)
 // with fuel-coloured edges; a flame too narrow (width < 3) paints a

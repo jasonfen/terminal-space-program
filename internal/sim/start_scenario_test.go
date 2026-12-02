@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
 // applyOrFatal runs ApplyStartScenario on a fresh world, failing the test on
@@ -156,5 +157,28 @@ func TestApplyStartScenarioPreset(t *testing.T) {
 	}
 	if err := w2.ApplyStartScenario(StartScenario{BodyID: "earth", PresetKey: "frozen"}); err == nil || err.Error() != `no preset "frozen" at Earth` {
 		t.Errorf("err = %v, want no preset \"frozen\" at Earth", err)
+	}
+}
+
+// The CLI pad spawn gets the spawn form's recover defaults (boosters to the LZ,
+// the core to ship auto), so the Falcon Heavy core holds 60% until BECO. No LZ
+// in reach (the Equator pad) leaves recovery none.
+func TestApplyStartScenarioPadGetsFormRecoverDefaults(t *testing.T) {
+	ksc, _ := LaunchSiteByName("KSC")
+	w := applyOrFatal(t, StartScenario{Loadout: "Falcon-Heavy", Surface: true, LatDeg: ksc.LatitudeDeg, LonDeg: ksc.LongitudeEastDeg})
+	c := w.ActiveCraft()
+	if m := c.Stages[0].RecoverMode; m != spacecraft.RecoverLZ {
+		t.Errorf("boosters recover = %v, want LZ", m)
+	}
+	if m := c.Stages[1].RecoverMode; m != spacecraft.RecoverShipAuto {
+		t.Errorf("core recover = %v, want ship auto", m)
+	}
+	if !c.CoreAuto() || c.EffectiveThrottle() != spacecraft.CoreAutoThrottle {
+		t.Errorf("CoreAuto %v, throttle %v, want true, %v", c.CoreAuto(), c.EffectiveThrottle(), spacecraft.CoreAutoThrottle)
+	}
+	eq, _ := LaunchSiteByName("Equator")
+	w = applyOrFatal(t, StartScenario{Loadout: "Falcon-Heavy", Surface: true, LatDeg: eq.LatitudeDeg, LonDeg: eq.LongitudeEastDeg})
+	if m := w.ActiveCraft().Stages[0].RecoverMode; m != spacecraft.RecoverNone {
+		t.Errorf("Equator boosters recover = %v, want none", m)
 	}
 }

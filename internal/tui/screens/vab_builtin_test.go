@@ -267,3 +267,24 @@ func TestVABFalconHeavyBuiltInHeaders(t *testing.T) {
 		}
 	}
 }
+
+// ADR 0073 decision 8 / S4 guard 3: an engine under 1 kN prints newtons in the
+// stage header; 1 kN and up is unchanged.
+func TestVABStageHeaderNewtonsUnderOneKN(t *testing.T) {
+	for id, want := range map[string]struct {
+		stage int
+		re    string
+	}{
+		"Gateway":              {0, `^\s*S1  PPE · 2\.33N@2670s · Δv 4628`},
+		"Europa-Clipper":       {0, `^\s*S1  Europa Clipper · 220N@297s · Δv 1872`},
+		"Falcon-9-Starlink-24": {2, `^\s*S3  Starlink · 0\.17N@2400s · Δv 628`},
+	} {
+		v := subVAB(t)
+		v.HandleKey("o")
+		moveLoadTo(t, v, id)
+		v.HandleKey("enter")
+		if h := header(v, want.stage); !regexp.MustCompile(want.re).MatchString(h) {
+			t.Errorf("%s S%d header = %q, want match %s", id, want.stage+1, h, want.re)
+		}
+	}
+}

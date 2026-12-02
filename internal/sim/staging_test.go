@@ -2,6 +2,7 @@ package sim
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -516,5 +517,72 @@ func TestJettisonedStageCanStillDockWithFlownVessel(t *testing.T) {
 	q.a.Role, q.b.Role = spacecraft.RoleJettisonedStage, spacecraft.RoleJettisonedStage
 	if startsMagnet(q.w) {
 		t.Fatalf("two shed stages in the gate began a capture: debris must never dock debris")
+	}
+}
+
+// Guard B1 (ADR 0073 review): space on a spiralling vessel stops the order
+// (same flash as U); what remains burns nothing on the next ticks at high warp.
+func TestStagingStopsRaiseOrder(t *testing.T) {
+	cases := map[string]func(t *testing.T) (*World, *spacecraft.Spacecraft){
+		"gateway pair docked back by hand": func(t *testing.T) (*World, *spacecraft.Spacecraft) {
+			w, _ := gatewayAt(t, 200e3)
+			if !w.Undock(w.ActiveCraftIdx) {
+				t.Fatal("U refused")
+			}
+			w.DockCrafts(0, 1)
+			c := w.Crafts[w.ActiveCraftIdx]
+			c.State = circularAt(c, 200e3)
+			w.CommGraph = &CommGraph{Connected: map[uint64]bool{c.ID: true}}
+			return w, c
+		},
+		"plain two-stage vessel": func(t *testing.T) (*World, *spacecraft.Spacecraft) {
+			w := mustWorld(t)
+			d := spacecraft.NewFromLoadout("Dragon")
+			c := spacecraft.NewFromStages(append([]spacecraft.Stage{stageOf(t, "ppe")}, d.Stages...))
+			c.Name = "Custom"
+			c.Primary = *w.Systems[0].FindBody("Earth")
+			c.State = circularAt(c, 400e3)
+			w.Crafts = []*spacecraft.Spacecraft{c}
+			w.EnsureCraftIDs()
+			w.SetActiveCraftIdx(0)
+			w.CommGraph = &CommGraph{Connected: map[uint64]bool{c.ID: true}}
+			return w, c
+		},
+	}
+	for name, mk := range cases {
+		t.Run(name, func(t *testing.T) {
+			w, c := mk(t)
+			if err := w.CommandRaise(w.ActiveCraftIdx, (orbitalA(c)-c.Primary.RadiusMeters())+300e3); err != nil {
+				t.Fatalf("L: %v", err)
+			}
+			w.Tick()
+			w.PendingRaiseEvents = nil
+			if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+				t.Fatal(err)
+			}
+			if len(w.PendingRaiseEvents) != 1 || !strings.Contains(w.PendingRaiseEvents[0].Text, "raise stopped at ") {
+				t.Errorf("flash = %+v, want one `raise stopped at N km`", w.PendingRaiseEvents)
+			}
+			w.CommGraph = &CommGraph{Connected: map[uint64]bool{}}
+			for _, v := range w.Crafts {
+				w.CommGraph.Connected[v.ID] = true
+			}
+			fuel0 := map[uint64]float64{}
+			for _, v := range w.Crafts {
+				fuel0[v.ID] = v.ActiveStageFuel()
+			}
+			w.Clock.WarpIdx = len(WarpFactors) - 1
+			for i := 0; i < 20; i++ {
+				w.Tick()
+			}
+			for _, v := range w.Crafts {
+				if v.Raise != nil {
+					t.Errorf("%s holds an order after space", v.Name)
+				}
+				if v.ActiveStageFuel() != fuel0[v.ID] {
+					t.Errorf("%s burned %.2f kg after space", v.Name, fuel0[v.ID]-v.ActiveStageFuel())
+				}
+			}
+		})
 	}
 }

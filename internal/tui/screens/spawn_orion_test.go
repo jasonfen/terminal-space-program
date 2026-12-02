@@ -23,11 +23,11 @@ func TestSpawnFormOrionRows(t *testing.T) {
 		}
 		txt := strings.TrimSpace(strings.Trim(ln, "│ "))
 		switch txt {
-		case "Launch Vehicles", "Mission Stacks", "Landers & Capsules":
+		case "Launch Vehicles", "Mission Stacks", "Landers & Capsules", "Tugs & Relays", "Satellites & Payloads":
 			group = txt
 			continue
 		}
-		for _, name := range []string{"SLS Block 1", "SLS + Orion", "Orion", "Falcon 9", "Falcon Heavy"} {
+		for _, name := range []string{"SLS Block 1", "SLS + Orion", "Orion", "Falcon 9", "Falcon Heavy", "Falcon Heavy + Gateway", "Gateway", "Falcon Heavy + Clipper", "Europa Clipper"} {
 			if strings.HasPrefix(strings.TrimLeft(txt, "▸ "), name+" ") && strings.Contains(txt, "dry ") && rows[name] == "" { // first row wins: "Falcon 9 + Dragon" shares the prefix
 				rows[name] = txt
 				groupOf[name] = group
@@ -40,7 +40,13 @@ func TestSpawnFormOrionRows(t *testing.T) {
 		// ADR 0064 guard 7: FH sits under Launch Vehicles; the F9 dry cell carries decision 3's 4,000 kg S2.
 		"Falcon Heavy": {"Launch Vehicles", `^▸?\s*Falcon Heavy\s+uncrewed\s.*22821kN @ Isp 282s\s+3 stages`},
 		"Falcon 9":     {"Launch Vehicles", `^▸?\s*Falcon 9\s+uncrewed\s+dry 29\.60 t\s.*7607kN @ Isp 282s\s+2 stages`},
-		"SLS Block 1":  {"Launch Vehicles", `^▸?\s*SLS Block 1\s+uncrewed\s.*39440kN @ Isp 259s\s+3 stages`},
+		// ADR 0073 guard 10: the Gateway pair; S4 guard 2: the engine cells under 1 kN print newtons.
+		"Falcon Heavy + Gateway": {"Mission Stacks", `^▸?\s*Falcon Heavy \+ Gateway\s+uncrewed\s.*22821kN @ Isp 282s\s+5 stages`},
+		"Gateway":                {"Tugs & Relays", `^▸?\s*Gateway\s+uncrewed\s+dry 14\.33 t\s.*2\.33N @ Isp 2670s\s+2 stages`},
+		// ADR 0073 guard S2.5: the Clipper pair under Satellites & Payloads.
+		"Falcon Heavy + Clipper": {"Satellites & Payloads", `^▸?\s*Falcon Heavy \+ Clipper\s+uncrewed\s+dry 83\.85 t\s.*22821kN @ Isp 282s\s+4 stages`},
+		"Europa Clipper":         {"Satellites & Payloads", `^▸?\s*Europa Clipper\s+uncrewed\s+dry 3\.050 t\s.*220N @ Isp 297s`},
+		"SLS Block 1":            {"Launch Vehicles", `^▸?\s*SLS Block 1\s+uncrewed\s.*39440kN @ Isp 259s\s+3 stages`},
 	}
 	for name, w := range want {
 		row, ok := rows[name]
