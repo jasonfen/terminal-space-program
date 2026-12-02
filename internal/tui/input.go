@@ -523,7 +523,7 @@ func DefaultKeymap() Keymap {
 		JumpToLaunchView: key.NewBinding(key.WithKeys("V"), key.WithHelp("V", "launch/surface view — chase-cam on your active vessel (toggles)")),
 		ProximityView:    key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "proximity view — close-range picture of your target (toggles)")),
 		Declutter:        key.NewBinding(key.WithKeys("f2"), key.WithHelp("F2", "declutter (hide overlays)")),
-		Look:             key.NewBinding(key.WithKeys("f8"), key.WithHelp("F8", "look (dots / solid)")),
+		Look:             key.NewBinding(key.WithKeys("f8"), key.WithHelp("F8", "look (dots / solid coarse / solid fine)")),
 		Inspect:          key.NewBinding(key.WithKeys("j"), key.WithHelp("j", "inspect: step identity highlight (esc exits)")),
 		InspectCommit:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "inspect: commit inspected entity as target")),
 		BossKey:          key.NewBinding(key.WithKeys("`"), key.WithHelp("`", "")),

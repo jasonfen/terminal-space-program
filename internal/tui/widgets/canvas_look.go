@@ -13,6 +13,9 @@ const (
 	// LookDots is braille, exactly as before: the look that draws in any
 	// terminal, and the default.
 	LookDots Look = iota
+	// LookSolidCoarse draws the same cells as sextant blocks, 3 rows a cell
+	// (a cell's pixel rows 0, 1 or 2, 3 become one each).
+	LookSolidCoarse
 	// LookSolidFine draws a cell that holds part of a filled area (a body's
 	// disk) as an octant block, two colours a cell. Every other cell stays
 	// braille, so lines stay dots.
@@ -136,7 +139,12 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 		}
 		f, k = s.palette[a], s.palette[b]
 	}
-	r, f, k := solidGlyph(mask, f, k)
+	var r rune
+	if c.look == LookSolidCoarse {
+		r, f, k = coarseGlyph(mask, f, k)
+	} else {
+		r, f, k = solidGlyph(mask, f, k)
+	}
 	if k != "" {
 		bg = k
 	}
@@ -158,4 +166,52 @@ func topTwo(t *colorTally, palette []lipgloss.Color) (a, b uint16) {
 		}
 	}
 	return a, b
+}
+
+// sextantFold maps each braille bit to its sextant bit: pixel rows 0, 1 or 2,
+// 3 become sextant rows 0, 1, 2 (ADR 0072 routine call), bit = row*2+column.
+var sextantFold = func() (t [8]uint8) {
+	rows := [4]int{0, 1, 1, 2}
+	for dy := 0; dy < 4; dy++ {
+		for dx := 0; dx < 2; dx++ {
+			t[bits.TrailingZeros8(uint8(brailleDotBit[dy][dx]))] = 1 << (rows[dy]*2 + dx)
+		}
+	}
+	return
+}()
+
+// sextantRune is the block with the given 2x3 pattern lit. Unicode skips the
+// four patterns older blocks already cover: empty, the left and right halves,
+// and full.
+func sextantRune(m uint8) rune {
+	switch m {
+	case 0:
+		return ' '
+	case 21:
+		return 0x258C
+	case 42:
+		return 0x2590
+	case 63:
+		return 0x2588
+	}
+	r := rune(m) - 1
+	if m > 21 {
+		r--
+	}
+	if m > 42 {
+		r--
+	}
+	return 0x1FB00 + r
+}
+
+// coarseGlyph is solidGlyph for the coarse look: a sextant lights if any of
+// its pixel rows is lit. Sextants have no late corner pieces to avoid.
+func coarseGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+	var m uint8
+	for i := 0; i < 8; i++ {
+		if mask&(1<<i) != 0 {
+			m |= sextantFold[i]
+		}
+	}
+	return sextantRune(m), fg, bg
 }

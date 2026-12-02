@@ -934,15 +934,20 @@ func TestF8FlipsLookNamesItAndSavesForLocalPlayer(t *testing.T) {
 	if a.orbitView.Settings().LookMode() != settings.LookDots {
 		t.Fatal("a fresh player does not start on dots")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyF8})
-	if got := a.orbitView.Settings().LookMode(); got != settings.LookSolidFine {
-		t.Fatalf("after F8 look = %q, want solid-fine", got)
-	}
-	if a.statusMsg != "look: solid, fine" {
-		t.Errorf("flash = %q, want %q", a.statusMsg, "look: solid, fine")
-	}
-	if saved, _ := settings.Load(); saved.LookMode() != settings.LookSolidFine {
-		t.Errorf("settings.json look = %q, want solid-fine", saved.LookMode())
+	for _, step := range []struct {
+		look  settings.Look
+		flash string
+	}{{settings.LookSolidCoarse, "look: solid, coarse"}, {settings.LookSolidFine, "look: solid, fine"}} {
+		a.Update(tea.KeyMsg{Type: tea.KeyF8})
+		if got := a.orbitView.Settings().LookMode(); got != step.look {
+			t.Fatalf("after F8 look = %q, want %q", got, step.look)
+		}
+		if a.statusMsg != step.flash {
+			t.Errorf("flash = %q, want %q", a.statusMsg, step.flash)
+		}
+		if saved, _ := settings.Load(); saved.LookMode() != step.look {
+			t.Errorf("settings.json look = %q, want %q", saved.LookMode(), step.look)
+		}
 	}
 	if other.orbitView.Settings().LookMode() != settings.LookDots {
 		t.Error("another seat's look moved with this seat's F8")
@@ -961,7 +966,7 @@ func TestF8InAGuestSessionNeverWritesTheHostsSettings(t *testing.T) {
 	}
 	a.guestSave = func(*sim.World) error { return nil }
 	a.Update(tea.KeyMsg{Type: tea.KeyF8})
-	if a.orbitView.Settings().LookMode() != settings.LookSolidFine {
+	if a.orbitView.Settings().LookMode() != settings.LookSolidCoarse {
 		t.Fatal("the guest's own look did not flip")
 	}
 	if _, err := os.Stat(settings.Path()); !os.IsNotExist(err) {

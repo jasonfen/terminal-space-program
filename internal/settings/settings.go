@@ -212,16 +212,21 @@ type Look string
 const (
 	// LookDots is braille: draws in any terminal, and the default.
 	LookDots Look = "dots"
+	// LookSolidCoarse draws filled areas as sextant squares, 3 rows a cell.
+	LookSolidCoarse Look = "solid-coarse"
 	// LookSolidFine draws filled areas as octant squares, 4 rows a cell.
 	LookSolidFine Look = "solid-fine"
 )
 
 // LookSteps is F8's cycle order.
-var LookSteps = []Look{LookDots, LookSolidFine}
+var LookSteps = []Look{LookDots, LookSolidCoarse, LookSolidFine}
 
 // Label is the look's name as the flash and the Settings row show it.
 func (l Look) Label() string {
-	if l == LookSolidFine {
+	switch l {
+	case LookSolidCoarse:
+		return "solid, coarse"
+	case LookSolidFine:
 		return "solid, fine"
 	}
 	return "dots"
@@ -230,8 +235,9 @@ func (l Look) Label() string {
 // LookMode returns the effective Look: Dots when the field is absent, empty
 // or holds anything unrecognised.
 func (s Settings) LookMode() Look {
-	if Look(s.LookName) == LookSolidFine {
-		return LookSolidFine
+	switch l := Look(s.LookName); l {
+	case LookSolidCoarse, LookSolidFine:
+		return l
 	}
 	return LookDots
 }

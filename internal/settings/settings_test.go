@@ -590,20 +590,22 @@ func TestLookDefaultsToDotsCyclesAndRoundTrips(t *testing.T) {
 			t.Errorf("look %q reads %q, want dots", raw, got)
 		}
 	}
-	if NextLook(LookDots) != LookSolidFine || NextLook(LookSolidFine) != LookDots || NextLook("bogus") != LookSolidFine {
-		t.Error("F8 cycle is not dots -> solid-fine -> dots")
+	if NextLook(LookDots) != LookSolidCoarse || NextLook(LookSolidCoarse) != LookSolidFine || NextLook(LookSolidFine) != LookDots || NextLook("bogus") != LookSolidCoarse {
+		t.Error("F8 cycle is not dots -> solid-coarse -> solid-fine -> dots")
 	}
 	if strings.Contains(string(mustJSON(t, Default())), "look") {
 		t.Error("an unset look must cost no bytes on disk")
 	}
 	withConfigRoot(t, "")
 	s := Default()
-	s.SetLook(LookSolidFine)
-	if err := Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := Load(); got.LookMode() != LookSolidFine {
-		t.Errorf("round trip = %q, want solid-fine", got.LookMode())
+	for _, l := range []Look{LookSolidCoarse, LookSolidFine} {
+		s.SetLook(l)
+		if err := Save(s); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := Load(); got.LookMode() != l {
+			t.Errorf("round trip = %q, want %q", got.LookMode(), l)
+		}
 	}
 }
 
