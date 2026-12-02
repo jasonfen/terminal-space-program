@@ -324,8 +324,11 @@ func (s *Server) Serve() error {
 	// release tag, on the production host — announces itself to every session
 	// before the listener drains, instead of arriving as a silent yank.
 	go s.watchRestartSignals(stop)
-	go s.persistReports(stop)
-	defer close(stop)
+	// Wait for the report writer on the way out: a write still in flight would
+	// land in reports/ after Serve returned (and under a test's temp-dir cleanup).
+	reportsDone := make(chan struct{})
+	go func() { defer close(reportsDone); s.persistReports(stop) }()
+	defer func() { close(stop); <-reportsDone }()
 	err := s.ssh.Serve(s.ln)
 	if err != nil && !errors.Is(err, ssh.ErrServerClosed) {
 		return err
