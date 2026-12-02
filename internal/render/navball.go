@@ -334,6 +334,15 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		for col := 0; col < cols; col++ {
 			if block != nil {
 				cells[row][col], ballBG[row][col] = navballSolidCell(block, field, gridPx, dotsW, row, col)
+				// The rung guards read horizonCell in every look.
+				for sx := 0; sx < 2; sx++ {
+					for sy := 0; sy < 4; sy++ {
+						idx := (row*4+sy)*dotsW + col*2 + sx
+						if field[idx].in && horizonDot[idx] {
+							horizonCell[row][col] = true
+						}
+					}
+				}
 				continue
 			}
 			var pattern rune
