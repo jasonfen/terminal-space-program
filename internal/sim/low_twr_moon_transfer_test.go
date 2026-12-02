@@ -278,6 +278,7 @@ func TestPlanTransferRefusesWhenDepartureBurnCannotReachAim(t *testing.T) {
 // departure enters the Moon's SOI at every epoch and both parking
 // planes, not at the one sample the issue measured.
 func TestComsatCarrierDepartureReachesMoonSOIAcrossEpochs(t *testing.T) {
+	slowTest(t)
 	for _, incl := range []float64{0, spacecraft.SeedInclinationDeg} {
 		for _, days := range []int{0, 3, 7, 11, 15, 19, 23} {
 			_, _, closest, rSOI := comsatMoonDepartureAt(t, incl, time.Duration(days)*24*time.Hour, 0)

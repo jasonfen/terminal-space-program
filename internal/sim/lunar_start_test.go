@@ -57,6 +57,7 @@ func TestAdjustStartForLunarTransferWindow(t *testing.T) {
 // worse than the old bound (#566, option S). The raw (unadjusted) wait is
 // bounded by the node phasing, about half a lunar month, unchanged by the slip.
 func TestLunarTransferWaitDistribution(t *testing.T) {
+	slowTest(t)
 	for _, eq := range []bool{true, false} {
 		var adj, raw []float64
 		for i := 0; i < 20; i++ {
