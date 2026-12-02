@@ -1731,3 +1731,80 @@ func TestThreeEngineCutHoldsWhenThePlanShutsInsideTheGrace(t *testing.T) {
 		})
 	}
 }
+
+// climbToCutIn flies the harness ascent until the bottom stage's cutoff clock reads
+// at most secs, and returns the vessel (nil if the stage cut or the climb ended first).
+func climbToCutIn(t *testing.T, w *World, c *spacecraft.Spacecraft, secs float64) bool {
+	t.Helper()
+	t0 := w.Clock.SimTime
+	for i := 0; i < 60000 && c.Stages[0].HeldKg == 0 && c.ManualBurn != nil; i++ {
+		switch el := w.Clock.SimTime.Sub(t0).Seconds(); {
+		case el > 8 && el < 14:
+			c.PitchTrim = 0.015
+		case el >= 14 && c.AttitudeMode == spacecraft.BurnRadialOut:
+			c.PitchTrim, c.AttitudeMode = 0, spacecraft.BurnSurfacePrograde
+		}
+		w.Tick()
+		if s, ok := w.RecoveryCutIn(c); ok && s <= secs {
+			return true
+		}
+	}
+	return false
+}
+
+// #1040: the solver's state is the stage's, not the vessel's. Falcon Heavy's boosters
+// dropped by hand just before their cutoff left their clock on the core, which then cut
+// off by it with the tank nearly full ("too heavy to land").
+func TestRecoveryBoosterDropLeavesNoClockOnTheCore(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Falcon-Heavy", ParentBodyID: "earth", Launchpad: true,
+		Latitude: DefaultLaunchpadLatitude, LongitudeOffset: DefaultLaunchpadLongitudeEast, Recover: []RecoverPick{{Mode: spacecraft.RecoverLZ}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.RecomputeCommGraph()
+	c.Throttle, c.EngineMode, c.AttitudeMode = 1, spacecraft.EngineMain, spacecraft.BurnRadialOut
+	w.StartManualBurn()
+	writeThrottle(c, ThrottleCore, 0.5)
+	if !climbToCutIn(t, w, c, 4.4) {
+		t.Fatal("the boosters never read a cutoff clock")
+	}
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := w.RecoveryCutIn(c); ok || w.RecoveryLandingWorks(c) {
+		t.Fatalf("the core reads the boosters' clock: T-%.1f s, landing works %v", s, w.RecoveryLandingWorks(c))
+	}
+	full := c.Stages[0].FuelMass
+	for i := 0; i < 20*8; i++ {
+		w.Tick()
+	}
+	if c.Stages[0].HeldKg != 0 {
+		t.Errorf("the core cut off holding %.0f kg of its %.0f kg tank, 8 s after the boosters' drop", c.Stages[0].HeldKg, full)
+	}
+}
+
+// #1041: a dropped stage's landing burn is not a climb: the cutoff solver must not
+// run on it (it held state on 967 of 968 landing-burn ticks and ran 4,373 aim flights).
+func TestRecoveryNoCutoffSolveOnADroppedStageLanding(t *testing.T) {
+	w, c := padClimb(t, "Falcon-9-Dragon", []RecoverPick{{Mode: spacecraft.RecoverLZ}}, 1)
+	n := len(w.Crafts)
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+	_ = c
+	b := w.Crafts[n]
+	w.Crafts[0].Landed = true // park the core: only the stage's own solves are counted
+	before := w.recoverySolves
+	held := 0
+	for i := 0; i < 20*3600 && !(b.Landed || b.Crashed); i++ {
+		w.Tick()
+		if w.recRT[b.ID] != nil {
+			held++
+		}
+	}
+	if !b.Landed || held != 0 || w.recoverySolves != before {
+		t.Errorf("landed=%v; the cutoff solver held state on %d ticks and solved %d times during the landing burn, want 0 and 0", b.Landed, held, w.recoverySolves-before)
+	}
+}
