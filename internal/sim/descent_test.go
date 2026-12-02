@@ -280,6 +280,7 @@ func fallGroundError(t *testing.T, w *World, c *spacecraft.Spacecraft) (miss, in
 // a 19 km miss) allows the forecast's own integrator error over a 30-50 minute
 // fall; the rotation is the rest.
 func TestPredictImpactGroundFrameMatchesTouchdown(t *testing.T) {
+	slowTest(t)
 	for _, f := range []struct {
 		body       string
 		air        bool
@@ -351,6 +352,7 @@ func TestForecastFliesTheArmedChuteAndFindsAShortCue(t *testing.T) {
 // the LAST safe light; a bisection from the safe first sample lit 169 km up and burned
 // dry. The one-engine pin is the Dragon fall in the test above and the deorbit pins.
 func TestBurnAtCueThreeEngineTakesTheLastSafeLight(t *testing.T) {
+	slowTest(t)
 	_, b, _, _ := flownF9(t, 0)
 	b.Stages[0].FuelMass = 30853
 	b.OnLandingBrake(func() {

@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
 )
 
 // HandleKey routes a raw key to the active mode. The VAB owns its own keymap
@@ -836,7 +837,11 @@ func (v *VAB) inspectComponent(id string, inner int, add func(string), addText f
 	switch c.Kind {
 	case spacecraft.ComponentEngine:
 		addText(fmt.Sprintf("engine · %s", c.FuelType))
-		addText(fmt.Sprintf("%.0f kN · Isp %.0f s · dry %.0f kg", c.ThrustN/1000, c.RatedIsp(), c.DryMassKg))
+		thrust := fmt.Sprintf("%.0f kN", c.ThrustN/1000)
+		if c.ThrustN < 1000 {
+			thrust = readout.ThrustCell(c.ThrustN) // ADR 0073 decision 8: never "0 kN"
+		}
+		addText(fmt.Sprintf("%s · Isp %.0f s · dry %.0f kg", thrust, c.RatedIsp(), c.DryMassKg))
 	case spacecraft.ComponentTank:
 		addText(fmt.Sprintf("tank · %s", c.FuelType))
 		addText(fmt.Sprintf("%.0f kg fuel · dry %.0f kg", c.FuelCapacityKg, c.DryMassKg))
@@ -1082,7 +1087,7 @@ func (v *VAB) stageHeaderLine(i int, stats spacecraft.VehicleStats, sel, cursorO
 	st := v.resolveStage(v.stages[i])
 	eng := "no engine"
 	if st.Thrust > 0 {
-		eng = fmt.Sprintf("%.0fkN@%.0fs", st.Thrust/1000, st.Isp)
+		eng = fmt.Sprintf("%s@%.0fs", readout.ThrustCell(st.Thrust), st.Isp)
 	}
 	chem := "—"
 	if v.stages[i].isCatalog() {

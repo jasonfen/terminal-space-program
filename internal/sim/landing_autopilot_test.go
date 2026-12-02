@@ -260,6 +260,7 @@ func TestLandingAutopilotLightsAtTheCueUnderWarp(t *testing.T) {
 // ADR 0067 decision 5: a hold key takes the nose (autopilot off); z/x give the
 // raw throttle back with the steering kept; q re-engages from where it stands.
 func TestLandingAutopilotHandover(t *testing.T) {
+	slowTest(t)
 	w, c := deorbitWorld(t, 150, 0)
 	flyLanding(t, w, c, 2*3600*4, func(int) {
 		if c.Landing.Phase == spacecraft.PhaseCoast || c.Landed || c.Crashed || c.Landing.ThrottleHeld {
@@ -472,6 +473,7 @@ func TestLandingAutopilotSurvivesVesselSwitch(t *testing.T) {
 // Playtest P3: N on a site alone (no ;, no q, no other key) lands the vessel.
 // It plants the burn, engages Site+ and puts the navball on SITE.
 func TestPlanDeorbitAndEngageLandsWithNoOtherKey(t *testing.T) {
+	slowTest(t)
 	w, c := deorbitWorld(t, 150, 0)
 	if _, err := w.PlanDeorbitAndEngage(); err != nil {
 		t.Fatal(err)
@@ -721,6 +723,7 @@ func flyEntry(t *testing.T, w *World, c *spacecraft.Spacecraft) (LandingEvent, *
 // refused before (Ground-Station Lander: no solution; Endpoint Station: brake
 // needs 1779 km). With the air off the same orbit still refuses.
 func TestEntryPlanLandsOnMarsOnTheFlag(t *testing.T) {
+	slowTest(t)
 	for _, name := range []string{"Ground-Station-Lander", "Endpoint-Station"} {
 		w, c := entryWorld(t, "", "mars", name, 150e3, true)
 		ev, plan := flyEntry(t, w, c)
@@ -739,6 +742,7 @@ func TestEntryPlanLandsOnMarsOnTheFlag(t *testing.T) {
 // #936: a landing the final phase brings to the flag is not out of reach, with
 // or without air. The air case latched the brake phase's saturated reading.
 func TestLandingFlashNotOutOfReachWhenOnTheFlag(t *testing.T) {
+	slowTest(t)
 	for _, air := range []bool{false, true} {
 		w, c := entryWorld(t, "Lumen", "rust", "Endpoint-Station", 80e3, air)
 		ev, _ := flyEntry(t, w, c)
@@ -1107,6 +1111,7 @@ func TestBrakeCueWarpReadyWhenTheDeorbitBurnEnds(t *testing.T) {
 // flies on the SuperDracos (seconds, not the Dracos' 17 minutes). The hold row
 // reads `Site+ auto chute` under the canopy.
 func TestNFliesTheChuteOnMars(t *testing.T) {
+	slowTest(t)
 	for _, idx := range []int{0, 1, 2, 4} {
 		w, c := dragonFromOrbit(t, "mars", 150e3)
 		if _, err := w.PlanDeorbitAndEngage(); err != nil {
@@ -1149,6 +1154,7 @@ func TestNFliesTheChuteOnMars(t *testing.T) {
 // there, as before: the chute stays stowed. The unmarked Ground-Station Lander
 // has no chute and flies as it did.
 func TestNLeavesVesselsWithoutLandingEnginesAlone(t *testing.T) {
+	slowTest(t)
 	w, c := entryWorld(t, "", "earth", "Capsule", 200e3, true)
 	c.Stages, _ = spacecraft.BuildModule("csm") // a chute and a 91 kN engine that cannot land
 	c.SyncFields()
@@ -1223,6 +1229,7 @@ func TestChuteCutRuleBoundaries(t *testing.T) {
 // entry stopped depending on the tick it was 678 m (Earth at 1x), 150-196 m
 // (engines only) and 67 m (the LC-13 fall).
 func TestDragonLandsInsideTheCircleAtEveryWarp(t *testing.T) {
+	slowTest(t)
 	const circle = 43.0 // equal case: 43 m is inside
 	check := func(label string, w *World, c *spacecraft.Spacecraft) {
 		t.Helper()
@@ -1266,6 +1273,7 @@ func TestDragonLandsInsideTheCircleAtEveryWarp(t *testing.T) {
 // up. Autoland and hand landings alike; a background vessel's own navball
 // frame changes, not the active vessel's.
 func TestLandedVesselHoldsSurfaceRadial(t *testing.T) {
+	slowTest(t)
 	w, c := entryWorld(t, "", "mars", "Ground-Station-Lander", 150e3, true)
 	c.PitchTrim = 0.2
 	ev, _ := flyEntry(t, w, c)
