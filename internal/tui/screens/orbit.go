@@ -497,6 +497,12 @@ func NewOrbitView(th Theme) *OrbitView {
 // updates both screens' chip visibility.
 func (v *OrbitView) SetSettings(s settings.Settings) {
 	v.settings = s
+	// The map canvas follows the player's Look (ADR 0072).
+	look := widgets.LookDots
+	if s.LookMode() == settings.LookSolidFine {
+		look = widgets.LookSolidFine
+	}
+	v.canvas.SetLook(look)
 }
 
 // Settings returns the current per-Chip visibility preferences, so the

@@ -72,19 +72,24 @@ func TestSettingsCursorNavigation(t *testing.T) {
 		t.Errorf("toggle at row 0 = %q, want %q", c, settings.AllChips[0])
 	}
 
-	// up wraps from row 0 to the last row, now the Empty readings row
-	// (ADR 0051 W6); one more up lands on the autosave-interval row.
+	// up wraps from row 0 to the last row, now the Look row (ADR 0072);
+	// one more up is the Empty readings row (ADR 0051 W6), then the
+	// recording window, then the autosave-interval row.
+	s.HandleKey("up")
+	if a, _ := s.HandleKey(" "); a != SettingsActionCycleLook {
+		t.Errorf("up-wrap toggle action = %v, want CycleLook (last row)", a)
+	}
 	s.HandleKey("up")
 	if a, _ := s.HandleKey(" "); a != SettingsActionCycleEmptyReadings {
-		t.Errorf("up-wrap toggle action = %v, want CycleEmptyReadings (last row)", a)
+		t.Errorf("second up toggle action = %v, want CycleEmptyReadings", a)
 	}
 	s.HandleKey("up")
 	if a, _ := s.HandleKey(" "); a != SettingsActionCycleRecordingWindow {
-		t.Errorf("second up toggle action = %v, want CycleRecordingWindow", a)
+		t.Errorf("third up toggle action = %v, want CycleRecordingWindow", a)
 	}
 	s.HandleKey("up")
 	if a, _ := s.HandleKey(" "); a != SettingsActionCycleAutosave {
-		t.Errorf("third up toggle action = %v, want CycleAutosave", a)
+		t.Errorf("fourth up toggle action = %v, want CycleAutosave", a)
 	}
 	_ = n
 }

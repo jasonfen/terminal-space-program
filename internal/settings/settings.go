@@ -198,7 +198,56 @@ type Settings struct {
 	// never fails the load; read through EmptyReadingsMode, which maps an
 	// absent or unknown value to the Tidy default.
 	EmptyReadings string `json:"emptyReadings,omitempty"`
+
+	// LookName is the player's Look (ADR 0072): how the map turns pixels
+	// into characters. Raw string so a hand-edited or newer-build value
+	// never fails the load; read through LookMode, which maps an absent or
+	// unknown value to Dots.
+	LookName string `json:"look,omitempty"`
 }
+
+// Look is how every picture turns its pixels into characters (ADR 0072).
+type Look string
+
+const (
+	// LookDots is braille: draws in any terminal, and the default.
+	LookDots Look = "dots"
+	// LookSolidFine draws filled areas as octant squares, 4 rows a cell.
+	LookSolidFine Look = "solid-fine"
+)
+
+// LookSteps is F8's cycle order.
+var LookSteps = []Look{LookDots, LookSolidFine}
+
+// Label is the look's name as the flash and the Settings row show it.
+func (l Look) Label() string {
+	if l == LookSolidFine {
+		return "solid, fine"
+	}
+	return "dots"
+}
+
+// LookMode returns the effective Look: Dots when the field is absent, empty
+// or holds anything unrecognised.
+func (s Settings) LookMode() Look {
+	if Look(s.LookName) == LookSolidFine {
+		return LookSolidFine
+	}
+	return LookDots
+}
+
+// NextLook returns the step after cur, wrapping; an unknown cur reads as Dots.
+func NextLook(cur Look) Look {
+	for i, l := range LookSteps {
+		if l == cur {
+			return LookSteps[(i+1)%len(LookSteps)]
+		}
+	}
+	return LookSteps[1%len(LookSteps)]
+}
+
+// SetLook records an explicit choice, persisted verbatim.
+func (s *Settings) SetLook(l Look) { s.LookName = string(l) }
 
 // EmptyReadingsMode is the three-way Empty readings choice.
 type EmptyReadingsMode string

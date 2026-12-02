@@ -174,6 +174,8 @@ type Canvas struct {
 	// Per-pixel tagging keeps body color confined to the body's own
 	// pixels.
 	pixelTags pixelTagGrid
+	// look is how String turns a cell's pixels into characters (ADR 0072).
+	look Look
 	// ink is resolveCellInk's reused per-frame scratch (canvas_cell_ink.go).
 	ink inkScratch
 
@@ -510,6 +512,9 @@ func (c *Canvas) FillColoredDiskTagged(center orbital.Vec3, pxRadius int, tag Ce
 	// leak: an unbounded version measured ~1.22 GB retained after a
 	// radius-1..384 zoom sweep).
 	r2 := pxRadius * pxRadius
+	// A vessel mark in a solid look stays inside its glyph's cell: a pixel in
+	// a neighbour would redraw that cell (a limb square) behind the glyph.
+	inCell := c.look != LookDots && tag.IsVessel
 	for dy := -pxRadius; dy <= pxRadius; dy++ {
 		for dx := -pxRadius; dx <= pxRadius; dx++ {
 			if dx*dx+dy*dy > r2 {
@@ -519,8 +524,11 @@ func (c *Canvas) FillColoredDiskTagged(center orbital.Vec3, pxRadius int, tag Ce
 			if px < 0 || px >= c.pxW || py < 0 || py >= c.pxH {
 				continue
 			}
+			if inCell && (px/2 != cx/2 || py/4 != cy/4) {
+				continue
+			}
 			c.dc.Set(px, py)
-			c.pixelTags.set(px, py, tag)
+			c.pixelTags.setArea(px, py, tag)
 		}
 	}
 }
@@ -542,7 +550,7 @@ func (c *Canvas) FillGroundTagged(center orbital.Vec3, pxRadius float64, tag Cel
 		x1 := math.Min(float64(c.pxW-1), math.Floor(float64(cx)+half))
 		for px := int(x0); px <= int(x1); px++ {
 			c.dc.Set(px, py)
-			c.pixelTags.set(px, py, tag)
+			c.pixelTags.setArea(px, py, tag)
 		}
 	}
 }
@@ -576,7 +584,7 @@ func (c *Canvas) FillTexturedDiskTagged(center orbital.Vec3, pxRadius int, textu
 			c.dc.Set(px, py)
 			t := tag
 			t.Color = texture(dx, dy)
-			c.pixelTags.set(px, py, t)
+			c.pixelTags.setArea(px, py, t)
 		}
 	}
 }
@@ -785,7 +793,7 @@ func (c *Canvas) FillProjectedSphere(center orbital.Vec3, radius float64, color 
 				continue
 			}
 			c.dc.Set(px, py)
-			c.pixelTags.set(px, py, tag)
+			c.pixelTags.setArea(px, py, tag)
 		}
 	}
 }
@@ -851,7 +859,7 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 					continue
 				}
 				c.dc.Set(px, py)
-				c.pixelTags.set(px, py, tag)
+				c.pixelTags.setArea(px, py, tag)
 			}
 		}
 
@@ -865,7 +873,7 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 					continue
 				}
 				c.dc.Set(px, py)
-				c.pixelTags.set(px, py, tag)
+				c.pixelTags.setArea(px, py, tag)
 			}
 		}
 	}
@@ -1497,7 +1505,7 @@ func (c *Canvas) FillRectAnchored(anchor, centerOffset orbital.Vec3, wM, hM floa
 				continue
 			}
 			c.dc.Set(px, py)
-			c.pixelTags.set(px, py, tag)
+			c.pixelTags.setArea(px, py, tag)
 		}
 	}
 }
@@ -1955,6 +1963,7 @@ func (c *Canvas) DrawEllipseOffsetDottedColored(el orbital.Elements, offset orbi
 // Pre-v0.5.10 used cell-rectangle tagging which over-painted nearby
 // content (orbit lines, craft glyph) with the body's color.
 func (c *Canvas) String() string {
+	solid := c.look != LookDots
 	if c.pixelTags.count() == 0 && len(c.cellOverlays) == 0 && !c.hasBG {
 		return c.dc.String()
 	}
@@ -2026,7 +2035,12 @@ func (c *Canvas) String() string {
 					ch = ' ' // an empty braille cell under a tint is a plain space
 				}
 			}
-			if !hasColor || ch == ' ' {
+			cellSolid := false
+			if solid {
+				_, isOverlay := c.cellOverlays[[2]int{x, i}]
+				ch, fg, bg, hasColor, cellSolid = c.solidCell(ink, x, i, isOverlay, ch, fg, bg, hasColor)
+			}
+			if !hasColor || (ch == ' ' && !cellSolid) {
 				fg = nil
 			}
 			styled := fg != nil || bg != ""

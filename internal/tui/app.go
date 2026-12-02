@@ -1022,6 +1022,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.cycleAutosaveInterval()
 			case screens.SettingsActionCycleEmptyReadings:
 				a.cycleEmptyReadings()
+			case screens.SettingsActionCycleLook:
+				a.cycleLook()
 			case screens.SettingsActionCycleRecordingWindow:
 				a.cycleRecordingWindow()
 			case screens.SettingsActionCancel:
@@ -1239,6 +1241,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.cycleAutosaveInterval()
 			case screens.SettingsActionCycleEmptyReadings:
 				a.cycleEmptyReadings()
+			case screens.SettingsActionCycleLook:
+				a.cycleLook()
 			case screens.SettingsActionCycleRecordingWindow:
 				a.cycleRecordingWindow()
 			case screens.SettingsActionCancel:
@@ -1818,6 +1822,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// The launch screen shares this OrbitView, so it declutters
 			// in step.
 			a.orbitView.SetDeclutter(!a.orbitView.Declutter())
+			return a, nil
+		case key.Matches(m, a.keys.Look):
+			a.cycleLook()
 			return a, nil
 		case key.Matches(m, a.keys.Inspect):
 			// Inspect (ADR 0041 §3 / #346): step the identity highlight
@@ -4236,6 +4243,23 @@ func (a *App) cycleEmptyReadings() {
 	if err := settings.Save(s); err != nil {
 		a.flash(fmt.Sprintf("settings save failed: %v", err))
 	}
+}
+
+// cycleLook advances the Look (ADR 0072) and names the new one in a flash.
+// A guest's look lives in their own session only: every seat shares the
+// host's settings.json, so a guest never writes it (the roster row comes
+// with a later slice).
+func (a *App) cycleLook() {
+	s := a.orbitView.Settings()
+	s.SetLook(settings.NextLook(s.LookMode()))
+	a.orbitView.SetSettings(s)
+	if a.guestSave == nil {
+		if err := settings.Save(s); err != nil {
+			a.flash(fmt.Sprintf("settings save failed: %v", err))
+			return
+		}
+	}
+	a.flash("look: " + s.LookMode().Label())
 }
 
 // cycleLayout advances the keyboard layout to the next in cycle order and
