@@ -176,6 +176,7 @@ func TestRealMoonEncounterStillClaimed(t *testing.T) {
 // Sweeping the departure trim crosses from hit to miss, and at every
 // step the three must agree with each other.
 func TestEncounterReadoutsShareOnePredicate(t *testing.T) {
+	slowTest(t)
 	sawHit, sawMiss := false, false
 	for short := 0.0; short <= 120; short += 10 {
 		w, moon := plannedMoonTransfer(t, short)

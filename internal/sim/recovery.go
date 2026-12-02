@@ -92,6 +92,39 @@ func RecoverableStages(stages []spacecraft.Stage) []int {
 	return out
 }
 
+// DefaultRecoverPick is group k's default `recover:` choice, the one rule the
+// spawn form and the CLI pad spawn share: the first group flies to the LZ when
+// one is in reach (lz), later groups to a ship. A ship starts at `ship auto`
+// (0 km) for the group under a booster pair (the Falcon Heavy core), else at
+// RecoveryShipDefaultKm. No LZ in reach: none.
+func DefaultRecoverPick(stages []spacecraft.Stage, groups []int, k int, lz bool) RecoverPick {
+	switch {
+	case k == 0 && lz:
+		return RecoverPick{Mode: spacecraft.RecoverLZ}
+	case k > 0 && lz:
+		km := RecoveryShipDefaultKm
+		if k < len(groups) && stages[groups[k-1]].LitWithAbove {
+			km = 0
+		}
+		return RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: km}
+	}
+	return RecoverPick{}
+}
+
+// defaultRecoverFor is the form's default picks for a pad spawn, indexed by stage.
+func (w *World) defaultRecoverFor(stages []spacecraft.Stage, bodyID string, latDeg, lonDeg float64) []RecoverPick {
+	groups := RecoverableStages(stages)
+	if len(groups) == 0 {
+		return nil
+	}
+	out := make([]RecoverPick, groups[len(groups)-1]+1)
+	for k, i := range groups {
+		_, lz := w.RecoveryLZNear(bodyID, latDeg, lonDeg, StageHalves(stages[i]))
+		out[i] = DefaultRecoverPick(stages, groups, k, lz)
+	}
+	return out
+}
+
 // RecoveryLZNear is the LZ site the pad's `LZ` choice means: the nearest site
 // (yours or a shipped zone, never a wreck) on the body within RecoveryLZMaxM of
 // the pad. ok is false when there is none, and the row then offers ship and none.
@@ -565,8 +598,8 @@ func (w *World) recoverySlackAuto(c *spacecraft.Spacecraft, fuel float64, rt *re
 // reserve is moved out of the tank (Stage.HoldReserve) so the engine reads dry;
 // `space` still drops the stage and the drop gives it back.
 func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration) {
-	if len(c.Stages) == 0 || c.Stages[0].RecoverMode == spacecraft.RecoverNone || c.Landed || c.Crashed || c.ManualBurn == nil {
-		return
+	if len(c.Stages) == 0 || c.Stages[0].RecoverMode == spacecraft.RecoverNone || c.Landed || c.Crashed || c.ManualBurn == nil || c.Landing.Owns() {
+		return // Owns: a dropped stage flying its own landing is not on its climb (#1041)
 	}
 	st := &c.Stages[0]
 	if st.FuelMass <= 0 || st.Thrust <= 0 || st.Isp <= 0 || (len(c.DecouplePlan) > 0 && c.DecouplePlan[0] > 1) {

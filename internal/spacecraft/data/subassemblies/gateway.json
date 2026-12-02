@@ -1,0 +1,12 @@
+{
+  "loadouts": [
+    {
+      "id": "gateway",
+      "name": "Gateway",
+      "role": "custom",
+      "parts": [{"part_id": "ppe"}, {"part_id": "halo"}],
+      "nose_payload_plan": [1],
+      "subassembly_role": "stage"
+    }
+  ]
+}

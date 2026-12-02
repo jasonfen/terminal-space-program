@@ -2928,9 +2928,10 @@ func (a *App) handleAltBoxKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 // box already was the deliberate step.
 func (a *App) askRaise(c *spacecraft.Spacecraft, altM float64) {
 	dv, prop, dur := sim.RaisePlan(c, altM)
-	note := fmt.Sprintf("%s · %.1f kg argon\n%s at %.2f N", readout.DeltaV(dv), prop, readout.Duration(dur), c.Thrust)
+	word := c.LitPropellant()
+	note := fmt.Sprintf("%s · %.1f kg %s\n%s at %.2f N", readout.DeltaV(dv), prop, word, readout.Duration(dur), c.Thrust)
 	if have := c.ActiveStageFuel(); prop > have {
-		note = fmt.Sprintf("%s · %.1f kg argon, tank holds %.1f kg", readout.DeltaV(dv), prop, have)
+		note = fmt.Sprintf("%s · %.1f kg %s, tank holds %.1f kg", readout.DeltaV(dv), prop, word, have)
 	}
 	verb := "Raise"
 	if altM < orbitalSemiMajor(c)-c.Primary.RadiusMeters() {

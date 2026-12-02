@@ -161,6 +161,34 @@ func TestDecouplePlanRoundtripMidStaging(t *testing.T) {
 	}
 }
 
+// ADR 0073 guard 13: a Gateway saved docked comes back docked with its plan
+// [2] and no free port, and U after the load gives two ported vessels.
+func TestGatewayPairSurvivesASave(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.Crafts = nil
+	w.ActiveCraftIdx = -1
+	if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+		t.Fatal(err)
+	}
+	got := saveLoad(t, w)
+	c := got.ActiveCraft()
+	if len(c.DockedComponents) != 2 || len(c.DecouplePlan) != 1 || c.DecouplePlan[0] != 2 || sim.VesselPortGeometry(c).HasPort() {
+		t.Fatalf("loaded pair: %d components, plan %v, free port %v; want 2, [2], none",
+			len(c.DockedComponents), c.DecouplePlan, sim.VesselPortGeometry(c).HasPort())
+	}
+	if !got.Undock(got.ActiveCraftIdx) || len(got.Crafts) != 2 {
+		t.Fatalf("U after the load: %d vessels", len(got.Crafts))
+	}
+	for _, v := range got.Crafts {
+		if n := len(sim.VesselPortGeometry(v).Ports); n != 1 {
+			t.Errorf("%s has %d free ports after U, want 1", v.Name, n)
+		}
+	}
+}
+
 // transposedApolloWorld builds a world whose active craft is a
 // transposed Apollo composite ([SM, CM, Descent, Ascent] with the core
 // and LM as docked components carrying per-stage breakdowns). Shared by

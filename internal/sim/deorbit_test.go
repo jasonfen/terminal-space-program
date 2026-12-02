@@ -133,6 +133,7 @@ func aheadAtBurn(w *World, c *spacecraft.Spacecraft, n spacecraft.ManeuverNode) 
 // degrees ahead at the burn, and flying it (light at the burn-at cue, brake at
 // 90 %) stops within 1 km of the site.
 func TestDeorbitStopsOnTheSite(t *testing.T) {
+	slowTest(t)
 	w, c := deorbitWorld(t, 150, 0)
 	plan, err := w.PlanDeorbitOntoSite()
 	if err != nil {
@@ -576,6 +577,7 @@ func TestBurnAtCueOnAirIsTheLatestSafeLight(t *testing.T) {
 // the tick size. Before the fix 1000x and up missed by 11-12 km and 10x-100x
 // by 120 m.
 func TestEntryLandsOnFlagAtEveryWarp(t *testing.T) {
+	slowTest(t)
 	for idx, f := range WarpFactors {
 		w, c := entryWorld(t, "", "mars", "Ground-Station-Lander", 150e3, true)
 		if _, err := w.PlanDeorbitOntoSite(); err != nil {
@@ -618,6 +620,7 @@ func flyBoostback(t *testing.T, w *World, c *spacecraft.Spacecraft, lc13 Site, i
 // before the burn (52 t of propellant: 79 t on 760 kN of landing thrust) and one with the idle
 // manual burn a dropped stage inherits from the core.
 func TestBoostbackThenLandingBurnAtEveryWarp(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name string
 		fall boosterFall
@@ -685,6 +688,7 @@ func planFalcon9Drop(t *testing.T, keep float64, before func(*World)) (*World, *
 // circle under 10 m/s, with propellant left. The boostback and the entry burn
 // both fire; the entry burn is its own row in the recording.
 func TestEntryBurnBringsAFalcon9Home(t *testing.T) {
+	slowTest(t)
 	for _, keep := range []float64{0.12, 0.14, 0.16} {
 		for _, idx := range []int{0, 1, len(WarpFactors) - 1} {
 			var dir string
@@ -737,6 +741,7 @@ func TestEntryBurnBringsAFalcon9Home(t *testing.T) {
 // and plants nothing, 12 % closes (11 % lands too, but with under the 1.5 t margin). 35 % kept reaches the site but its landing burn would
 // light 11.8 km up, over the entry burn's 10 km target, and says where.
 func TestEntryBurnWindowOnARealFalcon9(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		keep    float64
 		wantErr error // nil: a plan
@@ -844,6 +849,7 @@ func jasonDrop(t *testing.T, offE, fuelKg float64) (*World, *spacecraft.Spacecra
 // too (up to 160 t: past ~180 t the 1,100 m/s entry burn cap leaves the stage over the ~77 t one engine can hover, and N refuses (a longer entry burn runs into the dense air, which the forecast leaves out, and flew 10 km off)). Two
 // of the newly planned cases are flown to touchdown at 1x and at max warp.
 func TestBoostbackPlansAtEveryHeavierLoad(t *testing.T) {
+	slowTest(t)
 	for _, offE := range []float64{107e3, 60e3, 30e3} {
 		planned := false
 		for _, tons := range []float64{70, 90, 160} {
@@ -884,6 +890,7 @@ func TestBoostbackPlansAtEveryHeavierLoad(t *testing.T) {
 // Δv it lacks, and the figure is honest: a tank of the stage with that much Δv
 // plans, one 0.5 % short of it does not.
 func TestBoostbackShortStageSaysNeedAndHave(t *testing.T) {
+	slowTest(t)
 	w, c, _ := jasonDrop(t, 107e3, 51536)
 	plan, err := w.PlanDeorbitAndEngage()
 	var sh *BoostbackShortError
@@ -928,6 +935,7 @@ func TestBoostbackShortStageSaysNeedAndHave(t *testing.T) {
 // the flown landing ends ~1 t under it), 12 % and up land. The Dragon loadout
 // takes the same drop at 12 and 14 %.
 func TestEveryAcceptedFalcon9DropLandsWithPropellant(t *testing.T) {
+	slowTest(t)
 	type row struct {
 		loadout string
 		keep    float64
@@ -1008,6 +1016,7 @@ func TestScanRootFindsRisingAndFallingRoots(t *testing.T) {
 // more than 300 kg, and its error on the safe side stays under 2.5 t (500 kg before the correction burn gave back the steering fuel). LZ normal
 // climb, ship 250 flat kicks 8.5 and 9.0.
 func TestBoostbackForecastFuelMatchesFlown(t *testing.T) {
+	slowTest(t)
 	const optimisticKg, pessimisticKg = 300.0, 2500.0 // the forecast does not know the correction burn: it prices a steer the stage no longer needs (kick 8.5: 3,284 kg forecast, 5,402 flown; kick 9.0 3,853 and 4,624)
 	type climb func(t *testing.T) (*World, *spacecraft.Spacecraft)
 	ship := RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoveryShipDefaultKm}

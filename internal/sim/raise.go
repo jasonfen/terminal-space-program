@@ -57,7 +57,7 @@ func (w *World) RaiseRefusal(idx int, altM float64) error {
 		return errors.New("raise: no vessel")
 	}
 	c := w.Crafts[idx]
-	if c.Landed || c.Crashed || len(c.DockedComponents) > 0 || c.ActiveBurn != nil || c.ManualBurn != nil {
+	if c.Landed || c.Crashed || StackHasGuest(c) || c.ActiveBurn != nil || c.ManualBurn != nil {
 		return errors.New("raise: not free")
 	}
 	if c.Thrust <= 0 || c.Isp <= 0 || c.ActiveStageFuel() <= 0 {
@@ -183,7 +183,7 @@ func (w *World) raiseChunk(c *spacecraft.Spacecraft, mu, chunk float64) bool {
 		mdot := c.MassFlowRateAt(1)
 		fuel := c.ActiveStageFuel()
 		if mdot <= 0 || fuel <= 0 {
-			w.endRaise(c, "argon exhausted at %.0f km")
+			w.endRaise(c, c.LitPropellant()+" exhausted at %.0f km")
 			left += dt
 			continue
 		}
@@ -216,7 +216,7 @@ func (w *World) raiseChunk(c *spacecraft.Spacecraft, mu, chunk float64) bool {
 				c.State = ns
 			}
 		case tb < dt:
-			w.endRaise(c, "argon exhausted at %.0f km")
+			w.endRaise(c, c.LitPropellant()+" exhausted at %.0f km")
 			ns, ok := physics.KeplerStep(c.State, mu, dt-tb)
 			if !ok {
 				return false
