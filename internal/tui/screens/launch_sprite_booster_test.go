@@ -66,9 +66,10 @@ func unmarkedLoadoutIDs() []string {
 // Falcon-9-Starlink-24 (ADR 0059 S1) joined the same way: without it the set still hashes to 88d7faf4012794fa.
 // Lander-Crewed (ADR 0067 S4c) joined the same way: without it the set still hashes to 57950846505cb07e.
 // Gateway (ADR 0073 S1, unmarked; Falcon-Heavy-Gateway is marked so stays out) joined the same way: without it the set still hashes to cc27e363f7b0a563.
+// Europa-Clipper (ADR 0073 S2, unmarked; Falcon-Heavy-Europa-Clipper is marked so stays out) joined the same way: without it the set still hashes to eed8c72b0c878271.
 const (
 	goldenSaturnV   = "e3388b974dc8bb1c"
-	goldenAllSerial = "eed8c72b0c878271"
+	goldenAllSerial = "d37f0553aaa45bfb"
 )
 
 func TestSerialSpritesByteIdentical(t *testing.T) {

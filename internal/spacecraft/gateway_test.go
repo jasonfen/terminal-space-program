@@ -106,6 +106,54 @@ func TestGatewayStackStats(t *testing.T) {
 	near(t, "Gateway HALO Δv", vs.StageDV[1], 0, 1)
 }
 
+// ADR 0073 S2 guard 1: the Clipper part, spelled out against "As-designed figures".
+func TestEuropaClipperPartDataTable(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	parts, _, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := parts["europa-clipper"]
+	if !ok {
+		t.Fatal("europa-clipper missing from parts.json")
+	}
+	if p.Name != "Europa Clipper" || p.Tier != "payload" || p.CommandSource != "probe" || p.FuelType != "hypergolic" || p.Description != "24 engines, 27.5 N each, 8 fire at once" {
+		t.Errorf("name/tier/command/fuel/desc = %q/%q/%q/%q/%q", p.Name, p.Tier, p.CommandSource, p.FuelType, p.Description)
+	}
+	if p.DryMassKg != 3050 || p.FuelMassKg != 2750 || p.FuelCapacityKg != 2750 || p.ThrustN != 220 || p.IspS != 297 || p.IspSLS != 163 || p.IspVacS != 297 {
+		t.Errorf("dry/fuel/cap/thrust/isp/sl/vac = %g/%g/%g/%g/%g/%g/%g", p.DryMassKg, p.FuelMassKg, p.FuelCapacityKg, p.ThrustN, p.IspS, p.IspSLS, p.IspVacS)
+	}
+	if p.Antenna == nil || p.Antenna.Kind != "direct" || p.Antenna.RangeM != 2e14 {
+		t.Errorf("antenna = %+v, want direct 2e14", p.Antenna)
+	}
+	if len(p.Ports) != 0 || p.DiameterM != 4.0 || p.LaunchSpriteRowsPx != 3 {
+		t.Errorf("ports/diameter/rows = %d/%g/%d, want none/4.0/3", len(p.Ports), p.DiameterM, p.LaunchSpriteRowsPx)
+	}
+}
+
+// S2 guards 2 and 3: both loadouts, and the stack's pad figures.
+func TestEuropaClipperLoadoutsAndStats(t *testing.T) {
+	l := Loadouts["Falcon-Heavy-Europa-Clipper"]
+	var names []string
+	for _, s := range l.Stages {
+		names = append(names, s.Name)
+	}
+	if strings.Join(names, ",") != "Side Boosters,F9-S1,F9-S2,Europa Clipper" || l.Name != "Falcon Heavy + Clipper" || l.Category != "satellites-payloads" || len(l.NosePayloadPlan) != 0 || len(l.DecouplePlan) != 0 {
+		t.Errorf("Falcon-Heavy-Europa-Clipper = %q %q %v plans %v %v", l.Name, l.Category, names, l.NosePayloadPlan, l.DecouplePlan)
+	}
+	e := Loadouts["Europa-Clipper"]
+	if len(e.Stages) != 1 || e.Name != "Europa Clipper" || e.Category != "satellites-payloads" {
+		t.Errorf("Europa-Clipper = %q %q %d stages", e.Name, e.Category, len(e.Stages))
+	}
+	vs := StackStats(l.Stages)
+	for i, w := range []float64{5517, 0, 8472, 1872} {
+		near(t, "FH+Clipper stage Δv", vs.StageDV[i], w, 1)
+	}
+	near(t, "FH+Clipper Σ Δv", vs.TotalDV, 15861, 2)
+	near(t, "FH+Clipper TWR", vs.LiftoffTWR, 1.62, 0.005)
+	near(t, "Clipper Δv", StackStats(e.Stages).StageDV[0], 1872, 1)
+}
+
 // The spawn masses of ADR 0073's "The numbers": PPE 9,034.9 kg and HALO 8,999.9 kg
 // each carry the default RCS pool (385 kg / 553 kg); the pair 18,034.8 kg.
 func TestGatewayMasses(t *testing.T) {

@@ -172,3 +172,48 @@ func TestGatewayCommsRanges(t *testing.T) {
 		t.Error("HALO 32,000 km from PPE is past the 31,623 km line and must not connect")
 	}
 }
+
+// ADR 0073 S2 guards 4, 6 and 7: Europa Clipper, flown and heard.
+
+// Guard S2.4: three presses leave the probe on 220 N; a fourth is refused.
+func TestEuropaClipperStages(t *testing.T) {
+	w, c := spawnGateway(t, "Falcon-Heavy-Europa-Clipper", true)
+	w.RecomputeCommGraph()
+	idx := w.ActiveCraftIdx
+	for i := 1; i <= 3; i++ {
+		if _, _, err := w.StageActive(idx); err != nil {
+			t.Fatalf("space #%d: %v", i, err)
+		}
+	}
+	if len(c.Stages) != 1 || c.Name != "Europa Clipper" {
+		t.Fatalf("after three presses: name %q, %d stages, want one stage named Europa Clipper", c.Name, len(c.Stages))
+	}
+	if !near(c.TotalMass(), 5999.6, 0.5) || c.Thrust != 220 {
+		t.Errorf("Clipper = %.1f kg %g N, want 5999.6 kg 220 N", c.TotalMass(), c.Thrust)
+	}
+	if _, _, err := w.StageActive(idx); !errors.Is(err, ErrStageOnlyOne) {
+		t.Errorf("fourth space: %v, want ErrStageOnlyOne", err)
+	}
+}
+
+// Guard S2.6: the Clipper's 2e14 m dish holds a station out to 1.0e12 m, the
+// line itself included, and not past it.
+func TestEuropaClipperCommsRange(t *testing.T) {
+	w := mustWorld(t)
+	for _, c := range []struct {
+		dist float64
+		want bool
+	}{{9.685e11, true}, {1.0e12, true}, {1.01e12, false}} {
+		if got := connectedAt(t, w, "Europa-Clipper", c.dist); got != c.want {
+			t.Errorf("Clipper %.3e m from a station in view: connected = %v, want %v", c.dist, got, c.want)
+		}
+	}
+}
+
+// Guard S2.7: 220 N on 6 t is no spiral.
+func TestEuropaClipperRefusesSpiral(t *testing.T) {
+	w, c := spawnGateway(t, "Europa-Clipper", false)
+	if err := w.RaiseRefusal(w.ActiveCraftIdx, 500e3); err == nil || err.Error() != "raise: thrust too high for a spiral" {
+		t.Errorf("L on %s (%.0f kg, %g N): %v, want thrust too high", c.Name, c.TotalMass(), c.Thrust, err)
+	}
+}
