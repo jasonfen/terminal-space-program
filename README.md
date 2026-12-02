@@ -91,9 +91,8 @@ terminal draws it: boxes on screen mean press `F8` again.
 
 | Terminal | Solid fine (octants) | Solid coarse (sextants) |
 |---|---|---|
-| Ghostty 1.1.1+, kitty 0.40+, foot 1.20+, GNOME Terminal and other VTE 0.78+, Windows Terminal (default font) | draws them | draws them |
+| Ghostty 1.1.1+, kitty 0.40+, foot 1.20+, GNOME Terminal and other VTE 0.78+ | draws them | draws them |
 | WezTerm, iTerm2 3.6.7+, Alacritty 0.13.2+, Konsole, VS Code 1.108+ | needs a font that has them | draws them |
-| Apple Terminal, Warp | likely boxes | unconfirmed, likely boxes |
 
 A font that has the octant blocks fixes "solid fine" where the terminal does
 not draw them itself: Cascadia Mono, Iosevka and JuliaMono do. Through `mosh`
