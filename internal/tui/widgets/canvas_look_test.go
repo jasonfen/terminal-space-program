@@ -341,6 +341,28 @@ func TestSolidLookMarkerOverBodyTakesBodyBackground(t *testing.T) {
 	}
 }
 
+// Review A2: a body's own identity glyph is unpinned, so its foreground is the
+// cell's majority colour, the body colour. It must not also get that colour as
+// its background.
+func TestSolidLookUnpinnedGlyphOverItsOwnBodyStaysVisible(t *testing.T) {
+	trueColour(t)
+	for _, l := range []Look{LookSolidCoarse, LookSolidFine} {
+		c := NewCanvas(40, 12)
+		c.SetLook(l)
+		c.SetScale(1)
+		c.Clear()
+		c.FillColoredDiskTagged(orbital.Vec3{X: -10}, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+		c.SetCellLabel(15, 5, "@")
+		cell := parseCells(c.String())[5][15]
+		if cell.r != '@' {
+			t.Fatalf("look %d: glyph not at the cell: %q", l, cell.r)
+		}
+		if cell.fg != "" && cell.fg == cell.bg {
+			t.Errorf("look %d: glyph invisible, fg == bg == %q", l, cell.fg)
+		}
+	}
+}
+
 // Guard (checkpoint 1 defect): a vessel mark is dot ink, never an area. The
 // active vessel is a 3x3 disk tagged IsVessel plus a pinned glyph overlay; in
 // solid fine the glyph must keep its rune and the vessel colour, on a

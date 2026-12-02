@@ -973,3 +973,33 @@ func TestF8InAGuestSessionNeverWritesTheHostsSettings(t *testing.T) {
 		t.Errorf("a guest's F8 wrote the host's settings.json (stat err %v)", err)
 	}
 }
+
+// A guest's F8 hands the new look to their roster sink (ADR 0072 decision 6);
+// a failed save is named in the flash, and the sink is never asked for the
+// host's file.
+func TestF8InAGuestSessionSavesToTheRosterSink(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.guestSave = func(*sim.World) error { return nil }
+	var got []settings.Look
+	fail := false
+	a.SetGuestLook(settings.LookDots, func(l settings.Look) error {
+		got = append(got, l)
+		if fail {
+			return os.ErrPermission
+		}
+		return nil
+	})
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if len(got) != 1 || got[0] != settings.LookSolidCoarse {
+		t.Fatalf("sink got %v, want [solid-coarse]", got)
+	}
+	fail = true
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if a.statusMsg != "look not saved on the roster" {
+		t.Errorf("flash after failed save = %q", a.statusMsg)
+	}
+}

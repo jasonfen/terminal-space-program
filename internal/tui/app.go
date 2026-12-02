@@ -236,6 +236,8 @@ type App struct {
 	// through this per-player sink instead of the host's local saves,
 	// and the local Saves surface (F5/F9, menu Save/Load) is disabled.
 	guestSave func(*sim.World) error
+	// guestLookSave persists a guest's F8 look on their roster row.
+	guestLookSave func(settings.Look) error
 	// recDir is where the Flight Recording files go (ADR 0062): the local
 	// saves dir's recordings/ by default, the session dir's per-player folder
 	// for a guest (SetRecordingsDir). recWorld is the World recording is
@@ -363,6 +365,19 @@ func (a *App) World() *sim.World { return a.world }
 // replaces every local autosave write and the local Saves surface is
 // refused with a toast. v0.27 S3 (ADR 0034).
 func (a *App) SetGuestPersistence(sink func(*sim.World) error) { a.guestSave = sink }
+
+// Look is this seat's current look, for the serve layer's tests.
+func (a *App) Look() settings.Look { return a.orbitView.Settings().LookMode() }
+
+// SetGuestLook gives a guest seat its saved look and the sink F8 writes
+// to (their roster row, ADR 0072 decision 6). The host's settings.json
+// look, loaded at construction, is replaced so a guest never inherits it.
+func (a *App) SetGuestLook(l settings.Look, save func(settings.Look) error) {
+	s := a.orbitView.Settings()
+	s.SetLook(l)
+	a.orbitView.SetSettings(s)
+	a.guestLookSave = save
+}
 
 // SetRecordingsDir points the Flight Recording files at dir (the serve layer,
 // per player). Call before the first tick: the file opens then.
@@ -4160,6 +4175,10 @@ func (a *App) toggleChip(c settings.Chip) {
 	s := a.orbitView.Settings()
 	s.SetChip(c, !s.ChipEnabled(c))
 	a.orbitView.SetSettings(s)
+	// A guest never writes settings.json: it is the host's file.
+	if a.guestSave != nil {
+		return
+	}
 	if err := settings.Save(s); err != nil {
 		a.flash(fmt.Sprintf("settings save failed: %v", err))
 	}
@@ -4195,6 +4214,10 @@ func (a *App) toggleMissionProgram(tutorial bool) {
 	}
 	a.orbitView.SetSettings(s)
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(s))
+	// A guest never writes settings.json: it is the host's file.
+	if a.guestSave != nil {
+		return
+	}
 	if err := settings.Save(s); err != nil {
 		a.flash(fmt.Sprintf("settings save failed: %v", err))
 	}
@@ -4246,16 +4269,21 @@ func (a *App) cycleEmptyReadings() {
 }
 
 // cycleLook advances the Look (ADR 0072) and names the new one in a flash.
-// A guest's look lives in their own session only: every seat shares the
-// host's settings.json, so a guest never writes it (the roster row comes
-// with a later slice).
+// A guest never writes settings.json (every seat shares the host's file);
+// their look goes to their roster row through guestLookSave.
 func (a *App) cycleLook() {
 	s := a.orbitView.Settings()
 	s.SetLook(settings.NextLook(s.LookMode()))
 	a.orbitView.SetSettings(s)
-	if a.guestSave == nil {
+	switch {
+	case a.guestSave == nil:
 		if err := settings.Save(s); err != nil {
 			a.flash(fmt.Sprintf("settings save failed: %v", err))
+			return
+		}
+	case a.guestLookSave != nil:
+		if err := a.guestLookSave(s.LookMode()); err != nil {
+			a.flash("look not saved on the roster")
 			return
 		}
 	}

@@ -465,3 +465,31 @@ func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 		}
 	}
 }
+
+// Review A3: the "rungs never paint over the horizon" guards read horizonCell,
+// which the solid branch never set. Wherever the dots navball has a horizon
+// cell, the solid one must hold no rung dash or digit. Swept over whole-degree
+// pitches at the 140x40 navball size (26x13), the sweep includes +60..+74.
+func TestNavballSolidRungsNeverPaintOverTheHorizon(t *testing.T) {
+	navTrueColour(t)
+	hz := navRGB(ColorNavballHorizon)
+	horizonCells := 0
+	for pitch := -88; pitch <= 88; pitch++ {
+		dots := navCells(NavballString(26, 13, float64(pitch), 0, nil))
+		solid := navCells(NavballStringBlocks(26, 13, float64(pitch), 0, nil, solidTestBlock))
+		for r := range dots {
+			for c, cell := range dots[r] {
+				if cell.fg != hz {
+					continue
+				}
+				horizonCells++
+				if g := solid[r][c].r; g == '─' || (g >= '0' && g <= '9') {
+					t.Errorf("pitch %d: solid horizon cell (%d,%d) holds rung glyph %q", pitch, r, c, g)
+				}
+			}
+		}
+	}
+	if horizonCells == 0 {
+		t.Fatal("positive control: the dots navball never showed a horizon cell")
+	}
+}

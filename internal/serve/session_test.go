@@ -1,6 +1,8 @@
 package serve
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -8,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui"
 )
@@ -76,4 +79,92 @@ func newSessionApp() (tea.Model, []tea.ProgramOption, error) {
 		return nil, nil, err
 	}
 	return app, []tea.ProgramOption{tea.WithAltScreen(), tea.WithMouseAllMotion()}, nil
+}
+
+// ADR 0072 decision 6: a guest's F8 look lives on their roster row. It
+// changes neither another seat nor the host's settings.json, survives a
+// reconnect, and a guest never inherits the host's own look.
+func TestGuestLookLivesOnTheRosterRow(t *testing.T) {
+	const a, b = "SHA256:ann", "SHA256:bob"
+	dir := t.TempDir()
+	srv := serverOver(t, dir)
+	enrollDirect(t, srv, a, "ann")
+	enrollDirect(t, srv, b, "bob")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	hostSet := settings.Settings{}
+	hostSet.SetLook(settings.LookSolidFine)
+	if err := settings.Save(hostSet); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(settings.Path())
+
+	annApp, err := srv.newGuestApp(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bobApp, err := srv.newGuestApp(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if annApp.Look() != settings.LookDots {
+		t.Fatalf("guest inherited the host's look: %q", annApp.Look())
+	}
+	annApp.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if annApp.Look() != settings.LookSolidCoarse {
+		t.Fatalf("ann's F8: look %q", annApp.Look())
+	}
+	if bobApp.Look() != settings.LookDots {
+		t.Error("bob's look moved with ann's F8")
+	}
+	if after, _ := os.ReadFile(settings.Path()); string(after) != string(before) {
+		t.Error("a guest's F8 changed the host's settings.json")
+	}
+	if p, _ := srv.store.FindPlayer(b); p.Look != "" {
+		t.Errorf("bob's roster row got a look: %q", p.Look)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "session.json"))
+	if err != nil || !strings.Contains(string(raw), `"look": "solid-coarse"`) {
+		t.Errorf("roster file on disk lacks ann's look (err %v)", err)
+	}
+	again, err := srv.newGuestApp(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Look() != settings.LookSolidCoarse {
+		t.Errorf("ann's look after reconnect = %q, want solid-coarse", again.Look())
+	}
+}
+
+// A guest's in-session toggles (F3 marks card, Missions 1) and a guest's F8
+// followed by them must not rewrite the host's settings.json (review A1/P1).
+func TestGuestToggleNeverWritesHostSettings(t *testing.T) {
+	cases := map[string][]tea.KeyMsg{
+		"F3 space":    {{Type: tea.KeyF3}, {Type: tea.KeySpace}},
+		"M 1":         {{Type: tea.KeyRunes, Runes: []rune("M")}, {Type: tea.KeyRunes, Runes: []rune("1")}},
+		"F8 F3 space": {{Type: tea.KeyF8}, {Type: tea.KeyF3}, {Type: tea.KeySpace}},
+	}
+	for name, keys := range cases {
+		t.Run(name, func(t *testing.T) {
+			const a = "SHA256:ann"
+			srv := serverOver(t, t.TempDir())
+			enrollDirect(t, srv, a, "ann")
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			hostSet := settings.Settings{}
+			hostSet.SetLook(settings.LookSolidFine)
+			if err := settings.Save(hostSet); err != nil {
+				t.Fatal(err)
+			}
+			before, _ := os.ReadFile(settings.Path())
+			app, err := srv.newGuestApp(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, k := range keys {
+				app.Update(k)
+			}
+			if after, _ := os.ReadFile(settings.Path()); string(after) != string(before) {
+				t.Errorf("host settings.json changed:\n%s\nwas:\n%s", after, before)
+			}
+		})
+	}
 }

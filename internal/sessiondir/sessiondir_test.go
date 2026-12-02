@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -1028,5 +1029,41 @@ func TestWriteReportSkipsByteEqual(t *testing.T) {
 	}
 	if got := s.ReadReports(); len(got) != 1 || string(got[0]) != "two" {
 		t.Errorf("ReadReports = %q, want [two]", got)
+	}
+}
+
+// ADR 0072 decision 6: a player's look survives a reopen (host restart), a
+// row written before the field existed reads as "" (dots), and an unknown
+// fingerprint is refused. An older build's struct drops the unknown key.
+func TestPlayerLookRoundTripAndLegacyRow(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv, _ := s.MintInvite("eve")
+	if _, err := s.Enroll(inv.Code, "SHA256:eve", "eve"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s.FindPlayer("SHA256:eve"); p.Look != "" {
+		t.Fatalf("fresh row look = %q, want empty (dots)", p.Look)
+	}
+	if err := s.SetLook("SHA256:nobody", "solid-fine"); !errors.Is(err, ErrNotEnrolled) {
+		t.Errorf("SetLook unknown fp = %v, want ErrNotEnrolled", err)
+	}
+	if err := s.SetLook("SHA256:eve", "solid-fine"); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s2.FindPlayer("SHA256:eve"); p.Look != "solid-fine" {
+		t.Errorf("look after reopen = %q, want solid-fine", p.Look)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "session.json"))
+	var old struct{ Roster []struct{ Handle string } }
+	if err := json.Unmarshal(raw, &old); err != nil {
+		t.Errorf("a reader without the field choked: %v", err)
 	}
 }

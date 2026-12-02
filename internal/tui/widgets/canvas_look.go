@@ -122,7 +122,9 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 	}
 	a, b := topTwo(&area, s.palette)
 	if isOverlay {
-		if bits.OnesCount8(areaMask) >= 4 {
+		// Not when the glyph is already the body colour (an unpinned body
+		// identity glyph), or it would vanish into its own background.
+		if bits.OnesCount8(areaMask) >= 4 && fg != lipgloss.TerminalColor(s.palette[a]) {
 			bg = s.palette[a]
 		}
 		return ch, fg, bg, hasColor, false
