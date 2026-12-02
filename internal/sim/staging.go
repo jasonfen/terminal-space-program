@@ -121,6 +121,7 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 		dropped[i].ReleaseReserve() // decision 15: the reserve held at cutoff goes back in the tank
 	}
 	c.Stages = c.Stages[groupSize:]
+	delete(w.recRT, c.ID) // the cutoff solver's state is the dropped stage's, not the vessel's (#1040)
 	// Advance the plan positionally — this press consumed its head
 	// entry. A released multi-stage craft inherits no plan (set in
 	// buildJettisonedCraft), so its boundaries fall back to single-pop.

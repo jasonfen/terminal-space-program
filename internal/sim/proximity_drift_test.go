@@ -154,6 +154,7 @@ func driftPhases(t *testing.T, w *World, n int, phaseGapS float64, each func(i i
 //
 // Restoring the State.V read (VRelMS = |RelVel|) turns this red at every phase.
 func TestRelSpeedSeesThePortPointSweepOfAPivotingStack(t *testing.T) {
+	slowTest(t)
 	for _, loadout := range []string{"RCS-tug", "Apollo-TLI"} {
 		t.Run(loadout, func(t *testing.T) {
 			w := driftWorld(t, loadout)
