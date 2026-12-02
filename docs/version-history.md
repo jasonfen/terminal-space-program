@@ -4,13 +4,13 @@ Newest first. One headline per release, then the concrete changes and the issues
 
 ### v0.72.0
 
-Three looks on F8, and the Gateway and Europa Clipper on a Falcon Heavy (ADR 0072, ADR 0073; PRs `#1047`, `#1048`, `#1049`, `#1053`, `#1054`, `#1055` to `#1063`; closes `#779`, `#849`, `#1040` to `#1044`; tag `v0.72.0`). Save schema unchanged (25).
+Three looks on F8, and the Gateway and Europa Clipper on a Falcon Heavy (ADR 0072, ADR 0073; PRs `#1047`, `#1048`, `#1049`, `#1053`, `#1054`, `#1055` to `#1064`; closes `#779`, `#849`, `#1040` to `#1044`; tag `v0.72.0`). Save schema unchanged (25).
 
 - **Three looks on `F8`.** Dots (the default), solid coarse and solid fine. In a solid look planets, hulls and the navball draw as filled squares, two colours a cell, in the map, the launch view, `V`, the Proximity View and the landing view. Lines stay dots (orbits, the V-bar, range rings). The look is yours alone and is saved in your settings; a flash names it. If your terminal shows boxes, press `F8` again. No font is ever required; the README lists the terminals known to draw them.
 - **Falcon Heavy + Gateway.** The first two Gateway modules, PPE docked to HALO, ride a Falcon Heavy toward a 33,900 km apogee. Standalone `Gateway` spawns the docked pair in orbit; `U` splits PPE from HALO, and each has one port to dock back or take a visitor.
 - **Falcon Heavy + Clipper.** A 6.0 t Europa Clipper on 220 N, from the Falcon Heavy or alone as `Europa Clipper`. Both Falcon Heavy launches are flown from the pad in the test suite against the real injections, with margin to spare.
-- **Xenon spiral.** PPE's Hall thrusters give 2.33 N at 2,670 s. `L` now spirals a docked stack that is all yours (not one with another player's vessel in it), and the card and flashes say `xenon`. `U` stops a running spiral.
-- **Newtons under 1 kN.** The spawn picker, the VAB stage header and the engine inspector print `2.33N`, `220N`, `0.17N` for engines under 1 kN; 1 kN and up read as before.
+- **Xenon spiral.** PPE's Hall thrusters give 2.33 N at 2,670 s. `L` now spirals a docked stack that is all yours (not one with another player's vessel in it), and the card and flashes say `xenon`. `U` stops a running spiral, and so does dropping a stage with `space`.
+- **Newtons under 1 kN.** The spawn picker, the VAB stage header print `2.33N`, `220N`, `0.17N` for engines under 1 kN; 1 kN and up read as before.
 - **Cutoff staging (`#1047`).** Dropping a stage clears the cutoff solver's state for it, so the core no longer inherits the dropped boosters' clock, and the climb solver no longer runs through a dropped stage's landing burn (`#1040`, `#1041`).
 - **CLI.** `--loadout Falcon-Heavy --launch-site KSC` now spawns with the spawn form's recovery defaults (core `60% (auto)`), and the README and `--help` explain `--loadout` and `--launch-site` (`#1054`, `#1048`). Ending the last flight in the `V` close view returns to the previous view; an untargeted drone ship draws on LZ-1 (`#1042`, `#1043`).
 - **Tests.** The slow `internal/sim` tests skip under `go test -short` (41 s instead of 218 s), so nixpkgs fits its 10 minute limit; CI still runs all of them (`#1061`).
