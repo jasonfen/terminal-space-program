@@ -103,6 +103,9 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	if BoosterSolidsLit(c) {
 		return 0, 0, ErrStageSolidsLit
 	}
+	// ADR 0073 decision 4 (staging too): what is left must not keep a spiral
+	// ordered for the stack that was; the same stop and flash as U.
+	w.StopRaise(craftIdx)
 	vesselName := c.Name // a booster pair is named for the vessel at the press, before the rename below
 
 	// Pop the bottom `groupSize` stages (Stages[:groupSize]) and build
@@ -118,6 +121,7 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 		dropped[i].ReleaseReserve() // decision 15: the reserve held at cutoff goes back in the tank
 	}
 	c.Stages = c.Stages[groupSize:]
+	delete(w.recRT, c.ID) // the cutoff solver's state is the dropped stage's, not the vessel's (#1040)
 	// Advance the plan positionally — this press consumed its head
 	// entry. A released multi-stage craft inherits no plan (set in
 	// buildJettisonedCraft), so its boundaries fall back to single-pop.

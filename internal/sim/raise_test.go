@@ -92,8 +92,11 @@ func TestCommandRaiseRefusals(t *testing.T) {
 		{"outside the body's reach", func(*World, *spacecraft.Spacecraft) {}, 500_000e3, "raise: outside Earth's reach"},
 		{"landed", func(_ *World, c *spacecraft.Spacecraft) { c.Landed = true }, 550e3, "raise: not free"},
 		{"crashed", func(_ *World, c *spacecraft.Spacecraft) { c.Crashed = true }, 550e3, "raise: not free"},
-		{"docked", func(_ *World, c *spacecraft.Spacecraft) {
+		{"docked, all yours", func(_ *World, c *spacecraft.Spacecraft) {
 			c.DockedComponents = []spacecraft.DockedComponent{{}, {}}
+		}, 550e3, ""}, // ADR 0073 decision 4: a docked stack of your own may spiral
+		{"docked with another player's vessel", func(_ *World, c *spacecraft.Spacecraft) {
+			c.DockedComponents = []spacecraft.DockedComponent{{}, {Owner: "guest"}}
 		}, 550e3, "raise: not free"},
 		{"mid-burn", func(_ *World, c *spacecraft.Spacecraft) { c.ManualBurn = &spacecraft.ManualBurn{} }, 550e3, "raise: not free"},
 		{"probe with no link", func(w *World, _ *spacecraft.Spacecraft) { w.CommGraph = &CommGraph{Connected: map[uint64]bool{}} }, 550e3, "NO SIGNAL"},
@@ -233,6 +236,24 @@ func TestRaiseArgonExhaustionCoasts(t *testing.T) {
 	w.Tick()
 	if d := math.Abs(semiMajor(c) - a); d > 1 {
 		t.Errorf("coasting sat's orbit moved %.3f m", d)
+	}
+}
+
+// ADR 0073 guard 8: a lone PPE's flash names its own propellant, xenon.
+func TestRaiseXenonExhaustionFlash(t *testing.T) {
+	w, c := raiseSat(t, 290e3)
+	c.Name = "PPE"
+	c.Stages = []spacecraft.Stage{stageOf(t, "ppe")}
+	c.Stages[0].FuelMass = 1
+	c.SyncFields()
+	c.State = circularAt(c, 290e3)
+	if err := w.CommandRaise(0, 550e3); err != nil {
+		t.Fatal(err)
+	}
+	runRaise(t, w, c)
+	alt := (semiMajor(c) - c.Primary.RadiusMeters()) / 1000
+	if got, want := drainRaiseText(w), fmt.Sprintf("PPE: xenon exhausted at %.0f km", alt); len(got) != 1 || got[0] != want {
+		t.Errorf("flashes %q, want %q", got, want)
 	}
 }
 

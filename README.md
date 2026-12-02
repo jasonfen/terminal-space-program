@@ -32,7 +32,8 @@ Falcon 9) with accurate thrust and fuel loadouts.
   Kepler-452 and TRAPPIST-1 are the other three. `Tab` switches the view
   between systems; a vessel stays in the system it spawned in.
 - A launch catalog that includes the Apollo stack on a Saturn V, SLS with
-  Orion, Falcon 9 with a Dragon, a Cargo Dragon or 24 Starlink satellites, plus
+  Orion, Falcon 9 with a Dragon, a Cargo Dragon or 24 Starlink satellites,
+  Falcon Heavy with the first two Gateway modules or Europa Clipper, plus
   tugs, relays, landers and probes.
 - Hand-flown launches from named sites (KSC, Baikonur and others) in a
   chase-cam launch view. On the pad with a target set, `G` warps you to the

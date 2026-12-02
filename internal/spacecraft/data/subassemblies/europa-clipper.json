@@ -1,0 +1,11 @@
+{
+  "loadouts": [
+    {
+      "id": "europa-clipper",
+      "name": "Europa Clipper",
+      "role": "custom",
+      "parts": [{"part_id": "europa-clipper"}],
+      "subassembly_role": "stage"
+    }
+  ]
+}

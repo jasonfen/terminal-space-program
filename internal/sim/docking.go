@@ -60,6 +60,9 @@ func (w *World) undockSplit(idx int, batch bool) bool {
 		return false
 	}
 	c := w.Crafts[idx]
+	// ADR 0073 decision 4: a spiral on the stack ends before it splits, so
+	// neither piece carries the order.
+	w.StopRaise(idx)
 
 	// v0.12 / ADR 0009: decide whether the composite carries a full
 	// per-component stage breakdown. When every component records its

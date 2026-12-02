@@ -19,6 +19,8 @@ var adr0053PortedParts = []string{
 	"dragon-crew", "dragon-cargo",
 	// ADR 0060 (amends decision 3): Orion's crew module carries the nose port.
 	"orion-cm",
+	// ADR 0073: both Gateway elements carry one top port.
+	"ppe", "halo",
 }
 
 // The `ports` field in parts.json reaches the stage lookup: every part on
@@ -75,6 +77,8 @@ func TestLoadoutTopStagePortsMatchADR(t *testing.T) {
 		"Dragon", "Cargo-Dragon", "Falcon-9-Dragon", "Falcon-9-Cargo-Dragon",
 		// ADR 0060: Orion tops out on the crew module.
 		"Orion", "SLS-Orion",
+		// ADR 0073: both Gateway loadouts top out on HALO, whose port is in use.
+		"Gateway", "Falcon-Heavy-Gateway",
 	}
 	want := map[string]bool{}
 	for _, id := range ported {

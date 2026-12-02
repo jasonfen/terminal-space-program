@@ -397,6 +397,26 @@ func Thrust(n float64) string {
 	return fmt.Sprintf("%.*f kN", dec, Nzero(n/1000, dec))
 }
 
+// ThrustCell is the compact engine-cell thrust: whole kN from 1,000 N up,
+// newtons below ("2.33N", "220N"), trailing zeros dropped (ADR 0073 decision 8).
+func ThrustCell(n float64) string {
+	if n >= 999.5 {
+		return fmt.Sprintf("%.0fkN", n/1000)
+	}
+	dec := 2
+	switch {
+	case n >= 99.95:
+		dec = 0
+	case n >= 9.995:
+		dec = 1
+	}
+	f := fmt.Sprintf("%.*f", dec, n)
+	if dec > 0 {
+		f = strings.TrimRight(strings.TrimRight(f, "0"), ".")
+	}
+	return f + "N"
+}
+
 // Pressure renders a dynamic pressure in pascals as kPa, always (never
 // raw Pa or a ladder), at 4 significant figures: mirrors Thrust, the
 // other single-unit off-ladder reading. Input in pascals so callers
