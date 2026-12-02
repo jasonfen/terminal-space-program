@@ -31,6 +31,18 @@ func (c *Canvas) SetLook(l Look) {
 // Look reports the canvas's look.
 func (c *Canvas) Look() Look { return c.look }
 
+// SolidBlock is the cell-to-block function of a solid look, for pictures that
+// draw their own cells (the navball); nil for the dots look.
+func SolidBlock(l Look) func(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+	switch l {
+	case LookSolidCoarse:
+		return coarseGlyph
+	case LookSolidFine:
+		return solidGlyph
+	}
+	return nil
+}
+
 // solidGlyph is the block for a mask of lit pixels. The four corner pieces
 // and the two middle pairs landed after the octant range and some terminals
 // lack them (ADR 0072 routine calls), so they are never emitted: with a
