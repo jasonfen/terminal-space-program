@@ -32,6 +32,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/relay"
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui"
 )
@@ -548,6 +549,17 @@ func (s *Server) newGuestApp(fp string) (*tui.App, error) {
 		}
 		s.ackPersisted(fp, w)
 		return nil
+	})
+	var look settings.Look
+	if p, err := s.store.FindPlayer(fp); err == nil {
+		look = settings.Look(p.Look)
+	}
+	app.SetGuestLook(look, func(l settings.Look) error {
+		err := s.store.SetLook(fp, string(l))
+		if err != nil {
+			log.Printf("save: %s's look not saved: %v", s.nameFor(fp), err)
+		}
+		return err
 	})
 	return app, nil
 }

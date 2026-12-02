@@ -78,6 +78,9 @@ func (w *World) ApplyStartScenario(s StartScenario) error {
 		spec.Launchpad = true
 		spec.Latitude = s.LatDeg
 		spec.LongitudeOffset = s.LonDeg
+		if s.Loadout != "" { // the form's default recover picks (an unnamed loadout round-robins, so none here)
+			spec.Recover = w.defaultRecoverFor(spacecraft.NewFromLoadout(s.Loadout).Stages, b.ID, s.LatDeg, s.LonDeg)
+		}
 	} else {
 		spec.AltitudeM = s.AltitudeM
 		if s.PresetKey != "" {

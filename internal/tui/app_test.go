@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -913,5 +914,92 @@ func TestLandingFlashesInConsecutiveTicksBothStayReadable(t *testing.T) {
 	a.flashJoin(strings.Repeat("b", 67))
 	if got := lipgloss.Width(a.statusMsg); got > a.width-6 || strings.Contains(a.statusMsg, "a") {
 		t.Errorf("overflow kept %q (%d wide), want only the newest within %d", a.statusMsg, got, a.width-6)
+	}
+}
+
+// F8 (ADR 0072 slice 1) flips the player's Look: the map canvas follows, a
+// flash names the look, and the choice lands in settings.json. A guest's F8
+// flips only their own seat and never writes the host's file, and does not
+// touch another seat's look.
+func TestF8FlipsLookNamesItAndSavesForLocalPlayer(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.orbitView.Settings().LookMode() != settings.LookDots {
+		t.Fatal("a fresh player does not start on dots")
+	}
+	for _, step := range []struct {
+		look  settings.Look
+		flash string
+	}{{settings.LookSolidCoarse, "look: solid, coarse"}, {settings.LookSolidFine, "look: solid, fine"}} {
+		a.Update(tea.KeyMsg{Type: tea.KeyF8})
+		if got := a.orbitView.Settings().LookMode(); got != step.look {
+			t.Fatalf("after F8 look = %q, want %q", got, step.look)
+		}
+		if a.statusMsg != step.flash {
+			t.Errorf("flash = %q, want %q", a.statusMsg, step.flash)
+		}
+		if saved, _ := settings.Load(); saved.LookMode() != step.look {
+			t.Errorf("settings.json look = %q, want %q", saved.LookMode(), step.look)
+		}
+	}
+	if other.orbitView.Settings().LookMode() != settings.LookDots {
+		t.Error("another seat's look moved with this seat's F8")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if a.orbitView.Settings().LookMode() != settings.LookDots || a.statusMsg != "look: dots" {
+		t.Errorf("second F8: look %q flash %q, want dots", a.orbitView.Settings().LookMode(), a.statusMsg)
+	}
+}
+
+func TestF8InAGuestSessionNeverWritesTheHostsSettings(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.guestSave = func(*sim.World) error { return nil }
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if a.orbitView.Settings().LookMode() != settings.LookSolidCoarse {
+		t.Fatal("the guest's own look did not flip")
+	}
+	if _, err := os.Stat(settings.Path()); !os.IsNotExist(err) {
+		t.Errorf("a guest's F8 wrote the host's settings.json (stat err %v)", err)
+	}
+}
+
+// A guest's F8 hands the new look to their roster sink (ADR 0072 decision 6);
+// a failed save is named in the flash, and the sink is never asked for the
+// host's file.
+func TestF8InAGuestSessionSavesToTheRosterSink(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.guestSave = func(*sim.World) error { return nil }
+	var got []settings.Look
+	fail := false
+	a.SetGuestLook(settings.LookDots, func(l settings.Look) error {
+		got = append(got, l)
+		if fail {
+			return os.ErrPermission
+		}
+		return nil
+	})
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if len(got) != 1 || got[0] != settings.LookSolidCoarse {
+		t.Fatalf("sink got %v, want [solid-coarse]", got)
+	}
+	fail = true
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if a.statusMsg != "look not saved on the roster" {
+		t.Errorf("flash after failed save = %q", a.statusMsg)
 	}
 }

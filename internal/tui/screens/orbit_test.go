@@ -10,6 +10,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 )
@@ -799,5 +800,42 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 		if own == "#FF00FF" && v.canvas.CountColor(lipgloss.Color(own)) == 0 {
 			t.Errorf("after swap the flown vessel lost its own colour %s", own)
 		}
+	}
+}
+
+// ADR 0072: the map canvas follows the player's Look, set through the same
+// SetSettings push every other preference uses.
+func TestOrbitViewCanvasFollowsTheLookSetting(t *testing.T) {
+	v := NewOrbitView(Theme{})
+	if v.canvas.Look() != widgets.LookDots {
+		t.Fatal("a fresh map is not on dots")
+	}
+	s := settings.Default()
+	for set, want := range map[settings.Look]widgets.Look{settings.LookSolidCoarse: widgets.LookSolidCoarse, settings.LookSolidFine: widgets.LookSolidFine} {
+		s.SetLook(set)
+		v.SetSettings(s)
+		if v.canvas.Look() != want {
+			t.Errorf("the canvas did not follow %q", set)
+		}
+	}
+	v.SetSettings(settings.Default())
+	if v.canvas.Look() != widgets.LookDots {
+		t.Error("the canvas did not return to dots")
+	}
+}
+
+// ADR 0072 slice 3: the Proximity scope and the OVERHEAD inset canvases are
+// made lazily, so they read the player's Look when asked for, not at creation.
+func TestInsetCanvasesFollowTheLookSetting(t *testing.T) {
+	v := NewOrbitView(Theme{})
+	s := settings.Default()
+	s.SetLook(settings.LookSolidFine)
+	v.SetSettings(s)
+	if v.centerlineCanvas().Look() != widgets.LookSolidFine || v.overheadCanvas().Look() != widgets.LookSolidFine {
+		t.Error("an inset canvas did not follow the solid look")
+	}
+	v.SetSettings(settings.Default())
+	if v.centerlineCanvas().Look() != widgets.LookDots || v.overheadCanvas().Look() != widgets.LookDots {
+		t.Error("an inset canvas did not return to dots")
 	}
 }

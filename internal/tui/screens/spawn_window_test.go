@@ -141,7 +141,7 @@ func spawnRightText(s *SpawnCraft, width int) string {
 
 // enginePat matches a catalog row's engine figure through its Isp value,
 // with or without the "Isp " word (the row drops it before it would clip).
-var enginePat = regexp.MustCompile(`kN @ (Isp )?\d+s`)
+var enginePat = regexp.MustCompile(`k?N @ (Isp )?\d+s`)
 
 // TestSpawnCatalogRowsKeepEngineFigureAtDesignSizes pins review #555 M3:
 // at 140x40 B11 narrowed the catalog box and every launch vehicle lost its
@@ -158,6 +158,7 @@ func TestSpawnCatalogRowsKeepEngineFigureAtDesignSizes(t *testing.T) {
 				continue
 			}
 			rows++
+			// ADR 0073 S4 guard 4: the box clips an over-wide row to its 95 cells with "…", so no "…" is the width pin.
 			if strings.Contains(ln, "…") {
 				t.Errorf("%dx%d: catalog row clipped: %q", sz[0], sz[1], ln)
 			}

@@ -232,6 +232,9 @@ func isNearHemisphere(pointFromBody, cameraFromBody orbital.Vec3) bool {
 // the bottom braille row.
 func (v *LaunchView) Render(w *sim.World, totalCols, totalRows int) string {
 	v.Resize(totalCols, totalRows)
+	if v.hudSource != nil {
+		v.canvas.SetLook(canvasLook(v.hudSource.settings))
+	}
 	v.canvas.Clear()
 
 	craft := w.ActiveCraft()

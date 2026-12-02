@@ -1204,7 +1204,7 @@ func padLeftCells(s string, w int) string {
 
 // layoutCatalog lays every row out as a table: name, crew, then dry mass,
 // fuel mass and engine each in a column that starts at one cell for every
-// row (thrust right-aligned so the "kN @" lines up), then the Dim tail
+// row (thrust right-aligned so the " @" lines up), then the Dim tail
 // (#595). level compacts as before (M3 / review #555): 0 is full, 1 drops
 // the role from the tail (the group header above the rows already names
 // it), 2 also drops the "Isp " word. The engine figure is never dropped.
@@ -1227,7 +1227,7 @@ func layoutCatalog(rows []catalogRow, level int) []catalogGridRow {
 			c.fuel = readout.Mass(fuel)
 		}
 		if lit := spacecraft.LitSetStage(r.stages); lit.Thrust > 0 {
-			c.thrust = fmt.Sprintf("%.0f", lit.Thrust/1000)
+			c.thrust = readout.ThrustCell(lit.Thrust)
 			c.isp = fmt.Sprintf("%.0f", lit.Isp)
 		} else {
 			c.rcs = true
@@ -1251,7 +1251,7 @@ func layoutCatalog(rows []catalogRow, level int) []catalogGridRow {
 	if level >= 2 {
 		ispWord = ""
 	}
-	engW := wThr + len("kN @ ") + len(ispWord) + wIsp + 1 // + "s"; Isp is left-aligned
+	engW := wThr + len(" @ ") + len(ispWord) + wIsp + 1 // + "s"; Isp is left-aligned
 	if engW < len("RCS-only") {
 		engW = len("RCS-only")
 	}
@@ -1266,7 +1266,7 @@ func layoutCatalog(rows []catalogRow, level int) []catalogGridRow {
 		}
 		eng := "RCS-only"
 		if !c.rcs {
-			eng = padLeftCells(c.thrust, wThr) + "kN @ " + ispWord + c.isp + "s"
+			eng = padLeftCells(c.thrust, wThr) + " @ " + ispWord + c.isp + "s"
 		}
 		head := padCells(r.name, wName) + "  " + padCells(r.crew, wCrew) + "  " +
 			padCells("dry "+c.dry, wDryCell) + "  " + padCells(fuel, wFuelCell) + "  " + padCells(eng, engW)
@@ -1469,7 +1469,7 @@ func (s *SpawnCraft) stackLines() []string {
 			default:
 				tag = "mid"
 			}
-			eng := fmt.Sprintf("%.0fkN @ %.0fs", st.Thrust/1000, st.Isp)
+			eng := fmt.Sprintf("%s @ %.0fs", readout.ThrustCell(st.Thrust), st.Isp)
 			if st.Thrust == 0 {
 				eng = "RCS-only"
 			}
@@ -1489,7 +1489,7 @@ func (s *SpawnCraft) stackLines() []string {
 		name := m.Name
 		eng := "RCS-only"
 		if lit := spacecraft.LitSetStage(stages); lit.Thrust > 0 {
-			eng = fmt.Sprintf("%.0fkN @ %.0fs", lit.Thrust/1000, lit.Isp)
+			eng = fmt.Sprintf("%s @ %.0fs", readout.ThrustCell(lit.Thrust), lit.Isp)
 		}
 		if len(stages) > 1 {
 			name = fmt.Sprintf("%s (%d-stage)", m.Name, len(stages))

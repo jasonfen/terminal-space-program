@@ -497,6 +497,20 @@ func NewOrbitView(th Theme) *OrbitView {
 // updates both screens' chip visibility.
 func (v *OrbitView) SetSettings(s settings.Settings) {
 	v.settings = s
+	// The map canvas follows the player's Look (ADR 0072); the launch view and
+	// the Proximity inset canvases read it at draw time.
+	v.canvas.SetLook(canvasLook(s))
+}
+
+// canvasLook is the canvas Look a player's setting asks for.
+func canvasLook(s settings.Settings) widgets.Look {
+	switch s.LookMode() {
+	case settings.LookSolidCoarse:
+		return widgets.LookSolidCoarse
+	case settings.LookSolidFine:
+		return widgets.LookSolidFine
+	}
+	return widgets.LookDots
 }
 
 // Settings returns the current per-Chip visibility preferences, so the
@@ -2652,7 +2666,7 @@ func (v *OrbitView) composeNavballOverlay(w *sim.World, canvasStr string, cCols,
 		return canvasStr
 	}
 	subLat, subLon := v.stickyNavballSubObserver(rawLat, rawLon)
-	disk := navballPanelDisk(g, w, subLat, subLon)
+	disk := navballPanelDisk(g, w, subLat, subLon, canvasLook(v.settings))
 	panel, boxes := v.buildNavballPanel(g, disk, w.NavMode, w.InstantSAS, w.RCSActive(), v.navballNoseLine(w))
 	atCol := cCols - g.panelW
 	atRow := cRows - g.panelH - 1

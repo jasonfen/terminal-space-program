@@ -610,3 +610,19 @@ func TestPortOffsetIsOneDecimalMagnitude(t *testing.T) {
 		}
 	}
 }
+
+// ADR 0073 decision 8: the engine cell prints newtons under 1 kN; 1,000 N is
+// the equal case and reads 1kN, 999 N just under reads 999N.
+func TestThrustCell(t *testing.T) {
+	for _, c := range []struct {
+		n    float64
+		want string
+	}{
+		{0.17, "0.17N"}, {2.33, "2.33N"}, {2, "2N"}, {12.5, "12.5N"}, {220, "220N"}, {999, "999N"},
+		{999.6, "1kN"}, {1000, "1kN"}, {1600, "2kN"}, {39440000, "39440kN"},
+	} {
+		if got := ThrustCell(c.n); got != c.want {
+			t.Errorf("ThrustCell(%v) = %q, want %q", c.n, got, c.want)
+		}
+	}
+}

@@ -177,6 +177,13 @@ var brailleBitForDot = [2][4]rune{
 	{0x08, 0x10, 0x20, 0x80},
 }
 
+// navDot is one pixel of the navball field: its (lat, lon) on the ball and
+// whether it lies inside the disk.
+type navDot struct {
+	lat, lon float64
+	in       bool
+}
+
 // NavballString paints a navball into a cols×rows cell grid as a
 // multi-line lipgloss-styled string. The sphere is rendered with a
 // horizon split (sky upper, ground lower) plus a lat/lon grid at 30°
@@ -204,6 +211,16 @@ var brailleBitForDot = [2][4]rune{
 // projectPixelToLatLon; only the painter loop differs from the
 // body-rendering path.
 func NavballString(cols, rows int, subLatDeg, subLonDeg float64, markers []NavballMarker) string {
+	return NavballStringBlocks(cols, rows, subLatDeg, subLonDeg, markers, nil)
+}
+
+// NavballStringBlocks is NavballString in a chosen look (ADR 0072 decision 4).
+// block nil is the dots look, byte for byte. A block function draws the
+// ball in solid squares: solid blue over solid brown, the 30 degree grid as
+// lines one pixel wide in the grid tint, the horizon as the sharp edge where
+// blue meets brown (the pale horizon band is the dots look's), and every
+// rung, the reticle and every marker sitting on the ball's own colour.
+func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers []NavballMarker, block NavballBlock) string {
 	if cols < 4 || rows < 2 {
 		return ""
 	}
@@ -238,11 +255,7 @@ func NavballString(cols, rows int, subLatDeg, subLonDeg float64, markers []Navba
 	// Pre-pass: project every in-disk dot once. The horizon line needs to
 	// compare a dot with its neighbours, so the (lat, lon) field is
 	// computed up front rather than inside the per-cell loop.
-	type dotInfo struct {
-		lat, lon float64
-		in       bool
-	}
-	field := make([]dotInfo, dotsW*dotsH)
+	field := make([]navDot, dotsW*dotsH)
 	for y := 0; y < dotsH; y++ {
 		for x := 0; x < dotsW; x++ {
 			dx := x - dotCx
@@ -261,7 +274,7 @@ func NavballString(cols, rows int, subLatDeg, subLonDeg float64, markers []Navba
 			if !ok {
 				continue
 			}
-			field[y*dotsW+x] = dotInfo{lat: lat, lon: lon, in: true}
+			field[y*dotsW+x] = navDot{lat: lat, lon: lon, in: true}
 		}
 	}
 
@@ -297,10 +310,41 @@ func NavballString(cols, rows int, subLatDeg, subLonDeg float64, markers []Navba
 
 	cells := make([][]string, rows)
 	horizonCell := make([][]bool, rows)
+	// Solid looks only: the grid as one-pixel lines, and each cell's ball
+	// colour, which rungs, the reticle and markers take as their background.
+	var gridPx []bool
+	var ballBG [][]lipgloss.Color
+	if block != nil {
+		gridPx = navballGridDots(field, dotsW, dotsH)
+		ballBG = make([][]lipgloss.Color, rows)
+	}
+	// paint draws overlay glyph g on a cell, on the ball's colour in a solid look.
+	paint := func(row, col int, style lipgloss.Style, g string) string {
+		if ballBG != nil && ballBG[row][col] != "" {
+			style = style.Background(ballBG[row][col])
+		}
+		return style.Render(g)
+	}
 	for row := 0; row < rows; row++ {
 		cells[row] = make([]string, cols)
 		horizonCell[row] = make([]bool, cols)
+		if block != nil {
+			ballBG[row] = make([]lipgloss.Color, cols)
+		}
 		for col := 0; col < cols; col++ {
+			if block != nil {
+				cells[row][col], ballBG[row][col] = navballSolidCell(block, field, gridPx, dotsW, row, col)
+				// The rung guards read horizonCell in every look.
+				for sx := 0; sx < 2; sx++ {
+					for sy := 0; sy < 4; sy++ {
+						idx := (row*4+sy)*dotsW + col*2 + sx
+						if field[idx].in && horizonDot[idx] {
+							horizonCell[row][col] = true
+						}
+					}
+				}
+				continue
+			}
 			var pattern rune
 			var skyCount, groundCount, gridCount int
 			horizon := false
@@ -431,7 +475,7 @@ func NavballString(cols, rows int, subLatDeg, subLonDeg float64, markers []Navba
 		put := func(c int, g string) {
 			// Rungs never paint over the horizon line or the blank margin.
 			if c >= 0 && c < cols && cells[rg.row][c] != " " && !horizonCell[rg.row][c] {
-				cells[rg.row][c] = rungStyle.Render(g)
+				cells[rg.row][c] = paint(rg.row, c, rungStyle, g)
 			}
 		}
 		if l0 < 0 || l0+1 >= cols || cells[rg.row][l0] == " " || cells[rg.row][l0+1] == " " ||
@@ -459,8 +503,7 @@ func NavballString(cols, rows int, subLatDeg, subLonDeg float64, markers []Navba
 	centerCol := dotCx / 2
 	centerRow := dotCy / 4
 	if centerCol >= 0 && centerCol < cols && centerRow >= 0 && centerRow < rows && cells[centerRow][centerCol] != " " {
-		reticle := lipgloss.NewStyle().Foreground(ColorNavballGrid).Faint(true).Render("+")
-		cells[centerRow][centerCol] = reticle
+		cells[centerRow][centerCol] = paint(centerRow, centerCol, lipgloss.NewStyle().Foreground(ColorNavballGrid).Faint(true), "+")
 	}
 
 	// Resolve each marker to a cell once, projecting through the same
@@ -539,22 +582,21 @@ func NavballString(cols, rows int, subLatDeg, subLonDeg float64, markers []Navba
 		if p.m.Glyph == 0 {
 			glyph = "•"
 		}
-		style := lipgloss.NewStyle().Foreground(p.m.Color).Bold(true)
-		cells[p.row][p.col] = style.Render(glyph)
+		cells[p.row][p.col] = paint(p.row, p.col, lipgloss.NewStyle().Foreground(p.m.Color).Bold(true), glyph)
 	}
 
 	// A glyph that won one digit cell of a rung leaves the other digit
 	// reading as a different number (`6△` for 60). Replace the survivor
 	// with a rung dash; the pitch/hdg readout carries the exact angle.
 	for _, d := range drawn {
-		a := rungStyle.Render(d.label[0:1])
-		b := rungStyle.Render(d.label[1:2])
+		a := paint(d.row, d.c0, rungStyle, d.label[0:1])
+		b := paint(d.row, d.c0+1, rungStyle, d.label[1:2])
 		ka, kb := cells[d.row][d.c0] == a, cells[d.row][d.c0+1] == b
 		switch {
 		case ka && !kb:
-			cells[d.row][d.c0] = rungStyle.Render("─")
+			cells[d.row][d.c0] = paint(d.row, d.c0, rungStyle, "─")
 		case kb && !ka:
-			cells[d.row][d.c0+1] = rungStyle.Render("─")
+			cells[d.row][d.c0+1] = paint(d.row, d.c0+1, rungStyle, "─")
 		}
 	}
 

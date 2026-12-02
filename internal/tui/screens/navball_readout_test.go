@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
@@ -154,6 +156,46 @@ func TestNavballNoseLineAlertsOutsideContactTol(t *testing.T) {
 		}
 		if tc.want && strings.Index(got, "hdg") < strings.LastIndex(got, alertMark) {
 			t.Errorf("pitch %v: hdg inside the alert: %q", tc.pitch, got)
+		}
+	}
+}
+
+// ADR 0072 slice 4: the composed navball follows the player's Look. In a solid
+// look the disk has background colours, the frame keeps its width on every
+// row, and the dots look has no background anywhere in the panel. Forced
+// colour profile: without it the frame has no escapes at all.
+func TestNavballPanelFollowsTheLook(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	const cols, rows = 138, 37
+	for _, tc := range []struct {
+		look      settings.Look
+		wantBlock rune
+	}{{settings.LookDots, 0}, {settings.LookSolidCoarse, 0x1FB00}, {settings.LookSolidFine, 0x1CD00}} {
+		w, _ := spawnSaturnVOnPad(t)
+		w.NavMode = sim.NavSurface
+		v := NewOrbitView(Theme{Primary: lipgloss.NewStyle(), Dim: lipgloss.NewStyle(), Warning: lipgloss.NewStyle()})
+		s := settings.Default()
+		s.SetLook(tc.look)
+		v.SetSettings(s)
+		out := v.ComposeNavballOverlay(w, blankCanvas(cols, rows), cols, rows)
+		for i, l := range strings.Split(out, "\n") {
+			if lipgloss.Width(l) != cols {
+				t.Fatalf("%s: composed row %d is %d wide, want %d", tc.look, i, lipgloss.Width(l), cols)
+			}
+		}
+		bg := strings.Count(out, "48;2;")
+		if (tc.look == settings.LookDots) != (bg == 0) {
+			t.Errorf("%s: %d background escapes in the panel", tc.look, bg)
+		}
+		blocks := 0
+		for _, r := range out {
+			if r >= tc.wantBlock && tc.wantBlock != 0 && r < tc.wantBlock+0x100 {
+				blocks++
+			}
+		}
+		if tc.wantBlock != 0 && blocks == 0 {
+			t.Errorf("%s: no block character in the disk", tc.look)
 		}
 	}
 }

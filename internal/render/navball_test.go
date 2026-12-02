@@ -1,9 +1,14 @@
 package render
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 // TestNavballStringDimensions confirms the painter returns the
@@ -256,5 +261,235 @@ func TestNavballHorizonSplit(t *testing.T) {
 		if dy > 0 && lat >= 0 {
 			t.Errorf("dy=%d should be southern hemisphere, got lat=%g", dy, lat)
 		}
+	}
+}
+
+// solidTestBlock is a stand-in for the widgets package's block function (render
+// cannot import it): a full block when every pixel is lit, else the braille
+// dot pattern, so a test reads cells without a table of octants.
+func solidTestBlock(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+	if mask == 0xFF {
+		return '█', fg, bg
+	}
+	return 0x2800 + rune(mask), fg, bg
+}
+
+type navCell struct {
+	r      rune
+	fg, bg string
+}
+
+// navCells reads a navball string (24-bit SGR) into rows of cells.
+func navCells(out string) [][]navCell {
+	var rows [][]navCell
+	for _, line := range strings.Split(out, "\n") {
+		var row []navCell
+		var fg, bg string
+		rs := []rune(line)
+		for i := 0; i < len(rs); i++ {
+			if rs[i] != 0x1b {
+				row = append(row, navCell{rs[i], fg, bg})
+				continue
+			}
+			j := i + 2
+			for rs[j] != 'm' {
+				j++
+			}
+			p := strings.Split(string(rs[i+2:j]), ";")
+			if len(p) == 1 && p[0] == "0" {
+				fg, bg = "", ""
+			}
+			for k := 0; k+4 < len(p); k++ {
+				if (p[k] == "38" || p[k] == "48") && p[k+1] == "2" {
+					v := strings.Join(p[k+2:k+5], ";")
+					if p[k] == "38" {
+						fg = v
+					} else {
+						bg = v
+					}
+				}
+			}
+			i = j
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+func navRGB(c lipgloss.Color) string {
+	var r, g, b int
+	fmt.Sscanf(string(c), "#%02X%02X%02X", &r, &g, &b)
+	return fmt.Sprintf("%d;%d;%d", r, g, b)
+}
+
+func navTrueColour(t *testing.T) {
+	t.Helper()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+}
+
+// Guard (ADR 0072 decision 4): the dots navball is byte-identical to main's.
+// The hash was taken from main's NavballString over five poses, three sizes,
+// with and without markers.
+func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
+	navTrueColour(t)
+	ms := []NavballMarker{{LatDeg: 0, LonDeg: 0, Glyph: '⊕', Color: ColorNavballMarkerPrograde}, {LatDeg: 20, LonDeg: 40, Glyph: '△', Color: ColorNavballMarkerNormal}, {LatDeg: -50, LonDeg: -100, Glyph: '◇', Color: ColorNavballMarkerRadial}}
+	h := sha256.New()
+	for _, p := range [][2]float64{{0, 0}, {35, 20}, {-62, 170}, {89.5, 0}, {12, -178}} {
+		for _, sz := range [][2]int{{30, 13}, {24, 12}, {8, 4}} {
+			fmt.Fprintf(h, "%s|", NavballStringBlocks(sz[0], sz[1], p[0], p[1], ms, nil))
+			fmt.Fprintf(h, "%s|", NavballString(sz[0], sz[1], p[0], p[1], nil))
+		}
+	}
+	const want = "4e5aafe6eb9cfdcc0e1eaaddd7b0487a55741c61519d59b3c028e50b36e424b5"
+	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
+		t.Errorf("dots navball hash %s, want main's %s", got, want)
+	}
+}
+
+// Guard: the solid navball is blue over brown with the horizon as the sharp
+// edge, no pale band; the dots navball does draw the band (positive control).
+func TestNavballSolidHorizonIsTheSharpEdgeBetweenBlueAndBrown(t *testing.T) {
+	navTrueColour(t)
+	hz := navRGB(ColorNavballHorizon)
+	seen := func(out string) (sky, ground, horizon bool) {
+		for _, row := range navCells(out) {
+			for _, c := range row {
+				for _, col := range []string{c.fg, c.bg} {
+					sky = sky || col == navRGB(ColorNavballSky)
+					ground = ground || col == navRGB(ColorNavballGround)
+					horizon = horizon || col == hz
+				}
+			}
+		}
+		return
+	}
+	if _, _, h := seen(NavballString(24, 12, 7, 0, nil)); !h {
+		t.Fatal("positive control: the dots navball shows no pale horizon band")
+	}
+	sky, ground, h := seen(NavballStringBlocks(24, 12, 7, 0, nil, solidTestBlock))
+	if !sky || !ground || h {
+		t.Errorf("solid navball sky=%v ground=%v pale horizon=%v, want blue and brown and no band", sky, ground, h)
+	}
+	// A horizon edge cell holds both colours, exactly: a cell with sky as one
+	// colour and ground as the other.
+	both := 0
+	for _, row := range navCells(NavballStringBlocks(24, 12, 7, 0, nil, solidTestBlock)) {
+		for _, c := range row {
+			if (c.fg == navRGB(ColorNavballSky) && c.bg == navRGB(ColorNavballGround)) || (c.fg == navRGB(ColorNavballGround) && c.bg == navRGB(ColorNavballSky)) {
+				both++
+			}
+		}
+	}
+	if both == 0 {
+		t.Error("no cell is blue and brown at once: the horizon is not a sharp edge")
+	}
+}
+
+// Guard: the 30 degree grid is one pixel wide. With the sub-observer at
+// longitude 15 the centre column holds no meridian, so it meets only the four
+// parallels (+-30, +-60); a two-pixel line would give eight.
+func TestNavballSolidGridIsOnePixelWide(t *testing.T) {
+	const cols, rows = 24, 12
+	dotsW, dotsH := cols*2, rows*4
+	field := make([]navDot, dotsW*dotsH)
+	pxR := dotsW / 2
+	if dotsH/2 < pxR {
+		pxR = dotsH / 2
+	}
+	for y := 0; y < dotsH; y++ {
+		for x := 0; x < dotsW; x++ {
+			dx, dy := x-dotsW/2, y-dotsH/2
+			if dx*dx+dy*dy > pxR*pxR {
+				continue
+			}
+			if lat, lon, ok := projectPixelToLatLon(dx, dy, pxR, 0, 15, 0, 1); ok {
+				field[y*dotsW+x] = navDot{lat: lat, lon: lon, in: true}
+			}
+		}
+	}
+	grid := navballGridDots(field, dotsW, dotsH)
+	n := 0
+	for y := 0; y < dotsH; y++ {
+		if grid[y*dotsW+dotsW/2] {
+			n++
+		}
+	}
+	if n != 4 {
+		t.Errorf("centre column has %d grid pixels, want 4 (one per parallel)", n)
+	}
+	total := 0
+	for _, g := range grid {
+		if g {
+			total++
+		}
+	}
+	if total < 40 {
+		t.Errorf("only %d grid pixels on the ball; the check is blind", total)
+	}
+}
+
+// Guard: a marker, the reticle and a rung digit sit on the ball's colour in
+// the solid look (a background of the sky or ground colour), and on no
+// background in the dots look.
+func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
+	navTrueColour(t)
+	ms := []NavballMarker{{LatDeg: 20, LonDeg: 0, Glyph: '△', Color: ColorNavballMarkerNormal}}
+	onBall := func(c navCell) bool {
+		return c.bg == navRGB(ColorNavballSky) || c.bg == navRGB(ColorNavballGround)
+	}
+	for _, solid := range []bool{false, true} {
+		var block NavballBlock
+		if solid {
+			block = solidTestBlock
+		}
+		found := map[rune]int{}
+		for _, row := range navCells(NavballStringBlocks(24, 12, 7, 0, ms, block)) {
+			for _, c := range row {
+				switch c.r {
+				case '△', '+', '─':
+					found[c.r]++
+					if solid && !onBall(c) {
+						t.Errorf("solid: %q is on background %q, want the ball's colour", c.r, c.bg)
+					}
+					if !solid && c.bg != "" {
+						t.Errorf("dots: %q has background %q, want none", c.r, c.bg)
+					}
+				}
+			}
+		}
+		for _, g := range []rune{'△', '+', '─'} {
+			if found[g] == 0 {
+				t.Errorf("solid=%v: no %q drawn; the check is blind", solid, g)
+			}
+		}
+	}
+}
+
+// Review A3: the "rungs never paint over the horizon" guards read horizonCell,
+// which the solid branch never set. Wherever the dots navball has a horizon
+// cell, the solid one must hold no rung dash or digit. Swept over whole-degree
+// pitches at the 140x40 navball size (26x13), the sweep includes +60..+74.
+func TestNavballSolidRungsNeverPaintOverTheHorizon(t *testing.T) {
+	navTrueColour(t)
+	hz := navRGB(ColorNavballHorizon)
+	horizonCells := 0
+	for pitch := -88; pitch <= 88; pitch++ {
+		dots := navCells(NavballString(26, 13, float64(pitch), 0, nil))
+		solid := navCells(NavballStringBlocks(26, 13, float64(pitch), 0, nil, solidTestBlock))
+		for r := range dots {
+			for c, cell := range dots[r] {
+				if cell.fg != hz {
+					continue
+				}
+				horizonCells++
+				if g := solid[r][c].r; g == '─' || (g >= '0' && g <= '9') {
+					t.Errorf("pitch %d: solid horizon cell (%d,%d) holds rung glyph %q", pitch, r, c, g)
+				}
+			}
+		}
+	}
+	if horizonCells == 0 {
+		t.Fatal("positive control: the dots navball never showed a horizon cell")
 	}
 }

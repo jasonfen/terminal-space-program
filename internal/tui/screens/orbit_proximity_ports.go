@@ -312,6 +312,7 @@ func ghostHullHeightCells(g sim.Ghost, scale float64) float64 {
 // than a pixel can never leave a gap row; at least 2 so a hair-thin hull
 // still inks, capped at proximityGhostMaxScanlines at deep zoom.
 func (v *OrbitView) fillHullRect(anchor, along, across orbital.Vec3, tailM, headM, widthM float64, tag widgets.CellTag) {
+	tag.Area = true // a filled hull: an area in the solid looks (ADR 0072)
 	lines := int(widthM*v.canvas.Scale()*2) + 2
 	lines = max(2, min(lines, proximityGhostMaxScanlines))
 	for i := 0; i < lines; i++ {

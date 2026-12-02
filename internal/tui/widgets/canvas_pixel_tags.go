@@ -62,6 +62,10 @@ type pixelTagGrid struct {
 	tags      []CellTag         // this frame's distinct tag values, deduped
 	tagLookup map[CellTag]int32 // tag -> its 1-based index in tags
 	touched   []int32           // pixel indices (py*w+px) currently tagged
+	// under (ADR 0072) is the 1-based tag of the filled area last drawn at
+	// a pixel; it survives ink drawn over it. nil in the dots look, so
+	// that look pays no memory for it.
+	under []int32
 
 	// lastTag / lastIdx memoize the most recent set() call's (tag, index)
 	// pair so a run of same-tag writes — the overwhelmingly common case,
@@ -85,6 +89,9 @@ func (g *pixelTagGrid) ensureSize(w, h int) {
 	}
 	g.w, g.h = w, h
 	g.tagIdx = make([]int32, w*h) // zero-valued == every pixel untagged
+	if g.under != nil {
+		g.under = make([]int32, w*h)
+	}
 	g.touched = g.touched[:0]
 	g.tags = g.tags[:0]
 	clear(g.tagLookup)
@@ -180,9 +187,37 @@ func (g *pixelTagGrid) count() int { return len(g.touched) }
 func (g *pixelTagGrid) clear() {
 	for _, idx := range g.touched {
 		g.tagIdx[idx] = 0
+		if g.under != nil {
+			g.under[idx] = 0
+		}
 	}
 	g.touched = g.touched[:0]
 	g.tags = g.tags[:0]
 	clear(g.tagLookup)
 	g.hasLast = false
+}
+
+// setArea is set for a filled area (a disk, the ground, a hull): in a solid
+// look it also records the tag in the under layer, so a line drawn over the
+// area later still knows what lies beneath it (ADR 0072). Only Backdrop and
+// Area ink is an area (a body's disk, the ground and sky bands, a hull): a
+// vessel or ghost mark or a marker disk stamped through the same fill calls
+// is dot ink and must stay one, or its glyph cell turns into a solid block.
+func (g *pixelTagGrid) setArea(px, py int, tag CellTag) {
+	g.set(px, py, tag)
+	if g.under == nil || !(tag.Backdrop || tag.Area) || px < 0 || px >= g.w || py < 0 || py >= g.h {
+		return
+	}
+	g.under[py*g.w+px] = g.tagIdx[py*g.w+px]
+}
+
+// trackUnder turns the under layer on or off. Turning it on starts empty:
+// the next frame's fills populate it, and Clear precedes every frame.
+func (g *pixelTagGrid) trackUnder(on bool) {
+	switch {
+	case on && g.under == nil:
+		g.under = make([]int32, g.w*g.h)
+	case !on:
+		g.under = nil
+	}
 }

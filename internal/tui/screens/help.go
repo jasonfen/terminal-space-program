@@ -94,6 +94,8 @@ var helpSections = []helpSection{
 		{"{ / }", "yaw the 3D view left / right, wraps 360° (tilted view only)"},
 		{"F3", "surface marks: show or hide landed vessels [v], flags [f], wrecks [w], ships [s], partners' marks [p], coverage now [c] on the map (space flips the row; [t] still lists them all)"},
 		{"F2", "declutter: hide the instrument boxes, navball, Centerline scope, OVERHEAD inset (ENGINE, PROPELLANT stay while lit)"},
+		{"F8", "look: dots, solid coarse, solid fine. Planets, hulls, navball draw as squares, two colours a cell. Your own"},
+		{"F8 (boxes)", "boxes on screen: your terminal cannot draw the squares. Press F8 again, or use Cascadia Mono, Iosevka, JuliaMono"},
 	}},
 	{"TIME & WARP", [][2]string{
 		{".", "warp up (1× … 100000×; inert during a rendezvous coast; held to 10× within 50 m of another vessel)"},

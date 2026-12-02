@@ -372,6 +372,10 @@ type Keymap struct {
 	// Transient and unsaved; never hides the slim HUD column.
 	Declutter key.Binding
 
+	// Look (ADR 0072): flip how the map draws, dots and solid. The same key
+	// in every flight view (ADR 0052); the player's own, saved in settings.
+	Look key.Binding
+
 	// Inspect (ADR 0041 §3 / #346): step the on-demand identity
 	// highlight through everything the orbit map DREW this frame —
 	// vessels, ghosts, bodies, planted nodes, the closest-approach
@@ -519,6 +523,7 @@ func DefaultKeymap() Keymap {
 		JumpToLaunchView: key.NewBinding(key.WithKeys("V"), key.WithHelp("V", "launch/surface view — chase-cam on your active vessel (toggles)")),
 		ProximityView:    key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "proximity view — close-range picture of your target (toggles)")),
 		Declutter:        key.NewBinding(key.WithKeys("f2"), key.WithHelp("F2", "declutter (hide overlays)")),
+		Look:             key.NewBinding(key.WithKeys("f8"), key.WithHelp("F8", "look (dots / solid coarse / solid fine)")),
 		Inspect:          key.NewBinding(key.WithKeys("j"), key.WithHelp("j", "inspect: step identity highlight (esc exits)")),
 		InspectCommit:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "inspect: commit inspected entity as target")),
 		BossKey:          key.NewBinding(key.WithKeys("`"), key.WithHelp("`", "")),
