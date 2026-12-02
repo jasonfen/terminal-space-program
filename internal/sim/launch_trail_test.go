@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
@@ -138,5 +139,47 @@ func TestLaunchTrailSurvivesManualCycleOut(t *testing.T) {
 	if len(w.LaunchTrail) != nBefore {
 		t.Errorf("trail cleared by manual cycle: %d → %d, want %d preserved",
 			nBefore, len(w.LaunchTrail), nBefore)
+	}
+}
+
+// TestLaunchTrailStopsAtTheOrbitFloor: the trail is Earth-fixed, so far
+// out it spirals with the planet (the swirl seen at 359,000 km during a
+// Moon plane change, 2026-12-01). It samples only below the Orbit Floor;
+// at the floor exactly it does not.
+func TestLaunchTrailStopsAtTheOrbitFloor(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	if _, err := w.SpawnCraft(SpawnSpec{
+		LoadoutID:    spacecraft.LoadoutSaturnVID,
+		ParentBodyID: "earth",
+		Launchpad:    true,
+		Latitude:     28.6,
+	}); err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	w.Tick() // route + first sample
+	c := w.ActiveCraft()
+	floor := OrbitFloorForCraft(c)
+	for _, tc := range []struct {
+		name string
+		altM float64
+		want int // samples added
+	}{
+		{"below the floor", floor - 1, 1},
+		{"at the floor", floor, 0},
+		{"lunar distance", 359e6, 0},
+	} {
+		c.State.R = orbital.Vec3{X: c.Primary.RadiusMeters() + tc.altM} // on an axis so the equal case is exact
+		if c.Altitude() != tc.altM {
+			t.Fatalf("%s: setup altitude %.9f, want %.9f", tc.name, c.Altitude(), tc.altM)
+		}
+		w.Clock.SimTime = w.Clock.SimTime.Add(2 * time.Second)
+		n := len(w.LaunchTrail)
+		w.maybeSampleLaunchTrail()
+		if got := len(w.LaunchTrail) - n; got != tc.want {
+			t.Errorf("%s (alt %.0f m): %d samples added, want %d", tc.name, tc.altM, got, tc.want)
+		}
 	}
 }

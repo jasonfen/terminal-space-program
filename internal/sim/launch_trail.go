@@ -49,6 +49,11 @@ func (w *World) maybeSampleLaunchTrail() {
 	if c == nil {
 		return
 	}
+	// Body-fixed breadcrumbs only read as a ground track near the surface;
+	// far out they spiral with the body's spin (seen at 359,000 km, 2026-12-01).
+	if c.Altitude() >= OrbitFloorForCraft(c) {
+		return
+	}
 	if len(w.LaunchTrail) > 0 {
 		gap := w.Clock.SimTime.Sub(w.LaunchTrail[len(w.LaunchTrail)-1].SampledAt).Seconds()
 		if gap < launchTrailIntervalSec {
