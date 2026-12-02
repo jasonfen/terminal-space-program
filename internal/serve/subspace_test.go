@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -291,6 +292,50 @@ func TestHostReportIsNotPersisted(t *testing.T) {
 	srv.writeReport(relay.CraftReport{Owner: sessiondir.HostFingerprint})
 	if n := len(srv.store.ReadReports()); n != 0 {
 		t.Errorf("%d report files for the host, want 0", n)
+	}
+}
+
+// Serve returns only after the report writer has stopped: a write still in
+// flight when the listener closed landed in reports/ after Serve returned,
+// and the test's temp-dir cleanup failed under it (nixpkgs build, 2026-12-02,
+// TestReconnectDisplacesItsOwnReprievedSession).
+func TestServeWaitsForTheReportWriter(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	srv, err := New(Config{Addr: "127.0.0.1:0", HostKeyPath: filepath.Join(t.TempDir(), "hostkey"), SessionDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve() }()
+	at := time.Date(2040, 1, 1, 0, 0, 0, 0, time.UTC)
+	report := func(at time.Time) {
+		srv.relay.Report(relay.CraftReport{Owner: "SHA256:alice", SubspaceTime: at, Crafts: []relay.CraftState{{ID: 1}}})
+	}
+	// Resend until one lands: a report sent before the writer subscribes is lost.
+	for deadline := time.Now().Add(2 * time.Second); len(srv.store.ReadReports()) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("setup: the first report was never written")
+		}
+		report(at)
+	}
+	srv.reportMu.Lock() // the next write blocks here, in flight
+	report(at.Add(time.Hour))
+	time.Sleep(50 * time.Millisecond) // let the writer take it
+	_ = srv.Shutdown(context.Background())
+	select {
+	case <-done:
+		srv.reportMu.Unlock()
+		t.Fatal("Serve returned with a report write still in flight")
+	case <-time.After(300 * time.Millisecond):
+	}
+	srv.reportMu.Unlock()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Serve never returned after the write finished")
+	}
+	if got := srv.store.ReadReports(); len(got) != 1 || !strings.Contains(string(got[0]), "2040-01-01T01:00:00Z") {
+		t.Errorf("reports/ after Serve returned = %s, want the in-flight write's report", got)
 	}
 }
 
