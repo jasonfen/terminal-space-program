@@ -40,12 +40,12 @@ func TestSpawnFormOrionRows(t *testing.T) {
 		// ADR 0064 guard 7: FH sits under Launch Vehicles; the F9 dry cell carries decision 3's 4,000 kg S2.
 		"Falcon Heavy": {"Launch Vehicles", `^▸?\s*Falcon Heavy\s+uncrewed\s.*22821kN @ Isp 282s\s+3 stages`},
 		"Falcon 9":     {"Launch Vehicles", `^▸?\s*Falcon 9\s+uncrewed\s+dry 29\.60 t\s.*7607kN @ Isp 282s\s+2 stages`},
-		// ADR 0073 guard 10: the Gateway pair; the engine cell of Gateway waits for S4 (2.33N).
+		// ADR 0073 guard 10: the Gateway pair; S4 guard 2: the engine cells under 1 kN print newtons.
 		"Falcon Heavy + Gateway": {"Mission Stacks", `^▸?\s*Falcon Heavy \+ Gateway\s+uncrewed\s.*22821kN @ Isp 282s\s+5 stages`},
-		"Gateway":                {"Tugs & Relays", `^▸?\s*Gateway\s+uncrewed\s+dry 14\.33 t\s.*\s+2 stages`},
+		"Gateway":                {"Tugs & Relays", `^▸?\s*Gateway\s+uncrewed\s+dry 14\.33 t\s.*2\.33N @ Isp 2670s\s+2 stages`},
 		// ADR 0073 guard S2.5: the Clipper pair under Satellites & Payloads.
 		"Falcon Heavy + Clipper": {"Satellites & Payloads", `^▸?\s*Falcon Heavy \+ Clipper\s+uncrewed\s+dry 83\.85 t\s.*22821kN @ Isp 282s\s+4 stages`},
-		"Europa Clipper":         {"Satellites & Payloads", `^▸?\s*Europa Clipper\s+uncrewed\s+dry 3\.050 t\s.*@ Isp 297s`},
+		"Europa Clipper":         {"Satellites & Payloads", `^▸?\s*Europa Clipper\s+uncrewed\s+dry 3\.050 t\s.*220N @ Isp 297s`},
 		"SLS Block 1":            {"Launch Vehicles", `^▸?\s*SLS Block 1\s+uncrewed\s.*39440kN @ Isp 259s\s+3 stages`},
 	}
 	for name, w := range want {
