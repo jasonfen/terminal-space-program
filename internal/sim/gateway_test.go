@@ -2,6 +2,7 @@ package sim
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -215,5 +216,64 @@ func TestEuropaClipperRefusesSpiral(t *testing.T) {
 	w, c := spawnGateway(t, "Europa-Clipper", false)
 	if err := w.RaiseRefusal(w.ActiveCraftIdx, 500e3); err == nil || err.Error() != "raise: thrust too high for a spiral" {
 		t.Errorf("L on %s (%.0f kg, %g N): %v, want thrust too high", c.Name, c.TotalMass(), c.Thrust, err)
+	}
+}
+
+// ADR 0073 S3 (decision 4): L takes a docked stack that is all yours; U stops a spiral.
+
+// gatewayAt spawns the pair and puts it on a round orbit alt above Earth with a link.
+func gatewayAt(t *testing.T, altM float64) (*World, *spacecraft.Spacecraft) {
+	t.Helper()
+	w, c := spawnGateway(t, "Gateway", false)
+	c.State = circularAt(c, altM)
+	w.RecomputeCommGraph()
+	w.CommGraph = &CommGraph{Connected: map[uint64]bool{c.ID: true}}
+	return w, c
+}
+
+// Guard S3.2: 200 to 500 km on PPE's xenon alone, 118.0 kg in 15.35 days, HALO untouched.
+func TestGatewayPairSpiral(t *testing.T) {
+	w, c := gatewayAt(t, 200e3)
+	xe0, halo0 := c.Stages[0].FuelMass, c.Stages[1]
+	t0 := w.Clock.SimTime
+	if err := w.CommandRaise(w.ActiveCraftIdx, 500e3); err != nil {
+		t.Fatalf("L on the pair: %v", err)
+	}
+	runRaise(t, w, c)
+	days := w.Clock.SimTime.Sub(t0).Hours() / 24
+	if used := xe0 - c.Stages[0].FuelMass; !near(used, 118.0, 0.5) {
+		t.Errorf("xenon used = %.2f kg, want 118.0", used)
+	}
+	if c.Stages[1].FuelMass != halo0.FuelMass || c.Stages[1].MonopropMass != halo0.MonopropMass {
+		t.Errorf("HALO propellant moved: %+v -> %+v", halo0, c.Stages[1])
+	}
+	if !near(days, 15.35, 15.35*0.01) {
+		t.Errorf("took %.2f days, want 15.35 +-1%%", days)
+	}
+}
+
+// Guard S3.3: U during a spiral ends the order, flashes it, and leaves neither piece an order.
+func TestGatewayUndockStopsSpiral(t *testing.T) {
+	w, c := gatewayAt(t, 200e3)
+	if err := w.CommandRaise(w.ActiveCraftIdx, 500e3); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 5; i++ {
+		w.Tick()
+	}
+	w.PendingRaiseEvents = nil
+	if c.Raise == nil {
+		t.Fatal("no order running before U")
+	}
+	if !w.Undock(w.ActiveCraftIdx) {
+		t.Fatal("U refused")
+	}
+	for _, v := range w.Crafts {
+		if v.Raise != nil {
+			t.Errorf("%s still carries %+v", v.Name, v.Raise)
+		}
+	}
+	if len(w.PendingRaiseEvents) != 1 || !strings.Contains(w.PendingRaiseEvents[0].Text, "raise stopped at ") {
+		t.Errorf("flash = %+v, want one `raise stopped at N km`", w.PendingRaiseEvents)
 	}
 }

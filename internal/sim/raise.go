@@ -57,7 +57,7 @@ func (w *World) RaiseRefusal(idx int, altM float64) error {
 		return errors.New("raise: no vessel")
 	}
 	c := w.Crafts[idx]
-	if c.Landed || c.Crashed || len(c.DockedComponents) > 0 || c.ActiveBurn != nil || c.ManualBurn != nil {
+	if c.Landed || c.Crashed || StackHasGuest(c) || c.ActiveBurn != nil || c.ManualBurn != nil {
 		return errors.New("raise: not free")
 	}
 	if c.Thrust <= 0 || c.Isp <= 0 || c.ActiveStageFuel() <= 0 {
