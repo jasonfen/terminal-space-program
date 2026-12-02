@@ -132,9 +132,14 @@ func flyFalconHeavy(t *testing.T, loadout string, p fhFlightProfile) fhFlightRes
 
 // fhKick is the one hand number: 0.025 rad of pitch trim from 8 s to 14 s, then surface
 // prograde. Measured over 0.020 to 0.041 (ADR "As flown"): the orbit's inclination falls
-// as the kick grows, so 0.025 is the largest round kick that keeps both stacks at or
-// above the real 28.5 degrees (a steeper kick buys energy by bending the plane south).
+// as the kick grows, so 0.025 is the largest round kick that keeps both stacks near the
+// real 28.5 degrees (flown: Gateway 28.68, Clipper 28.46; a steeper kick buys energy by
+// bending the plane south). Both flights assert fhIncFloorDeg.
 const fhKick = 0.025
+
+// fhIncFloorDeg: 0.5 degree under the lowest flown inclination (28.46), so a kick that bends the
+// plane south (0.032 flies 27.3 to 27.4) fails instead of passing on borrowed energy.
+const fhIncFloorDeg = 28.0
 
 func TestFalconHeavyGatewayFlight(t *testing.T) {
 	r := flyFalconHeavy(t, "Falcon-Heavy-Gateway", fhFlightProfile{kick: fhKick, coreSide: 0.6, apoStopKm: 33900, parkingKm: 200})
@@ -144,6 +149,9 @@ func TestFalconHeavyGatewayFlight(t *testing.T) {
 	}
 	if r.periKm < 200 {
 		t.Errorf("perigee %.0f km, want at least 200 km", r.periKm)
+	}
+	if r.incDeg < fhIncFloorDeg {
+		t.Errorf("inclination %.2f deg, floor %.2f", r.incDeg, fhIncFloorDeg)
 	}
 	// floor: 1% under the measured F9-S2 propellant left at a 33,900 km apogee (measured 2026-12-01: 3887.0 kg, 0.99 x = 3848)
 	const floor = 3848.0
@@ -157,6 +165,9 @@ func TestFalconHeavyClipperFlight(t *testing.T) {
 	t.Logf("%+v", r)
 	if r.failed || r.s2Left > 0 {
 		t.Fatalf("flight did not burn the F9-S2 dry (failed=%v, left %.0f kg)", r.failed, r.s2Left)
+	}
+	if r.incDeg < fhIncFloorDeg {
+		t.Errorf("inclination %.2f deg, floor %.2f", r.incDeg, fhIncFloorDeg)
 	}
 	// floor: 1% under the measured C3 at an empty F9-S2 tank (measured 2026-12-01: 47.49, 0.99 x = 47.02)
 	const floor = 47.02
