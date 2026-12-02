@@ -413,6 +413,29 @@ func TestSwitchInSessionToFlyingKeepsSession(t *testing.T) {
 	}
 }
 
+// TestEndingTheLastFlightInVLeavesTheSession (#1042): V on the only vessel, it
+// crashes and the flight is ended: no vessel is left, so the session ends and the
+// view goes back to where V was pressed rather than sitting in V on nothing.
+func TestEndingTheLastFlightInVLeavesTheSession(t *testing.T) {
+	w := twoFlyingVessels(t)
+	w.Crafts = w.Crafts[:1]
+	prev := w.ViewMode
+	if _, ref := w.ToggleLaunchView(); ref != "" {
+		t.Fatalf("setup: V refused: %q", ref)
+	}
+	w.Tick()
+	w.Crafts[0].Crashed = true
+	if !w.EndFlightActive() {
+		t.Fatal("setup: the flight did not end")
+	}
+	for i := 0; i < 5; i++ {
+		w.Tick()
+	}
+	if w.ActiveCraft() != nil || w.LaunchSessionActive || w.ViewMode != prev {
+		t.Errorf("active=%v session=%v ViewMode=%v, want no vessel, no session, back on %v", w.ActiveCraft(), w.LaunchSessionActive, w.ViewMode, prev)
+	}
+}
+
 // TestSwitchNotInSessionToLandedOpensFreshSession — switch handler
 // quadrant 3, the quadrant the pre-grill design missed: player is
 // outside a session, switches active onto a Landed vessel. A fresh

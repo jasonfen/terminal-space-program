@@ -149,11 +149,10 @@ func (v *OrbitView) drawLZCircles(w *sim.World, s sim.Site, targeted bool, col l
 		e2 := p.Up.Cross(e1)
 		v.canvas.PlotPolylineClass(proximityRingPoints(p.Pos, e1, e2, sim.SiteLZRadiusM), col, widgets.ClassReal)
 		glyph := rune('0' + p.N)
-		if p.N == flown {
+		if s.Kind == sim.SitePoint && (p.N == flown || (!targeted && p.N == 1)) { // an untargeted ship still says it is one (#1043)
+			glyph = shipGlyph
+		} else if p.N == flown {
 			glyph = flagGlyph
-			if s.Kind == sim.SitePoint {
-				glyph = shipGlyph
-			}
 		}
 		v.canvas.SetCellOverlayColored(p.Pos, glyph, col)
 	}

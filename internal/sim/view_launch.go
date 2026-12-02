@@ -101,6 +101,7 @@ func (w *World) tickLaunchView() {
 // Quadrants (Locked decisions, designdocs/terminal-space-program/v0.11-plan.md):
 //   - in-session × new Landed   → hand-off (keep session, re-stamp T0)
 //   - in-session × new !Landed  → hand-off too (#1018; was end + restore)
+//   - in-session × no vessel    → end (the last flight ended, #1042)
 //   - !in-session × new Landed  → fresh inline session
 //   - !in-session × new !Landed → no-op
 //
@@ -122,6 +123,8 @@ func (w *World) handleActiveCraftSwitch(newActive *spacecraft.Spacecraft) {
 	newOnPad := newActive != nil && newActive.OnPad
 
 	switch {
+	case inSession && newActive == nil:
+		w.releaseLaunchSession() // the last flight ended: no vessel to follow (#1042)
 	case inSession:
 		// Hand-off (landed or flying target, #1018): keep session + view,
 		// re-stamp T0 to the switch moment so T+ ticks from the player's
@@ -161,7 +164,7 @@ type LaunchReleaseEvent struct {
 // event with the restored ViewMode's label, restores ViewMode to
 // PrevViewMode, clears the sentinel, and zeroes all session-scoped
 // state so the next route handler entry sees a clean slate. Invoked
-// from the active-switch handler's "end" branch (ADR 0021 D retired
+// from the active-switch handler when no vessel is left (ADR 0021 D retired
 // the per-tick apoapsis-floor auto-release that used to call this).
 func (w *World) releaseLaunchSession() {
 	w.LastLaunchReleaseEvent = &LaunchReleaseEvent{PrevView: w.PrevViewMode.Label()}

@@ -1421,13 +1421,14 @@ func TestLandingBurnRowAbsentOnAnUnmarkedLander(t *testing.T) {
 		phase spacecraft.LandingPhase
 		want  int  // 0 = not a count
 		nose  bool // q's nose hold: the pilot's engine, no count (F6)
+		off   bool // autopilot not engaged: no count (#1044)
 	}{
-		{3.0 / 9, spacecraft.PhaseBrake, 3, false}, {1.0 / 9, spacecraft.PhaseFinal, 1, false},
-		{3.0 / 9, spacecraft.PhaseCoast, 0, false}, {1, spacecraft.PhaseBrake, 0, false}, {0.4, spacecraft.PhaseBrake, 0, false}, {0, spacecraft.PhaseBrake, 0, false},
-		{3.0 / 9, spacecraft.PhaseBrake, 0, true},
+		{3.0 / 9, spacecraft.PhaseBrake, 3, false, false}, {1.0 / 9, spacecraft.PhaseFinal, 1, false, false},
+		{3.0 / 9, spacecraft.PhaseCoast, 0, false, false}, {1, spacecraft.PhaseBrake, 0, false, false}, {0.4, spacecraft.PhaseBrake, 0, false, false}, {0, spacecraft.PhaseBrake, 0, false, false},
+		{3.0 / 9, spacecraft.PhaseBrake, 0, true, false}, {3.0 / 9, spacecraft.PhaseBrake, 0, false, true},
 	} {
 		c.Stages[0].LandingThrottle = tc.thr
-		c.Landing = &spacecraft.LandingAutopilot{Engaged: true, Phase: tc.phase, Nose: tc.nose}
+		c.Landing = &spacecraft.LandingAutopilot{Engaged: !tc.off, Phase: tc.phase, Nose: tc.nose}
 		if lit, total, ok := LandingEngines(c); lit != tc.want || ok != (tc.want > 0) || (ok && total != 9) {
 			t.Errorf("throttle %.4f phase %v: %d of %d ok=%v, want %d", tc.thr, tc.phase, lit, total, ok, tc.want)
 		}
