@@ -103,6 +103,7 @@ func distToLZ(t *testing.T, w *World, b *spacecraft.Spacecraft, id uint64, n int
 // drops it and gives the reserve back, the stage takes LC-13 as its own target
 // without touching the core's, flies home unattended and lands in the LZ circle.
 func TestRecoveryCutsOffAtTheReserveAndTheStageFliesHome(t *testing.T) {
+	slowTest(t)
 	w, c := padClimb(t, "Falcon-9-Dragon", []RecoverPick{{Mode: spacecraft.RecoverLZ}}, 1)
 	st := c.Stages[0]
 	kept := st.HeldKg / st.FuelCapacity
@@ -160,6 +161,7 @@ func TestRecoveryNoneBurnsToDry(t *testing.T) {
 // and both land inside their circles at 1x and at the top warp. The core runs at 50 %
 // until the boosters go: at full thrust the drop is at 2.4 km/s and no boostback closes.
 func TestRecoveryFalconHeavyBoostersLandOnLZ1AndLZ2(t *testing.T) {
+	slowTest(t)
 	for _, warp := range []int{0, len(WarpFactors) - 1} {
 		w, c := padClimb(t, "Falcon-Heavy", []RecoverPick{{Mode: spacecraft.RecoverLZ}}, 0.5)
 		if c.Stages[0].HeldKg <= 0 || c.ManualBurn == nil || c.Stages[1].FuelMass <= 0 {
@@ -188,6 +190,7 @@ func TestRecoveryFalconHeavyBoostersLandOnLZ1AndLZ2(t *testing.T) {
 // named, in the target menu; a second ship is numbered. Flown, a stage recovered
 // to a ship 250 km out lands in its circle.
 func TestRecoveryShipIsAnLZSiteDownrange(t *testing.T) {
+	slowTest(t)
 	w, c := padClimb(t, "Falcon-9-Dragon", []RecoverPick{{Mode: spacecraft.RecoverShip, ShipKm: 250}}, 1)
 	id := c.Stages[0].RecoverSiteID
 	s, ok := w.siteByID(id)
@@ -390,6 +393,7 @@ func BenchmarkRecoveryReserveSolve(b *testing.B) {
 // accepted, lit the brake 24 s early at 30 km and crashed 3 km out dry. Cost about
 // 5 s of the sim suite.
 func TestRecoveryAcceptedPlanLands(t *testing.T) {
+	slowTest(t)
 	type tc struct {
 		name  string
 		pick  RecoverPick
@@ -471,6 +475,7 @@ func TestRecoveryFullLZSiteIsNotChosenAndNotReserved(t *testing.T) {
 // two LZs, so both halves are accepted and land inside their circles (one ship, one
 // LZ refused the second half `no free LZ`). A single stage's ship keeps one.
 func TestRecoveryFalconHeavyBoostersShareAShip(t *testing.T) {
+	slowTest(t)
 	w, c := padClimb(t, "Falcon-Heavy", []RecoverPick{{Mode: spacecraft.RecoverShip, ShipKm: 250}}, 0.5)
 	id := c.Stages[0].RecoverSiteID
 	if s, ok := w.siteByID(id); !ok || s.LZs() != 2 {
@@ -647,6 +652,7 @@ func TestRecoveryRefusedNIsCheap(t *testing.T) {
 // held 5.2 and 3.4 t more) and 10x within 5 t (1.2 % of the 411 t tank) either way,
 // and the stage dropped there still lands inside the circle with propellant.
 func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
+	slowTest(t)
 	lz, ship := RecoverPick{Mode: spacecraft.RecoverLZ}, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: 250}
 	one := map[string]float64{}
 	for _, tc := range []struct {
@@ -703,6 +709,7 @@ func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 // bare Falcon 9 ship 350 had no cutoff at all (#993), and Falcon Heavy's booster pair
 // to ships 150 and 250 (core on the default ship) landed on 0.35 t at 10x (#994).
 func TestRecoveryTenXShipCutoffLandsWithMargin(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		load string
 		km   float64
@@ -770,6 +777,7 @@ func fhPad(t *testing.T, boosters RecoverPick) (*World, *spacecraft.Spacecraft) 
 // core at 100 % never gave a window: no BECO, three refusals). After BECO the
 // player's own 100 % is back, and it was never rewritten.
 func TestRecoveryFalconHeavyAutoCoreHoldLandsBoosters(t *testing.T) {
+	slowTest(t)
 	for _, warp := range []int{0, len(WarpFactors) - 1} {
 		w := mustWorld(t)
 		w.Crafts, w.ActiveCraftIdx = nil, -1
@@ -905,6 +913,7 @@ func flatKickClimb(t *testing.T, kick float64, pick RecoverPick) (*World, *space
 // its propellant: 8.5, 8.75 and 9.0 land with 3.4 to 4.2 t, 8.25 reaches the reserve
 // line with no plan that closes (the pilot is told), 8.0 cuts (burnAtCue finds the last safe light) and its 36 km drop, whose boostback is planned in vacuum and loses about 110 m/s to drag, arrives 15 km out: the correction burn behind the boostback (about 150 m/s) puts it on the circle (it flew 11 km out, dry, before: #999).
 func TestRecoveryFlatClimbCutoffNeverLeavesARefusedDrop(t *testing.T) {
+	slowTest(t)
 	const (
 		land   = iota // cuts off, the drop is accepted, the stage lands with the margin
 		told          // reaches the reserve line, the drop is refused and the pilot told
@@ -950,6 +959,7 @@ func TestRecoveryFlatClimbCutoffNeverLeavesARefusedDrop(t *testing.T) {
 // whether the climb gets a MECO/BECO at all, and every dropped stage must land inside
 // the LZ circle (SiteLZRadiusM) on the ship.
 func TestRecoveryThreeEngineFallback(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name      string
 		load      string
@@ -1022,6 +1032,7 @@ func TestRecoveryThreeEngineFallback(t *testing.T) {
 // BECO, to a typed ship 250 km out on the standard climb gets a MECO and lands inside
 // the circle (on today's one-engine solve it burns dry).
 func TestRecoveryCoreThreeEngineFallback(t *testing.T) {
+	slowTest(t)
 	w := mustWorld(t)
 	w.Crafts, w.ActiveCraftIdx = nil, -1
 	c := padClimbIn(t, w, "Falcon-Heavy", []RecoverPick{{Mode: spacecraft.RecoverLZ}, {Mode: spacecraft.RecoverShip, ShipKm: 250}}, 1)
@@ -1117,6 +1128,7 @@ func flownF9(t *testing.T, delay time.Duration) (w *World, b *spacecraft.Spacecr
 // slew left it 25 degrees behind and flung the stage 10 m/s sideways at 1 m up
 // (oneBurnLateralLimit).
 func TestRecoveryThreeEngineCutLandsWhenTheyStage(t *testing.T) {
+	slowTest(t)
 	for _, delay := range []time.Duration{0, time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second} {
 		t.Run(delay.String(), func(t *testing.T) {
 			w, b, held, id := flownF9(t, delay)
@@ -1143,6 +1155,7 @@ func TestRecoveryThreeEngineCutLandsWhenTheyStage(t *testing.T) {
 // burn behind the boostback (16 and 22 m/s) closes it. The climb is Jason's flight
 // fitted: an early 1 degree kick from T+8 to T+off, the core to a ship 250 km out.
 func TestRecoveryLowBoosterDropLandsInsideTheCircle(t *testing.T) {
+	slowTest(t)
 	const deg = math.Pi / 180
 	for _, tc := range []struct {
 		name    string
@@ -1268,6 +1281,7 @@ func crossRangeM(w *World, c *spacecraft.Spacecraft, s Site) float64 {
 // flies about 045) still finds its ship on the track and lands on it; the ship moves
 // a bounded number of times and never after the cutoff.
 func TestRecoveryShipFollowsTheHeadingUntilTheCutoff(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name    string
 		heading float64
@@ -1381,6 +1395,7 @@ func fhAutoClimb(t *testing.T, fitted bool, pick RecoverPick, worst ...*time.Dur
 // fitted flat climb lands on no boostback (a node of a metre or so at most), under
 // the entry burn the speed rule asks for, far downrange. A typed distance stays typed.
 func TestRecoveryShipAutoCore(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		name         string
 		fitted       bool
@@ -1468,6 +1483,7 @@ func TestEntryFallBurnRule(t *testing.T) {
 // whole fitted climb's solves and aim flights, and the slowest core tick. The flight count is capped; the tick time is logged only (CI measured 450 ms against 218 ms
 // here, so a wall-clock cap flakes, as the other cost tests' ticks are only logged).
 func TestRecoveryShipAutoSolvesAreCheap(t *testing.T) {
+	slowTest(t)
 	var worst time.Duration
 	w, c, moves := fhAutoClimb(t, true, RecoverPick{Mode: spacecraft.RecoverShip}, &worst)
 	t.Logf("fitted auto core: %d solves, %d flights, %d ship moves, held %.0f kg, worst core tick %v", w.recoverySolves, w.aimEvals, moves, c.Stages[0].HeldKg, worst)
@@ -1484,6 +1500,7 @@ func TestRecoveryShipAutoSolvesAreCheap(t *testing.T) {
 // lost and closed again (a flash on losing the plan would have lied there).
 // The flash is queued while the stage burns, not at the drop.
 func TestRecoveryNoWayHomeFlashesOnce(t *testing.T) {
+	slowTest(t)
 	for _, tc := range []struct {
 		kick float64
 		want int
@@ -1528,6 +1545,7 @@ func TestRecoveryNoWayHomeFlashThreshold(t *testing.T) {
 // standing where the fall stops, zero boostback is the answer; the ordinary solve
 // aims the same stop with a small burn (0.9 m/s on the fitted climb) or none at all.
 func TestShipAutoSolveBoostbackTriesZeroFirst(t *testing.T) {
+	slowTest(t)
 	w, _, _ := fhAutoClimb(t, true, RecoverPick{Mode: spacecraft.RecoverShip})
 	n := len(w.Crafts)
 	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
@@ -1655,6 +1673,7 @@ func TestCorrectionForCapsTheBurnToWhatTheTankPays(t *testing.T) {
 // (recoveryCutoff called on that state, so the probe and the cut see the same fall):
 // a plan that closes after the grace cuts, one that does not holds the engines.
 func TestThreeEngineCutHoldsWhenThePlanShutsInsideTheGrace(t *testing.T) {
+	slowTest(t)
 	const deg = math.Pi / 180
 	for _, tc := range []struct {
 		name    string
@@ -1710,5 +1729,82 @@ func TestThreeEngineCutHoldsWhenThePlanShutsInsideTheGrace(t *testing.T) {
 			}
 			t.Fatalf("no tick with the plan closing now and (after the grace shut=%v) before the stage cut or burned dry", tc.shutsIn)
 		})
+	}
+}
+
+// climbToCutIn flies the harness ascent until the bottom stage's cutoff clock reads
+// at most secs, and returns the vessel (nil if the stage cut or the climb ended first).
+func climbToCutIn(t *testing.T, w *World, c *spacecraft.Spacecraft, secs float64) bool {
+	t.Helper()
+	t0 := w.Clock.SimTime
+	for i := 0; i < 60000 && c.Stages[0].HeldKg == 0 && c.ManualBurn != nil; i++ {
+		switch el := w.Clock.SimTime.Sub(t0).Seconds(); {
+		case el > 8 && el < 14:
+			c.PitchTrim = 0.015
+		case el >= 14 && c.AttitudeMode == spacecraft.BurnRadialOut:
+			c.PitchTrim, c.AttitudeMode = 0, spacecraft.BurnSurfacePrograde
+		}
+		w.Tick()
+		if s, ok := w.RecoveryCutIn(c); ok && s <= secs {
+			return true
+		}
+	}
+	return false
+}
+
+// #1040: the solver's state is the stage's, not the vessel's. Falcon Heavy's boosters
+// dropped by hand just before their cutoff left their clock on the core, which then cut
+// off by it with the tank nearly full ("too heavy to land").
+func TestRecoveryBoosterDropLeavesNoClockOnTheCore(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Falcon-Heavy", ParentBodyID: "earth", Launchpad: true,
+		Latitude: DefaultLaunchpadLatitude, LongitudeOffset: DefaultLaunchpadLongitudeEast, Recover: []RecoverPick{{Mode: spacecraft.RecoverLZ}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.RecomputeCommGraph()
+	c.Throttle, c.EngineMode, c.AttitudeMode = 1, spacecraft.EngineMain, spacecraft.BurnRadialOut
+	w.StartManualBurn()
+	writeThrottle(c, ThrottleCore, 0.5)
+	if !climbToCutIn(t, w, c, 4.4) {
+		t.Fatal("the boosters never read a cutoff clock")
+	}
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := w.RecoveryCutIn(c); ok || w.RecoveryLandingWorks(c) {
+		t.Fatalf("the core reads the boosters' clock: T-%.1f s, landing works %v", s, w.RecoveryLandingWorks(c))
+	}
+	full := c.Stages[0].FuelMass
+	for i := 0; i < 20*8; i++ {
+		w.Tick()
+	}
+	if c.Stages[0].HeldKg != 0 {
+		t.Errorf("the core cut off holding %.0f kg of its %.0f kg tank, 8 s after the boosters' drop", c.Stages[0].HeldKg, full)
+	}
+}
+
+// #1041: a dropped stage's landing burn is not a climb: the cutoff solver must not
+// run on it (it held state on 967 of 968 landing-burn ticks and ran 4,373 aim flights).
+func TestRecoveryNoCutoffSolveOnADroppedStageLanding(t *testing.T) {
+	w, c := padClimb(t, "Falcon-9-Dragon", []RecoverPick{{Mode: spacecraft.RecoverLZ}}, 1)
+	n := len(w.Crafts)
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+	_ = c
+	b := w.Crafts[n]
+	w.Crafts[0].Landed = true // park the core: only the stage's own solves are counted
+	before := w.recoverySolves
+	held := 0
+	for i := 0; i < 20*3600 && !(b.Landed || b.Crashed); i++ {
+		w.Tick()
+		if w.recRT[b.ID] != nil {
+			held++
+		}
+	}
+	if !b.Landed || held != 0 || w.recoverySolves != before {
+		t.Errorf("landed=%v; the cutoff solver held state on %d ticks and solved %d times during the landing burn, want 0 and 0", b.Landed, held, w.recoverySolves-before)
 	}
 }

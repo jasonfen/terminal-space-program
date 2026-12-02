@@ -279,6 +279,7 @@ func walkAim(w *World, ap *spacecraft.LandingAutopilot) (presses int) {
 // lands off the flag by the computer's error; the same vessel after walking the
 // aim on lands near the flag; linked at the burn it lands modern-grade.
 func TestFlownLandingsByEraLinkAndPresses(t *testing.T) {
+	slowTest(t)
 	t.Run("apollo no link no presses", func(t *testing.T) {
 		w, c := apolloLander(t)
 		linkUp(w, c, false)
