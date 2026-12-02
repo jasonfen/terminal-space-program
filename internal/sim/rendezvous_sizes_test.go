@@ -115,6 +115,7 @@ func flyRowBurnWarp(t *testing.T, w *World, place planner.RendezvousOrbit, laps 
 // distance within the planner's own Ok gate (0.1% of the orbit radius).
 // The burn is dispatched impulsively by the real tick (see flyRow).
 func TestRendezvousDifferentSizes_FlownCAMatchesAdvertised(t *testing.T) {
+	slowTest(t)
 	cases := []struct {
 		name        string
 		mover, hold float64

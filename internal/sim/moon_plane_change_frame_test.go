@@ -278,6 +278,7 @@ func moonTransferEpochs() []struct {
 // TLI-1: 6 of 8 starts ignite it inside the Moon's SOI and 1 more crosses
 // in mid-burn.
 func TestSplitPlaneChangeBurnsInTheFrameItWasPlannedFor(t *testing.T) {
+	slowTest(t)
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
 		if !f.planned {
