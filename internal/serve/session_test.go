@@ -134,3 +134,37 @@ func TestGuestLookLivesOnTheRosterRow(t *testing.T) {
 		t.Errorf("ann's look after reconnect = %q, want solid-coarse", again.Look())
 	}
 }
+
+// A guest's in-session toggles (F3 marks card, Missions 1) and a guest's F8
+// followed by them must not rewrite the host's settings.json (review A1/P1).
+func TestGuestToggleNeverWritesHostSettings(t *testing.T) {
+	cases := map[string][]tea.KeyMsg{
+		"F3 space":    {{Type: tea.KeyF3}, {Type: tea.KeySpace}},
+		"M 1":         {{Type: tea.KeyRunes, Runes: []rune("M")}, {Type: tea.KeyRunes, Runes: []rune("1")}},
+		"F8 F3 space": {{Type: tea.KeyF8}, {Type: tea.KeyF3}, {Type: tea.KeySpace}},
+	}
+	for name, keys := range cases {
+		t.Run(name, func(t *testing.T) {
+			const a = "SHA256:ann"
+			srv := serverOver(t, t.TempDir())
+			enrollDirect(t, srv, a, "ann")
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			hostSet := settings.Settings{}
+			hostSet.SetLook(settings.LookSolidFine)
+			if err := settings.Save(hostSet); err != nil {
+				t.Fatal(err)
+			}
+			before, _ := os.ReadFile(settings.Path())
+			app, err := srv.newGuestApp(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, k := range keys {
+				app.Update(k)
+			}
+			if after, _ := os.ReadFile(settings.Path()); string(after) != string(before) {
+				t.Errorf("host settings.json changed:\n%s\nwas:\n%s", after, before)
+			}
+		})
+	}
+}

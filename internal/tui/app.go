@@ -4174,6 +4174,10 @@ func (a *App) toggleChip(c settings.Chip) {
 	s := a.orbitView.Settings()
 	s.SetChip(c, !s.ChipEnabled(c))
 	a.orbitView.SetSettings(s)
+	// A guest never writes settings.json: it is the host's file.
+	if a.guestSave != nil {
+		return
+	}
 	if err := settings.Save(s); err != nil {
 		a.flash(fmt.Sprintf("settings save failed: %v", err))
 	}
@@ -4209,6 +4213,10 @@ func (a *App) toggleMissionProgram(tutorial bool) {
 	}
 	a.orbitView.SetSettings(s)
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(s))
+	// A guest never writes settings.json: it is the host's file.
+	if a.guestSave != nil {
+		return
+	}
 	if err := settings.Save(s); err != nil {
 		a.flash(fmt.Sprintf("settings save failed: %v", err))
 	}
