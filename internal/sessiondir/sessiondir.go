@@ -153,6 +153,12 @@ type Player struct {
 	// counterpart who kept their name get one, so both learn a
 	// previously-ambiguous pair is now distinct.
 	PendingNote string `json:"pending_note,omitempty"`
+
+	// Look is this player's F8 look (ADR 0072 decision 6): "dots",
+	// "solid-coarse" or "solid-fine". Additive like PendingNote: a row
+	// without it reads as "" (dots), and an older build's json.Unmarshal
+	// ignores the unknown key, so no MetaVersion bump.
+	Look string `json:"look,omitempty"`
 }
 
 // Invite is one outstanding (unredeemed) invite code. The handle is
@@ -492,6 +498,23 @@ func (s *Store) ConsumePendingNote(fingerprint string) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// SetLook records fingerprint's F8 look on their roster row (ADR 0072),
+// persisted immediately so it survives a reconnect and a host restart.
+func (s *Store) SetLook(fingerprint, look string) error {
+	defer s.lock()()
+	m, err := s.readMeta()
+	if err != nil {
+		return err
+	}
+	for i := range m.Roster {
+		if m.Roster[i].Fingerprint == fingerprint {
+			m.Roster[i].Look = look
+			return s.writeMeta(m)
+		}
+	}
+	return ErrNotEnrolled
 }
 
 func (s *Store) metaPath() string { return filepath.Join(s.dir, "session.json") }
