@@ -4,7 +4,7 @@ Newest first. One headline per release, then the concrete changes and the issues
 
 ### v0.72.0
 
-Three looks on F8, and the Gateway and Europa Clipper on a Falcon Heavy (ADR 0072, ADR 0073; PRs `#1047`, `#1048`, `#1049`, `#1053`, `#1054`, `#1055` to `#1066`; closes `#779`, `#849`, `#1040` to `#1044`; tag `v0.72.0`). Save schema unchanged (25).
+Three looks on F8, and the Gateway and Europa Clipper on a Falcon Heavy (ADR 0072, ADR 0073; PRs `#1047`, `#1048`, `#1049`, `#1053`, `#1054`, `#1055` to `#1066`, `#1074`; closes `#779`, `#849`, `#1040` to `#1044`; tag `v0.72.0`). Save schema unchanged (25).
 
 - **Three looks on `F8`.** Dots (the default), solid coarse and solid fine. In a solid look planets, hulls and the navball draw as filled squares, two colours a cell, in the map, the launch view, `V`, the Proximity View and the landing view. Lines stay dots (orbits, the V-bar, range rings). The look is yours alone and is saved in your settings; a flash names it. If your terminal shows boxes, press `F8` again. No font is ever required; the README lists the terminals known to draw them.
 - **Falcon Heavy + Gateway.** The first two Gateway modules, PPE docked to HALO, ride a Falcon Heavy toward a 33,900 km apogee. Standalone `Gateway` spawns the docked pair in orbit; `U` splits PPE from HALO, and each has one port to dock back or take a visitor.
@@ -14,7 +14,7 @@ Three looks on F8, and the Gateway and Europa Clipper on a Falcon Heavy (ADR 007
 - **Cutoff staging (`#1047`).** Dropping a stage clears the cutoff solver's state for it, so the core no longer inherits the dropped boosters' clock, and the climb solver no longer runs through a dropped stage's landing burn (`#1040`, `#1041`).
 - **CLI.** `--loadout Falcon-Heavy --launch-site KSC` now spawns with the spawn form's recovery defaults (core `60% (auto)`), and the README and `--help` explain `--loadout` and `--launch-site` (`#1054`, `#1048`). Ending the last flight in the `V` close view returns to the previous view; an untargeted drone ship draws on LZ-1 (`#1042`, `#1043`).
 - **Launch view trail.** The breadcrumb trail stops at the Orbit Floor and is dropped when you reach another body, so it no longer swirls around a vessel far from the planet (`#1066`).
-- **Tests.** The slow `internal/sim` tests skip under `go test -short` (41 s instead of 218 s), so nixpkgs fits its 10 minute limit; CI still runs all of them (`#1061`).
+- **Tests.** The slow `internal/sim` tests skip under `go test -short` (41 s instead of 218 s), so nixpkgs fits its 10 minute limit; CI still runs all of them (`#1061`). The multiplayer server waits for its report writer at shutdown, so no report lands after it stops (`#1074`).
 - **Known issues.** The real Gateway orbit (NRHO) cannot be flown (`#1050`); HALO has one port, not its real three (`#1052`); what `Deploy` or a dock does to a spiral already running on a stack is not handled. `--launchpad` with no `--loadout` gets no recovery defaults. The solid looks were not checked on Apple Terminal or Warp, and the solid looks cost about 10 to 15% more per idle frame than dots (`#1073`).
 
 ### v0.71.0
