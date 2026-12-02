@@ -25,6 +25,7 @@ import (
 type TrailPoint struct {
 	LatDeg, LonDeg, AltM float64
 	SampledAt            time.Time
+	BodyID               string // the primary it was sampled over
 }
 
 // launchTrailCap is the FIFO cap on LaunchTrail. 256 points at the
@@ -48,6 +49,10 @@ func (w *World) maybeSampleLaunchTrail() {
 	c := w.ActiveCraft()
 	if c == nil {
 		return
+	}
+	// Crumbs are re-projected on the current primary, so another body's are noise.
+	if n := len(w.LaunchTrail); n > 0 && w.LaunchTrail[n-1].BodyID != c.Primary.ID {
+		w.LaunchTrail = nil
 	}
 	// Body-fixed breadcrumbs only read as a ground track near the surface;
 	// far out they spiral with the body's spin (seen at 359,000 km, 2026-12-01).
@@ -85,5 +90,6 @@ func craftBodyFixedSample(w *World, c *spacecraft.Spacecraft) TrailPoint {
 		LonDeg:    lon,
 		AltM:      altM,
 		SampledAt: w.Clock.SimTime,
+		BodyID:    c.Primary.ID,
 	}
 }

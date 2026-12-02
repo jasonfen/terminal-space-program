@@ -183,3 +183,50 @@ func TestLaunchTrailStopsAtTheOrbitFloor(t *testing.T) {
 		}
 	}
 }
+
+// Review B4: once the trail stops sampling in orbit, the last Earth crumbs
+// must not be redrawn on the next body. The first sample on a new primary
+// drops the old body's crumbs.
+func TestLaunchTrailDropsCrumbsFromTheLastBody(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	if _, err := w.SpawnCraft(SpawnSpec{
+		LoadoutID:    spacecraft.LoadoutSaturnVID,
+		ParentBodyID: "earth",
+		Launchpad:    true,
+		Latitude:     28.6,
+	}); err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	w.Tick()
+	if len(w.LaunchTrail) == 0 {
+		t.Fatal("setup: no Earth crumbs")
+	}
+	c := w.ActiveCraft()
+	for _, tc := range []struct {
+		name  string
+		altM  float64
+		wantN int
+	}{
+		{"lunar orbit above the Moon's floor", 100e3, 0},
+		{"under the Moon's floor", 10e3, 1},
+	} {
+		c.Primary = bodyForTest(t, w, "moon")
+		c.State.R = orbital.Vec3{X: c.Primary.RadiusMeters() + tc.altM}
+		w.Clock.SimTime = w.Clock.SimTime.Add(2 * time.Second)
+		w.maybeSampleLaunchTrail()
+		if got := len(w.LaunchTrail); got != tc.wantN {
+			t.Errorf("%s: %d crumbs, want %d", tc.name, got, tc.wantN)
+		}
+		for _, p := range w.LaunchTrail {
+			if p.BodyID != "moon" {
+				t.Errorf("%s: crumb from %q kept on the Moon", tc.name, p.BodyID)
+			}
+		}
+		// next row starts from a fresh Earth trail
+		c.Primary = bodyForTest(t, w, "earth")
+		w.LaunchTrail = []TrailPoint{{BodyID: "earth", SampledAt: w.Clock.SimTime}}
+	}
+}
