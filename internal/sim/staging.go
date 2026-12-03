@@ -219,7 +219,9 @@ func dropPartsDockedVessels(c *spacecraft.Spacecraft, g int) bool {
 	for _, k := range comps {
 		sum += len(k.Stages)
 	}
-	if len(comps) < 2 || sum != len(c.Stages) {
+	// A stack with another player's vessel docked keeps today's rule: staging
+	// through the owner's lead hands the guest back (relay F4). Slice 8 owns that.
+	if len(comps) < 2 || sum != len(c.Stages) || StackHasGuest(c) {
 		return false
 	}
 	gone := make([]bool, len(comps)) // whole components the drop takes
