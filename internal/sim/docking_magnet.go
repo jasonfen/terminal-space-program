@@ -249,21 +249,17 @@ func (w *World) stepDockMagnet() (int, int, bool) {
 }
 
 // pullerAxisFor is the nose direction that makes port i of g face want: the
-// nose itself for a top port, its opposite for a bottom port, and for a radial
-// port the axis whose SideDir is want, want x n (n the orbit normal), as
-// SideDir is n x axis.
+// port faces DirU*axis + DirL*(n x axis), the nose turned by atan2(DirL, DirU)
+// about the orbit normal n, so the nose is want turned back by that angle.
 func pullerAxisFor(g PortGeometry, i int, want, r, v orbital.Vec3) orbital.Vec3 {
-	switch g.Ports[i].End {
-	case spacecraft.PortEndBottom:
-		return want.Scale(-1)
-	case spacecraft.PortEndSideA, spacecraft.PortEndSideB:
-		a := want.Cross(r.Cross(v).Unit())
-		if g.Ports[i].End == spacecraft.PortEndSideB {
-			a = a.Scale(-1)
-		}
-		if a.Norm() > 1e-9 {
-			return a.Unit()
-		}
+	p := g.Ports[i]
+	n := r.Cross(v).Unit()
+	if p.DirL == 0 || n.Norm() == 0 {
+		return want.Scale(p.DirU) // axial: the nose is the port direction (or its opposite)
+	}
+	// dir = DirU*a + DirL*(n x a) is a turned by alpha about n: undo it.
+	if a := orbital.Rotate(want, n, -math.Atan2(p.DirL, p.DirU)); a.Norm() > 1e-9 {
+		return a.Unit()
 	}
 	return want
 }

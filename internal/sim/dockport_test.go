@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -527,6 +528,7 @@ func fourPortStage(t *testing.T) spacecraft.Stage {
 	t.Helper()
 	st := stageOf(t, "rcs-tug")
 	st.DiameterM = 3
+	st.Name = "Halo"
 	st.PartPorts = []spacecraft.PartPort{{End: "side-b"}, {End: "bottom"}, {End: "top"}, {End: "side-a"}}
 	return st
 }
@@ -557,12 +559,17 @@ func TestDockPortFourEndsHandCounted(t *testing.T) {
 			t.Errorf("port %d dir = %v, want %v", i, got, dir[i])
 		}
 	}
-	// A stack of two stages keeps no radial port until the layout lands.
+	// Radial ports work on a stack of several stages: each sits at the middle
+	// of the stage that declares it. Stage 0 spans 0 to 6 m (mid 3 m, U 2.25),
+	// then one separator row (1.5 m), so stage 1 spans 7.5 to 13.5 (mid 10.5,
+	// U 9.75). Top comes from the top stage only, bottom from the first only.
 	two := PortGeometryOf([]spacecraft.Stage{fourPortStage(t), fourPortStage(t)}, orbital.Vec3{Y: 1})
+	var got []string
 	for _, p := range two.Ports {
-		if p.End == "side-a" || p.End == "side-b" {
-			t.Errorf("two stages expose %s", p.End)
-		}
+		got = append(got, fmt.Sprintf("%s@%.2f", p.End, p.OffsetM))
+	}
+	if want := "top@12.75 bottom@-0.75 side-a@2.25 side-a@9.75 side-b@2.25 side-b@9.75"; strings.Join(got, " ") != want {
+		t.Errorf("two stages: ports %v, want %s", got, want)
 	}
 }
 

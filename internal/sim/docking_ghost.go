@@ -45,7 +45,7 @@ func GhostPortGeometry(g Ghost) PortGeometry {
 		return pg
 	}
 	for _, p := range g.Ports {
-		pg.Ports = append(pg.Ports, DockPort{Name: p.Name, End: "top", OffsetM: p.OffsetM})
+		pg.Ports = append(pg.Ports, DockPort{Name: p.Name, End: "top", Key: "top", OffsetM: p.OffsetM, DirU: 1})
 	}
 	return pg
 }

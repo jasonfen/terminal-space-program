@@ -272,3 +272,48 @@ func TestSaveLoadPutsNsAdvisoryNodesOnTheSuperDracos(t *testing.T) {
 		}
 	}
 }
+
+// ADR 0074 (slices 1 to 6, before schema 26): the mate record is not in the
+// wire. A save from main (v25, a Gateway docked with a Dragon) loads as the
+// legacy chain it always was, and a composite with a mate that is saved loses
+// exactly the mate: every component, name, stage and drop of propellant is
+// still there on reload.
+func TestV25CompositeLoadsUnchangedAndMatesAreTheOnlyLoss(t *testing.T) {
+	w, err := save.Load("testdata/v25_main_c9904a7.json")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	c := craftNamed(t, w, "Gateway-1")
+	if len(c.DockedComponents) != 2 || len(c.Stages) != 4 || c.DockedComponents[0].Name != "Gateway-1" || c.DockedComponents[1].Name != "Dragon-1" {
+		t.Fatalf("v25 composite loaded as %d components, %d stages", len(c.DockedComponents), len(c.Stages))
+	}
+	for i, k := range c.DockedComponents {
+		if k.Mate != nil {
+			t.Errorf("component %d loaded with a mate from a v25 save", i)
+		}
+	}
+	fuel := func(c *spacecraft.Spacecraft) (f float64) {
+		for _, s := range c.Stages {
+			f += s.FuelMass
+		}
+		return
+	}
+	f0 := fuel(c)
+	c.DockedComponents[1].Mate = &spacecraft.DockMate{End: "top", Host: 0, HostEnd: "bottom"}
+	path := filepath.Join(t.TempDir(), "s.json")
+	if err := save.Save(w, path); err != nil {
+		t.Fatal(err)
+	}
+	back, err := save.Load(path)
+	if err != nil {
+		t.Fatalf("reload with a mate: %v", err)
+	}
+	r := craftNamed(t, back, "Gateway-1")
+	if len(back.Crafts) != len(w.Crafts) || len(r.DockedComponents) != 2 || len(r.Stages) != 4 || fuel(r) != f0 ||
+		r.DockedComponents[0].Name != "Gateway-1" || r.DockedComponents[1].Name != "Dragon-1" {
+		t.Errorf("reload lost something: %d vessels, %d components, %d stages, fuel %.3f vs %.3f", len(back.Crafts), len(r.DockedComponents), len(r.Stages), fuel(r), f0)
+	}
+	if r.DockedComponents[1].Mate != nil {
+		t.Error("the mate survived a save before schema 26: the wire gained it without a version bump")
+	}
+}

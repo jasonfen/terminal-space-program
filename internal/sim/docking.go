@@ -834,9 +834,27 @@ func (w *World) DockCrafts(idxA, idxB int) {
 	if c := w.Crafts[drop]; c != nil {
 		partnerName = c.Name
 	}
-	composite, newLead, ok := w.fuseComposite(lead, drop)
+	// ADR 0074: the ports that meet decide the mate; the parent (the vessel
+	// with more ports, a tie to the one flown) keeps its name.
+	var pc *portChoice
+	parentName := ""
+	if a, b := w.Crafts[lead], w.Crafts[drop]; a != nil && b != nil {
+		ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
+		if ga.HasPort() && gb.HasPort() {
+			i, j := PortPair(ga, a.State.R, gb, b.State.R, -1)
+			pc = &portChoice{ga.Ports[i].Comp, ga.Ports[i].End, gb.Ports[j].Comp, gb.Ports[j].End}
+		}
+		parentName = a.Name
+		if declaredPorts(b) > declaredPorts(a) {
+			parentName = b.Name
+		}
+	}
+	composite, newLead, ok := w.fuseCompositeWith(lead, drop, false, pc)
 	if !ok || composite == nil {
 		return
+	}
+	if parentName != "" {
+		composite.Name = parentName
 	}
 	var when time.Time
 	if w.Clock != nil {
@@ -873,6 +891,88 @@ func (w *World) fuseComposite(lead, drop int) (*spacecraft.Spacecraft, int, bool
 // (DockGuestCraft) follow; true is the legacy mass-weighted centroid, kept
 // only for callers that want it.
 func (w *World) fuseCompositeAt(lead, drop int, atCentroid bool) (*spacecraft.Spacecraft, int, bool) {
+	return w.fuseCompositeWith(lead, drop, atCentroid, nil)
+}
+
+// portChoice is the pair of ports a dock closes: the lead's component and end,
+// the drop's component and end. nil means the legacy nose to nose chain.
+type portChoice struct {
+	leadComp int
+	leadEnd  string
+	dropComp int
+	dropEnd  string
+}
+
+// matedComponents is the composite's component list for a dock of the two
+// vessels' components over the chosen ports. The components keep dock order
+// (lead's, then drop's), so the stage order, the lit engine and what staging
+// drops are what they were before the dock; only the mate record, hence the
+// layout, says where the drop's components lie. A dock that is exactly the
+// legacy chain (the lead's far end, the drop's nose) records no mate.
+func matedComponents(lead, drop []spacecraft.DockedComponent, pc *portChoice) []spacecraft.DockedComponent {
+	out := append(append([]spacecraft.DockedComponent(nil), lead...), drop...)
+	if pc == nil {
+		return out
+	}
+	legacyHost := len(lead) - 1
+	hostEnd := spacecraft.PortEndTop
+	if len(lead) > 1 {
+		hostEnd = farEnd(effectiveMate(lead, len(lead)-1))
+	}
+	if len(drop) == 1 && pc.leadComp == legacyHost && pc.leadEnd == hostEnd && pc.dropEnd == spacecraft.PortEndTop {
+		return out
+	}
+	rooted := rerootMates(drop, pc.dropComp)
+	for i := range rooted {
+		if m := rooted[i].Mate; m != nil {
+			m.Host += len(lead)
+		}
+		out[len(lead)+i] = rooted[i]
+	}
+	out[len(lead)+pc.dropComp].Mate = &spacecraft.DockMate{End: pc.dropEnd, Host: pc.leadComp, HostEnd: pc.leadEnd}
+	return out
+}
+
+// rerootMates returns comps with every seam explicit and re-rooted at root: a
+// seam read from the other side swaps host and child. The order of the
+// components, hence of their stages, is untouched. The root's Mate is nil.
+func rerootMates(comps []spacecraft.DockedComponent, root int) []spacecraft.DockedComponent {
+	type edge struct {
+		child, host  int
+		end, hostEnd string
+	}
+	var edges []edge
+	for k := 1; k < len(comps); k++ {
+		m := effectiveMate(comps, k)
+		edges = append(edges, edge{k, m.Host, m.End, m.HostEnd})
+	}
+	out := append([]spacecraft.DockedComponent(nil), comps...)
+	for i := range out {
+		out[i].Mate = nil
+	}
+	seen := map[int]bool{root: true}
+	queue := []int{root}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		for _, e := range edges {
+			switch {
+			case e.host == p && !seen[e.child]:
+				seen[e.child] = true
+				out[e.child].Mate = &spacecraft.DockMate{End: e.end, Host: p, HostEnd: e.hostEnd}
+				queue = append(queue, e.child)
+			case e.child == p && !seen[e.host]:
+				seen[e.host] = true
+				out[e.host].Mate = &spacecraft.DockMate{End: e.hostEnd, Host: p, HostEnd: e.end}
+				queue = append(queue, e.host)
+			}
+		}
+	}
+	return out
+}
+
+// fuseCompositeWith is fuseCompositeAt with the ports that meet chosen.
+func (w *World) fuseCompositeWith(lead, drop int, atCentroid bool, pc *portChoice) (*spacecraft.Spacecraft, int, bool) {
 	if lead == drop || lead < 0 || drop < 0 || lead >= len(w.Crafts) || drop >= len(w.Crafts) {
 		return nil, -1, false
 	}
@@ -956,18 +1056,17 @@ func (w *World) fuseCompositeAt(lead, drop int, atCentroid bool) (*spacecraft.Sp
 	// than nesting.
 	composite.DockedComponents = nil
 	composite.NewestSeam = 0
-	if len(a.DockedComponents) > 0 {
-		composite.DockedComponents = append(composite.DockedComponents, a.DockedComponents...)
-	} else {
-		composite.DockedComponents = append(composite.DockedComponents, a.AsDockedComponent())
+	leadComps := a.DockedComponents
+	if len(leadComps) == 0 {
+		leadComps = []spacecraft.DockedComponent{a.AsDockedComponent()}
+	}
+	dropComps := b.DockedComponents
+	if len(dropComps) == 0 {
+		dropComps = []spacecraft.DockedComponent{b.AsDockedComponent()}
 	}
 	// ADR 0063 §4: the drop's block starts here, whichever vessel led.
-	composite.NewestSeam = len(composite.DockedComponents)
-	if len(b.DockedComponents) > 0 {
-		composite.DockedComponents = append(composite.DockedComponents, b.DockedComponents...)
-	} else {
-		composite.DockedComponents = append(composite.DockedComponents, b.AsDockedComponent())
-	}
+	composite.NewestSeam = len(leadComps)
+	composite.DockedComponents = matedComponents(leadComps, dropComps, pc)
 
 	w.Crafts[lead] = &composite
 	// Player ends up on the composite regardless of which slot they were

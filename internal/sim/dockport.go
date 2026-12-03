@@ -205,6 +205,13 @@ type DockPort struct {
 	// attitude axis: the drawn nose, half a row inside the hull length
 	// (see dockPortTipInsetM).
 	OffsetM float64
+	// Comp is the component of a docked vessel the port is on (0 for a lone
+	// vessel), Key its Target.Port name (PortKey).
+	Comp int
+	Key  string
+	// LateralM is the port's offset along the side-a direction. DirU / DirL are
+	// the direction the port faces, in the (axis, side-a) plane.
+	LateralM, DirU, DirL float64
 }
 
 // PortGeometry is a vessel's hull and ports, derived from its stack.
@@ -238,30 +245,17 @@ type PortGeometry struct {
 // HasPort reports whether the vessel carries at least one free port.
 func (g PortGeometry) HasPort() bool { return len(g.Ports) > 0 }
 
-// PortDir is the unit direction port i faces: the nose for top, the far end
-// for bottom, the side direction for the radial ports. The gate's alignment,
-// the magnet's turn and the PORT frame all read this one function.
+// PortDir is the unit direction port i faces. The gate's alignment, the
+// magnet's turn, the PORT frame and the drawn rings all read this one function.
 func (g PortGeometry) PortDir(i int) orbital.Vec3 {
-	switch g.Ports[i].End {
-	case spacecraft.PortEndBottom:
-		return g.Axis.Scale(-1)
-	case spacecraft.PortEndSideA:
-		return g.Side
-	case spacecraft.PortEndSideB:
-		return g.Side.Scale(-1)
-	}
-	return g.Axis
+	p := g.Ports[i]
+	return g.Axis.Scale(p.DirU).Add(g.Side.Scale(p.DirL))
 }
 
-// PortRel is the vector from the vessel position to port i: along the axis by
-// OffsetM, and for a radial port out to the hull's skin along its direction.
+// PortRel is the vector from the vessel position to port i.
 func (g PortGeometry) PortRel(i int) orbital.Vec3 {
 	p := g.Ports[i]
-	rel := g.Axis.Scale(p.OffsetM)
-	if p.End == spacecraft.PortEndSideA || p.End == spacecraft.PortEndSideB {
-		rel = rel.Add(g.PortDir(i).Scale(g.WidthM / 2))
-	}
-	return rel
+	return g.Axis.Scale(p.OffsetM).Add(g.Side.Scale(p.LateralM))
 }
 
 // PortPoint is the world position of port i of a vessel whose position is r.
@@ -361,27 +355,16 @@ func portGeometryOf(stages []spacecraft.Stage, attitude, side orbital.Vec3, seam
 	}
 	top := stages[len(stages)-1]
 	g.TopName = top.Name
-	// Top ports sit at the nose of the top stage, bottom ports at the foot of
-	// the first, radial ports at the middle of a lone stage (shortcut: a
-	// radial port on a stack of several stages waits for the mate layout).
-	for _, p := range top.Ports() {
-		if p.End == spacecraft.PortEndTop {
-			g.Ports = append(g.Ports, DockPort{Name: top.Name, End: p.End, OffsetM: g.NoseM - dockPortTipInsetM})
+	specs, lenM := blockPortSpecs(stages)
+	one := BlockPlace{LenM: lenM, WidthM: g.WidthM, Axis: v2{1, 0}, Bottom: v2{-dockPortTipInsetM, 0}}
+	one.LenM = g.NoseM // the stack's drawn length, dock seams shrunk
+	for _, sp := range specs {
+		if sp.End == spacecraft.PortEndTop {
+			sp.T = g.NoseM
 		}
-	}
-	for _, p := range stages[0].Ports() {
-		if p.End == spacecraft.PortEndBottom {
-			g.Ports = append(g.Ports, DockPort{Name: stages[0].Name, End: p.End, OffsetM: -dockPortTipInsetM})
-		}
-	}
-	if len(stages) == 1 {
-		for _, end := range []string{spacecraft.PortEndSideA, spacecraft.PortEndSideB} {
-			for _, p := range top.Ports() {
-				if p.End == end {
-					g.Ports = append(g.Ports, DockPort{Name: top.Name, End: end, OffsetM: (g.NoseM - DockStrideM) / 2})
-				}
-			}
-		}
+		pt, face := one.endGeom(sp.End, sp.T)
+		g.Ports = append(g.Ports, DockPort{Name: sp.Name, End: sp.End, Key: sp.End,
+			OffsetM: pt.U, LateralM: pt.L, DirU: face.U, DirL: face.L})
 	}
 	return g
 }
@@ -403,9 +386,13 @@ func VesselPortGeometry(c *spacecraft.Spacecraft) PortGeometry {
 	}
 	seams := DockSeams(c)
 	g := portGeometryOf(c.Stages, c.CurrentAttitudeDir, SideDir(c.CurrentAttitudeDir, c.State.R, c.State.V), seams...)
-	if len(seams) > 0 && len(g.Ports) > 0 {
+	if len(seams) > 0 {
+		inUse := len(g.Ports) > 0 // the top stage's port, as before
 		g.Ports = nil
-		g.PortsInUse = true
+		if lay, ok := DockLayout(c); ok {
+			g.Ports = freeDockPorts(c, lay)
+		}
+		g.PortsInUse = inUse && len(g.Ports) == 0
 	}
 	return g
 }

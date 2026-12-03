@@ -44,6 +44,23 @@ func (c *Spacecraft) ReconcileDockedComponents() bool {
 		comps[0] = rebuildComponentAround(comps[0], comps[0].Stages[excess:])
 		excess = 0
 	}
+	// Mates name components by index: renumber them for the components popped
+	// off the front. A component whose host was dropped hangs on nothing now and
+	// takes the legacy chain (a nil mate), as every survivor did before ADR 0074.
+	if popped := len(c.DockedComponents) - len(comps); popped > 0 {
+		for i := range comps {
+			if m := comps[i].Mate; m != nil && i > 0 {
+				if m.Host-popped < 0 {
+					comps[i].Mate = nil
+				} else {
+					comps[i].Mate = &DockMate{End: m.End, Host: m.Host - popped, HostEnd: m.HostEnd}
+				}
+			}
+		}
+		if len(comps) > 0 {
+			comps[0].Mate = nil // the new root
+		}
+	}
 	// A lone survivor tagged with a cross-player Owner stays: it is the only
 	// record that the stack is now a guest's alone (the ledger hands it back).
 	if len(comps) < 2 && !(len(comps) == 1 && comps[0].Owner != "") {
@@ -81,6 +98,7 @@ func rebuildComponentAround(dc DockedComponent, left []Stage) DockedComponent {
 	out.Name, out.Role = dc.Name, dc.Role
 	out.Owner, out.CraftID = dc.Owner, dc.CraftID
 	out.AttitudeMode = dc.AttitudeMode // the pre-latch hold survives a stage drop while docked
+	out.Mate = dc.Mate
 	out.LoadoutID, out.Glyph, out.Color = bottom.LoadoutID, bottom.Glyph, bottom.Color
 	return out
 }

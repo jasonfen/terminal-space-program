@@ -533,6 +533,22 @@ type DockedComponent struct {
 	// pointer because nil (a record from an older save) must mean Inertial,
 	// not Prograde, the zero BurnMode.
 	AttitudeMode *BurnMode
+
+	// Mate (ADR 0074) says which port of which earlier component this one
+	// hangs on. nil is the legacy chain: component k sits on the far end of
+	// component k-1, top to top. Not in the save wire before schema 26, so a
+	// reload reads every composite as a legacy chain (the stages and names
+	// survive; the picture and the free ports go back to the chain's).
+	Mate *DockMate
+}
+
+// DockMate is one seam of the mate tree: End is the end of THIS component at
+// the seam (top, bottom, side-a, side-b), Host the component index it hangs
+// on, HostEnd that component's end at the seam.
+type DockMate struct {
+	End     string
+	Host    int
+	HostEnd string
 }
 
 // AsDockedComponent captures s's identity + capacity fields into a
