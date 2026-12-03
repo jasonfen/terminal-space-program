@@ -97,7 +97,7 @@ func TestControlsDocUndockRowsAreCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"| `U` | Undock the newest seam", "0.05 m/s relative, shared by mass", "opening\n  at 0.05 m/s. The pair cannot re-dock until it clears 5 m"} {
+	for _, want := range []string{"| `U` | Undock a docked vessel: a list opens (also with only two joined)", "0.05 m/s relative, shared by mass", "opening\n  at 0.05 m/s. The pair cannot re-dock until it clears 5 m"} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("docs/controls.md lacks %q", want)
 		}
