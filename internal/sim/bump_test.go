@@ -722,10 +722,10 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 		fixComp{"Tug", "s-ivb-1", mt(1, "side-a"), false})
 	st.CurrentAttitudeDir = orbital.Vec3{Y: 1}
 	segs := hullSegs(st)
-	if len(segs) != 3 {
-		t.Fatalf("%d hull segments, want one per laid-out block", len(segs))
+	if len(segs) != 2 {
+		t.Fatalf("%d hull segments, want the straight stack as one and the radial block", len(segs))
 	}
-	rad := segs[2]
+	rad := segs[1]
 	dir := rad.p0.Sub(rad.p1).Unit() // a block docked nose first lies with its tail outward
 	if math.Abs(dir.Dot(st.CurrentAttitudeDir.Unit())) > 0.1 {
 		t.Fatalf("the radial block lies along the stack axis (%v)", dir)
@@ -746,7 +746,7 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 	}{{rsum - 0.01, true}, {rsum + 0.01, false}} {
 		place(c.d)
 		if p0, p1, w3, ok := hullSegmentOf(third.State.R, VesselPortGeometry(third)); ok {
-			for _, main := range segs[:2] {
+			for _, main := range segs[:1] {
 				if tc, _ := hullContact(main.p0, main.p1, main.w, p0, p1, w3); tc {
 					t.Fatalf("setup: the third vessel touches the axial hull at d=%.2f", c.d)
 				}
@@ -941,5 +941,110 @@ func TestNoseIntoAFlankAwayFromAPortStillBumps(t *testing.T) {
 	_ = touch
 	if n.Norm() > 0 && n.Unit().Dot(face) < 0.9 {
 		t.Errorf("contact normal %v is not out of the flank (%v)", n.Unit(), face)
+	}
+}
+
+// ramDepthM is how far inside a drawn block of c the point p sits (0 outside),
+// measured across the block and along it to the nearer end.
+func ramDepthM(c *spacecraft.Spacecraft, p orbital.Vec3) float64 {
+	best := 0.0
+	for _, s := range hullSegs(c) {
+		ax := s.p1.Sub(s.p0)
+		l, u := ax.Norm(), ax.Unit()
+		t := p.Sub(s.p0).Dot(u)
+		if t < 0 || t > l {
+			continue
+		}
+		d := p.Sub(s.p0).Sub(u.Scale(t)).Norm()
+		best = math.Max(best, math.Min(s.w/2-d, math.Min(t, l-t)))
+	}
+	return best
+}
+
+// ramStation is the Gateway pair, plus `visitors` tugs docked on its side
+// ports ("1:side-a", "2:side-b"). It returns the world and the station.
+func ramStation(t *testing.T, visitors int) (*World, *spacecraft.Spacecraft) {
+	w, g := spawnGateway(t, "Gateway", false)
+	for k := 0; k < visitors; k++ {
+		v, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v.State.R, v.State.V = g.State.R, g.State.V
+		vi := len(w.Crafts) - 1
+		w.SetActiveCraftIdx(vi)
+		w.SetTargetCraft(0)
+		w.SetTargetPort([]string{"1:side-a", "2:side-b"}[k])
+		w.DockCrafts(vi, 0)
+		g = w.Crafts[0]
+	}
+	return w, g
+}
+
+// ramInto flies a tug nose first at the station along a line at angle
+// angDeg to the station axis (heading toward the HALO end), aimed at axis position aimU, and returns the
+// bumps it took and the deepest the nose got inside a drawn block.
+func ramInto(t *testing.T, visitors int, angDeg, speed, aimU float64) (bumps int, deepest float64, vessels int) {
+	w, g := ramStation(t, visitors)
+	tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.SetActiveCraftIdx(len(w.Crafts) - 1)
+	gg := VesselPortGeometry(g)
+	th := angDeg * math.Pi / 180
+	nose := gg.Axis.Scale(-math.Cos(th)).Add(gg.Side.Scale(-math.Sin(th)))
+	tug.CurrentAttitudeDir = nose
+	tug.HoldInertial()
+	g.HoldInertial()
+	tip := VesselPortGeometry(tug).PortPoint(tug.State.R, 0).Sub(tug.State.R)
+	dist := math.Max(6, speed*2)
+	tug.State.R = g.State.R.Add(gg.Axis.Scale(aimU)).Sub(nose.Scale(dist)).Sub(tip)
+	tug.State.V = g.State.V.Add(nose.Scale(speed))
+	if craftHullDistanceM(tug, g) < 0.5 {
+		return -1, 0, 0 // the start line begins inside a side visitor: not a ram
+	}
+	for i, n := 0, int((dist/speed+6)/0.05)+1; i < n; i++ {
+		v := tug.State.V.Sub(g.State.V)
+		w.Tick()
+		if dv := tug.State.V.Sub(g.State.V).Sub(v).Norm(); dv > 0.04 {
+			bumps++
+		}
+		deepest = math.Max(deepest, ramDepthM(g, tug.State.R.Add(tip)))
+	}
+	return bumps, deepest, len(w.Crafts)
+}
+
+// A tug rammed into a straight stack near its joint bounces and never gets
+// the nose more than 0.3 m inside the hull, at the speeds and angles where
+// the nose met the end of one block and slid into the other (found after
+// 7f2f998 split the stack into one segment per block).
+func TestRamNearAJointBouncesAndStaysOutside(t *testing.T) {
+	for _, visitors := range []int{0, 1, 2} {
+		for _, ang := range []float64{40, 42, 44, 45} {
+			for _, speed := range []float64{2, 5} {
+				for _, aimU := range []float64{3.0, 5.4} {
+					bumps, deep, n := ramInto(t, visitors, ang, speed, aimU)
+					if bumps < 0 {
+						continue
+					}
+					// One 5 m/s tick is 0.25 m, so a nose is seen up to that far in; a
+					// corner beside a visitor adds a few cm.
+					if bumps < 1 || n != 2 || deep > 0.3+0.1*float64(min(visitors, 1)) {
+						t.Errorf("%d visitors, %v deg, %v m/s, aim U %v: bumps %d, deepest %.2f m, vessels %d", visitors, ang, speed, aimU, bumps, deep, n)
+					}
+				}
+			}
+		}
+	}
+}
+
+// At 0.3 m/s the pair bumps once per ram, not twice or three times as the
+// per-block latches of 7f2f998 allowed near a joint.
+func TestSlowRamAtAJointBumpsOnce(t *testing.T) {
+	for _, ang := range []float64{40, 42, 44, 45} {
+		if bumps, _, _ := ramInto(t, 0, ang, 0.3, 3.0); bumps != 1 {
+			t.Errorf("%v deg: %d bumps, want 1", ang, bumps)
+		}
 	}
 }

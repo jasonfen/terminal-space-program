@@ -100,8 +100,9 @@ type hullSeg struct {
 // segment. nil when the shape is unknown.
 func hullSegsOf(r orbital.Vec3, g PortGeometry) []hullSeg {
 	if g.Known && len(g.Blocks) > 0 {
-		out := make([]hullSeg, len(g.Blocks))
-		for i, b := range g.Blocks {
+		blocks := mergeInlineBlocks(append([]HullBlock(nil), g.Blocks...))
+		out := make([]hullSeg, len(blocks))
+		for i, b := range blocks {
 			out[i] = hullSeg{r.Add(b.P0), r.Add(b.P1), b.W}
 		}
 		return out
@@ -110,6 +111,45 @@ func hullSegsOf(r orbital.Vec3, g PortGeometry) []hullSeg {
 		return []hullSeg{{p0, p1, w}}
 	}
 	return nil
+}
+
+// mergeInlineBlocks joins blocks that lie on one line and meet at a joint (a
+// gap no wider than a dock seam) into one segment as wide as the widest, so a
+// straight stack is the single hull it always was (the drawn blocks stay
+// as they are): two blocks with a 0.6 m
+// gap let a fast hit slide from one block's contact to the other's without a
+// second bump. Side blocks stay separate.
+func mergeInlineBlocks(bs []HullBlock) []HullBlock {
+	const tol = 1e-6
+	for again := true; again; {
+		again = false
+	scan:
+		for i := range bs {
+			for j := i + 1; j < len(bs); j++ {
+				a, b := bs[i], bs[j]
+				u := a.P1.Sub(a.P0)
+				if u.Norm() == 0 || b.P1.Sub(b.P0).Norm() == 0 {
+					continue
+				}
+				u = u.Unit()
+				if u.Cross(b.P1.Sub(b.P0).Unit()).Norm() > tol || b.P0.Sub(a.P0).Cross(u).Norm() > tol {
+					continue
+				}
+				a0, a1 := 0.0, a.P1.Sub(a.P0).Dot(u)
+				b0, b1 := b.P0.Sub(a.P0).Dot(u), b.P1.Sub(a.P0).Dot(u)
+				loA, hiA, loB, hiB := math.Min(a0, a1), math.Max(a0, a1), math.Min(b0, b1), math.Max(b0, b1)
+				if math.Max(loA, loB)-math.Min(hiA, hiB) > DockSeamGapM+tol {
+					continue
+				}
+				lo, hi := math.Min(loA, loB), math.Max(hiA, hiB)
+				bs[i] = HullBlock{a.P0.Add(u.Scale(lo)), a.P0.Add(u.Scale(hi)), math.Max(a.W, b.W)}
+				bs = append(bs[:j], bs[j+1:]...)
+				again = true
+				break scan
+			}
+		}
+	}
+	return bs
 }
 
 func hullSegs(c *spacecraft.Spacecraft) []hullSeg {
