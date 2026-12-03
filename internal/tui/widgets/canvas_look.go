@@ -61,33 +61,19 @@ func solidGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipglo
 }
 
 // offDiscMask is the mask of the nearest piece every terminal has for a mask
-// whose own piece is one some lack: the allowed mask that lights the same
-// pixels plus the fewest more (lowest mask on a tie). A line keeps its
-// pixels, a little thicker, where there is no background to swap with.
+// whose own piece is one some lack (the four corners and the two middle
+// pairs): the original pixels plus one pixel that shares an edge with them, in
+// the same column so a vertical line stays vertical, and mirror images match.
+// A line keeps its pixels, a little thicker, where there is no background to
+// swap with. Bits: left column rows 0-3 are 1, 2, 4, 0x40; right column 8,
+// 0x10, 0x20, 0x80.
 var offDiscMask = func() (t [256]uint8) {
-	missing := func(m int) bool {
-		switch octantRune[m] {
-		case 0x1CEA0, 0x1CEA3, 0x1CEA8, 0x1CEAB, 0x1FBE6, 0x1FBE7:
-			return true
-		}
-		return false
-	}
-	for m := 0; m < 256; m++ {
+	for m := range t {
 		t[m] = uint8(m)
-		if !missing(m) {
-			continue
-		}
-		best := -1
-		for c := 0; c < 256; c++ {
-			if c&m != m || missing(c) {
-				continue
-			}
-			if best < 0 || bits.OnesCount8(uint8(c)) < bits.OnesCount8(uint8(best)) {
-				best = c
-			}
-		}
-		t[m] = uint8(best)
 	}
+	t[0x01], t[0x08] = 0x03, 0x18 // top corners take the pixel below
+	t[0x40], t[0x80] = 0x44, 0xA0 // bottom corners take the pixel above
+	t[0x06], t[0x30] = 0x07, 0x38 // middle pairs take the pixel above
 	return
 }()
 

@@ -764,7 +764,7 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 	for _, own := range []string{"#FFD93D", "#FF00FF"} {
 		v := NewOrbitView(ghostTestTheme())
 		v.Resize(200, 60)
-		v.blinkNow = func() time.Time { return time.UnixMilli(500) } // own-colour half of the blink
+		v.blinkNow = func() time.Time { return time.UnixMilli(500) } // yellow half of the blink
 		w, ownR, _ := leoWorld(t)
 		a := w.ActiveCraft()
 		a.Color = "#FFD93D"
@@ -800,8 +800,8 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 		if n := v.canvas.CountColor(dim); n < 15 {
 			t.Errorf("after swap, %d dim cells: the first vessel should now be dim", n)
 		}
-		if own == "#FF00FF" && v.canvas.CountColor(lipgloss.Color(own)) == 0 {
-			t.Errorf("after swap the flown vessel lost its own colour %s", own)
+		if v.canvas.CountOverlayColor(yellow) == 0 {
+			t.Errorf("after swap the flown vessel's arrow is not blink yellow")
 		}
 	}
 }
@@ -843,48 +843,51 @@ func TestInsetCanvasesFollowTheLookSetting(t *testing.T) {
 	}
 }
 
-// #1077: your own vessel's arrow is white for half a second, then its own
-// colour for half a second, on the wall clock (the test holds the clock: no
-// sleeping), and the frame that reaches the terminal changes with it, so no
-// cache on the way hides the blink. The boundary instants are included, and
-// an inspected vessel keeps the inspect white instead of blinking.
-func TestOwnVesselArrowBlinksWhiteAndOwnColour(t *testing.T) {
+// #1077: your own vessel's arrow is white for half a second, then yellow
+// (#FFD93D, whatever colour the vessel carries) for half a second, on the wall
+// clock (the test holds the clock: no sleeping), and the frame that reaches the
+// terminal changes with it, so no cache on the way hides the blink. The
+// boundary instants are included. A near-white vessel (#E8E8E8, as F9-S1 and
+// the Side Boosters carry) blinks just the same, and an inspected vessel keeps
+// the inspect colour instead of blinking.
+func TestOwnVesselArrowBlinksWhiteAndYellowWhateverItsColour(t *testing.T) {
 	ambient := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
-	v := NewOrbitView(ghostTestTheme())
-	v.Resize(200, 60)
-	w, _, _ := leoWorld(t)
-	w.Clock.Paused = true
-	a := w.ActiveCraft()
-	a.Color = "#FF00FF"
-	white, own := lipgloss.Color("#FFFFFF"), lipgloss.Color("#FF00FF")
-	base := time.Unix(1000, 0)
-	frames := map[time.Duration]string{}
-	for _, c := range []struct {
-		at       time.Duration
-		wantOwn  int
-		wantWhit int
-	}{
-		{0, 0, 1}, {499 * time.Millisecond, 0, 1}, {500 * time.Millisecond, 1, 0},
-		{999 * time.Millisecond, 1, 0}, {1000 * time.Millisecond, 0, 1},
-	} {
-		now := base.Add(c.at)
-		v.blinkNow = func() time.Time { return now }
-		frames[c.at] = v.Render(w, 0, 200, 60)
-		if got := v.canvas.CountOverlayColor(own); got != c.wantOwn {
-			t.Errorf("t+%v: %d arrows in the vessel's own colour, want %d", c.at, got, c.wantOwn)
+	for _, carried := range []string{"#FF00FF", "#E8E8E8", "#FFD93D", ""} {
+		v := NewOrbitView(ghostTestTheme())
+		v.Resize(200, 60)
+		w, _, _ := leoWorld(t)
+		w.Clock.Paused = true
+		w.ActiveCraft().Color = carried
+		white, yellow := lipgloss.Color("#FFFFFF"), lipgloss.Color("#FFD93D")
+		base := time.Unix(1000, 0)
+		frames := map[time.Duration]string{}
+		for _, c := range []struct {
+			at       time.Duration
+			wantYel  int
+			wantWhit int
+		}{
+			{0, 0, 1}, {499 * time.Millisecond, 0, 1}, {500 * time.Millisecond, 1, 0},
+			{999 * time.Millisecond, 1, 0}, {1000 * time.Millisecond, 0, 1},
+		} {
+			now := base.Add(c.at)
+			v.blinkNow = func() time.Time { return now }
+			frames[c.at] = v.Render(w, 0, 200, 60)
+			if got := v.canvas.CountOverlayColor(yellow); got != c.wantYel {
+				t.Errorf("vessel colour %q t+%v: %d yellow arrows, want %d", carried, c.at, got, c.wantYel)
+			}
+			if got := v.canvas.CountOverlayColor(white); got != c.wantWhit {
+				t.Errorf("vessel colour %q t+%v: %d white arrows, want %d", carried, c.at, got, c.wantWhit)
+			}
 		}
-		if got := v.canvas.CountOverlayColor(white); got != c.wantWhit {
-			t.Errorf("t+%v: %d white arrows, want %d", c.at, got, c.wantWhit)
+		if frames[0] == frames[500*time.Millisecond] {
+			t.Errorf("vessel colour %q: the rendered frame did not change between the white and yellow phases", carried)
 		}
-	}
-	if frames[0] == frames[500*time.Millisecond] {
-		t.Error("the rendered frame did not change between the white and own-colour phases")
-	}
-	if frames[0] != frames[1000*time.Millisecond] {
-		t.Error("the frame a full blink later differs from the first")
+		if frames[0] != frames[1000*time.Millisecond] {
+			t.Errorf("vessel colour %q: the frame a full blink later differs from the first", carried)
+		}
 	}
 }
 

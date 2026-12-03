@@ -933,3 +933,83 @@ func TestOwnOrbitFarSideFollowsALookChangeThroughTheCurveCache(t *testing.T) {
 		t.Fatal("control: the dots frame has no dotted far side")
 	}
 }
+
+// Guard: the nearest-piece table keeps every original pixel, adds only pixels
+// that share an edge with an original pixel (never a square off the line), uses
+// no piece some terminals lack, and is left/right symmetric (a line and its
+// mirror image draw as mirror images). Red on the table that picked the lowest
+// tied mask: 0x40 became 0x41 and 0x80 became 0x81, a corner plus the far top
+// corner, and 0x30 became 0x31.
+func TestOffDiscMaskAddsOnlyEdgeAdjacentPixelsAndIsSymmetric(t *testing.T) {
+	forbidden := map[rune]bool{0x1CEA0: true, 0x1CEA3: true, 0x1CEA8: true, 0x1CEAB: true, 0x1FBE6: true, 0x1FBE7: true}
+	type px struct{ x, y int }
+	var at [8]px
+	for dy := 0; dy < 4; dy++ {
+		for dx := 0; dx < 2; dx++ {
+			at[bitsIndex(uint8(brailleDotBit[dy][dx]))] = px{dx, dy}
+		}
+	}
+	mirror := func(m uint8) (o uint8) {
+		for i := 0; i < 8; i++ {
+			if m&(1<<i) != 0 {
+				p := px{1 - at[i].x, at[i].y}
+				for j := 0; j < 8; j++ {
+					if at[j] == p {
+						o |= 1 << j
+					}
+				}
+			}
+		}
+		return o
+	}
+	changed := 0
+	for m := 0; m < 256; m++ {
+		o := offDiscMask[m]
+		if o&uint8(m) != uint8(m) {
+			t.Fatalf("mask %#02x: result %#02x drops an original pixel", m, o)
+		}
+		if forbidden[octantRune[o]] {
+			t.Errorf("mask %#02x: result %#02x is a piece some terminals lack", m, o)
+		}
+		if int(o) != m {
+			changed++
+		}
+		for i := 0; i < 8; i++ {
+			if o&(1<<i) == 0 || uint8(m)&(1<<i) != 0 {
+				continue
+			}
+			ok := false
+			for j := 0; j < 8; j++ {
+				d := abs8(at[i].x-at[j].x) + abs8(at[i].y-at[j].y)
+				if uint8(m)&(1<<j) != 0 && d == 1 {
+					ok = true
+				}
+			}
+			if !ok {
+				t.Errorf("mask %#02x -> %#02x: added pixel %v touches no original pixel by an edge", m, o, at[i])
+			}
+		}
+		if mirror(offDiscMask[m]) != offDiscMask[mirror(uint8(m))] {
+			t.Errorf("mask %#02x -> %#02x but its mirror %#02x -> %#02x", m, o, mirror(uint8(m)), offDiscMask[mirror(uint8(m))])
+		}
+	}
+	if changed != 6 {
+		t.Errorf("%d masks changed, want exactly the six pieces some terminals lack", changed)
+	}
+}
+
+func bitsIndex(b uint8) int {
+	for i := 0; i < 8; i++ {
+		if b == 1<<i {
+			return i
+		}
+	}
+	panic("not a single bit")
+}
+
+func abs8(a int) int {
+	if a < 0 {
+		return -a
+	}
+	return a
+}

@@ -506,7 +506,7 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 }
 
 // vesselBlinkMs is how long the player's own vessel mark holds white, then
-// its own colour, on the wall clock (so warp and pause do not change it).
+// yellow, on the wall clock (so warp and pause do not change it).
 const vesselBlinkMs = 500
 
 // SetBlinkClock replaces the wall clock behind the vessel blink; tests pass a
@@ -514,8 +514,9 @@ const vesselBlinkMs = 500
 func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
 
 // blinkVesselColor is the vessel mark's colour this instant: white for half
-// a second, then the vessel's own colour for half a second.
-func (v *OrbitView) blinkVesselColor(own lipgloss.Color) lipgloss.Color {
+// a second, then yellow for half a second. Always the same yellow, whatever
+// colour the vessel carries: a near-white vessel would hardly blink otherwise.
+func (v *OrbitView) blinkVesselColor() lipgloss.Color {
 	now := time.Now
 	if v.blinkNow != nil {
 		now = v.blinkNow
@@ -523,8 +524,11 @@ func (v *OrbitView) blinkVesselColor(own lipgloss.Color) lipgloss.Color {
 	if now().UnixMilli()/vesselBlinkMs%2 == 0 {
 		return lipgloss.Color("#FFFFFF")
 	}
-	return own
+	return vesselBlinkYellow
 }
+
+// vesselBlinkYellow is the yellow half of the blink.
+const vesselBlinkYellow = lipgloss.Color("#FFD93D")
 
 // canvasLook is the canvas Look a player's setting asks for.
 func canvasLook(s settings.Settings) widgets.Look {
@@ -1530,14 +1534,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// under the dropped stage. The colored dot underneath also carries
 		// the click-on-vessel hit-test tag, so the active craft owns it too.
 		if !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) {
-			activeColor := render.ColorCraftMarker
-			if c.Color != "" {
-				activeColor = lipgloss.Color(c.Color)
-			}
+			activeColor := v.blinkVesselColor()
 			if v.isInspected(activeRef) {
 				activeColor = render.ColorInspect
-			} else {
-				activeColor = v.blinkVesselColor(activeColor)
 			}
 			v.canvas.FillColoredDiskTagged(craftInertial, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true, Owner: activeRef.OwnerKey()})
