@@ -1013,3 +1013,37 @@ func abs8(a int) int {
 	}
 	return a
 }
+
+// Guard: in the coarse look, off every disc, the own line lights exactly the
+// sextants its pixels fall in: no stray square beside the line, none missing.
+// Drawn through the canvas, so a table of extra pixels slipped into the coarse
+// path shows. Red if the coarse path took the nearest-piece table.
+func TestCoarseOwnLineLightsOnlySextantsHoldingItsPixels(t *testing.T) {
+	trueColour(t)
+	c := NewCanvas(64, 4)
+	c.SetLook(LookSolidCoarse)
+	c.Clear()
+	for m := 1; m < 256; m++ {
+		cx, cy := m%64, m/64
+		for dy := 0; dy < 4; dy++ {
+			for dx := 0; dx < 2; dx++ {
+				if uint8(m)&uint8(brailleDotBit[dy][dx]) != 0 {
+					c.dc.Set(cx*2+dx, cy*4+dy)
+					c.pixelTags.set(cx*2+dx, cy*4+dy, CellTag{Color: ownHex, OwnLine: true})
+				}
+			}
+		}
+	}
+	cells := parseCells(c.String())
+	for m := 1; m < 256; m++ {
+		var want uint8
+		for i := 0; i < 8; i++ {
+			if m&(1<<i) != 0 {
+				want |= sextantFold[i]
+			}
+		}
+		if got := cells[m/64][m%64].r; got != sextantRune(want) {
+			t.Fatalf("mask %#02x: coarse drew %U, want %U (the sextants of its own pixels only)", m, got, sextantRune(want))
+		}
+	}
+}
