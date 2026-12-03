@@ -250,6 +250,12 @@ type Spacecraft struct {
 	// component. Read it through NewestSeamStart.
 	NewestSeam int
 
+	// PortAim (ADR 0074 decision 5) is the port of THIS vessel the active
+	// vessel's target aims at (a PortKey), "" for auto. Set by the World from
+	// Target.Port; never saved. VesselPortGeometry reads it so every gate, the
+	// magnet and the Proximity chip pick the aimed port, not the nearest.
+	PortAim string
+
 	// Landed (v0.9.2+): true when the craft is parked on the
 	// primary's surface co-rotating with the ground. While Landed,
 	// the integrator bypasses gravity / drag / thrust and recomputes

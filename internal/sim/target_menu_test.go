@@ -1,6 +1,11 @@
 package sim
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+)
 
 // ADR 0066 guard 1 (sim half): the row the menu opens on is exactly the
 // target one `t` press aimed at before the menu, on three fixtures.
@@ -106,5 +111,88 @@ func TestTargetMenuPartnerSiteRowAndTarget(t *testing.T) {
 	w.SetTargetPartnerSite("SHA256:nobody", ownID)
 	if w.Target.Kind != TargetNone {
 		t.Errorf("an unknown partner pair left target %+v", w.Target)
+	}
+}
+
+// stationAndTug is a world flying a tug with a Gateway beside it; the Gateway
+// is the vessel the menu and the aim are about.
+func stationAndTug(t *testing.T) (*World, *spacecraft.Spacecraft, *spacecraft.Spacecraft) {
+	t.Helper()
+	w, gw := spawnGateway(t, "Gateway", false)
+	tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tug.State.R, tug.State.V = gw.State.R, gw.State.V
+	w.SetActiveCraftIdx(1)
+	return w, gw, tug
+}
+
+func menuPortRows(w *World, name string) (rows []TargetRow, vessel TargetRow) {
+	all, _ := w.TargetMenu()
+	for _, r := range all {
+		if r.IsPort && r.Group == GroupVessels {
+			rows = append(rows, r)
+		}
+		if !r.IsPort && r.Name == name {
+			vessel = r
+		}
+	}
+	return
+}
+
+// ADR 0074 Q2: a vessel with several ports lists them under it, open or with
+// the docked vessel's name; a one-port vessel lists none. Redundant with: none.
+func TestTargetMenuListsPortsUnderAVesselWithMoreThanOne(t *testing.T) {
+	w, gw, _ := stationAndTug(t)
+	ports, v := menuPortRows(w, gw.Name)
+	var got []string
+	for _, p := range ports {
+		got = append(got, fmt.Sprintf("%s=%q", p.Name, p.Docked))
+	}
+	if want := `[axial 1="PPE" axial 2="" radial 1="" radial 2=""]`; fmt.Sprint(got) != want || v.Ports != 4 {
+		t.Errorf("rows %v (Ports %d), want %s (PPE sits on axial 1)", got, v.Ports, want)
+	}
+	for _, p := range ports {
+		if p.Kind != TargetCraft || p.CraftID != gw.ID || p.Target.Port == "" {
+			t.Errorf("port row %q does not aim at a port of the Gateway: %+v", p.Name, p.Target)
+		}
+	}
+	// the tug alone has one port and no rows: aim at it from the Gateway's seat
+	w.SetActiveCraftIdx(0)
+	if rows, tv := menuPortRows(w, "RCS-tug"); len(rows) != 0 || tv.Ports != 0 {
+		t.Errorf("a one-port vessel lists %d port rows (Ports %d)", len(rows), tv.Ports)
+	}
+}
+
+// A port that fills while it is aimed at reads as auto (the nearest), and the
+// chosen one is honoured while free, even when another is closer (the equal
+// case: no choice gives the nearest). Redundant with: none.
+func TestTargetPortIsHonouredWhileFreeAndReadsAutoWhenFull(t *testing.T) {
+	w, gw, tug := stationAndTug(t)
+	w.SetTargetCraft(0)
+	pick := func(key string) int {
+		w.SetTargetPort(key)
+		ga, gb := VesselPortGeometry(tug), VesselPortGeometry(gw)
+		_, j := PortPair(ga, tug.State.R, gb, gw.State.R, -1)
+		return j
+	}
+	auto := pick("")
+	if gb := VesselPortGeometry(gw); gb.Ports[auto].Key == "1:side-b" {
+		t.Fatal("setup: the nearest port already is side-a")
+	}
+	if j := pick("1:side-b"); VesselPortGeometry(gw).Ports[j].Key != "1:side-b" {
+		t.Errorf("aimed side-b, got %q", VesselPortGeometry(gw).Ports[j].Key)
+	}
+	if j := pick("1:top"); j != auto { // the PPE end is full: reads as auto
+		t.Errorf("a full port chose %d, want auto %d", j, auto)
+	}
+	if j := pick(""); j != auto {
+		t.Errorf("back to auto gave %d, want %d", j, auto)
+	}
+	w.SetTargetPort("1:side-b")
+	w.SetTargetCraft(0) // a new aim forgets the port
+	if w.Target.Port != "" || gw.PortAim != "" {
+		t.Errorf("retarget kept the port: Target.Port %q, PortAim %q", w.Target.Port, gw.PortAim)
 	}
 }

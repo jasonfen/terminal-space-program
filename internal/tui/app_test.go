@@ -1165,3 +1165,34 @@ func TestUndockListPicksTheVesselToPart(t *testing.T) {
 		t.Errorf("flash %q", a.statusMsg)
 	}
 }
+
+// Committing a port row aims at that port; committing the vessel row aims at
+// auto and forgets a port chosen before. Redundant with: none.
+func TestCommitTargetRowAimsAtThePortOrAuto(t *testing.T) {
+	a := gatewayWithDragon(t)
+	a.world.Crafts, a.world.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		if _, err := a.world.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.world.SetActiveCraftIdx(1)
+	rows, _ := a.world.TargetMenu()
+	var vessel, port sim.TargetRow
+	for _, r := range rows {
+		if r.Group == sim.GroupVessels && !r.IsPort && r.Ports > 0 {
+			vessel = r
+		}
+		if r.IsPort && r.Docked == "" && port.Name == "" {
+			port = r
+		}
+	}
+	a.commitTargetRow(port)
+	if a.world.Target.Port == "" || a.world.Target.Port != port.Target.Port {
+		t.Fatalf("port row: Target.Port %q, want %q", a.world.Target.Port, port.Target.Port)
+	}
+	a.commitTargetRow(vessel)
+	if a.world.Target.Port != "" || a.world.Target.Kind != sim.TargetCraft {
+		t.Errorf("vessel row: Target %+v, want the vessel at auto", a.world.Target)
+	}
+}

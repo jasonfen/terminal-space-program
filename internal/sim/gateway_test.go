@@ -314,7 +314,7 @@ func TestHaloAloneTakesFourVisitors(t *testing.T) {
 	for i, key := range []string{"top", "bottom", "side-a", "side-b"} {
 		c := w.Crafts[0]
 		g := VesselPortGeometry(c)
-		hi := portIndexByEnd(g, key)
+		hi := portIndexByKey(g, key)
 		if hi < 0 {
 			t.Fatalf("visitor %d: port %s not free (free: %q)", i, key, freeKeys(c))
 		}

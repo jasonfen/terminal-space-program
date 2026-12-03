@@ -115,6 +115,20 @@ func (w *World) mirrorTargetToActiveCraft() {
 		}
 		c.Target = w.Target
 	}
+	w.syncPortAim()
+}
+
+// syncPortAim marks the one vessel the active target aims at a port of, and
+// clears the mark everywhere else.
+func (w *World) syncPortAim() {
+	for _, c := range w.Crafts {
+		if c != nil {
+			c.PortAim = ""
+			if w.Target.Kind == TargetCraft && c.ID == w.Target.CraftID {
+				c.PortAim = w.Target.Port
+			}
+		}
+	}
 }
 
 // CycleTarget advances Target through the nearest-first order
@@ -621,21 +635,32 @@ func (w *World) TargetPortAxis() (axis orbital.Vec3, ok bool) {
 	return g.PortDir(w.aimedPortIndex(g)), true
 }
 
-// portIndexByEnd is the index of the free port on end, or -1 when that end is
-// not a free port of g (full, absent, or the vessel left).
-func portIndexByEnd(g PortGeometry, end string) int {
+// portIndexByKey is the index of the free port named key (PortKey), or -1 when
+// that port is not free in g (full, absent, or the vessel left): a full or
+// vanished port reads as auto.
+func portIndexByKey(g PortGeometry, key string) int {
 	for i, p := range g.Ports {
-		if p.End == end && end != "" {
+		if p.Key == key && key != "" {
 			return i
 		}
 	}
 	return -1
 }
 
+// SetTargetPort aims the target vessel at one of its ports (a PortKey; "" is
+// auto). Ignored unless the target is a vessel.
+func (w *World) SetTargetPort(key string) {
+	if w.Target.Kind != TargetCraft {
+		return
+	}
+	w.Target.Port = key
+	w.mirrorTargetToActiveCraft()
+}
+
 // aimedPortIndex is the target port the aim names in g: Target.Port when that
 // end is free, else the first free port (auto; the nearest-port auto rule lives in PortPair).
 func (w *World) aimedPortIndex(g PortGeometry) int {
-	if i := portIndexByEnd(g, w.Target.Port); i >= 0 {
+	if i := portIndexByKey(g, w.Target.Port); i >= 0 {
 		return i
 	}
 	return 0

@@ -5290,6 +5290,7 @@ func (a *App) commitTargetRow(r sim.TargetRow) {
 	case sim.TargetCraft:
 		if _, idx, ok := a.world.CraftByID(r.CraftID); ok {
 			a.world.SetTargetCraft(idx)
+			a.world.SetTargetPort(r.Target.Port) // "" is auto: the vessel row; a port row aims there
 		}
 	case sim.TargetGhost:
 		a.world.SetTargetGhost(r.GhostOwner, r.CraftID)

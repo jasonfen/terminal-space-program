@@ -240,6 +240,9 @@ type PortGeometry struct {
 	// Known is false when the attitude is uninitialised, so the axis, and
 	// everything measured against it, cannot be trusted.
 	Known bool
+	// Aimed is the Key of the port the aim names (Spacecraft.PortAim), "" for
+	// auto; PortPair honours it while that port is free.
+	Aimed string
 }
 
 // HasPort reports whether the vessel carries at least one free port.
@@ -311,6 +314,17 @@ func SideDir(axis, r, v orbital.Vec3) orbital.Vec3 {
 func PortPair(ga PortGeometry, ra orbital.Vec3, gb PortGeometry, rb orbital.Vec3, aimB int) (i, j int) {
 	if len(ga.Ports) == 0 || len(gb.Ports) == 0 {
 		return 0, 0
+	}
+	if aimB < 0 {
+		aimB = portIndexByKey(gb, gb.Aimed)
+	}
+	if ia := portIndexByKey(ga, ga.Aimed); aimB < 0 && ia >= 0 { // the aim sits on a's side: a's port is fixed, b's nearest to it
+		for jj := range gb.Ports {
+			if d := gb.PortPoint(rb, jj).Sub(ga.PortPoint(ra, ia)).Norm(); jj == 0 || d < gb.PortPoint(rb, j).Sub(ga.PortPoint(ra, ia)).Norm() {
+				j = jj
+			}
+		}
+		return ia, j
 	}
 	if aimB >= 0 && aimB < len(gb.Ports) {
 		j = aimB
@@ -386,6 +400,7 @@ func VesselPortGeometry(c *spacecraft.Spacecraft) PortGeometry {
 	}
 	seams := DockSeams(c)
 	g := portGeometryOf(c.Stages, c.CurrentAttitudeDir, SideDir(c.CurrentAttitudeDir, c.State.R, c.State.V), seams...)
+	g.Aimed = c.PortAim
 	if len(seams) > 0 {
 		inUse := len(g.Ports) > 0 // the top stage's port, as before
 		g.Ports = nil

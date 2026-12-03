@@ -161,3 +161,83 @@ func TestTargetMenuPlusMinusAndFooter(t *testing.T) {
 		}
 	}
 }
+
+func portsMenu() *TargetMenu {
+	m := NewTargetMenu(Theme{})
+	m.unfolded = map[int]bool{}
+	m.rows = []sim.TargetRow{
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7}, Name: "Gateway-1", Ports: 4, DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:top"}, Name: "axial 1", IsPort: true, Docked: "PPE", DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:bottom"}, Name: "axial 2", IsPort: true, DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:side-a"}, Name: "radial 1", IsPort: true, DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:side-b"}, Name: "radial 2", IsPort: true, DistM: 10},
+	}
+	return m
+}
+
+// ADR 0074 Q2: ports are folded under their vessel (an arrow), `→` opens and
+// `←` folds, the cursor skips a port with a vessel on it, enter on a port aims
+// there and enter on the vessel aims at auto. The equal case: a vessel with
+// ports hidden is one item, opened it is five. Redundant with: none.
+func TestTargetMenuPortsFoldSkipFullAndCommit(t *testing.T) {
+	m := portsMenu()
+	if len(m.items()) != 1 || !strings.Contains(m.Render(), "▷ Gateway-1") || strings.Contains(m.Render(), "axial 2") {
+		t.Fatalf("folded: %d items\n%s", len(m.items()), m.Render())
+	}
+	m.HandleKey("right")
+	out := m.Render()
+	if len(m.items()) != 5 || !strings.Contains(out, "▽ Gateway-1") || !strings.Contains(out, "axial 2") || !strings.Contains(out, "open") || !strings.Contains(out, "PPE") {
+		t.Fatalf("opened: %d items\n%s", len(m.items()), out)
+	}
+	m.HandleKey("down") // axial 1 has the PPE on it: skipped
+	if r, _ := m.Row(); r.Name != "axial 2" {
+		t.Errorf("down from the vessel landed on %q, want axial 2 (axial 1 is full)", r.Name)
+	}
+	if m.HandleKey("enter") != TargetMenuCommit {
+		t.Fatal("enter on a port did not commit")
+	}
+	if r, _ := m.Row(); r.Target.Port != "1:bottom" {
+		t.Errorf("committed port %q, want 1:bottom", r.Target.Port)
+	}
+	m.HandleKey("up")
+	if r, _ := m.Row(); r.Name != "Gateway-1" || r.Target.Port != "" {
+		t.Errorf("up landed on %+v, want the vessel row at auto", r)
+	}
+	m.HandleKey("down")
+	m.HandleKey("left") // on a port, left folds and goes back to the vessel
+	if r, _ := m.Row(); r.Name != "Gateway-1" || len(m.items()) != 1 {
+		t.Errorf("left on a port: row %q, %d items, want the vessel and a fold", r.Name, len(m.items()))
+	}
+}
+
+// Reopening the card shows the port already chosen: its vessel unfolded and the
+// cursor on it. A port that has filled since reads as no choice: folded.
+func TestTargetMenuReopensOnTheChosenPort(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.SetActiveCraftIdx(1)
+	w.SetTargetCraft(0)
+	m := NewTargetMenu(Theme{})
+	m.Open(w)
+	if strings.Contains(m.Render(), "axial 2") {
+		t.Error("no port chosen: the ports must start folded")
+	}
+	w.SetTargetPort("1:side-b")
+	m.Open(w)
+	if r, _ := m.Row(); r.Target.Port != "1:side-b" || !strings.Contains(m.Render(), "radial 2") {
+		t.Errorf("reopened on %+v, want the chosen port shown\n%s", r, m.Render())
+	}
+	w.SetTargetPort("1:top") // the PPE end is full: reads as auto
+	m.Open(w)
+	if strings.Contains(m.Render(), "axial 2") {
+		t.Error("a full port was shown as chosen")
+	}
+}

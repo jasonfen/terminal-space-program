@@ -267,6 +267,7 @@ refuse in one phrase.
 | `r` / `d` (target menu) | On a site you own: rename it / delete it (asks first) |
 | `+` / `-` (target menu) | On a flag you own: `+` adds an LZ (nine at most), `-` takes the last one away unless a vessel stands on it or is flying to it; one LZ stays. Not on a wreck, a partner's site or a shipped zone. A partner sees your LZ count |
 | `←` / `→` (target menu) | On a site with more than one LZ: choose which, `auto` then `LZ-1` up. `N`, `B` and `enter` use it; a taken LZ can be chosen. Saved with the vessel |
+| `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them. A port says `open` or the name of the vessel docked there (dim, skipped by the cursor). `enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose. Reopening the menu shows the port you chose. Not saved yet |
 | `l` / `h` | Move the map cursor to the next / previous body |
 
 ### Planning burns

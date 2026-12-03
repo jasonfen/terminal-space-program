@@ -415,7 +415,7 @@ func TestDockGateOnRadialPorts(t *testing.T) {
 	}
 	a := mk(orbital.Vec3{X: 7e6})
 	ga := VesselPortGeometry(a)
-	idx := func(g PortGeometry, end string) int { return portIndexByEnd(g, end) }
+	idx := func(g PortGeometry, end string) int { return portIndexByKey(g, end) }
 	ia, ib := idx(ga, "side-a"), idx(ga, "side-b")
 	if ia < 0 || ib < 0 {
 		t.Fatal("no radial ports")
