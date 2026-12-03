@@ -115,7 +115,7 @@ func (w *World) undockSplit(idx int, batch bool) bool {
 	// shortcut: a pre-breakdown record (no per-stage tiling) with 3+ components
 	// releases them all, spring i x 0.05, as before; upgrade if such saves matter.
 	if !batch && useBreakdown {
-		return w.releaseNewestSeam(idx, c, axis)
+		return w.ReleaseVessel(idx, w.UndockDefaultRow(idx))
 	}
 
 	restored := make([]*spacecraft.Spacecraft, 0, len(c.DockedComponents))
@@ -251,81 +251,6 @@ func (w *World) legacyComponentStages(c *spacecraft.Spacecraft, comp spacecraft.
 		CanSoftLand:  comp.CanSoftLand,
 		HasParachute: comp.HasParachute,
 	}}
-}
-
-// releaseNewestSeam is the ADR 0063 §4-§8 release: the block docked last (from
-// NewestSeamStart to the top) leaves as one vessel, straight back along the
-// stack axis at the shared spring, with its own internal seams kept when it is
-// several components; the flown vessel keeps its ID, its place in the slate,
-// and (when more than one component is left) the composite itself. Needs the
-// per-stage breakdown (undockSplit's useBreakdown).
-func (w *World) releaseNewestSeam(idx int, c *spacecraft.Spacecraft, axis orbital.Vec3) bool {
-	k := c.NewestSeamStart()
-	blockComps := append([]spacecraft.DockedComponent(nil), c.DockedComponents[k:]...)
-	keep := 0
-	for _, comp := range c.DockedComponents[:k] {
-		keep += len(comp.Stages)
-	}
-	top := blockComps[0]
-	// Where the released hull was drawn: its bottom row sits at the top of
-	// the stack's block (the composite sprite reflects it).
-	r := c.State.R
-	if StackRows(c.Stages) > 0 {
-		r = r.Add(axis.Scale(StackLengthM(c.Stages, DockSeams(c)) - DockStrideM))
-	}
-	blockStages := append([]spacecraft.Stage(nil), c.Stages[keep:]...)
-	released := w.restoreComponentCraft(c, top, blockStages, r, c.State.V)
-	if len(blockComps) > 1 {
-		released.DockedComponents = blockComps // its own seams come back with it
-	}
-	released.CurrentAttitudeDir = axis.Scale(-1)
-	released.ID = top.CraftID
-	w.claimCraftID(released)
-
-	var lead *spacecraft.Spacecraft
-	if k == 1 {
-		lead = w.restoreComponentCraft(c, c.DockedComponents[0], append([]spacecraft.Stage(nil), c.Stages[:keep]...), c.State.R, c.State.V)
-		lead.CurrentAttitudeDir = c.CurrentAttitudeDir
-		// The flown vessel's launch bookkeeping rides along so its recording
-		// (same file, same ID) keeps its T+ clock and header facts.
-		lead.LiftoffSimTime, lead.HasLaunchSite = c.LiftoffSimTime, c.HasLaunchSite
-		lead.LaunchLatDeg, lead.LaunchLonDeg = c.LaunchLatDeg, c.LaunchLonDeg
-	} else {
-		// Two or more left: the composite shrinks in place (as Deploy does).
-		lead = c
-		lead.Stages = append([]spacecraft.Stage(nil), c.Stages[:keep]...)
-		lead.DockedComponents = append([]spacecraft.DockedComponent(nil), c.DockedComponents[:k]...)
-		lead.NewestSeam = 0 // the history before this seam is not recorded
-		lead.SyncFields()
-		lead.State.M = lead.TotalMass()
-	}
-	lead.ID = c.ID
-
-	// §8: the spring is shared by mass; the lead side is the kept composite.
-	mLead, mTop := lead.TotalMass(), released.TotalMass()
-	if mTot := mLead + mTop; mTot > 0 {
-		lead.State.V = c.State.V.Add(axis.Scale(-mTop / mTot * UndockSpringMS))
-		released.State.V = c.State.V.Add(axis.Scale(mLead / mTot * UndockSpringMS))
-	}
-	w.armLocalReArms([]*spacecraft.Spacecraft{lead, released})
-
-	if lead == c {
-		w.Crafts = append(w.Crafts[:idx+1], append([]*spacecraft.Spacecraft{released}, w.Crafts[idx+1:]...)...)
-	} else {
-		tail := append([]*spacecraft.Spacecraft{}, w.Crafts[idx+1:]...)
-		w.Crafts = append(append(w.Crafts[:idx], lead, released), tail...)
-	}
-	w.SetActiveCraftIdx(idx)
-	w.StopManualBurn()
-	if lead != c { // a kept composite keeps the hold it is flying
-		w.restoreHold(lead, c.DockedComponents[0].AttitudeMode, true)
-	}
-	// The released vessel holds still: a restored orbit-relative hold turns
-	// with the orbit and swings a long hull's port across your path (v0.64.0
-	// playtest, Apollo's port 13 m off in 80 s).
-	released.HoldInertial()
-	w.recordSplit([]*spacecraft.Spacecraft{lead, released}, c.Name, false)
-	return true
 }
 
 // armLocalReArms is #343's latch for every pair among the just-restored
