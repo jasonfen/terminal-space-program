@@ -283,17 +283,13 @@ func New(scenario *sim.StartScenario) (*App, error) {
 		return nil, err
 	}
 	if scenario != nil {
-		// A custom start replaces the seed craft; the Earth-Moon lunar
-		// transfer-window adjust below is irrelevant (and wrong for a
-		// non-Earth / non-Sol start), so skip it.
+		// A custom start replaces the seed craft; the fresh-game view and
+		// date below are for the default Earth start, so skip them.
 		if err := w.ApplyStartScenario(*scenario); err != nil {
 			return nil, err
 		}
 	} else {
-		// Open a fresh game a few hours before the next ideal Moon-transfer
-		// window instead of the ~10 days out the J2000 epoch yields. A false
-		// return just keeps the J2000 start — never fatal.
-		w.AdjustStartForLunarTransferWindow(sim.DefaultLunarTransferLead)
+		w.OpenFreshGame()
 	}
 	th := DefaultTheme()
 	sth := screens.Theme{
