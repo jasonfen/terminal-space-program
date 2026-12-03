@@ -1525,6 +1525,7 @@ func TestProximityStaysUpWhileDocked(t *testing.T) {
 		"PROXIMITY  " + partner + "  docked",
 		"view: Proximity — docked with " + partner,
 		"hold:", "trim:", "throttle:", "rcs:", "monoprop:",
+		"axial 1:", // ADR 0074 Q7: the docked box lists each port with the vessel on it
 	} {
 		if !strings.Contains(after, want) {
 			t.Errorf("docked frame is missing %q\n%s", want, after)
@@ -1561,6 +1562,38 @@ func TestProximityDockedCompactForm(t *testing.T) {
 	for _, want := range []string{"PROXIMITY  " + partner, "docked", "hold:"} {
 		if !strings.Contains(after, want) {
 			t.Errorf("80x24 docked frame is missing %q\n%s", want, after)
+		}
+	}
+}
+
+// ADR 0074 Q7: the docked box lists every port of the station, one row each,
+// with the vessel docked on it or `open`. A Gateway with a Dragon on it: PPE on
+// axial 1, the Dragon on axial 2 (the nearest free end), two radial ports open.
+// Redundant with: none.
+func TestProximityDockedBoxListsEachPortWithItsVessel(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "Dragon"} {
+		if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Crafts[1].State.R, w.Crafts[1].State.V = w.Crafts[0].State.R, w.Crafts[0].State.V
+	w.SetActiveCraftIdx(0)
+	w.DockCrafts(0, 1)
+	if len(w.Crafts) != 1 {
+		t.Fatal("setup: no dock")
+	}
+	w.SetTargetCraft(0)
+	v := newProximityTestView(t, 140, 40)
+	w.ViewMode = sim.ViewProximity
+	out := v.Render(w, 0, 140, 40)
+	for _, re := range []string{`axial 1:\s+PPE`, `axial 2:\s+Dragon-1`, `radial 1:\s+open`, `radial 2:\s+open`} {
+		if !regexp.MustCompile(re).MatchString(out) {
+			t.Errorf("docked box lacks %q\n%s", re, out)
 		}
 	}
 }

@@ -969,15 +969,16 @@ func (v *OrbitView) buildProximityChip(w *sim.World) []string {
 		return v.landingChipRows(w, st)
 	}
 	if st.Docked {
-		return []string{
+		return append(append([]string{
 			v.proximityChipHeader(st),
 			chipRow("range:", "docked"),
+		}, v.dockedPortRows(w)...), []string{
 			proximityHoldRow(w),
 			proximityTrimRow(w),
 			v.proximityEngineRow(w),
 			v.proximityRCSRow(w),
 			proximityMonopropRow(w),
-		}
+		}...)
 	}
 	// Three rows, not four: the target's name rides the header rather than
 	// a row of its own, because every row this chip spends is a row
@@ -1190,4 +1191,18 @@ func (v *OrbitView) buildProximityHintChip(w *sim.World) []string {
 	return []string{
 		v.theme.Primary.Render("CLOSE RANGE") + " — [o] proximity view",
 	}
+}
+
+// dockedPortRows is the docked box's port list (ADR 0074 Q7): one row per port,
+// its name and the vessel docked there, or open.
+func (v *OrbitView) dockedPortRows(w *sim.World) []string {
+	var out []string
+	for _, p := range w.ActivePortRows() {
+		val := v.theme.Dim.Render("open")
+		if p.Docked != "" {
+			val = p.Docked
+		}
+		out = append(out, chipRow(p.Label+":", val))
+	}
+	return out
 }

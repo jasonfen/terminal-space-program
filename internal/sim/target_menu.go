@@ -183,3 +183,12 @@ func vesselPortRows(c *spacecraft.Spacecraft) []PortRow {
 	}
 	return out
 }
+
+// ActivePortRows lists the active vessel's ports the way the t card does for a
+// target: open ones, and the vessel docked on each other one (the docked box).
+func (w *World) ActivePortRows() []PortRow {
+	if c := w.ActiveCraft(); c != nil {
+		return vesselPortRows(c)
+	}
+	return nil
+}
