@@ -22,7 +22,7 @@ func TestGatewayPartsDataTable(t *testing.T) {
 	}
 	want := map[string]row{
 		"ppe":  {"PPE", "xenon", "7 Hall thrusters: 3 AEPS 12 kW, 4 BHT-6000 6 kW", "relay", 5880, 2770, 2.33, 2670, 100_000_000},
-		"halo": {"HALO", "", "3 IDSS docking ports, 1 modelled", "direct", 8447, 0, 0, 0, 10_000_000},
+		"halo": {"HALO", "", "4 IDSS docking ports, 4 modelled", "direct", 8447, 0, 0, 0, 10_000_000},
 	}
 	for id, w := range want {
 		p, ok := parts[id]
@@ -40,8 +40,20 @@ func TestGatewayPartsDataTable(t *testing.T) {
 		if p.Antenna == nil || p.Antenna.Kind != w.antKind || p.Antenna.RangeM != w.ant {
 			t.Errorf("%s: antenna = %+v, want %s %g", id, p.Antenna, w.antKind, w.ant)
 		}
-		if len(p.Ports) != 1 || p.Ports[0].End != PortEndTop {
-			t.Errorf("%s: ports = %+v, want one top port", id, p.Ports)
+		// ADR 0074 Q1: HALO has four ports (the PPE end, forward, two radial);
+		// PPE keeps its one.
+		wantEnds := []string{PortEndTop}
+		if id == "halo" {
+			wantEnds = []string{PortEndTop, PortEndBottom, PortEndSideA, PortEndSideB}
+		}
+		if len(p.Ports) != len(wantEnds) {
+			t.Errorf("%s: ports = %+v, want ends %v", id, p.Ports, wantEnds)
+		} else {
+			for i, e := range wantEnds {
+				if p.Ports[i].End != e {
+					t.Errorf("%s: port %d = %q, want %q", id, i, p.Ports[i].End, e)
+				}
+			}
 		}
 		if p.DiameterM != 3.0 || p.LaunchSpriteRowsPx != 4 || p.Glyph != "➤" {
 			t.Errorf("%s: diameter/rows/glyph = %g/%d/%q, want 3.0/4/➤", id, p.DiameterM, p.LaunchSpriteRowsPx, p.Glyph)

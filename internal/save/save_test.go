@@ -162,7 +162,8 @@ func TestDecouplePlanRoundtripMidStaging(t *testing.T) {
 }
 
 // ADR 0073 guard 13: a Gateway saved docked comes back docked with its plan
-// [2] and no free port, and U after the load gives two ported vessels.
+// [2] and (ADR 0074: HALO's three other ports free, not none), and U after the
+// load gives two ported vessels.
 func TestGatewayPairSurvivesASave(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
@@ -175,16 +176,20 @@ func TestGatewayPairSurvivesASave(t *testing.T) {
 	}
 	got := saveLoad(t, w)
 	c := got.ActiveCraft()
-	if len(c.DockedComponents) != 2 || len(c.DecouplePlan) != 1 || c.DecouplePlan[0] != 2 || sim.VesselPortGeometry(c).HasPort() {
-		t.Fatalf("loaded pair: %d components, plan %v, free port %v; want 2, [2], none",
-			len(c.DockedComponents), c.DecouplePlan, sim.VesselPortGeometry(c).HasPort())
+	if len(c.DockedComponents) != 2 || len(c.DecouplePlan) != 1 || c.DecouplePlan[0] != 2 || len(sim.VesselPortGeometry(c).Ports) != 3 {
+		t.Fatalf("loaded pair: %d components, plan %v, free ports %d; want 2, [2], 3",
+			len(c.DockedComponents), c.DecouplePlan, len(sim.VesselPortGeometry(c).Ports))
 	}
 	if !got.Undock(got.ActiveCraftIdx) || len(got.Crafts) != 2 {
 		t.Fatalf("U after the load: %d vessels", len(got.Crafts))
 	}
 	for _, v := range got.Crafts {
-		if n := len(sim.VesselPortGeometry(v).Ports); n != 1 {
-			t.Errorf("%s has %d free ports after U, want 1", v.Name, n)
+		want := 1
+		if v.Stages[0].Name == "HALO" { // ADR 0074: HALO alone has all four
+			want = 4
+		}
+		if n := len(sim.VesselPortGeometry(v).Ports); n != want {
+			t.Errorf("%s has %d free ports after U, want %d", v.Name, n, want)
 		}
 	}
 }

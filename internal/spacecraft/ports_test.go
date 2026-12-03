@@ -50,8 +50,12 @@ func TestPartsJSONPortsReachStageLookup(t *testing.T) {
 		}
 		if want[id] {
 			ports := st.Ports()
-			if len(ports) != 1 || ports[0].End != PortEndTop {
-				t.Errorf("%s ports = %+v, want one top port", id, ports)
+			n := 1
+			if id == "halo" {
+				n = 4 // ADR 0074 Q1; the first is still the top
+			}
+			if len(ports) != n || ports[0].End != PortEndTop {
+				t.Errorf("%s ports = %+v, want %d ports, the first top", id, ports, n)
 			}
 		}
 	}
