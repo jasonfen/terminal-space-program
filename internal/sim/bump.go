@@ -88,6 +88,54 @@ func hullSegmentOf(r orbital.Vec3, g PortGeometry) (p0, p1 orbital.Vec3, width f
 	return p0, p1, g.WidthM, true
 }
 
+// hullSeg is one hull as an axis segment and a width.
+type hullSeg struct {
+	p0, p1 orbital.Vec3
+	w      float64
+}
+
+// hullSegs is a vessel's hull for the bump test: the main segment, plus one
+// per docked block that lies off the stack axis (a visitor on a radial port,
+// ADR 0074 decision 9), so a third vessel cannot pass through it. A block on an
+// axial port is already inside the main segment.
+func hullSegs(c *spacecraft.Spacecraft) []hullSeg {
+	var out []hullSeg
+	g := VesselPortGeometry(c)
+	if p0, p1, w, ok := hullSegmentOf(c.State.R, g); ok {
+		out = append(out, hullSeg{p0, p1, w})
+	} else {
+		return nil
+	}
+	if lay, ok := DockLayout(c); ok {
+		for _, b := range lay {
+			if math.Abs(b.Axis.L) < 0.5 { // along the stack axis
+				continue
+			}
+			to3 := func(u, l float64) orbital.Vec3 { return g.Axis.Scale(u).Add(g.Side.Scale(l)) }
+			top := b.Bottom.add(b.Axis.scale(b.LenM))
+			out = append(out, hullSeg{c.State.R.Add(to3(b.Bottom.U, b.Bottom.L)), c.State.R.Add(to3(top.U, top.L)), b.WidthM})
+		}
+	}
+	return out
+}
+
+// vesselHullsTouch reports whether any hull of a touches any of b, and the contact
+// normal of the first pair that does (pointing from b to a).
+func vesselHullsTouch(a, b *spacecraft.Spacecraft) (touch bool, n orbital.Vec3, known bool) {
+	sa, sb := hullSegs(a), hullSegs(b)
+	if len(sa) == 0 || len(sb) == 0 {
+		return false, orbital.Vec3{}, false
+	}
+	for _, x := range sa {
+		for _, y := range sb {
+			if t, nh := hullContact(x.p0, x.p1, x.w, y.p0, y.p1, y.w); t {
+				return true, nh, true
+			}
+		}
+	}
+	return false, orbital.Vec3{}, true
+}
+
 // HullDistanceM is the gap between two hulls' SURFACES: how far apart the
 // vessels ARE, as opposed to how far apart their anchors are (State.R is the
 // BOTTOM of a stack, so a 55 m stack's nose is 55 m from its anchor; ADR 0053
@@ -336,12 +384,10 @@ func (w *World) checkBumps() {
 				delete(w.bumpOverlap, key)
 				continue
 			}
-			a0, a1, wa, okA := hullSegment(a)
-			b0, b1, wb, okB := hullSegment(b)
-			if !okA || !okB {
+			touch, nh, okH := vesselHullsTouch(a, b)
+			if !okH {
 				continue
 			}
-			touch, nh := hullContact(a0, a1, wa, b0, b1, wb)
 			if !touch {
 				delete(w.bumpOverlap, key)
 				continue

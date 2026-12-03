@@ -710,3 +710,49 @@ func TestSetDownBesideMovesTouchdownClearOfStandingHull(t *testing.T) {
 		t.Errorf("touchdown pinned %.3f m from the standing hull, want >= %.3f", got, clear)
 	}
 }
+
+// ADR 0074 decision 9: a visitor on a radial port is a hull of its own in the
+// bump test, so a third vessel cannot pass through it. The third vessel's hull
+// sits across the radial block's tip; the main hull is nowhere near. Just
+// inside the half-width sum touches, just outside does not; with the side
+// segment removed the same vessel passes through. Redundant with: none.
+func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
+	w, st := stationOf(t,
+		fixComp{"PPE", "ppe", nil, true}, fixComp{"HALO", "halo", mt(0, "top"), false},
+		fixComp{"Tug", "s-ivb-1", mt(1, "side-a"), false})
+	st.CurrentAttitudeDir = orbital.Vec3{Y: 1}
+	segs := hullSegs(st)
+	if len(segs) != 2 {
+		t.Fatalf("%d hull segments, want the main hull and the radial block", len(segs))
+	}
+	rad := segs[1]
+	dir := rad.p0.Sub(rad.p1).Unit() // a block docked nose first lies with its tail outward
+	if math.Abs(dir.Dot(st.CurrentAttitudeDir.Unit())) > 0.1 {
+		t.Fatalf("the radial block lies along the stack axis (%v)", dir)
+	}
+	third := spacecraft.NewFromLoadout("RCS-tug")
+	third.Primary, third.SystemIdx, third.ID = st.Primary, st.SystemIdx, st.ID+500
+	third.CurrentAttitudeDir = st.CurrentAttitudeDir
+	third.State = st.State
+	g3 := VesselPortGeometry(third)
+	rsum := (rad.w + g3.WidthM) / 2
+	place := func(d float64) {
+		mid := rad.p0.Add(dir.Scale(d))
+		third.State.R = mid.Sub(third.CurrentAttitudeDir.Unit().Scale(g3.NoseM/2 - dockPortTipInsetM))
+	}
+	for _, c := range []struct {
+		d     float64
+		touch bool
+	}{{rsum - 0.01, true}, {rsum + 0.01, false}} {
+		place(c.d)
+		if p0, p1, w3, ok := hullSegmentOf(third.State.R, VesselPortGeometry(third)); ok {
+			if main := segs[0]; func() bool { tc, _ := hullContact(main.p0, main.p1, main.w, p0, p1, w3); return tc }() {
+				t.Fatalf("setup: the third vessel touches the MAIN hull at d=%.2f", c.d)
+			}
+		}
+		if got, _, ok := vesselHullsTouch(st, third); !ok || got != c.touch {
+			t.Errorf("d = %.2f (half-width sum %.2f): touch %v, want %v", c.d, rsum, got, c.touch)
+		}
+	}
+	_ = w
+}
