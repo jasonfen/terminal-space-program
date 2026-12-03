@@ -1047,3 +1047,63 @@ func TestCoarseOwnLineLightsOnlySextantsHoldingItsPixels(t *testing.T) {
 		}
 	}
 }
+
+// #1077: an edge cell is one block in one colour, so the haze (a ring one pixel
+// thick on the disk) lost to the body whenever it was the minority of its cell:
+// the drawn disk showed no haze at the top and bottom edges. Drawn through the
+// canvas, for the three haze colours of Earth, Mars and Daemon, a lit disk at
+// three sizes in both solid looks: every edge cell that holds a haze pixel is
+// drawn in the haze.
+func TestSolidLookEdgeCellsOfAHazedDiskAreDrawnInTheHaze(t *testing.T) {
+	trueColour(t)
+	hazes := []string{"#6FA8D6", "#F7D3A8", "#BFE6A0"}
+	for _, l := range solidLooks {
+		for hi, haze := range hazes {
+			for _, r := range []int{12, 20, 40} {
+				c := NewCanvas(50, 50)
+				c.SetLook(l)
+				c.SetScale(1)
+				c.Clear()
+				inDisk := func(dx, dy int) bool { return dx*dx+dy*dy <= r*r }
+				body := []string{"#1F5F94", "#B7553A", "#5FA84E"}[hi]
+				c.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) lipgloss.Color {
+					if !inDisk(dx+1, dy) || !inDisk(dx-1, dy) || !inDisk(dx, dy+1) || !inDisk(dx, dy-1) {
+						return lipgloss.Color(haze)
+					}
+					return lipgloss.Color(body)
+				}, CellTag{BodyID: "p", Backdrop: true})
+				cells := parseCells(c.String())
+				cx, cy := c.cols, c.rows*2 // canvas centre in pixels: (2*cols/2, 4*rows/2)
+				edge, bad := 0, 0
+				for row, rowCells := range cells {
+					for col, cell := range rowCells {
+						hazy, empty := false, false
+						for dy := 0; dy < 4; dy++ {
+							for dx := 0; dx < 2; dx++ {
+								x, y := col*2+dx-cx, row*4+dy-cy
+								if !inDisk(x, y) {
+									empty = true
+								} else if !inDisk(x+1, y) || !inDisk(x-1, y) || !inDisk(x, y+1) || !inDisk(x, y-1) {
+									hazy = true
+								}
+							}
+						}
+						if !hazy || !empty {
+							continue
+						}
+						edge++
+						if cell.fg != rgb(haze) {
+							bad++
+						}
+					}
+				}
+				if edge < 8 {
+					t.Fatalf("look %d haze %s r=%d: only %d edge cells found, the check is not looking", l, haze, r, edge)
+				}
+				if bad != 0 {
+					t.Errorf("look %d haze %s r=%d: %d of %d edge cells are not drawn in the haze", l, haze, r, bad, edge)
+				}
+			}
+		}
+	}
+}

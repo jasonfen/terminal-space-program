@@ -704,8 +704,10 @@ On the map the air is the haze on a body's disk edge (its texture's `limbTint`),
 in every look; there is no ring outside the body (#1077). The Landing View draws
 the launch view's haze above its ground line, tinted by real height over the
 ground (haze at the ground, black at the Cutoff Altitude, nothing above or below,
-not by your own altitude; air thinner than a cell is one cell row, air taller
-than the canvas is stretched to its top).
+not by your own altitude, never a tint darker than a dark terminal, the legend
+row clear; air taller than the canvas is stretched to its top). Air under one
+cell tall is not tinted: the ground line is drawn in the haze colour instead
+(a cell and up is tint, with the grey line).
 In a solid look a line over a body shows with the body behind it.
 _Avoid_: Line type, Stroke.
 

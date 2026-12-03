@@ -102,6 +102,7 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 	var area, strong, line, own colorTally
 	var pxID [8]uint16
 	var pxBit [8]uint8
+	var edgeTally colorTally // area pixels with an empty neighbour (the disk's outline)
 	n := 0
 	lit := c.dc.cells[cy*c.dc.stride()+cx]
 	for dy := 0; dy < 4; dy++ {
@@ -117,6 +118,9 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 				areaMask |= bit
 				area.add(s.tagColor[u])
 				pxID[n], pxBit[n] = s.tagColor[u], bit
+				if g.areaEdge(px, py) {
+					edgeTally.add(s.tagColor[u])
+				}
 				n++
 			}
 			if isOverlay || lit&bit == 0 {
@@ -177,7 +181,14 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 			k = s.palette[a]
 		}
 	case !full:
+		// An edge cell is one block in one colour, so the haze, a ring one pixel
+		// thick, would lose to the body whenever it is the minority of the cell.
+		// The cell takes the colour of the pixels that touch its empty side, the
+		// disk's own outermost ones (#1077); the shape stays the area's.
 		mask, f = areaMask, s.palette[a]
+		if edgeTally.n > 0 {
+			f = s.palette[edgeTally.dominant(s.palette)]
+		}
 	case lineMask != 0:
 		mask, f, k = lineMask, s.palette[line.dominant(s.palette)], s.palette[a]
 	case b == 0:
@@ -267,4 +278,16 @@ func coarseGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgl
 		}
 	}
 	return sextantRune(m), fg, bg
+}
+
+// areaEdge reports whether the area pixel (px, py) has a 4-neighbour that is not
+// area (or lies off the grid): a pixel of the area's outline.
+func (g *pixelTagGrid) areaEdge(px, py int) bool {
+	for _, d := range [4][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+		x, y := px+d[0], py+d[1]
+		if x < 0 || y < 0 || x >= g.w || y >= g.h || g.under[y*g.w+x] == 0 {
+			return true
+		}
+	}
+	return false
 }

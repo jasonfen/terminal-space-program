@@ -34,14 +34,25 @@ const (
 	landingGroundSegments = 96
 )
 
+// landingAirThin is the rule between the two ways the Landing View shows air
+// (#1077): air under one cell tall (airM * scale pixels < one cell, 4) is too
+// thin to tint, so the ground line is drawn in the haze colour instead; from
+// exactly one cell up it is tinted cells and the line stays grey.
+func landingAirThin(airM, scale float64) bool { return airM*scale < canvasCellPxH }
+
+// airMinToneSum is the darkest tint worth drawing, as R+G+B: below it the cell
+// would be darker than a dark terminal's own background and read as a hole.
+const airMinToneSum = 48
+
 // fillLandingAir tints the air of a side picture by real height above the
-// ground line (#1077): the launch view's haze at the ground, black at the
-// atmosphere's cutoff altitude, nothing above it or below the ground, nothing
-// over an airless body. It does not depend on the vessel's own altitude, so the
-// air shows on the way in from above it.
+// ground line (#1077): the launch view's haze at the ground fading to black at
+// the atmosphere's cutoff altitude, nothing above it or below the ground,
+// nothing over an airless body, and no cell darker than airMinToneSum. It does
+// not depend on the vessel's own altitude, so the air shows on the way in from
+// above it.
 func (v *OrbitView) fillLandingAir(body bodies.CelestialBody, centre orbital.Vec3, radius float64) {
 	atmo := body.Atmosphere
-	if atmo == nil || atmo.CutoffAltitude <= 0 {
+	if atmo == nil || atmo.CutoffAltitude <= 0 || landingAirThin(atmo.CutoffAltitude, v.canvas.Scale()) {
 		return
 	}
 	r, g, b, ok := parseHexColor(hazeHex(body))
@@ -49,10 +60,15 @@ func (v *OrbitView) fillLandingAir(body bodies.CelestialBody, centre orbital.Vec
 		return
 	}
 	v.canvas.FillAirByHeight(centre, radius, atmo.CutoffAltitude, func(u float64, stretched bool) lipgloss.Color {
+		fade := 1 - u  // haze at the ground, black at the cutoff
 		if stretched { // the air is taller than the canvas: fade to the launch view's top tone
-			return skyTone(r, g, b, u, 1)
+			fade = 1
 		}
-		return skyTone(r, g, b, u, 1-u) // haze at the ground, black at the cutoff
+		tone := skyTone(r, g, b, u, fade)
+		if tr, tg, tb, _ := parseHexColor(string(tone)); tr+tg+tb < airMinToneSum {
+			return ""
+		}
+		return tone
 	})
 }
 
@@ -121,6 +137,8 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	groundCol := render.ColorDim
 	if ship { // a drone ship floats: the line is the globe's ocean
 		groundCol = render.ColorEarthOcean
+	} else if atmo := c.Primary.Atmosphere; atmo != nil && landingAirThin(atmo.CutoffAltitude, scale) {
+		groundCol = lipgloss.Color(hazeHex(c.Primary)) // air too thin to tint: the line says there is air
 	}
 	v.fillLandingAir(c.Primary, centre, radius)
 	v.canvas.PlotPolylineClass(pts, groundCol, widgets.ClassReal)
