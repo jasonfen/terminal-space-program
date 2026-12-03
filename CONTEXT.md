@@ -669,7 +669,10 @@ _Avoid_: Hover, Selection.
 How every picture the game draws turns its pixels into characters. **Dots** is braille and draws in
 any terminal. **Solid, coarse** and **Solid, fine** draw filled areas (a Body's disk, a hull, the
 ground, the navball) as solid squares with two colours a cell, at 3 or 4 rows a cell; lines stay
-dots. The player flips it with F8 and it is theirs alone. A look the terminal cannot draw shows
+dots, except the player's own current orbit, which is solid all the way round and cut only where a
+disk covers it. The player flips it with F8 and it is theirs alone; with none saved a new player
+starts on solid fine in terminals known to draw it (Ghostty, kitty, foot, Rex), dots elsewhere and
+in tmux or screen, never solid coarse; a guest's look is on their roster row. A look the terminal cannot draw shows
 boxes; the game does not detect this.
 _Avoid_: glyph set, render mode, theme, font.
 

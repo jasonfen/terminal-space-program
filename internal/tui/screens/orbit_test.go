@@ -887,3 +887,42 @@ func TestOwnVesselArrowBlinksWhiteAndOwnColour(t *testing.T) {
 		t.Error("the frame a full blink later differs from the first")
 	}
 }
+
+// #1077: F8 while paused redraws the whole map in the new look, both ways,
+// through every cache on the way: a view that has already drawn a frame in
+// another look gives the same frame as a fresh view in the look it is
+// switched to, with the clock paused so nothing else moves (the blink is
+// held). Red if a cache serves the old look's far side.
+func TestLookChangeWhilePausedMatchesAFreshViewInThatLook(t *testing.T) {
+	ambient := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
+
+	frame := func(v *OrbitView, w *sim.World, l settings.Look) string {
+		s := settings.Default()
+		s.SetLook(l)
+		v.SetSettings(s)
+		v.blinkNow = func() time.Time { return time.UnixMilli(500) }
+		return v.Render(w, 0, 200, 60)
+	}
+	w, _, _ := leoWorld(t)
+	w.Clock.Paused = true
+	warm := NewOrbitView(ghostTestTheme())
+	warm.Resize(200, 60)
+	seen := map[string]string{}
+	for _, l := range []settings.Look{settings.LookDots, settings.LookSolidFine, settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		got := frame(warm, w, l)
+		cold := NewOrbitView(ghostTestTheme())
+		cold.Resize(200, 60)
+		if want := frame(cold, w, l); got != want {
+			t.Fatalf("after switching to %q the frame differs from a fresh view in that look", l)
+		}
+		if prev, ok := seen[string(l)]; ok && prev != got {
+			t.Fatalf("look %q drew differently the second time round", l)
+		}
+		seen[string(l)] = got
+	}
+	if seen["dots"] == seen["solid-fine"] || seen["solid-fine"] == seen["solid-coarse"] {
+		t.Fatal("control: two looks drew the same frame, so the comparison cannot tell them apart")
+	}
+}

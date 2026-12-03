@@ -83,9 +83,11 @@ The game is designed for a 140×40 terminal. It runs down to 104×24 and shows a
 shrink to a compact form and, at worst, collapse behind a `▸ +N hidden`
 marker so they never overlap.
 
-Press `F8` to change the look. Dots (braille) draw in any terminal and are
-the default. The two solid looks draw planets, moons, hulls and the navball as
-filled squares: "solid coarse" needs sextant blocks and "solid fine" needs
+Press `F8` to change the look. Dots (braille) draw in any terminal. A new
+player starts on solid fine in Ghostty, kitty, foot and Rex, and on dots
+everywhere else (tmux and screen included); a look you pick is kept. The two
+solid looks draw planets, moons, hulls and the navball as filled squares, and
+your own orbit as one solid line: "solid coarse" needs sextant blocks and "solid fine" needs
 octant blocks. No font is shipped or needed on a terminal that draws them
 itself. The look is yours alone, and the game cannot tell whether your
 terminal draws it: boxes on screen mean press `F8` again.
