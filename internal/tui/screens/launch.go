@@ -936,26 +936,35 @@ func (v *LaunchView) drawHorizonAndFill(body bodies.CelestialBody, bodyPos orbit
 		{Color: lightenHex(surface, groundApronLightenFrac), Rows: groundApronRows},
 	}
 
-	var ramp []lipgloss.Color
-	if atmo := body.Atmosphere; atmo != nil {
-		frac := 1.0
-		if atmo.CutoffAltitude > 0 {
-			frac = 1.0 - altitudeM/atmo.CutoffAltitude
-		}
-		if frac > 0 {
-			if frac > 1 {
-				frac = 1
-			}
-			haze := atmo.Color
-			if haze == "" {
-				haze = body.Color
-			}
-			ramp = skyRamp(haze, frac)
-		}
-	}
-
+	ramp := skyRampFor(body, altitudeM)
 	v.canvas.FillHorizonBackdrop(bodyPos, body.RadiusMeters(), darkenHex(surface, groundTintDarkenFrac), ramp)
 	v.canvas.FillHorizonBands(bodyPos, body.RadiusMeters(), apron, nil)
+}
+
+// skyRampFor is the sky a body shows to a vessel at altitudeM: its haze fading
+// to black by the atmosphere's CutoffAltitude (the cutoff itself is already
+// black), nil for an airless body. The launch view and the landing view both
+// draw it (#1077).
+func skyRampFor(body bodies.CelestialBody, altitudeM float64) []lipgloss.Color {
+	atmo := body.Atmosphere
+	if atmo == nil {
+		return nil
+	}
+	frac := 1.0
+	if atmo.CutoffAltitude > 0 {
+		frac = 1.0 - altitudeM/atmo.CutoffAltitude
+	}
+	if frac <= 0 {
+		return nil
+	}
+	if frac > 1 {
+		frac = 1
+	}
+	haze := atmo.Color
+	if haze == "" {
+		haze = body.Color
+	}
+	return skyRamp(haze, frac)
 }
 
 // skyRamp is the sky's colours from the horizon (index 0) to the top of the

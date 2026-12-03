@@ -97,6 +97,10 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	if ship { // a drone ship floats: the line is the globe's ocean
 		groundCol = render.ColorEarthOcean
 	}
+	// The sky is the launch view's (#1077), under everything else: a cell
+	// tint above the ground, fading by the atmosphere's cutoff altitude,
+	// black over an airless body. The ground line is drawn as before.
+	v.canvas.FillHorizonBackdrop(centre, radius, "", skyRampFor(c.Primary, st.AltM))
 	v.canvas.PlotPolylineClass(pts, groundCol, widgets.ClassReal)
 
 	arc, ok := w.LandingStopArc()

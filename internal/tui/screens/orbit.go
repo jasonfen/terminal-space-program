@@ -1184,16 +1184,8 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				}
 			}
 		}
-		// v0.8.4: atmospheric haze ring at (cutoff + scale-height)
-		// outside the body, floored to bodyPx + AtmosphereMinHaloPx
-		// so the halo always reads as a thin ring just outside the
-		// disk regardless of zoom.
-		if render.AtmosphereVisible(b, r) {
-			outerPx := render.AtmosphereOuterPx(b, scale, r)
-			if outerPx > r && outerPx < canvasReach {
-				v.canvas.RingColoredOutlineTagged(pos, outerPx, widgets.CellTag{Color: render.AtmosphereHazeColor(b), Backdrop: true})
-			}
-		}
+		// The air is the haze on the disk's edge (render.limbTint), in every
+		// look; there is no ring outside the body (#1077).
 		// Body-identity glyph overlay (v0.5.12). Skip the system
 		// primary — it already has the ring+dot draw style and a
 		// glyph would clash. Other bodies get ☉ / ◉ / ● / ○ based on

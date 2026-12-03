@@ -907,6 +907,9 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 // Columns the sphere never reaches (a high camera over a small disk) have no
 // horizon: they are sky from top to bottom, graded against the disk's
 // equator row.
+//
+// An empty ground colour paints the sky only and leaves the ground cells as
+// they are (the landing view draws its own ground line, #1077).
 func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground lipgloss.Color, skyRamp []lipgloss.Color) {
 	if radius <= 0 {
 		return
@@ -927,7 +930,7 @@ func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground
 		for row := 0; row < c.rows; row++ {
 			mid := row*4 + 2
 			if onSphere && mid >= edgeRow {
-				if dy := float64(mid - cy); dy*dy <= pxR2 {
+				if dy := float64(mid - cy); dy*dy <= pxR2 && ground != "" {
 					c.SetCellBackground(col, row, ground)
 				}
 				continue

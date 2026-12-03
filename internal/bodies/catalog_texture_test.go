@@ -55,3 +55,27 @@ func TestHashViewDoesNotMutateInput(t *testing.T) {
 		t.Fatal("hashView zeroed the texture on its input; must copy")
 	}
 }
+
+// #1077: the air is shown as haze on the disk's edge, in every look. Every
+// shipped body with an atmosphere has to carry a limbTint or it shows no air.
+func TestEveryShippedAtmosphereBodyHasALimbTint(t *testing.T) {
+	systems, err := LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, s := range systems {
+		for _, b := range s.Bodies {
+			if b.Atmosphere == nil {
+				continue
+			}
+			seen++
+			if b.Texture == nil || b.Texture.LimbTint == "" {
+				t.Errorf("%s/%s has an atmosphere and no limbTint: its edge shows no air", s.Name, b.ID)
+			}
+		}
+	}
+	if seen < 7 {
+		t.Fatalf("only %d bodies with air found, want the 7 shipped ones: the check is not looking", seen)
+	}
+}

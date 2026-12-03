@@ -217,13 +217,19 @@ func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, s
 		}
 	}
 	if ct.hasLimbTint {
-		nx := float64(dx) / float64(pxRadius)
-		ny := float64(dy) / float64(pxRadius)
-		if nx*nx+ny*ny > limbTintThreshold {
+		if inLimbRing(dx, dy, pxRadius) {
 			color = ct.limbTint
 		}
 	}
 	return color
+}
+
+// inLimbRing reports whether disk pixel (dx, dy) lies in the outer ring the
+// haze is painted on.
+func inLimbRing(dx, dy, pxRadius int) bool {
+	nx := float64(dx) / float64(pxRadius)
+	ny := float64(dy) / float64(pxRadius)
+	return nx*nx+ny*ny > limbTintThreshold
 }
 
 // colorAt shades a star surface: concentric limb darkening (core →

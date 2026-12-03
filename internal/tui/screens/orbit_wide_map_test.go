@@ -247,7 +247,7 @@ func TestWideMapLabelCounts(t *testing.T) {
 		want       int
 		mustHave   []string
 	}{
-		{"Sol", 140, 40, 6, []string{"Sun", "Mars", "Jupiter", "Saturn", "Uranus"}},
+		{"Sol", 140, 40, 7, []string{"Sun", "Mars", "Jupiter", "Saturn", "Uranus"}}, // was 6 before the atmosphere ring went (#1077): the ring had been overwriting the inner planets' disc tags, hiding them from the name placer; with the discs counted again Sun and Mars need the one-row-further spots, every mustHave is placed, nothing overlaps
 		{"Sol", 181, 49, 7, []string{"Sun", "Jupiter", "Saturn", "Uranus", "Neptune"}},
 		{"Lumen", 140, 40, 7, []string{"Lumen", "Kern", "Cache"}},
 		{"Lumen", 181, 49, 8, []string{"Lumen", "Rust", "Cache"}}, // was 7 before the 2-dot body floor (S10, #591): Lumen's small planets draw a dot wider and one more name fits (re-measured: every mustHave placed, no overlap)

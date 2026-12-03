@@ -164,6 +164,7 @@
       "id": "mars",
       "texture": {
         "base": "#B7553A",
+        "limbTint": "#F7D3A8",
         "continents": [
           { "lat": 15, "lon": 25, "latR": 18, "lonR": 22, "color": "#D9A07A" },
           { "lat": 8, "lon": 70, "latR": 15, "lonR": 14, "color": "#7A3422" },

@@ -929,3 +929,26 @@ func TestLookChangeWhilePausedMatchesAFreshViewInThatLook(t *testing.T) {
 		t.Fatal("control: two looks drew the same frame, so the comparison cannot tell them apart")
 	}
 }
+
+// #1077: the air on the map is the haze on the disk's edge, in every look. No
+// ring is drawn outside the body (it was an Atmosphere.Color dotted circle).
+// The ring was this colour, and no disk pixel is (the limb tint and the
+// shading both differ), so any of it on the canvas is ring ink.
+func TestMapDrawsNoAtmosphereRingInAnyLook(t *testing.T) {
+	w := lowOrbitTargetingSeed(t)
+	ringInk := render.AtmosphereHazeColor(w.ActiveCraft().Primary)
+	for _, look := range []settings.Look{settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		v := NewOrbitView(launchThemeForTest())
+		s := settings.Default()
+		s.SetLook(look)
+		v.SetSettings(s)
+		v.Resize(DesignWidth, DesignHeight)
+		for i := 0; i < 6; i++ {
+			v.ZoomIn()
+		}
+		v.Render(w, 0, DesignWidth, DesignHeight)
+		if n := v.canvas.CountColor(ringInk); n != 0 {
+			t.Errorf("%s: %d cells in the atmosphere ring colour %s, want 0", look, n, ringInk)
+		}
+	}
+}

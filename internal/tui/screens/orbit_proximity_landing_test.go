@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -368,5 +370,112 @@ func TestLandingViewShipSeaAndDeck(t *testing.T) {
 		if strings.Contains(land, oceanFG) || strings.Contains(ansi.Strip(land), "▄") {
 			t.Errorf("kind %d: land site got sea or a deck: %q", kind, land)
 		}
+	}
+}
+
+// landingSkyWorld is moonSiteDescentWorld over any body, at altM above it.
+func landingSkyWorld(t *testing.T, bodyID string, altM float64) *sim.World {
+	t.Helper()
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	for _, b := range w.System().Bodies {
+		if b.ID == bodyID {
+			c.Primary = b
+		}
+	}
+	r := c.Primary.RadiusMeters() + altM
+	vc := math.Sqrt(c.Primary.GravitationalParameter() / r)
+	c.State.R = orbital.Vec3{X: r}
+	c.State.V = orbital.Vec3{Y: vc}
+	c.CurrentAttitudeDir = orbital.Vec3{X: 1}
+	w.Sites = append(w.Sites, sim.Site{ID: 1, Body: c.Primary.EnglishName, System: w.System().Name, LatDeg: 1, LonDeg: 2, Name: "Test site"})
+	w.NextSiteID = 1
+	w.SetTargetSite(1)
+	return w
+}
+
+// skyCells counts the canvas cells that carry a background tint, and reports
+// the tint of the topmost row's first cell (the sky overhead).
+func skyCells(v *OrbitView) (n int, top lipgloss.Color) {
+	for row := 0; row < v.canvas.Rows(); row++ {
+		for col := 0; col < v.canvas.Cols(); col++ {
+			if bg := v.canvas.CellBackground(col, row); bg != "" {
+				n++
+				if row == 0 && top == "" {
+					top = bg
+				}
+			}
+		}
+	}
+	return n, top
+}
+
+// #1077: the landing view shows the air the way the launch view does: the
+// sky is a cell tint above the ground line, in the atmosphere's haze, fading
+// to black by the cutoff altitude, and none over an airless body.
+func TestLandingViewDrawsTheSkyOnlyOverAir(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		alt  float64
+		sky  bool
+	}{
+		{"Earth in the air", "earth", 100e3, true},
+		{"Earth past the cutoff", "earth", 200e3, false},
+		{"the Moon", "moon", 100e3, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := landingSkyWorld(t, tc.body, tc.alt)
+			if entered, refusal := w.ToggleProximityView(); !entered {
+				t.Fatalf("o refused on a site: %q", refusal)
+			}
+			v := newProximityTestView(t, DesignWidth, DesignHeight)
+			v.Render(w, 0, DesignWidth, DesignHeight)
+			n, top := skyCells(v)
+			if tc.sky && n == 0 {
+				t.Fatal("no sky tint over the air")
+			}
+			if !tc.sky && n != 0 {
+				t.Errorf("%d cells tinted, want a black sky", n)
+			}
+			if tc.sky && top == "" {
+				t.Error("the top row has no sky")
+			}
+		})
+	}
+}
+
+// #1077: the sky fades to black at exactly the cutoff altitude and not before:
+// one metre under it there is still a sky, at it there is none. Airless: none.
+func TestSkyRampForFadesToBlackAtTheCutoff(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var earth, moon bodies.CelestialBody
+	for _, b := range w.System().Bodies {
+		switch b.ID {
+		case "earth":
+			earth = b
+		case "moon":
+			moon = b
+		}
+	}
+	cut := earth.Atmosphere.CutoffAltitude
+	if skyRampFor(earth, cut-1) == nil {
+		t.Error("no sky one metre under the cutoff")
+	}
+	if skyRampFor(earth, cut) != nil {
+		t.Error("a sky at exactly the cutoff, want black")
+	}
+	if skyRampFor(moon, 0) != nil {
+		t.Error("a sky over the Moon")
+	}
+	if got := skyRampFor(earth, 0)[0]; got != skyRamp(earth.Atmosphere.Color, 1)[0] {
+		t.Errorf("sky at the ground %v is not the launch view's ramp", got)
 	}
 }

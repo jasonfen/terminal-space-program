@@ -686,7 +686,7 @@ identity. The active Vessel's Real orbit is its own yellow (the Vessel
 marker's colour) and the Target's is TARGET green (2026-10-10; the active
 orbit was pale slate, which read as Earth's atmosphere edge at a low
 orbit). Solid ink (Real orbits, Vessels, markers) wins any cell it shares
-with a body's disk, its atmosphere halo, the launch view's lit horizon line,
+with a body's disk, the launch view's lit horizon line,
 or Scenery, so a line crossing a planet stays a line in its own colour: the
 cell shows only the line's dots, and the planet keeps every cell and dot the
 line does not touch (no dark border; Jason 2026-10-10, GM Q5). Dotted and
@@ -700,6 +700,9 @@ a background colour on every cell of the canvas (haze at the horizon fading
 to deep blue overhead, black past the atmosphere's Cutoff Altitude, none over
 an airless Body), so every dot of every class draws over them unchanged and a
 dashed climb path keeps its cells.
+On the map the air is the haze on a body's disk edge (its texture's `limbTint`),
+in every look; there is no ring outside the body (#1077). The Landing View draws
+the launch view's sky above its ground line, by the same rule.
 In a solid look a line over a body shows with the body behind it.
 _Avoid_: Line type, Stroke.
 
@@ -996,7 +999,7 @@ arrows trim the nose instead (**Pitch Trim**).
 **Landing View** (ADR 0067):
 `o` with a **Site** or landed vessel targeted: the **Proximity View**'s
 horizon-frame sibling, a side picture through the track plane at the site
-(ground arc, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
+(ground arc under the launch view's sky tint over a body with air, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
 LANDING chip (`alt rate:`, `fwd vel:`, `lat vel:`, `stop:`, `twr:`,
 `throttle:`, `hold:`, `aim:`) and the OVERHEAD inset in the top-right corner
 (along-track true scale, cross axis on its own bar; `F2` hides it). The track

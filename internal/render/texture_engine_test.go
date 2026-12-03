@@ -222,3 +222,43 @@ func TestBodyTextureBaseUsesEngine(t *testing.T) {
 		t.Error("untextured unknown body should return nil")
 	}
 }
+
+// #1077: a body with air and no limbTint of its own (a user overlay) still
+// shows its air, in the atmosphere's colour; an airless one does not.
+func TestBodyWithAirAndNoLimbTintGetsTheAtmosphereHaze(t *testing.T) {
+	air := bodyWithAtm("#9DC8FF")
+	air.Texture = &bodies.Texture{Base: "#101010"}
+	px := bodyTextureBase(air, 0, 0, 0, 1)
+	if got := px(23, 4, 24); got != lipgloss.Color("#9DC8FF") {
+		t.Errorf("limb of a body with air and no tint: got %v, want its atmosphere colour", got)
+	}
+	if got := px(0, 0, 24); got != lipgloss.Color("#101010") {
+		t.Errorf("centre: got %v, want base", got)
+	}
+	// The ring starts between 23 and 24 of a 25 dot radius (0.92 of r squared).
+	if inLimbRing(23, 0, 25) || !inLimbRing(24, 0, 25) {
+		t.Error("the haze ring moved: 23/25 must be body, 24/25 must be haze")
+	}
+	moon := bodyAirless()
+	moon.Texture = &bodies.Texture{Base: "#101010"}
+	if got := bodyTextureBase(moon, 0, 0, 0, 1)(23, 4, 24); got != lipgloss.Color("#101010") {
+		t.Errorf("airless limb: got %v, want base", got)
+	}
+}
+
+// A small disk (3 dots up, below the textured size) with air keeps haze on its edge.
+func TestSmallDiskWithAirKeepsItsHaze(t *testing.T) {
+	b := bodyWithAtm("#9DC8FF")
+	px := DiskShader(b, FlatLitMinRadius, 0, 0, 0, 1, &SolarLight{EclipseFactor: 1}, true)
+	if px == nil {
+		t.Fatal("no shader for a lit small disk")
+	}
+	light := &SolarLight{EclipseFactor: 1}
+	r := FlatLitMinRadius
+	if got, want := px(r, 0, r), Shade("#9DC8FF", light.FactorAt(r, 0, r, 0, 0, 0, 1)); got != want {
+		t.Errorf("small disk edge %v, want the shaded haze %v", got, want)
+	}
+	if got, want := px(0, 0, r), Shade(ColorFor(b), light.FactorAt(0, 0, r, 0, 0, 0, 1)); got != want {
+		t.Errorf("small disk centre %v, want the shaded body colour %v", got, want)
+	}
+}
