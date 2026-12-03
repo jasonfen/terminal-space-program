@@ -190,6 +190,10 @@ func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, s
 		}
 	}
 	if !ok {
+		// A boundary pixel the projection cannot place keeps its haze (#1077).
+		if ct.hasLimbTint && inLimbRing(dx, dy, pxRadius) {
+			return ct.limbTint
+		}
 		return color
 	}
 	for _, region := range ct.mask {
@@ -217,13 +221,24 @@ func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, s
 		}
 	}
 	if ct.hasLimbTint {
-		nx := float64(dx) / float64(pxRadius)
-		ny := float64(dy) / float64(pxRadius)
-		if nx*nx+ny*ny > limbTintThreshold {
+		if inLimbRing(dx, dy, pxRadius) {
 			color = ct.limbTint
 		}
 	}
 	return color
+}
+
+// inLimbRing reports whether disk pixel (dx, dy) lies in the outer ring the
+// haze is painted on: the outer 8% of r squared (about 0.04 r thick), but never
+// thinner than one pixel, so the haze is one continuous edge on a small disk
+// too (#1077). Every in-disk pixel with a neighbour outside the disk is in it.
+func inLimbRing(dx, dy, pxRadius int) bool {
+	r := float64(pxRadius)
+	inner := r * math.Sqrt(limbTintThreshold)
+	if r-inner < 1 {
+		inner = r - 1
+	}
+	return float64(dx*dx+dy*dy) > inner*inner
 }
 
 // colorAt shades a star surface: concentric limb darkening (core →

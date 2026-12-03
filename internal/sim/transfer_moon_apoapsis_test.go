@@ -20,8 +20,8 @@ func TestHToMoonProjectedOrbitsAreWhatTheyClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The real default start (tui.New): a few hours before the next Moon window.
-	w.AdjustStartForLunarTransferWindow(DefaultLunarTransferLead)
+	// The real default start (tui.New): the fresh-game date.
+	w.OpenFreshGame()
 	moonIdx := bodyIdxForTest(t, w, "moon")
 	w.SetTargetBody(moonIdx)
 	if _, err := w.PlanTransfer(moonIdx); err != nil {

@@ -253,7 +253,7 @@ func hudMoonPerilune(w *World) float64 {
 }
 
 // moonTransferEpochs are the default vessel's starts: a fresh game (the
-// lunar window) and the clock advanced by whole days.
+// fresh-game date) and the clock advanced by whole days.
 func moonTransferEpochs() []struct {
 	name  string
 	setup func(w *World)
@@ -261,7 +261,7 @@ func moonTransferEpochs() []struct {
 	eps := []struct {
 		name  string
 		setup func(w *World)
-	}{{"fresh game", func(w *World) { w.AdjustStartForLunarTransferWindow(DefaultLunarTransferLead) }}}
+	}{{"fresh game", func(w *World) { w.OpenFreshGame() }}}
 	for _, d := range []int{0, 3, 7, 11, 15, 19, 23} {
 		d := d
 		eps = append(eps, struct {

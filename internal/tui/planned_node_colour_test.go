@@ -77,6 +77,8 @@ func TestPlannedNodeColourIsNotChrome(t *testing.T) {
 		HUDBox: th.HUDBox, Footer: th.Footer, Title: th.Title,
 	})
 	v.Resize(200, 60)
+	// hold the vessel blink in its own-colour half so the instrument can read it
+	v.SetBlinkClock(func() time.Time { return time.UnixMilli(500) })
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)

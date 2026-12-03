@@ -609,6 +609,61 @@ func TestLookDefaultsToDotsCyclesAndRoundTrips(t *testing.T) {
 	}
 }
 
+// #1077: the look a player with none saved starts on comes from the terminal:
+// solid fine in the ones known to draw it, dots elsewhere, never coarse; tmux
+// and screen are dots even with a known TERM_PROGRAM behind them; a saved look
+// (saved "dots" included) beats the default; and the default is never written.
+func TestStartingLookFollowsTheTerminalAndASavedLookWins(t *testing.T) {
+	env := func(kv ...string) func(string) string {
+		m := map[string]string{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return func(k string) string { return m[k] }
+	}
+	for _, c := range []struct {
+		name string
+		env  func(string) string
+		want Look
+	}{
+		{"nothing set", env(), LookDots},
+		{"rex", env("TERM_PROGRAM", "rex", "TERM", "xterm-256color"), LookSolidFine},
+		{"ghostty by program", env("TERM_PROGRAM", "ghostty"), LookSolidFine},
+		{"ghostty by TERM", env("TERM", "xterm-ghostty"), LookSolidFine},
+		{"kitty by TERM", env("TERM", "xterm-kitty"), LookSolidFine},
+		{"kitty by window id", env("KITTY_WINDOW_ID", "3", "TERM", "xterm-256color"), LookSolidFine},
+		{"foot", env("TERM", "foot-direct"), LookSolidFine},
+		{"apple terminal", env("TERM_PROGRAM", "Apple_Terminal"), LookDots},
+		{"iterm", env("TERM_PROGRAM", "iTerm.app"), LookDots},
+		{"tmux inside rex", env("TERM_PROGRAM", "rex", "TMUX", "/tmp/tmux-1/default,1,0", "TERM", "screen-256color"), LookDots},
+		{"tmux by TERM only", env("TERM_PROGRAM", "ghostty", "TERM", "tmux-256color"), LookDots},
+		{"screen by STY", env("TERM_PROGRAM", "rex", "STY", "12.pts-0"), LookDots},
+		{"screen by TERM", env("TERM_PROGRAM", "rex", "TERM", "screen"), LookDots},
+	} {
+		if got := DetectLook(c.env); got != c.want {
+			t.Errorf("%s: DetectLook = %q, want %q", c.name, got, c.want)
+		}
+		if got := DetectLook(c.env); got == LookSolidCoarse {
+			t.Errorf("%s: a new player must never start on solid coarse", c.name)
+		}
+	}
+	// Nothing saved: the default shows. Anything saved: it wins, "dots" too.
+	if got := (Settings{LookDefault: LookSolidFine}).LookMode(); got != LookSolidFine {
+		t.Errorf("no saved look, default solid fine: got %q", got)
+	}
+	for _, saved := range []Look{LookDots, LookSolidCoarse, LookSolidFine} {
+		if got := (Settings{LookName: string(saved), LookDefault: LookSolidFine}).LookMode(); got != saved {
+			t.Errorf("saved %q lost to the default: got %q", saved, got)
+		}
+	}
+	if got := (Settings{LookName: "bogus", LookDefault: LookSolidFine}).LookMode(); got != LookDots {
+		t.Errorf("an unrecognised saved value reads %q, want dots", got)
+	}
+	if strings.Contains(string(mustJSON(t, Settings{LookDefault: LookSolidFine})), "solid") {
+		t.Error("the starting default was written to settings.json")
+	}
+}
+
 func mustJSON(t *testing.T, s Settings) []byte {
 	t.Helper()
 	b, err := json.Marshal(s)

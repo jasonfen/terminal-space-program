@@ -936,26 +936,31 @@ func (v *LaunchView) drawHorizonAndFill(body bodies.CelestialBody, bodyPos orbit
 		{Color: lightenHex(surface, groundApronLightenFrac), Rows: groundApronRows},
 	}
 
-	var ramp []lipgloss.Color
-	if atmo := body.Atmosphere; atmo != nil {
-		frac := 1.0
-		if atmo.CutoffAltitude > 0 {
-			frac = 1.0 - altitudeM/atmo.CutoffAltitude
-		}
-		if frac > 0 {
-			if frac > 1 {
-				frac = 1
-			}
-			haze := atmo.Color
-			if haze == "" {
-				haze = body.Color
-			}
-			ramp = skyRamp(haze, frac)
-		}
-	}
-
+	ramp := skyRampFor(body, altitudeM)
 	v.canvas.FillHorizonBackdrop(bodyPos, body.RadiusMeters(), darkenHex(surface, groundTintDarkenFrac), ramp)
 	v.canvas.FillHorizonBands(bodyPos, body.RadiusMeters(), apron, nil)
+}
+
+// skyRampFor is the sky a body shows to a vessel at altitudeM: its haze fading
+// to black by the atmosphere's CutoffAltitude (the cutoff itself is already
+// black), nil for an airless body. The launch view and the landing view both
+// draw it (#1077).
+func skyRampFor(body bodies.CelestialBody, altitudeM float64) []lipgloss.Color {
+	atmo := body.Atmosphere
+	if atmo == nil {
+		return nil
+	}
+	frac := 1.0
+	if atmo.CutoffAltitude > 0 {
+		frac = 1.0 - altitudeM/atmo.CutoffAltitude
+	}
+	if frac <= 0 {
+		return nil
+	}
+	if frac > 1 {
+		frac = 1
+	}
+	return skyRamp(hazeHex(body), frac)
 }
 
 // skyRamp is the sky's colours from the horizon (index 0) to the top of the
@@ -973,14 +978,29 @@ func skyRamp(haze string, fade float64) []lipgloss.Color {
 		}
 		return ramp
 	}
-	top := 1 - skyTopDarkenFrac
 	for i := range ramp {
-		up := math.Pow(float64(i)/float64(skyRampSteps-1), skyGradientExp)
-		k := (1 + (top-1)*up) * fade // haze -> darkened haze, then toward black
-		ramp[i] = lipgloss.Color(fmt.Sprintf("#%02X%02X%02X",
-			int(math.Round(float64(r)*k)), int(math.Round(float64(g)*k)), int(math.Round(float64(b)*k))))
+		ramp[i] = skyTone(r, g, b, math.Pow(float64(i)/float64(skyRampSteps-1), skyGradientExp), fade)
 	}
 	return ramp
+}
+
+// skyTone is one colour of the sky: the haze (r, g, b) lerped to the darkened
+// haze by up (0 at the horizon, 1 overhead), then blended toward black by
+// (1 - fade). skyRamp's every entry and the landing view's air use it, so the
+// two skies are one function (#1077).
+func skyTone(r, g, b int, up, fade float64) lipgloss.Color {
+	top := 1 - skyTopDarkenFrac
+	k := (1 + (top-1)*up) * fade // haze -> darkened haze, then toward black
+	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X",
+		int(math.Round(float64(r)*k)), int(math.Round(float64(g)*k)), int(math.Round(float64(b)*k))))
+}
+
+// hazeHex is the colour of a body's air: Atmosphere.Color, or the body's own.
+func hazeHex(body bodies.CelestialBody) string {
+	if body.Atmosphere != nil && body.Atmosphere.Color != "" {
+		return body.Atmosphere.Color
+	}
+	return body.Color
 }
 
 // lightenHex / darkenHex blend a "#RRGGBB" colour toward white / black

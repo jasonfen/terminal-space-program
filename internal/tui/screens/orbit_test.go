@@ -4,8 +4,10 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -762,6 +764,7 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 	for _, own := range []string{"#FFD93D", "#FF00FF"} {
 		v := NewOrbitView(ghostTestTheme())
 		v.Resize(200, 60)
+		v.blinkNow = func() time.Time { return time.UnixMilli(500) } // yellow half of the blink
 		w, ownR, _ := leoWorld(t)
 		a := w.ActiveCraft()
 		a.Color = "#FFD93D"
@@ -797,8 +800,8 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 		if n := v.canvas.CountColor(dim); n < 15 {
 			t.Errorf("after swap, %d dim cells: the first vessel should now be dim", n)
 		}
-		if own == "#FF00FF" && v.canvas.CountColor(lipgloss.Color(own)) == 0 {
-			t.Errorf("after swap the flown vessel lost its own colour %s", own)
+		if v.canvas.CountOverlayColor(yellow) == 0 {
+			t.Errorf("after swap the flown vessel's arrow is not blink yellow")
 		}
 	}
 }
@@ -837,5 +840,115 @@ func TestInsetCanvasesFollowTheLookSetting(t *testing.T) {
 	v.SetSettings(settings.Default())
 	if v.centerlineCanvas().Look() != widgets.LookDots || v.overheadCanvas().Look() != widgets.LookDots {
 		t.Error("an inset canvas did not return to dots")
+	}
+}
+
+// #1077: your own vessel's arrow is white for half a second, then yellow
+// (#FFD93D, whatever colour the vessel carries) for half a second, on the wall
+// clock (the test holds the clock: no sleeping), and the frame that reaches the
+// terminal changes with it, so no cache on the way hides the blink. The
+// boundary instants are included. A near-white vessel (#E8E8E8, as F9-S1 and
+// the Side Boosters carry) blinks just the same, and an inspected vessel keeps
+// the inspect colour instead of blinking.
+func TestOwnVesselArrowBlinksWhiteAndYellowWhateverItsColour(t *testing.T) {
+	ambient := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
+
+	for _, carried := range []string{"#FF00FF", "#E8E8E8", "#FFD93D", ""} {
+		v := NewOrbitView(ghostTestTheme())
+		v.Resize(200, 60)
+		w, _, _ := leoWorld(t)
+		w.Clock.Paused = true
+		w.ActiveCraft().Color = carried
+		white, yellow := lipgloss.Color("#FFFFFF"), lipgloss.Color("#FFD93D")
+		base := time.Unix(1000, 0)
+		frames := map[time.Duration]string{}
+		for _, c := range []struct {
+			at       time.Duration
+			wantYel  int
+			wantWhit int
+		}{
+			{0, 0, 1}, {499 * time.Millisecond, 0, 1}, {500 * time.Millisecond, 1, 0},
+			{999 * time.Millisecond, 1, 0}, {1000 * time.Millisecond, 0, 1},
+		} {
+			now := base.Add(c.at)
+			v.blinkNow = func() time.Time { return now }
+			frames[c.at] = v.Render(w, 0, 200, 60)
+			if got := v.canvas.CountOverlayColor(yellow); got != c.wantYel {
+				t.Errorf("vessel colour %q t+%v: %d yellow arrows, want %d", carried, c.at, got, c.wantYel)
+			}
+			if got := v.canvas.CountOverlayColor(white); got != c.wantWhit {
+				t.Errorf("vessel colour %q t+%v: %d white arrows, want %d", carried, c.at, got, c.wantWhit)
+			}
+		}
+		if frames[0] == frames[500*time.Millisecond] {
+			t.Errorf("vessel colour %q: the rendered frame did not change between the white and yellow phases", carried)
+		}
+		if frames[0] != frames[1000*time.Millisecond] {
+			t.Errorf("vessel colour %q: the frame a full blink later differs from the first", carried)
+		}
+	}
+}
+
+// #1077: F8 while paused redraws the whole map in the new look, both ways,
+// through every cache on the way: a view that has already drawn a frame in
+// another look gives the same frame as a fresh view in the look it is
+// switched to, with the clock paused so nothing else moves (the blink is
+// held). Red if a cache serves the old look's far side.
+func TestLookChangeWhilePausedMatchesAFreshViewInThatLook(t *testing.T) {
+	ambient := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
+
+	frame := func(v *OrbitView, w *sim.World, l settings.Look) string {
+		s := settings.Default()
+		s.SetLook(l)
+		v.SetSettings(s)
+		v.blinkNow = func() time.Time { return time.UnixMilli(500) }
+		return v.Render(w, 0, 200, 60)
+	}
+	w, _, _ := leoWorld(t)
+	w.Clock.Paused = true
+	warm := NewOrbitView(ghostTestTheme())
+	warm.Resize(200, 60)
+	seen := map[string]string{}
+	for _, l := range []settings.Look{settings.LookDots, settings.LookSolidFine, settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		got := frame(warm, w, l)
+		cold := NewOrbitView(ghostTestTheme())
+		cold.Resize(200, 60)
+		if want := frame(cold, w, l); got != want {
+			t.Fatalf("after switching to %q the frame differs from a fresh view in that look", l)
+		}
+		if prev, ok := seen[string(l)]; ok && prev != got {
+			t.Fatalf("look %q drew differently the second time round", l)
+		}
+		seen[string(l)] = got
+	}
+	if seen["dots"] == seen["solid-fine"] || seen["solid-fine"] == seen["solid-coarse"] {
+		t.Fatal("control: two looks drew the same frame, so the comparison cannot tell them apart")
+	}
+}
+
+// #1077: the air on the map is the haze on the disk's edge, in every look. No
+// ring is drawn outside the body (it was an Atmosphere.Color dotted circle).
+// The ring was this colour, and no disk pixel is (the limb tint and the
+// shading both differ), so any of it on the canvas is ring ink.
+func TestMapDrawsNoAtmosphereRingInAnyLook(t *testing.T) {
+	w := lowOrbitTargetingSeed(t)
+	ringInk := render.AtmosphereHazeColor(w.ActiveCraft().Primary)
+	for _, look := range []settings.Look{settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		v := NewOrbitView(launchThemeForTest())
+		s := settings.Default()
+		s.SetLook(look)
+		v.SetSettings(s)
+		v.Resize(DesignWidth, DesignHeight)
+		for i := 0; i < 6; i++ {
+			v.ZoomIn()
+		}
+		v.Render(w, 0, DesignWidth, DesignHeight)
+		if n := v.canvas.CountColor(ringInk); n != 0 {
+			t.Errorf("%s: %d cells in the atmosphere ring colour %s, want 0", look, n, ringInk)
+		}
 	}
 }

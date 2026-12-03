@@ -147,6 +147,11 @@ func (g *pixelTagGrid) set(px, py int, tag CellTag) {
 		return
 	}
 	idx := py*g.w + px
+	// Solid looks: ring and dotted ink never take a pixel from the player's own
+	// orbit line, so it stays unbroken where they share a cell (#1077).
+	if g.under != nil && g.tagIdx[idx] != 0 && (tag.Backdrop || tag.Sparse) && g.tags[g.tagIdx[idx]-1].OwnLine {
+		return
+	}
 	oneBased := g.lastIdx
 	if !g.hasLast || tag != g.lastTag {
 		oneBased = g.internTag(tag)

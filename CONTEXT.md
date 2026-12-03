@@ -669,7 +669,10 @@ _Avoid_: Hover, Selection.
 How every picture the game draws turns its pixels into characters. **Dots** is braille and draws in
 any terminal. **Solid, coarse** and **Solid, fine** draw filled areas (a Body's disk, a hull, the
 ground, the navball) as solid squares with two colours a cell, at 3 or 4 rows a cell; lines stay
-dots. The player flips it with F8 and it is theirs alone. A look the terminal cannot draw shows
+dots, except the player's own current orbit, which is solid all the way round and cut only where a
+disk covers it. The player flips it with F8 and it is theirs alone; with none saved a new player
+starts on solid fine in terminals known to draw it (Ghostty, kitty, foot, Rex), dots elsewhere and
+in tmux or screen, never solid coarse; a guest's look is on their roster row. A look the terminal cannot draw shows
 boxes; the game does not detect this.
 _Avoid_: glyph set, render mode, theme, font.
 
@@ -683,7 +686,7 @@ identity. The active Vessel's Real orbit is its own yellow (the Vessel
 marker's colour) and the Target's is TARGET green (2026-10-10; the active
 orbit was pale slate, which read as Earth's atmosphere edge at a low
 orbit). Solid ink (Real orbits, Vessels, markers) wins any cell it shares
-with a body's disk, its atmosphere halo, the launch view's lit horizon line,
+with a body's disk, the launch view's lit horizon line,
 or Scenery, so a line crossing a planet stays a line in its own colour: the
 cell shows only the line's dots, and the planet keeps every cell and dot the
 line does not touch (no dark border; Jason 2026-10-10, GM Q5). Dotted and
@@ -697,6 +700,14 @@ a background colour on every cell of the canvas (haze at the horizon fading
 to deep blue overhead, black past the atmosphere's Cutoff Altitude, none over
 an airless Body), so every dot of every class draws over them unchanged and a
 dashed climb path keeps its cells.
+On the map the air is the haze on a body's disk edge (its texture's `limbTint`),
+in every look; there is no ring outside the body (#1077). The Landing View draws
+the launch view's haze above its ground line, tinted by real height over the
+ground (haze at the ground, black at the Cutoff Altitude, nothing above or below,
+not by your own altitude, never a tint darker than a dark terminal, the legend
+row clear; air taller than the canvas is stretched to its top). Air under one
+cell tall is not tinted: the ground line is drawn in the haze colour instead
+(a cell and up is tint, with the grey line).
 In a solid look a line over a body shows with the body behind it.
 _Avoid_: Line type, Stroke.
 
@@ -993,7 +1004,7 @@ arrows trim the nose instead (**Pitch Trim**).
 **Landing View** (ADR 0067):
 `o` with a **Site** or landed vessel targeted: the **Proximity View**'s
 horizon-frame sibling, a side picture through the track plane at the site
-(ground arc, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
+(ground arc under the air's haze over a body with air, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
 LANDING chip (`alt rate:`, `fwd vel:`, `lat vel:`, `stop:`, `twr:`,
 `throttle:`, `hold:`, `aim:`) and the OVERHEAD inset in the top-right corner
 (along-track true scale, cross axis on its own bar; `F2` hides it). The track

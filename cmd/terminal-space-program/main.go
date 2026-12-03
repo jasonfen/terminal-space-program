@@ -168,6 +168,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "terminal-space-program: %v\n", err)
 		os.Exit(1)
 	}
+	app.SetLookDefault(settings.DetectLook(os.Getenv))
 
 	// --load: resolve after the legacy import so an imported save is findable.
 	// It replaces both the resume card and the --serve autosave resume.

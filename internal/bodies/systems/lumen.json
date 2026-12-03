@@ -271,6 +271,7 @@
       "id": "daemon",
       "texture": {
         "base": "#5FA84E",
+        "limbTint": "#BFE6A0",
         "bands": [
           { "latMin": -90, "latMax": -60, "color": "#4E7A42" },
           { "latMin": -60, "latMax": -35, "color": "#4E8A40" },

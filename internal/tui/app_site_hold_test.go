@@ -24,6 +24,7 @@ func siteHoldApp(t *testing.T) (*App, *spacecraft.Spacecraft) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	oldOpening(a)
 	w := a.world
 	c := w.ActiveCraft()
 	for _, b := range w.System().Bodies {

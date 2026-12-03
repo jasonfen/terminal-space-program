@@ -532,10 +532,9 @@ func (s *Server) newGuestApp(fp string) (*tui.App, error) {
 		// Reconnects (the branch above) keep their own stored time.
 		//
 		// The relabel runs in BOTH directions (#566): the fresh app opens
-		// at the next lunar-transfer window, whose date depends on the
-		// seed orbit's plane (J2000+4d equatorial, +12d at 51.6 deg).
-		// A forward-only relabel left a joiner days AHEAD of a young
-		// group whenever that window landed after the group's clock.
+		// on the fresh-game date (#1077), which can be ahead of a young
+		// group's clock as well as behind it. A forward-only relabel left
+		// a joiner days AHEAD of a young group.
 		if j, ok := s.joinTime(); ok {
 			app.World().Clock.SimTime = j
 		}

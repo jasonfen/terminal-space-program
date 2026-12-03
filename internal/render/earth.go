@@ -142,6 +142,11 @@ func bodyTextureBase(b bodies.CelestialBody, subLatDeg, subLonDeg, screenUpX, sc
 		return nil
 	}
 	ct := compileTexture(b.Texture, b.Color)
+	if !ct.hasLimbTint && b.Atmosphere != nil {
+		// A body with air and no limbTint of its own (a user overlay) still
+		// shows its air: the haze colour, on the same outer ring (#1077).
+		ct.limbTint, ct.hasLimbTint = AtmosphereHazeColor(b), true
+	}
 	return func(dx, dy, r int) lipgloss.Color {
 		return ct.colorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY)
 	}
@@ -180,7 +185,16 @@ func DiskShader(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 		return nil
 	}
 	base := ColorFor(b)
+	haze := AtmosphereHazeColor(b)
+	if b.Texture != nil && b.Texture.LimbTint != "" && b.Atmosphere != nil {
+		haze = lipgloss.Color(b.Texture.LimbTint)
+	}
 	return func(dx, dy, r int) lipgloss.Color {
-		return Shade(base, light.FactorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY))
+		c := base
+		// A small disk with air keeps its haze on the edge (#1077).
+		if haze != "" && inLimbRing(dx, dy, r) {
+			c = haze
+		}
+		return Shade(c, light.FactorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY))
 	}
 }

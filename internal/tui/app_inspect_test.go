@@ -342,6 +342,7 @@ func sisterAppScaled(t *testing.T, width, height int, scale float64) (*App, *spa
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	oldOpening(a)
 	a.Update(tea.WindowSizeMsg{Width: width, Height: height})
 	a.View()
 
@@ -508,6 +509,7 @@ func coOrbitApp(t *testing.T, zoomSteps int) (*App, *spacecraft.Spacecraft) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	oldOpening(a)
 	a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
 	a.View()
 

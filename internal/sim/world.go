@@ -657,6 +657,19 @@ type rcsPuff struct {
 	at    time.Time    // sim-time when the pulse fired
 }
 
+// FreshGameStart is the clock a brand-new game opens at (#1077): with the
+// Right view it shows the Americas in daylight.
+var FreshGameStart = time.Date(2000, time.February, 24, 10, 51, 43, 0, time.UTC)
+
+// OpenFreshGame puts a new default game on its first view: the Right view
+// at FreshGameStart. NewWorld stays at J2000 in the Tilted view so tests and
+// loaded games are unchanged; the app calls this for a brand-new game.
+func (w *World) OpenFreshGame() {
+	w.ViewMode = ViewRight
+	w.Clock.SimTime = FreshGameStart
+	w.Clock.RotationTime = FreshGameStart
+}
+
 // NewWorld loads the embedded systems, seeds clock at J2000 + 50 ms base
 // step, and spawns a spacecraft in LEO around Sol's Earth.
 func NewWorld() (*World, error) {
