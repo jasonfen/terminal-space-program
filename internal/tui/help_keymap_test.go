@@ -51,6 +51,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"(`DRY T-` instead while no landing works)",
 		"| `➤` | your vessel, in yellow (or your theme's craftmarker colour); other vessels and ghosts dim grey |",
 		"| `recover:` ship auto | Falcon Heavy core's default: starts 250 km out, then stays under the core's fall until the cutoff; `Enter` types a km |",
+		"Never parts docked vessels (`U` does); a docked vessel's own stages still drop |",
 		"| `recover:` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |",
 	} {
 		if !strings.Contains(string(doc), want) {

@@ -1091,3 +1091,24 @@ func TestStartingLookDefaultSavedLookAndGuests(t *testing.T) {
 		t.Errorf("saved dots lost to the terminal default: %q", d.Look())
 	}
 }
+
+// ADR 0074 settled 7: `space` at a docking joint is the game's plain refused
+// press, and nothing drops. Redundant with: none.
+func TestSpaceAtADockingJointFlashesTheRefusedPress(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.world.SpawnCraft(sim.SpawnSpec{AltitudeM: 400e3}); err != nil {
+		t.Fatal(err)
+	}
+	a.world.DockCrafts(0, 1)
+	n := len(a.world.ActiveCraft().Stages)
+	pressMsg(a, tea.KeyMsg{Type: tea.KeySpace})
+	if a.statusMsg != "stage: cannot drop the only remaining stage" {
+		t.Errorf("flash %q, want the refused-press text", a.statusMsg)
+	}
+	if got := len(a.world.ActiveCraft().Stages); got != n {
+		t.Errorf("stages %d -> %d: the refused press dropped something", n, got)
+	}
+}

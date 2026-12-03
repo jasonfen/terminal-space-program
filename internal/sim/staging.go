@@ -39,6 +39,9 @@ var (
 	// left (ADR 0058 decision 5): it cannot be dropped, cut or relit while
 	// it burns. The text is the Event Flash.
 	ErrStageSolidsLit = errors.New("boosters still burning")
+	// ErrStageAtDock: the press would part docked vessels (ADR 0074 settled 7);
+	// U is the only way to do that. The TUI flashes the plain refusal.
+	ErrStageAtDock = errors.New("stage: docked vessels part with U")
 	// ErrTransposeNotReady — Transpose called on a craft that is not in
 	// the pre-transposition [Descent, Ascent, SM, CM] shape (ADR 0009).
 	// The player must drop the three Saturn stages first.
@@ -98,6 +101,10 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 		return 0, 0, ErrStageOnlyOne
 	}
 
+	if dropPartsDockedVessels(c, groupSize) {
+		return 0, 0, ErrStageAtDock
+	}
+
 	// ADR 0058 decision 5: a lit solid booster cannot be dropped. Unlit
 	// solids (the pad before b), dry ones and every liquid stage go as usual.
 	if BoosterSolidsLit(c) {
@@ -106,6 +113,10 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	// ADR 0073 decision 4 (staging too): what is left must not keep a spiral
 	// ordered for the stack that was; the same stop and flash as U.
 	w.StopRaise(craftIdx)
+	keepName := false // a docked vessel keeps its name while its own stage drops (ADR 0074 decision 6)
+	for _, k := range c.DockedComponents {
+		keepName = keepName || k.CraftID != 0
+	}
 	vesselName := c.Name // a booster pair is named for the vessel at the press, before the rename below
 
 	// Pop the bottom `groupSize` stages (Stages[:groupSize]) and build
@@ -155,7 +166,7 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	// bottom stage has no name set (defensive — real loadouts
 	// always populate Stages[i].Name).
 	// Named for the lit stage: an inert stage under it (a Dragon's trunk) is cargo, not the vessel.
-	if n := c.Stages[spacecraft.LitStageIdx(c.Stages)].Name; n != "" {
+	if n := c.Stages[spacecraft.LitStageIdx(c.Stages)].Name; n != "" && !keepName {
 		c.Name = n
 	}
 
@@ -195,6 +206,33 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 		w.StartManualBurn() // clears DryOrder on success; a refusal keeps the order standing
 	}
 	return newActiveIdx, jettisonedIdx, nil
+}
+
+// dropPartsDockedVessels reports whether dropping the bottom g stages would take
+// a whole component off a seam made by docking (ADR 0074 settled 7). A vessel's
+// own stages (the drop stays inside component 0) always go. A spawned stack or
+// pack records its components with CraftID 0 and keeps its stage-by-stage drop;
+// a seam counts as a dock when either side was a vessel of its own (CraftID set).
+func dropPartsDockedVessels(c *spacecraft.Spacecraft, g int) bool {
+	comps := c.DockedComponents
+	sum := 0
+	for _, k := range comps {
+		sum += len(k.Stages)
+	}
+	if len(comps) < 2 || sum != len(c.Stages) {
+		return false
+	}
+	gone := make([]bool, len(comps)) // whole components the drop takes
+	for k, left := 0, g; k < len(comps) && len(comps[k].Stages) <= left; k++ {
+		gone[k], left = true, left-len(comps[k].Stages)
+	}
+	for k := 1; k < len(comps); k++ {
+		m := spacecraft.EffectiveMate(comps, k)
+		if gone[k] != gone[m.Host] && (comps[k].CraftID != 0 || comps[m.Host].CraftID != 0) {
+			return true
+		}
+	}
+	return false
 }
 
 // stagingSeparationM is how far behind the active craft the
