@@ -196,3 +196,63 @@ func TestTargetPortIsHonouredWhileFreeAndReadsAutoWhenFull(t *testing.T) {
 		t.Errorf("retarget kept the port: Target.Port %q, PortAim %q", w.Target.Port, gw.PortAim)
 	}
 }
+
+// The aim belongs to whoever aimed: two tugs aim at different ports of one
+// station; switching to the first and docking mates at ITS port, not the one
+// the other tug chose. A tug with no target, and one on auto, inherit nothing.
+// Redundant with: none.
+func TestTheAimFollowsTheVesselFlownAcrossASwitch(t *testing.T) {
+	w, gw := spawnGateway(t, "Gateway", false)
+	mk := func() *spacecraft.Spacecraft {
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.State.R, c.State.V = gw.State.R, gw.State.V
+		return c
+	}
+	idx := func(c *spacecraft.Spacecraft) int {
+		for i, x := range w.Crafts {
+			if x == c {
+				return i
+			}
+		}
+		t.Fatal("vessel not on the slate")
+		return -1
+	}
+	a, b, none, auto := mk(), mk(), mk(), mk()
+	w.SetActiveCraftIdx(idx(a))
+	w.SetTargetCraft(idx(gw))
+	w.SetTargetPort("1:side-a")
+	w.SetActiveCraftIdx(idx(auto))
+	w.SetTargetCraft(idx(gw)) // aimed at the station, no port: auto
+	w.SetActiveCraftIdx(idx(b))
+	w.SetTargetCraft(idx(gw))
+	w.SetTargetPort("1:side-b")
+	if gw.PortAim != "1:side-b" {
+		t.Fatalf("setup: flying B the station reads %q", gw.PortAim)
+	}
+	w.SetActiveCraftIdx(idx(none))
+	if gw.PortAim != "" {
+		t.Errorf("a vessel with no target inherited the aim %q", gw.PortAim)
+	}
+	w.SetActiveCraftIdx(idx(auto))
+	if gw.PortAim != "" {
+		t.Errorf("a vessel on auto inherited the aim %q", gw.PortAim)
+	}
+	w.SetActiveCraftIdx(idx(a))
+	if gw.PortAim != "1:side-a" {
+		t.Fatalf("back on A the station reads %q, want A's own 1:side-a", gw.PortAim)
+	}
+	w.DockCrafts(idx(a), idx(gw))
+	st := w.ActiveCraft()
+	var radial []string
+	for _, k := range st.DockedComponents {
+		if k.Mate != nil && k.Mate.End != "top" && k.Mate.HostEnd == "top" {
+			radial = append(radial, k.Mate.End)
+		}
+	}
+	if len(radial) != 1 || radial[0] != "side-a" {
+		t.Errorf("A docked on %v, want side-a (the port A chose)", radial)
+	}
+}
