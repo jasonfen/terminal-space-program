@@ -18,7 +18,7 @@ const (
 	LookSolidCoarse
 	// LookSolidFine draws a cell that holds part of a filled area (a body's
 	// disk) as an octant block, two colours a cell. Every other cell stays
-	// braille, so lines stay dots.
+	// braille, so lines stay dots, except the player's own orbit line.
 	LookSolidFine
 )
 
@@ -60,6 +60,37 @@ func solidGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipglo
 	return r, fg, bg
 }
 
+// offDiscMask is the mask of the nearest piece every terminal has for a mask
+// whose own piece is one some lack: the allowed mask that lights the same
+// pixels plus the fewest more (lowest mask on a tie). A line keeps its
+// pixels, a little thicker, where there is no background to swap with.
+var offDiscMask = func() (t [256]uint8) {
+	missing := func(m int) bool {
+		switch octantRune[m] {
+		case 0x1CEA0, 0x1CEA3, 0x1CEA8, 0x1CEAB, 0x1FBE6, 0x1FBE7:
+			return true
+		}
+		return false
+	}
+	for m := 0; m < 256; m++ {
+		t[m] = uint8(m)
+		if !missing(m) {
+			continue
+		}
+		best := -1
+		for c := 0; c < 256; c++ {
+			if c&m != m || missing(c) {
+				continue
+			}
+			if best < 0 || bits.OnesCount8(uint8(c)) < bits.OnesCount8(uint8(best)) {
+				best = c
+			}
+		}
+		t[m] = uint8(best)
+	}
+	return
+}()
+
 // solidCell resolves one cell in a solid look. ch, fg, bg, hasColor are what
 // the dots path chose; solid reports that the cell was redrawn as a block.
 //
@@ -73,14 +104,16 @@ func solidGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipglo
 //     and the atmosphere dropped;
 //   - a solid line through an edge cell: the line's pixels, and the body
 //     fills the rest only if it has at least as many of the pixels the line
-//     leaves as empty space does.
+//     leaves as empty space does;
+//   - the player's own orbit line off every disc: its pixels as blocks, the
+//     way it looks over a body (#1077).
 //
 // Dotted and dashed ink still yields to a body. An overlay glyph (a marker, a
 // vessel mark) over a body takes the body's colour as its background.
 func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, fg lipgloss.TerminalColor, bg lipgloss.Color, hasColor bool) (rune, lipgloss.TerminalColor, lipgloss.Color, bool, bool) {
 	g := &c.pixelTags
-	var areaMask, strongMask, lineMask uint8
-	var area, strong, line colorTally
+	var areaMask, strongMask, lineMask, ownMask uint8
+	var area, strong, line, own colorTally
 	var pxID [8]uint16
 	var pxBit [8]uint8
 	n := 0
@@ -111,11 +144,29 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 			case s.tagStrong[t]:
 				strongMask |= bit
 				strong.add(s.tagColor[t])
+				if s.tagOwn[t] {
+					ownMask |= bit
+					own.add(s.tagColor[t])
+				}
 			case s.tagBack[t] && !g.tags[t].Sparse:
 				lineMask |= bit
 				line.add(s.tagColor[t])
 			}
 		}
+	}
+	// The player's own orbit line (#1077) is the cell's ink wherever it has a
+	// pixel: its pixels only, in its colour, as blocks and never a braille
+	// dot. Another line's or ring's pixels in the same cell give way to it.
+	if ownMask != 0 {
+		f := s.palette[own.dominant(s.palette)]
+		if areaMask == 0 {
+			if c.look == LookSolidCoarse {
+				r, f, _ := coarseGlyph(ownMask, f, "")
+				return r, f, bg, true, true
+			}
+			return octantRune[offDiscMask[ownMask]], f, bg, true, true
+		}
+		strongMask, strong = ownMask, own
 	}
 	if areaMask == 0 {
 		return ch, fg, bg, hasColor, false
@@ -156,6 +207,8 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 	var r rune
 	if c.look == LookSolidCoarse {
 		r, f, k = coarseGlyph(mask, f, k)
+	} else if ownMask != 0 && k == "" {
+		r = octantRune[offDiscMask[mask]]
 	} else {
 		r, f, k = solidGlyph(mask, f, k)
 	}

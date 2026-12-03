@@ -285,11 +285,11 @@ type OrbitView struct {
 	// quantized-element/clock-bucket change instead of every frame. The
 	// apoapsis-reach guard inside LiveSOIPass keeps a stable LEO's miss
 	// path cheap; this keeps a real pass off the per-frame hot path.
-	// blinkNow overrides the wall clock behind the vessel blink (tests).
-blinkNow func() time.Time
-
-soiPassCache         soiPassRenderCache
+	soiPassCache         soiPassRenderCache
 	soiPassCacheComputes int
+
+	// blinkNow overrides the wall clock behind the vessel blink (tests).
+	blinkNow func() time.Time
 
 	// descentStopCache / descentStopCacheComputes: the predict-on-change
 	// cache for the descent corridor's integrated stop-burn forecast and
@@ -1357,7 +1357,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// Real class, bright (ADR 0041 §2): the active vessel's live
 			// orbit — solid, contiguous ink.
 			v.canvas.DrawEllipseClassCachedTagged(activeRef.OwnerKey(), el, primaryPos, 360, widgets.ClassReal, primaryPos, primaryPxR,
-				widgets.CellTag{Color: v.inspectLineColor(activeRef, render.ColorCurrentOrbit), Owner: activeRef.OwnerKey()})
+				widgets.CellTag{Color: v.inspectLineColor(activeRef, render.ColorCurrentOrbit), Owner: activeRef.OwnerKey(), OwnLine: true})
 			peri := primaryPos.Add(orbital.PositionAtTrueAnomaly(el, 0))
 			apo := primaryPos.Add(orbital.PositionAtTrueAnomaly(el, math.Pi))
 			// Unified single-glyph markers (ADR 0020): ▼ periapsis / ▲

@@ -558,3 +558,378 @@ func TestSolidLookHullIsAnAreaButSceneryLinesAreNot(t *testing.T) {
 		}
 	}
 }
+
+// ---- #1077: the player's own orbit is solid in both solid looks ----
+
+const (
+	ownHex   = "#FFD93C"
+	otherHex = "#FF5FAF"
+	ringHex  = "#5FC9E8"
+)
+
+// maskOfRune is the lit pixels of an octant block (the table, run backwards).
+func maskOfRune(r rune) (uint8, bool) {
+	for m, o := range octantRune {
+		if o == r {
+			return uint8(m), true
+		}
+	}
+	return 0, false
+}
+
+func isBraille(r rune) bool { return r >= 0x2800 && r <= 0x28FF }
+
+// ownOrbitScene is a body disk of 14 px with the player's own orbit round it,
+// tilted so one half passes in front of the disk and the other behind it, and
+// wide enough to leave the disk. extra is drawn after the orbit.
+func ownOrbitScene(l Look, own bool, extra func(c *Canvas)) *Canvas {
+	c := NewCanvas(60, 20)
+	c.SetLook(l)
+	c.SetScale(1)
+	c.Clear()
+	c.FillColoredDiskTagged(orbital.Vec3{}, 14, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+	c.DrawEllipseClassCachedTagged("own", orbital.Elements{A: 30, I: 1.2}, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 14,
+		CellTag{Color: ownHex, Owner: "own", OwnLine: own})
+	if extra != nil {
+		extra(c)
+	}
+	return c
+}
+
+// ownPixels lists the pixels whose top tag is the own orbit's.
+func ownPixels(c *Canvas) (pts [][2]int, sparse int) {
+	g := &c.pixelTags
+	for i, idx := range g.tagIdx {
+		if idx == 0 || !g.tags[idx-1].OwnLine {
+			continue
+		}
+		pts = append(pts, [2]int{i % g.w, i / g.w})
+		if g.tags[idx-1].Sparse {
+			sparse++
+		}
+	}
+	return pts, sparse
+}
+
+// litBy reports whether the cell's glyph lights pixel (px, py) in colour col.
+func litBy(cells [][]styledCell, px, py int, col string) bool {
+	cell := cells[py/4][px/2]
+	m, ok := maskOfRune(cell.r)
+	if !ok {
+		return false
+	}
+	bit := uint8(brailleDotBit[py%4][px%2])
+	switch {
+	case cell.fg == col:
+		return m&bit != 0
+	case cell.bg == col:
+		return m&bit == 0
+	}
+	return false
+}
+
+// Guard: in both solid looks the own orbit is solid ink all the way round (far
+// side included, even off the disk), blocks only, no braille dot and no piece
+// some terminals lack; every one of its pixels is lit in its colour. Red when
+// OwnLine is off (the far side is dotted, the off-disk ink is braille).
+func TestOwnOrbitIsSolidOffTheDiskInBothSolidLooks(t *testing.T) {
+	trueColour(t)
+	forbidden := map[rune]bool{0x1CEA0: true, 0x1CEA3: true, 0x1CEA8: true, 0x1CEAB: true, 0x1FBE6: true, 0x1FBE7: true}
+	for _, l := range solidLooks {
+		c := ownOrbitScene(l, true, nil)
+		pts, sparse := ownPixels(c)
+		if len(pts) < 100 || sparse != 0 {
+			t.Fatalf("look %d: %d own pixels, %d dotted; want a full solid circle", l, len(pts), sparse)
+		}
+		cells := parseCells(c.String())
+		off := 0
+		for _, row := range cells {
+			for _, cell := range row {
+				if cell.fg != rgb(ownHex) && cell.bg != rgb(ownHex) {
+					continue
+				}
+				if isBraille(cell.r) || forbidden[cell.r] {
+					t.Errorf("look %d: own line drew %U", l, cell.r)
+				}
+				if cell.bg == "" {
+					off++
+				}
+			}
+		}
+		if off == 0 {
+			t.Fatalf("look %d: no own-line cell off the disk; the check is blind", l)
+		}
+		if l == LookSolidFine {
+			for _, p := range pts {
+				if !litBy(cells, p[0], p[1], rgb(ownHex)) {
+					t.Fatalf("look %d: own pixel %v is not lit in the line's colour", l, p)
+				}
+			}
+		}
+	}
+	if _, sparse := ownPixels(ownOrbitScene(LookSolidFine, false, nil)); sparse != 0 {
+		t.Log("control: without OwnLine the far side is dotted, as intended")
+	}
+	if pts, sparse := ownPixels(ownOrbitScene(LookSolidFine, false, nil)); len(pts) != 0 || sparse != 0 {
+		t.Fatal("control: pixels counted as own with OwnLine off")
+	}
+}
+
+// Guard: the far half is hidden where the disk covers it and drawn where it
+// does not; the near half is never hidden. Every pixel over the disk must lie
+// on one side of the centre line (the near arc), pixels of the other arc must
+// exist off the disk, and the near arc has the same pixel count as in the dots
+// look (the equal case: solid changes the far side only).
+func TestOwnOrbitFarSideHiddenOnlyBehindTheDisk(t *testing.T) {
+	trueColour(t)
+	cx, cy := 60, 40 // canvas centre, px
+	inDisk := func(p [2]int) bool {
+		dx, dy := p[0]-cx, p[1]-cy
+		return dx*dx+dy*dy <= 14*14
+	}
+	sign := func(v int) int {
+		switch {
+		case v > 0:
+			return 1
+		case v < 0:
+			return -1
+		}
+		return 0
+	}
+	// split returns the near side's sign and the pixel counts of both arcs
+	// off the disk plus the count over it.
+	split := func(l Look) (near, nearN, farOff, over int) {
+		pts, _ := ownPixels(ownOrbitScene(l, true, nil))
+		for _, p := range pts {
+			if inDisk(p) {
+				over++
+				if s := sign(p[1] - cy); s != 0 {
+					if near != 0 && s != near {
+						t.Fatalf("look %d: own pixels over the disk on both sides of the centre line: the far side shows through", l)
+					}
+					near = s
+				}
+			}
+		}
+		for _, p := range pts {
+			switch s := sign(p[1] - cy); {
+			case s == near:
+				nearN++
+			case s == -near && !inDisk(p):
+				farOff++
+			}
+		}
+		return
+	}
+	_, dotsNear, _, _ := split(LookDots)
+	for _, l := range solidLooks {
+		near, nearN, farOff, over := split(l)
+		if over == 0 || near == 0 {
+			t.Fatalf("look %d: no own pixel over the disk; the near side is hidden or the check is blind", l)
+		}
+		if farOff == 0 {
+			t.Fatalf("look %d: far side missing off the disk", l)
+		}
+		if nearN != dotsNear {
+			t.Errorf("look %d: near arc has %d pixels, dots look %d", l, nearN, dotsNear)
+		}
+	}
+	// Positive control: with no disk cut (bodyPxR 0) the far side does show
+	// over the disk, so the one-sided result above is the cut at work.
+	c := NewCanvas(60, 20)
+	c.SetLook(LookSolidFine)
+	c.SetScale(1)
+	c.Clear()
+	c.DrawEllipseClassCachedTagged("own", orbital.Elements{A: 30, I: 1.2}, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 0, CellTag{Color: ownHex, OwnLine: true})
+	pts, _ := ownPixels(c)
+	sides := map[int]bool{}
+	for _, p := range pts {
+		if inDisk(p) {
+			sides[sign(p[1]-cy)] = true
+		}
+	}
+	if !sides[1] || !sides[-1] {
+		t.Fatalf("positive control: without the cut the orbit should cross the disk on both sides, got %v", sides)
+	}
+}
+
+// Guard: a cell holding any pattern of the own line's pixels, over any pattern
+// of disk pixels (none, a corner, a half, all), never draws a braille dot or a
+// piece some terminals lack, and lights every own pixel in the line's colour.
+// This is the lower edge of the disk: the cell with the line and only a little
+// body used to fall back to U+2801. Red when the nearest-piece fallback is
+// taken out (the corner masks come out as braille).
+func TestOwnLineCellNeverBrailleAtTheDiskEdge(t *testing.T) {
+	trueColour(t)
+	forbidden := map[rune]bool{0x1CEA0: true, 0x1CEA3: true, 0x1CEA8: true, 0x1CEAB: true, 0x1FBE6: true, 0x1FBE7: true}
+	areas := []uint8{0x00, 0x01, 0x80, 0x0F, 0xF0, 0x55, 0xAA, 0x3C, 0xFE, 0xFF}
+	for _, l := range solidLooks {
+		c := NewCanvas(64, len(areas)*4)
+		c.SetLook(l)
+		c.Clear()
+		for ai, a := range areas {
+			for m := 1; m < 256; m++ {
+				cx, cy := m%64+0, ai*4+m/64
+				for dy := 0; dy < 4; dy++ {
+					for dx := 0; dx < 2; dx++ {
+						bit := uint8(brailleDotBit[dy][dx])
+						px, py := cx*2+dx, cy*4+dy
+						if a&bit != 0 {
+							c.dc.Set(px, py)
+							c.pixelTags.setArea(px, py, CellTag{Color: bodyHex, Backdrop: true})
+						}
+						if uint8(m)&bit != 0 {
+							c.dc.Set(px, py)
+							c.pixelTags.set(px, py, CellTag{Color: ownHex, OwnLine: true})
+						}
+					}
+				}
+			}
+		}
+		cells := parseCells(c.String())
+		seen := 0
+		for ai, a := range areas {
+			for m := 1; m < 256; m++ {
+				cx, cy := m%64, ai*4+m/64
+				cell := cells[cy][cx]
+				if isBraille(cell.r) || forbidden[cell.r] {
+					t.Fatalf("look %d area %#02x own %#02x: drew %U", l, a, m, cell.r)
+				}
+				if cell.fg != rgb(ownHex) && cell.bg != rgb(ownHex) {
+					t.Fatalf("look %d area %#02x own %#02x: no own colour in the cell (%U)", l, a, m, cell.r)
+				}
+				seen++
+				if l == LookSolidFine {
+					for dy := 0; dy < 4; dy++ {
+						for dx := 0; dx < 2; dx++ {
+							if uint8(m)&uint8(brailleDotBit[dy][dx]) != 0 && !litBy(cells, cx*2+dx, cy*4+dy, rgb(ownHex)) {
+								t.Fatalf("look %d area %#02x own %#02x: pixel (%d,%d) not lit in the line's colour", l, a, m, dx, dy)
+							}
+						}
+					}
+				}
+			}
+		}
+		if seen != len(areas)*255 {
+			t.Fatalf("look %d: checked %d cells", l, seen)
+		}
+	}
+}
+
+// Guard: where the own line shares a cell with ring or dotted ink, or with
+// another line, the own line is what the cell shows: its pixels, in its
+// colour, as blocks, in either draw order. The other ink gives way in that
+// cell. Red without the pixel-tag rule (ring ink takes the pixel) and without
+// the own-first cell rule (another line's pixels turn the cell back to braille).
+func TestOwnLineWinsASharedCell(t *testing.T) {
+	trueColour(t)
+	own := [][2]int{{0, 0}, {1, 1}}
+	other := [][2]int{{0, 2}, {1, 3}}
+	kinds := []struct {
+		name string
+		tag  CellTag
+	}{
+		{"ring dots", CellTag{Color: ringHex, Backdrop: true, Sparse: true}},
+		{"scenery line", CellTag{Color: ringHex, Backdrop: true}},
+		{"another strong line", CellTag{Color: otherHex}},
+	}
+	for _, l := range solidLooks {
+		for _, k := range kinds {
+			for _, ownFirst := range []bool{true, false} {
+				c := NewCanvas(4, 2)
+				c.SetLook(l)
+				c.Clear()
+				put := func(pts [][2]int, tag CellTag) {
+					for _, p := range pts {
+						c.dc.Set(p[0], p[1])
+						c.pixelTags.set(p[0], p[1], tag)
+					}
+				}
+				ownTag := CellTag{Color: ownHex, OwnLine: true}
+				other := other
+				if k.tag.Backdrop || k.tag.Sparse {
+					other = append([][2]int{{0, 0}}, other...) // ring ink on an own pixel
+				}
+				if ownFirst {
+					put(own, ownTag)
+					put(other, k.tag)
+				} else {
+					put(other, k.tag)
+					put(own, ownTag)
+				}
+				cell := parseCells(c.String())[0][0]
+				if isBraille(cell.r) || cell.fg != rgb(ownHex) {
+					t.Errorf("look %d %s ownFirst=%v: cell is %U fg %q, want an own-colour block", l, k.name, ownFirst, cell.r, cell.fg)
+				}
+				if l == LookSolidFine {
+					for _, p := range own {
+						if !litBy(parseCells(c.String()), p[0], p[1], rgb(ownHex)) {
+							t.Errorf("look %d %s ownFirst=%v: own pixel %v not lit", l, k.name, ownFirst, p)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// Guard: the dots look ignores the own-line flag: the same frame, byte for
+// byte, with and without it, far side stipple included. Red if the flag changes
+// the dots look's spacing or cells.
+func TestOwnLineFlagChangesNothingInTheDotsLook(t *testing.T) {
+	trueColour(t)
+	a := ownOrbitScene(LookDots, true, nil).String()
+	b := ownOrbitScene(LookDots, false, nil).String()
+	if a != b {
+		t.Error("the dots look draws the own orbit differently with OwnLine set")
+	}
+	if _, sparse := ownPixels(ownOrbitScene(LookDots, true, nil)); sparse == 0 {
+		t.Error("control: the dots look's far side should still be dotted")
+	}
+	// Other lines keep their stipple in the solid look: only OwnLine ink is
+	// solid on the far side.
+	c := ownOrbitScene(LookSolidFine, false, func(c *Canvas) {
+		c.DrawEllipseClassCachedTagged("other", orbital.Elements{A: 30, I: 1.2}, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 14, CellTag{Color: otherHex, Owner: "other"})
+	})
+	sparse := 0
+	g := &c.pixelTags
+	for _, idx := range g.tagIdx {
+		if idx != 0 && g.tags[idx-1].Color == otherHex && g.tags[idx-1].Sparse {
+			sparse++
+		}
+	}
+	if sparse == 0 {
+		t.Error("another line's far side is no longer dotted in a solid look")
+	}
+}
+
+// Guard: F8 while paused redraws the far side in the new look, both ways, from
+// the curve cache. The key holds the far spacing, so the cached dotted far
+// side is not replayed in a solid look, nor the solid one in dots. Red if the
+// far spacing is left out of the cache key.
+func TestOwnOrbitFarSideFollowsALookChangeThroughTheCurveCache(t *testing.T) {
+	trueColour(t)
+	c := ownOrbitScene(LookDots, true, nil)
+	dots := c.String()
+	_, dotSparse := ownPixels(c)
+	for _, l := range []Look{LookSolidFine, LookDots, LookSolidCoarse, LookDots} {
+		c.SetLook(l)
+		c.Clear()
+		c.FillColoredDiskTagged(orbital.Vec3{}, 14, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+		c.DrawEllipseClassCachedTagged("own", orbital.Elements{A: 30, I: 1.2}, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 14,
+			CellTag{Color: ownHex, Owner: "own", OwnLine: true})
+		_, sparse := ownPixels(c)
+		switch {
+		case l != LookDots && sparse != 0:
+			t.Fatalf("look %d after a change: far side still dotted (%d dotted pixels)", l, sparse)
+		case l == LookDots && sparse != dotSparse:
+			t.Fatalf("back in dots: %d dotted pixels, first frame had %d", sparse, dotSparse)
+		}
+		if l == LookDots && c.String() != dots {
+			t.Fatal("back in dots the frame differs from the first dots frame")
+		}
+	}
+	if dotSparse == 0 {
+		t.Fatal("control: the dots frame has no dotted far side")
+	}
+}

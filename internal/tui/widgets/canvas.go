@@ -78,6 +78,11 @@ type CellTag struct {
 	// wavy line (Jason 2026-10-10: "a strange light blue line that renders
 	// in a wavy shape"; it was the CommNet beam crossing the planet).
 	Sparse bool
+	// OwnLine marks the player's own current orbit (#1077). In the solid looks
+	// its near-side ink stays solid blocks where it leaves a body's disc,
+	// instead of turning into braille dots, and no ring or dotted ink takes a
+	// pixel from it. The dots look ignores it.
+	OwnLine bool
 	// OwnerTied is a HitAt OUTPUT only — never set by a drawer, and
 	// ignored on any tag passed into a draw helper. It reports that two
 	// or more owners inked the same number of the cell's pixels, so the

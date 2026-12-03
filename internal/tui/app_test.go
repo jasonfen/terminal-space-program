@@ -3,6 +3,7 @@ package tui
 import (
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -1002,5 +1003,91 @@ func TestF8InAGuestSessionSavesToTheRosterSink(t *testing.T) {
 	a.Update(tea.KeyMsg{Type: tea.KeyF8})
 	if a.statusMsg != "look not saved on the roster" {
 		t.Errorf("flash after failed save = %q", a.statusMsg)
+	}
+}
+
+// #1077: a brand-new default game opens in the Right view on 2000-02-24
+// 10:51:43 UTC, clock and rotation clock both; a loaded game, and a custom
+// start, keep the Tilted view and their own clock (ViewMode is not saved).
+func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing.T) {
+	want := time.Date(2000, time.February, 24, 10, 51, 43, 0, time.UTC)
+	fresh, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.world.ViewMode != sim.ViewRight {
+		t.Errorf("fresh game view = %v, want Right", fresh.world.ViewMode)
+	}
+	if !fresh.world.Clock.SimTime.Equal(want) || !fresh.world.Clock.RotationTime.Equal(want) {
+		t.Errorf("fresh game clock = %v / %v, want %v", fresh.world.Clock.SimTime, fresh.world.Clock.RotationTime, want)
+	}
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t0 := w.Clock.SimTime
+	loaded, err := NewWithWorld(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.world.ViewMode != sim.ViewTilted || !loaded.world.Clock.SimTime.Equal(t0) {
+		t.Errorf("a loaded game opened in view %v at %v, want Tilted at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
+	}
+	custom, err := New(&sim.StartScenario{SystemName: "Lumen"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if custom.world.ViewMode != sim.ViewTilted || custom.world.Clock.SimTime.Equal(want) {
+		t.Errorf("a custom start opened in view %v at %v, want Tilted and not the fresh-game date", custom.world.ViewMode, custom.world.Clock.SimTime)
+	}
+}
+
+// #1077: the starting look. The default is the local launch's, a saved look
+// (saved "dots" included) beats it, it is never written to settings.json by
+// some other settings save, and a guest never takes it from the host.
+func TestStartingLookDefaultSavedLookAndGuests(t *testing.T) {
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Look() != settings.LookDots {
+		t.Fatalf("before any default the look is %q, want dots", a.Look())
+	}
+	a.SetLookDefault(settings.LookSolidFine)
+	if a.Look() != settings.LookSolidFine {
+		t.Fatalf("nothing saved, default solid fine: look %q", a.Look())
+	}
+	if err := settings.Save(a.orbitView.Settings()); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(cfg, "terminal-space-program", "settings.json")); strings.Contains(string(raw), "look") {
+		t.Errorf("an unrelated settings save wrote the starting look: %s", raw)
+	}
+	g, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.SetLookDefault(settings.LookSolidFine) // the host's terminal
+	g.SetGuestLook("", func(settings.Look) error { return nil })
+	if g.Look() != settings.LookDots {
+		t.Errorf("a guest with no saved look got %q from the host, want dots", g.Look())
+	}
+	g.SetGuestLook(settings.LookSolidCoarse, func(settings.Look) error { return nil })
+	if g.Look() != settings.LookSolidCoarse {
+		t.Errorf("a guest's roster look = %q, want solid-coarse", g.Look())
+	}
+	// A saved "dots" wins over a terminal that would start solid.
+	if err := os.WriteFile(filepath.Join(cfg, "terminal-space-program", "settings.json"), []byte(`{"look":"dots"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.SetLookDefault(settings.LookSolidFine)
+	if d.Look() != settings.LookDots {
+		t.Errorf("saved dots lost to the terminal default: %q", d.Look())
 	}
 }

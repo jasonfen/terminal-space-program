@@ -365,12 +365,22 @@ func (a *App) SetGuestPersistence(sink func(*sim.World) error) { a.guestSave = s
 // Look is this seat's current look, for the serve layer's tests.
 func (a *App) Look() settings.Look { return a.orbitView.Settings().LookMode() }
 
+// SetLookDefault sets the look a player with no saved look starts on (#1077).
+// Only the local player's launch calls it: a guest's look is on their roster
+// row and never follows the host's terminal.
+func (a *App) SetLookDefault(l settings.Look) {
+	s := a.orbitView.Settings()
+	s.LookDefault = l
+	a.orbitView.SetSettings(s)
+}
+
 // SetGuestLook gives a guest seat its saved look and the sink F8 writes
 // to (their roster row, ADR 0072 decision 6). The host's settings.json
 // look, loaded at construction, is replaced so a guest never inherits it.
 func (a *App) SetGuestLook(l settings.Look, save func(settings.Look) error) {
 	s := a.orbitView.Settings()
 	s.SetLook(l)
+	s.LookDefault = "" // a guest never starts on the host's terminal's look
 	a.orbitView.SetSettings(s)
 	a.guestLookSave = save
 }
