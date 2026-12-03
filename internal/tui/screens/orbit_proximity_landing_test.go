@@ -528,3 +528,79 @@ func TestSkyRampForFadesToBlackAtTheCutoff(t *testing.T) {
 		t.Errorf("sky at the ground %v is not the launch view's ramp", got)
 	}
 }
+
+func wcagLum(r, g, b int) float64 {
+	f := func(v int) float64 {
+		x := float64(v) / 255
+		if x <= 0.03928 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b)
+}
+
+func wcagRatio(a, b lipgloss.Color) float64 {
+	ar, ag, ab, _ := parseHexColor(string(a))
+	br, bg, bb, _ := parseHexColor(string(b))
+	la, lb := wcagLum(ar, ag, ab), wcagLum(br, bg, bb)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// worstMarkOnSky is the lowest WCAG ratio of the stop arc, the vessel (yellow
+// and its white blink) and the target against every drawn tone (band and
+// stretched, every u) of every shipped atmosphere's Landing View sky at the
+// given scale, and the pair that sets it.
+func worstMarkOnSky(t *testing.T, scale float64) (float64, string) {
+	t.Helper()
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	marks := map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkYellow, "vessel (white blink)": render.ColorInspect, "target": render.ColorTarget}
+	worst, who, bodiesSeen := 1e9, "", 0
+	for _, sys := range systems {
+		for _, b := range sys.Bodies {
+			if b.Atmosphere == nil {
+				continue
+			}
+			bodiesSeen++
+			r, g, bl, _ := parseHexColor(hazeHex(b))
+			for i := 0; i <= 100; i++ {
+				u := float64(i) / 100
+				for _, fade := range []float64{1 - u, 1} {
+					tone := skyTone(r, g, bl, u, fade*scale)
+					if tr, tg, tb, _ := parseHexColor(string(tone)); tr+tg+tb < airMinToneSum {
+						continue // not drawn
+					}
+					for name, m := range marks {
+						if ratio := wcagRatio(m, tone); ratio < worst {
+							worst, who = ratio, name+" on "+b.ID+" "+string(tone)
+						}
+					}
+				}
+			}
+		}
+	}
+	if bodiesSeen < 7 {
+		t.Fatalf("only %d atmospheres seen: the check is not looking", bodiesSeen)
+	}
+	return worst, who
+}
+
+// #1077: the marks stay readable on the Landing View's sky. The stop arc, the
+// vessel and the target reach 3:1 on every tone it can show, and the scale is
+// the brightest that does (one hundredth brighter, some pair falls under 3:1),
+// so the boundary is pinned both sides. Red with the launch view's own scale 1.
+func TestLandingSkyKeepsTheMarksAtThreeToOne(t *testing.T) {
+	const minRatio = 3.0
+	if worst, who := worstMarkOnSky(t, landingAirScale); worst < minRatio {
+		t.Errorf("at scale %.2f the worst pair is %s at %.2f:1, want >= %.0f:1", landingAirScale, who, worst, minRatio)
+	}
+	if worst, _ := worstMarkOnSky(t, landingAirScale+0.01); worst >= minRatio {
+		t.Errorf("scale %.2f still keeps every mark at %.0f:1 (worst %.2f): the scale is not the brightest that does", landingAirScale+0.01, minRatio, worst)
+	}
+}

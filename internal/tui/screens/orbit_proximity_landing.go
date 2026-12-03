@@ -44,6 +44,29 @@ func landingAirThin(airM, scale float64) bool { return airM*scale < canvasCellPx
 // would be darker than a dark terminal's own background and read as a hole.
 const airMinToneSum = 48
 
+// landingAirScale dims the Landing View's sky to this share of the launch
+// view's: the stop arc, the vessel and the target mark each reach 3:1 (WCAG)
+// against every tone the sky can show over any shipped atmosphere. The
+// brightest scale that does: at 0.55 the target green on Earth's ground tone
+// falls under 3:1 (#1077).
+const landingAirScale = 0.54
+
+// landingAirTone is one tint of the Landing View's air, u the share of the way
+// up to the cutoff (or to the canvas top when stretched): the launch view's
+// tone (skyTone) at landingAirScale, black at the cutoff, "" when darker than
+// airMinToneSum.
+func landingAirTone(r, g, b int, u float64, stretched bool) lipgloss.Color {
+	fade := 1 - u  // haze at the ground, black at the cutoff
+	if stretched { // the air is taller than the canvas: fade to the launch view's top tone
+		fade = 1
+	}
+	tone := skyTone(r, g, b, u, fade*landingAirScale)
+	if tr, tg, tb, _ := parseHexColor(string(tone)); tr+tg+tb < airMinToneSum {
+		return ""
+	}
+	return tone
+}
+
 // fillLandingAir tints the air of a side picture by real height above the
 // ground line (#1077): the launch view's haze at the ground fading to black at
 // the atmosphere's cutoff altitude, nothing above it or below the ground,
@@ -60,15 +83,7 @@ func (v *OrbitView) fillLandingAir(body bodies.CelestialBody, centre orbital.Vec
 		return
 	}
 	v.canvas.FillAirByHeight(centre, radius, atmo.CutoffAltitude, func(u float64, stretched bool) lipgloss.Color {
-		fade := 1 - u  // haze at the ground, black at the cutoff
-		if stretched { // the air is taller than the canvas: fade to the launch view's top tone
-			fade = 1
-		}
-		tone := skyTone(r, g, b, u, fade)
-		if tr, tg, tb, _ := parseHexColor(string(tone)); tr+tg+tb < airMinToneSum {
-			return ""
-		}
-		return tone
+		return landingAirTone(r, g, b, u, stretched)
 	})
 }
 
