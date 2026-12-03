@@ -827,6 +827,8 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		drew := false
 		if proximityHullBoxed(st) {
 			drew = v.drawProximityHullBox(&v.proxTargetSpriteShown, proximitySpriteHeightCells(targetStages, v.canvas.Scale()), st.TargetWorld, targetAttitude, st.Frame, st.Target, render.ColorTarget)
+		} else if tc, _, ok := w.ResolveTargetCraft(); ok && sim.HasMates(tc) {
+			drew = v.drawProximityMated(&v.proxTargetSpriteShown, tc, st.Target.Side, st.TargetWorld, st.Frame)
 		} else {
 			drew = v.drawProximityHull(&v.proxTargetSpriteShown, targetStages, targetAttitude, st.TargetWorld, st.Frame, targetSeams...)
 		}
@@ -835,7 +837,7 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
 			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', render.ColorTarget)
 		} else if st.Target.HasPort() {
-			v.drawProximityPortMark(st.TargetWorld, targetAttitude, st.Frame, st.Target.Ports[0].OffsetM, render.ColorTarget)
+			v.drawProximityPortMarks(st.TargetWorld, st.Target, targetAttitude, st.Frame, st.TargetPort, render.ColorTarget)
 		}
 	}
 
@@ -864,12 +866,18 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 			ownStages = active.Stages
 			ownAttitude = active.CurrentAttitudeDir
 		}
-		if !v.drawProximityHull(&v.proxOwnSpriteShown, ownStages, ownAttitude, st.CraftWorld, st.Frame, sim.DockSeams(active)...) {
+		drawn := false
+		if sim.HasMates(active) {
+			drawn = v.drawProximityMated(&v.proxOwnSpriteShown, active, st.Own.Side, st.CraftWorld, st.Frame)
+		} else {
+			drawn = v.drawProximityHull(&v.proxOwnSpriteShown, ownStages, ownAttitude, st.CraftWorld, st.Frame, sim.DockSeams(active)...)
+		}
+		if !drawn {
 			v.canvas.FillColoredDiskTagged(st.CraftWorld, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true})
 			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, activeColor)
 		} else if st.Own.HasPort() {
-			v.drawProximityPortMark(st.CraftWorld, ownAttitude, st.Frame, st.Own.Ports[0].OffsetM, activeColor)
+			v.drawProximityPortMarks(st.CraftWorld, st.Own, ownAttitude, st.Frame, st.OwnPort, activeColor)
 		}
 		return
 	}

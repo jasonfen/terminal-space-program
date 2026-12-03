@@ -284,6 +284,33 @@ func (v *OrbitView) drawProximityPortMark(anchor, attitude orbital.Vec3, frame o
 	v.canvas.SetCellOverlayColored(proximityPortWorld(anchor, attitude, basis, offsetM), proximityPortMarkGlyph, color)
 }
 
+// drawProximityPortMarks rings every open port of a vessel at its true place
+// (along the axis, and out along the side direction for a radial port), the
+// aimed one in aimedColor and the rest dim, each with its name when the vessel
+// has more than the one nose port (ADR 0074 Q3). The hull is drawn with the
+// same axis and side vectors, so a ring sits on its hull's edge.
+func (v *OrbitView) drawProximityPortMarks(anchor orbital.Vec3, g sim.PortGeometry, attitude orbital.Vec3, frame orbital.LVLHFrame, aimed int, aimedColor lipgloss.TerminalColor) {
+	basis := widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut}
+	sx, sy := stackDirScreen(attitude, basis)
+	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
+	across := basis.X.Scale(g.Side.Dot(basis.X)).Add(basis.Y.Scale(g.Side.Dot(basis.Y))).Unit()
+	named := len(g.Ports) > 1 || (len(g.Ports) == 1 && (g.Ports[0].End != "top" || g.Ports[0].Comp != 0))
+	for i, p := range g.Ports {
+		at := anchor.Add(along.Scale(p.OffsetM)).Add(across.Scale(p.LateralM))
+		col := render.ColorDim
+		var colour lipgloss.TerminalColor = col
+		if i == aimed {
+			colour = aimedColor
+		}
+		v.canvas.SetCellOverlayColored(at, proximityPortMarkGlyph, colour)
+		if named {
+			if cx, cy, on := v.canvasCell(at); on {
+				v.canvas.SetCellLabelColored(cx+2, cy, sim.PortLabel(p.End), colour)
+			}
+		}
+	}
+}
+
 // proximityCapturing reports whether the magnet is pulling the active vessel
 // onto the target's port, local or cross-player: the chip's "capturing".
 func proximityCapturing(w *sim.World) bool {

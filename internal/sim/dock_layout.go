@@ -6,6 +6,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -252,4 +253,54 @@ func declaredPorts(c *spacecraft.Spacecraft) int {
 		n += len(s)
 	}
 	return n
+}
+
+// SeamPlace is one mate seam of a laid-out vessel: the middle of the gap, the
+// way the host's port faces, and the narrower hull's width, for the joint line.
+type SeamPlace struct {
+	PointU, PointL, FaceU, FaceL, WidthM float64
+}
+
+// DockSeamPlaces lists the seams of a laid-out vessel in component order.
+func DockSeamPlaces(c *spacecraft.Spacecraft, lay []BlockPlace) []SeamPlace {
+	var out []SeamPlace
+	for k := 1; k < len(c.DockedComponents) && k < len(lay); k++ {
+		m := effectiveMate(c.DockedComponents, k)
+		hSpecs, _ := blockPortSpecs(c.DockedComponents[m.Host].Stages)
+		hp, face := lay[m.Host].endGeom(m.HostEnd, specT(hSpecs, m.HostEnd))
+		mid := hp.add(face.scale(DockSeamGapM / 2))
+		out = append(out, SeamPlace{mid.U, mid.L, face.U, face.L, math.Min(lay[m.Host].WidthM, lay[k].WidthM)})
+	}
+	return out
+}
+
+// HasMates reports whether any component records its own seam (so the picture
+// needs the layout, not the straight chain).
+func HasMates(c *spacecraft.Spacecraft) bool {
+	if c == nil {
+		return false
+	}
+	for _, k := range c.DockedComponents {
+		if k.Mate != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// PortLabel is the name the player reads for a port end: NASA's axial and
+// radial with our number (ADR 0074 Q2), the same on every vessel so the ring
+// in the picture, the t card row and the docked box agree.
+func PortLabel(end string) string {
+	switch end {
+	case spacecraft.PortEndTop:
+		return "axial 1"
+	case spacecraft.PortEndBottom:
+		return "axial 2"
+	case spacecraft.PortEndSideA:
+		return "radial 1"
+	case spacecraft.PortEndSideB:
+		return "radial 2"
+	}
+	return end
 }
