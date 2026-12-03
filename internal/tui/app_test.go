@@ -1112,3 +1112,56 @@ func TestSpaceAtADockingJointFlashesTheRefusedPress(t *testing.T) {
 		t.Errorf("stages %d -> %d: the refused press dropped something", n, got)
 	}
 }
+
+// gatewayWithDragon is an App flying a Gateway with a Dragon docked.
+func gatewayWithDragon(t *testing.T) *App {
+	t.Helper()
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.world.Crafts, a.world.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "Dragon"} {
+		c, err := a.world.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(a.world.Crafts) == 2 {
+			c.State.R, c.State.V = a.world.Crafts[0].State.R, a.world.Crafts[0].State.V
+		}
+	}
+	a.world.SetActiveCraftIdx(0)
+	a.world.DockCrafts(0, 1)
+	if len(a.world.Crafts) != 1 {
+		t.Fatal("setup: no dock")
+	}
+	return a
+}
+
+// ADR 0074 decision 4: U opens a list of the docked vessels (not the parent),
+// the newest selected; enter undocks that one, ↑ then enter another, the way
+// out changes nothing. Redundant with: none.
+func TestUndockListPicksTheVesselToPart(t *testing.T) {
+	a := gatewayWithDragon(t)
+	a, _ = pressUndock(t, a)
+	if a.card == nil || a.card.kind != cardUndockList {
+		t.Fatal("U raised no list")
+	}
+	if r := a.card.Render(); !strings.Contains(r, "PPE  axial 1") || !strings.Contains(r, "Dragon-1  axial 2") {
+		t.Errorf("list lacks the rows:\n%s", r)
+	}
+	pressMsg(a, tea.KeyMsg{Type: tea.KeyEsc})
+	if len(a.world.Crafts) != 1 || a.card != nil {
+		t.Fatalf("esc: %d vessels, card up %v", len(a.world.Crafts), a.card != nil)
+	}
+	a, _ = pressUndock(t, a)
+	pressMsg(a, tea.KeyMsg{Type: tea.KeyUp})
+	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	// the flown component is the spawned Gateway's first block, PPE: it keeps the slot
+	if len(a.world.Crafts) != 2 || a.world.Crafts[0].Name != "PPE" || a.world.Crafts[1].Name != "Gateway-1" || len(a.world.Crafts[1].DockedComponents) != 2 {
+		t.Errorf("up, enter: %d vessels, want PPE out and Gateway-1 (HALO + Dragon) staying", len(a.world.Crafts))
+	}
+	if a.statusMsg != "undocked from Gateway-1" {
+		t.Errorf("flash %q", a.statusMsg)
+	}
+}

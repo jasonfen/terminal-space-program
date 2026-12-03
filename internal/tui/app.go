@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -2100,6 +2101,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				} else if name, n, note, ok := a.world.BatchReleaseCard(idx); ok {
 					a.askReleaseBatch(name, n, note)
 				}
+			} else if rows := a.world.ReleaseRows(a.world.ActiveCraftIdx); len(rows) > 0 {
+				a.askUndock(rows)
 			} else if idx := a.world.ActiveCraftIdx; a.world.Undock(idx) {
 				// ADR 0063 §4: one seam opens; the released vessel follows the flown one.
 				a.flash("undocked from " + a.world.Crafts[idx+1].Name)
@@ -2661,6 +2664,7 @@ const (
 	cardTranspose
 	cardDeploy
 	cardReleaseBatch
+	cardUndockList
 	cardRaise
 	cardStopRaise
 	cardSpread
@@ -2846,6 +2850,35 @@ func (a *App) askDeploy(name string) {
 				a.flash(fmt.Sprintf("deployed payload, %d vessels on the slate", len(a.world.Crafts)))
 			} else {
 				a.flash("deploy: no payload to release (carrier carries no docked payload)")
+			}
+			return a, nil
+		})
+	c.stamp, c.stamped = a.currentAskContext(), true
+}
+
+// askUndock raises the U list (ADR 0074 decision 4): every docked vessel but
+// the parent with the port it hangs on, the newest selected, enter undocks that
+// vessel with whatever hangs on it. One step: choosing a row is the question.
+func (a *App) askUndock(rows []sim.ReleaseRow) {
+	idx := a.world.ActiveCraftIdx
+	def, open := a.world.UndockDefaultRow(idx), 0
+	cr := make([]screens.CardRow, 0, len(rows)+1)
+	for i, r := range rows {
+		cr = append(cr, screens.CardRow{ID: strconv.Itoa(r.Comp), Label: r.Name + "  " + r.Port})
+		if r.Comp == def {
+			open = i
+		}
+	}
+	cr = append(cr, outRow("cancel"))
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+		func(a *App, id string) (tea.Model, tea.Cmd) {
+			k, err := strconv.Atoi(id)
+			if id == rowOut || err != nil {
+				return a, nil
+			}
+			if idx := a.world.ActiveCraftIdx; a.world.ReleaseVessel(idx, k) {
+				a.flash("undocked from " + a.world.Crafts[idx+1].Name)
+				a.world.RecordAction(missions.ActionUndock) // ADR 0025 §7
 			}
 			return a, nil
 		})
