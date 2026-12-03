@@ -612,6 +612,71 @@ func TestSideDirIsPerpendicularInPlaneAndStillWhileInertial(t *testing.T) {
 	}
 }
 
+// Where SideDir flips (ADR 0074, corrected 2026-12-03). No rule of the nose
+// alone is free of a singular spot (a tangent field on a sphere has one), and
+// this one has two: with the orbit normal n = +Z, sweeping the nose through n
+// along +X or -X (azimuth 0 or 180 degrees about n, the fixed reference's own
+// line) the fade sum raw + (eps - |raw|) fb passes through zero at
+// |raw| = eps/2, sin(theta) = 0.05, and the side direction turns by pi: the
+// player sees both side ports, and any visitors docked on them, swap sides.
+// Every other azimuth is smooth. The test sweeps 12 azimuths in 1 mrad steps
+// and pins exactly where the flip is.
+func TestSideDirFlipsOnlyAtTheTwoSingularSpots(t *testing.T) {
+	r, v := circleRV(0.3)
+	flipAt := math.Asin(sideEpsilon / 2)
+	for k := 0; k < 12; k++ {
+		phi := float64(k) * math.Pi / 6
+		d := orbital.Vec3{X: math.Cos(phi), Y: math.Sin(phi)}
+		var prev orbital.Vec3
+		worst, worstTh := 0.0, 0.0
+		for i := -300; i <= 300; i++ {
+			th := float64(i) * 1e-3
+			s := SideDir(orbital.Vec3{Z: math.Cos(th)}.Add(d.Scale(math.Sin(th))), r, v)
+			if prev.Norm() > 0 {
+				if a := angleBetween(prev, s); a > worst {
+					worst, worstTh = a, th
+				}
+			}
+			prev = s
+		}
+		onX := k == 0 || k == 6
+		switch {
+		case onX && (worst < 3.1 || math.Abs(math.Abs(worstTh)-flipAt) > 2e-3):
+			t.Errorf("azimuth %d deg: worst step %.3f rad at theta %.4f, want a flip near +-%.4f", k*30, worst, worstTh, flipAt)
+		case !onX && worst > 0.1:
+			t.Errorf("azimuth %d deg: step %.3f rad, want smooth", k*30, worst)
+		}
+	}
+}
+
+// A station holding Inertial never meets the flip by itself: its orbit normal
+// is fixed, so the side direction is one number over a full (eccentric) orbit
+// for a nose parked on the normal, within 0.1 rad of it, and exactly on the
+// singular spot, where the zero sum falls back to the fixed direction.
+func TestSideDirNeverFlipsByItselfWhileInertial(t *testing.T) {
+	spot := math.Asin(sideEpsilon / 2)
+	for _, axis := range []orbital.Vec3{
+		{Z: 1}, {X: 0.05, Z: 1}, {X: -0.099, Z: 1}, {Y: 0.09, Z: 1},
+		{X: math.Sin(spot), Z: math.Cos(spot)}, {X: -math.Sin(spot), Z: math.Cos(spot)}, // on the spots
+	} {
+		var first orbital.Vec3
+		for k := 0; k <= 720; k++ {
+			ang := float64(k) * math.Pi / 360
+			// eccentric: speed and radius vary, the normal stays +Z
+			rad := 7.0e6 * (1 + 0.3*math.Cos(ang))
+			r := orbital.Vec3{X: rad * math.Cos(ang), Y: rad * math.Sin(ang)}
+			v := orbital.Vec3{X: -math.Sin(ang), Y: math.Cos(ang) + 0.3}.Scale(7.5e3)
+			s := SideDir(axis, r, v)
+			if k == 0 {
+				first = s
+			}
+			if d := s.Sub(first).Norm(); d > 1e-9 {
+				t.Fatalf("axis %v step %d: side moved %.3g over an orbit", axis, k, d)
+			}
+		}
+	}
+}
+
 // Equal case: at exactly sin(theta) = sideEpsilon the fade has run out and
 // the plain in-plane direction takes over, with no step across the boundary.
 func TestSideDirFadeBoundaryIsContinuous(t *testing.T) {

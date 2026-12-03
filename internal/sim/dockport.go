@@ -280,7 +280,13 @@ const sideEpsilon = 0.1
 // along it, so inside sideEpsilon the direction fades to X x axis (X the fixed
 // inertial x axis, Y if the nose is along X). The fade is continuous, and the
 // fallback is inertially fixed, so a station holding Inertial never swings its
-// side ports, and a nose crossing the normal in small steps never flips them.
+// side ports. It is NOT flip-free: no rule of the nose alone can be (a tangent
+// field on a sphere has a singular spot), and this one has two, where the nose
+// is within asin(sideEpsilon/2) of the normal along the +-X line: the side
+// direction turns by pi there, so side-a and side-b swap sides. The orbit
+// normal is fixed under Kepler motion, so a held station never reaches them
+// by itself (TestSideDirFlipsOnlyAtTheTwoSingularSpots pins where they are).
+// A side direction carried along as the nose turns would remove the flip.
 // r and v are the vessel's primary-relative position and velocity; zero gives
 // the fixed fallback alone.
 func SideDir(axis, r, v orbital.Vec3) orbital.Vec3 {
