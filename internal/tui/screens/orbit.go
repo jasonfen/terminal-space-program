@@ -288,6 +288,9 @@ type OrbitView struct {
 	soiPassCache         soiPassRenderCache
 	soiPassCacheComputes int
 
+	// blinkNow overrides the wall clock behind the vessel blink (tests).
+	blinkNow func() time.Time
+
 	// descentStopCache / descentStopCacheComputes: the predict-on-change
 	// cache for the descent corridor's integrated stop-burn forecast and
 	// "burn at" search (issue #377), following the same discipline as
@@ -501,6 +504,31 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	// the Proximity inset canvases read it at draw time.
 	v.canvas.SetLook(canvasLook(s))
 }
+
+// vesselBlinkMs is how long the player's own vessel mark holds white, then
+// yellow, on the wall clock (so warp and pause do not change it).
+const vesselBlinkMs = 500
+
+// SetBlinkClock replaces the wall clock behind the vessel blink; tests pass a
+// fixed one so the arrow holds a known colour.
+func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
+
+// blinkVesselColor is the vessel mark's colour this instant: white for half
+// a second, then yellow for half a second. Always the same yellow, whatever
+// colour the vessel carries: a near-white vessel would hardly blink otherwise.
+func (v *OrbitView) blinkVesselColor() lipgloss.Color {
+	now := time.Now
+	if v.blinkNow != nil {
+		now = v.blinkNow
+	}
+	if now().UnixMilli()/vesselBlinkMs%2 == 0 {
+		return lipgloss.Color("#FFFFFF")
+	}
+	return vesselBlinkYellow
+}
+
+// vesselBlinkYellow is the yellow half of the blink.
+const vesselBlinkYellow = lipgloss.Color("#FFD93D")
 
 // canvasLook is the canvas Look a player's setting asks for.
 func canvasLook(s settings.Settings) widgets.Look {
@@ -1156,16 +1184,8 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				}
 			}
 		}
-		// v0.8.4: atmospheric haze ring at (cutoff + scale-height)
-		// outside the body, floored to bodyPx + AtmosphereMinHaloPx
-		// so the halo always reads as a thin ring just outside the
-		// disk regardless of zoom.
-		if render.AtmosphereVisible(b, r) {
-			outerPx := render.AtmosphereOuterPx(b, scale, r)
-			if outerPx > r && outerPx < canvasReach {
-				v.canvas.RingColoredOutlineTagged(pos, outerPx, widgets.CellTag{Color: render.AtmosphereHazeColor(b), Backdrop: true})
-			}
-		}
+		// The air is the haze on the disk's edge (render.limbTint), in every
+		// look; there is no ring outside the body (#1077).
 		// Body-identity glyph overlay (v0.5.12). Skip the system
 		// primary — it already has the ring+dot draw style and a
 		// glyph would clash. Other bodies get ☉ / ◉ / ● / ○ based on
@@ -1333,7 +1353,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// Real class, bright (ADR 0041 §2): the active vessel's live
 			// orbit — solid, contiguous ink.
 			v.canvas.DrawEllipseClassCachedTagged(activeRef.OwnerKey(), el, primaryPos, 360, widgets.ClassReal, primaryPos, primaryPxR,
-				widgets.CellTag{Color: v.inspectLineColor(activeRef, render.ColorCurrentOrbit), Owner: activeRef.OwnerKey()})
+				widgets.CellTag{Color: v.inspectLineColor(activeRef, render.ColorCurrentOrbit), Owner: activeRef.OwnerKey(), OwnLine: true})
 			peri := primaryPos.Add(orbital.PositionAtTrueAnomaly(el, 0))
 			apo := primaryPos.Add(orbital.PositionAtTrueAnomaly(el, math.Pi))
 			// Unified single-glyph markers (ADR 0020): ▼ periapsis / ▲
@@ -1506,11 +1526,10 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// under the dropped stage. The colored dot underneath also carries
 		// the click-on-vessel hit-test tag, so the active craft owns it too.
 		if !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) {
-			activeColor := render.ColorCraftMarker
-			if c.Color != "" {
-				activeColor = lipgloss.Color(c.Color)
+			activeColor := v.blinkVesselColor()
+			if v.isInspected(activeRef) {
+				activeColor = render.ColorInspect
 			}
-			activeColor = v.inspectLineColor(activeRef, activeColor)
 			v.canvas.FillColoredDiskTagged(craftInertial, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true, Owner: activeRef.OwnerKey()})
 			if g := []rune(c.Glyph); len(g) > 0 {

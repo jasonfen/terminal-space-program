@@ -45,7 +45,7 @@ func TestDiagFastSweep(t *testing.T) {
 			}
 			w := mustWorld(t)
 			if id == "fresh" {
-				w.AdjustStartForLunarTransferWindow(DefaultLunarTransferLead)
+				w.OpenFreshGame()
 			} else {
 				w.Clock.SimTime = w.Clock.SimTime.Add(time.Duration(d) * 24 * time.Hour)
 			}

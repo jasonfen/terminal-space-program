@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -8,7 +9,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -368,5 +371,236 @@ func TestLandingViewShipSeaAndDeck(t *testing.T) {
 		if strings.Contains(land, oceanFG) || strings.Contains(ansi.Strip(land), "▄") {
 			t.Errorf("kind %d: land site got sea or a deck: %q", kind, land)
 		}
+	}
+}
+
+// landingSkyWorld is a vessel altM above `bodyID`, groundKm along the ground
+// from a site (so the Landing View frames about that range).
+func landingSkyWorld(t *testing.T, bodyID string, altM, groundKm float64) *sim.World {
+	t.Helper()
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	for _, b := range w.System().Bodies {
+		if b.ID == bodyID {
+			c.Primary = b
+		}
+	}
+	R := c.Primary.RadiusMeters()
+	site := sim.Site{ID: 1, Body: c.Primary.EnglishName, System: w.System().Name, LatDeg: 10, LonDeg: 20, Name: "Test site"}
+	pos, _, _ := w.SiteWorldPos(site)
+	n := pos.Sub(w.BodyPosition(c.Primary))
+	n = n.Scale(1 / n.Norm())
+	tg := orbital.Vec3{X: n.Y, Y: -n.X}
+	tg = tg.Scale(1 / tg.Norm())
+	a := groundKm * 1000 / R
+	dir := n.Scale(math.Cos(a)).Add(tg.Scale(math.Sin(a)))
+	vdir := n.Scale(-math.Sin(a)).Add(tg.Scale(math.Cos(a)))
+	r := R + altM
+	c.State.R = dir.Scale(r)
+	c.State.V = vdir.Scale(math.Sqrt(c.Primary.GravitationalParameter() / r))
+	c.CurrentAttitudeDir = vdir
+	w.Sites = append(w.Sites, site)
+	w.NextSiteID = 1
+	w.SetTargetSite(1)
+	return w
+}
+
+// skyCells counts the canvas cells that carry a background tint and the
+// darkest tint's R+G+B (0 when none), and whether the bottom row has any.
+func skyCells(v *OrbitView) (n, darkest int, bottom bool) {
+	darkest = 1 << 30
+	for row := 0; row < v.canvas.Rows(); row++ {
+		for col := 0; col < v.canvas.Cols(); col++ {
+			if bg := v.canvas.CellBackground(col, row); bg != "" {
+				n++
+				r, g, b, _ := parseHexColor(string(bg))
+				if r+g+b < darkest {
+					darkest = r + g + b
+				}
+				if row == v.canvas.Rows()-1 {
+					bottom = true
+				}
+			}
+		}
+	}
+	if n == 0 {
+		darkest = 0
+	}
+	return n, darkest, bottom
+}
+
+// #1077: the Landing View shows air two ways. Air under one cell tall (the
+// globe in view, 4000 km out) is no tint at all: the ground line is drawn in
+// the haze colour instead. From one cell up it is tinted cells by real height
+// over the ground, whatever the vessel's own altitude, the line stays grey, no
+// cell is darker than airMinToneSum and the bottom row (the legend) is clear.
+// An airless body is neither: no tint, the grey line.
+func TestLandingViewShowsAirAsALineFarOutAndAsTintNear(t *testing.T) {
+	cases := []struct {
+		name     string
+		body     string
+		alt, gkm float64
+		tint     bool
+		hazeLine bool
+	}{
+		{"Earth far out: the line", "earth", 100e3, 4000, false, true},
+		{"Earth near", "earth", 5e3, 20, true, false},
+		{"Earth in between: a band that ends inside the picture", "earth", 50e3, 600, true, false},
+		{"Earth near, vessel above the cutoff", "earth", 200e3, 20, true, false},
+		{"the Moon", "moon", 5e3, 20, false, false},
+		{"the Moon far out", "moon", 100e3, 1000, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := landingSkyWorld(t, tc.body, tc.alt, tc.gkm)
+			if entered, refusal := w.ToggleProximityView(); !entered {
+				t.Fatalf("o refused on a site: %q", refusal)
+			}
+			v := newProximityTestView(t, DesignWidth, DesignHeight)
+			v.Render(w, 0, DesignWidth, DesignHeight)
+			n, darkest, bottom := skyCells(v)
+			if tc.tint && n == 0 {
+				t.Fatal("no tint over the air")
+			}
+			if !tc.tint && n != 0 {
+				t.Errorf("%d cells tinted, want none", n)
+			}
+			if bottom {
+				t.Error("the bottom row (legend and scale) is tinted")
+			}
+			if tc.tint && darkest < airMinToneSum {
+				t.Errorf("darkest tint R+G+B %d, want at least %d", darkest, airMinToneSum)
+			}
+			haze := lipgloss.Color(hazeHex(w.ActiveCraft().Primary))
+			if got := v.canvas.CountColor(haze) > 0; got != tc.hazeLine {
+				t.Errorf("ground line drawn in the haze colour = %v, want %v", got, tc.hazeLine)
+			}
+			if !tc.hazeLine && v.canvas.CountColor(render.ColorDim) == 0 {
+				t.Error("the ground line is not the grey one")
+			}
+		})
+	}
+}
+
+// The rule between the two: under one cell (4 px) of air is a line, exactly one
+// cell is tinted. Whole-number values so the equal case is exact.
+func TestLandingAirThinRuleEqualCase(t *testing.T) {
+	for _, tc := range []struct {
+		airM, scale float64
+		thin        bool
+	}{{8, 0.5, false}, {7.9999, 0.5, true}, {8.0001, 0.5, false}, {0, 1, true}} {
+		if got := landingAirThin(tc.airM, tc.scale); got != tc.thin {
+			t.Errorf("air %g m at %g px/m: thin = %v, want %v", tc.airM, tc.scale, got, tc.thin)
+		}
+	}
+}
+
+// The sky of the launch view fades to black at the cutoff and not before: one
+// metre under it there is still a sky, at it there is none. Airless: none.
+func TestSkyRampForFadesToBlackAtTheCutoff(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var earth, moon bodies.CelestialBody
+	for _, b := range w.System().Bodies {
+		switch b.ID {
+		case "earth":
+			earth = b
+		case "moon":
+			moon = b
+		}
+	}
+	cut := earth.Atmosphere.CutoffAltitude
+	if skyRampFor(earth, cut-1) == nil {
+		t.Error("no sky one metre under the cutoff")
+	}
+	if skyRampFor(earth, cut) != nil {
+		t.Error("a sky at exactly the cutoff, want black")
+	}
+	if skyRampFor(moon, 0) != nil {
+		t.Error("a sky over the Moon")
+	}
+	if got := skyRampFor(earth, 0)[0]; got != skyRamp(earth.Atmosphere.Color, 1)[0] {
+		t.Errorf("sky at the ground %v is not the launch view's ramp", got)
+	}
+}
+
+func wcagLum(r, g, b int) float64 {
+	f := func(v int) float64 {
+		x := float64(v) / 255
+		if x <= 0.03928 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b)
+}
+
+func wcagRatio(a, b lipgloss.Color) float64 {
+	ar, ag, ab, _ := parseHexColor(string(a))
+	br, bg, bb, _ := parseHexColor(string(b))
+	la, lb := wcagLum(ar, ag, ab), wcagLum(br, bg, bb)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// worstMarkOnSky is the lowest WCAG ratio of the stop arc, the vessel (yellow
+// and its white blink) and the target against every drawn tone (band and
+// stretched, every u) of every shipped atmosphere's Landing View sky at the
+// given scale, and the pair that sets it.
+func worstMarkOnSky(t *testing.T, scale float64) (float64, string) {
+	t.Helper()
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	marks := map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkYellow, "vessel (white blink)": render.ColorInspect, "target": render.ColorTarget}
+	worst, who, bodiesSeen := 1e9, "", 0
+	for _, sys := range systems {
+		for _, b := range sys.Bodies {
+			if b.Atmosphere == nil {
+				continue
+			}
+			bodiesSeen++
+			r, g, bl, _ := parseHexColor(hazeHex(b))
+			for i := 0; i <= 100; i++ {
+				u := float64(i) / 100
+				for _, fade := range []float64{1 - u, 1} {
+					tone := skyTone(r, g, bl, u, fade*scale)
+					if tr, tg, tb, _ := parseHexColor(string(tone)); tr+tg+tb < airMinToneSum {
+						continue // not drawn
+					}
+					for name, m := range marks {
+						if ratio := wcagRatio(m, tone); ratio < worst {
+							worst, who = ratio, name+" on "+b.ID+" "+string(tone)
+						}
+					}
+				}
+			}
+		}
+	}
+	if bodiesSeen < 7 {
+		t.Fatalf("only %d atmospheres seen: the check is not looking", bodiesSeen)
+	}
+	return worst, who
+}
+
+// #1077: the marks stay readable on the Landing View's sky. The stop arc, the
+// vessel and the target reach 3:1 on every tone it can show, and the scale is
+// the brightest that does (one hundredth brighter, some pair falls under 3:1),
+// so the boundary is pinned both sides. Red with the launch view's own scale 1.
+func TestLandingSkyKeepsTheMarksAtThreeToOne(t *testing.T) {
+	const minRatio = 3.0
+	if worst, who := worstMarkOnSky(t, landingAirScale); worst < minRatio {
+		t.Errorf("at scale %.2f the worst pair is %s at %.2f:1, want >= %.0f:1", landingAirScale, who, worst, minRatio)
+	}
+	if worst, _ := worstMarkOnSky(t, landingAirScale+0.01); worst >= minRatio {
+		t.Errorf("scale %.2f still keeps every mark at %.0f:1 (worst %.2f): the scale is not the brightest that does", landingAirScale+0.01, minRatio, worst)
 	}
 }

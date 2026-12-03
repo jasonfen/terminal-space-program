@@ -78,6 +78,11 @@ type CellTag struct {
 	// wavy line (Jason 2026-10-10: "a strange light blue line that renders
 	// in a wavy shape"; it was the CommNet beam crossing the planet).
 	Sparse bool
+	// OwnLine marks the player's own current orbit (#1077). In the solid looks
+	// its near-side ink stays solid blocks where it leaves a body's disc,
+	// instead of turning into braille dots, and no ring or dotted ink takes a
+	// pixel from it. The dots look ignores it.
+	OwnLine bool
 	// OwnerTied is a HitAt OUTPUT only — never set by a drawer, and
 	// ignored on any tag passed into a draw helper. It reports that two
 	// or more owners inked the same number of the cell's pixels, so the
@@ -2101,3 +2106,58 @@ func (c *Canvas) CountOverlayColor(color lipgloss.Color) int {
 	}
 	return n
 }
+
+// FillAirByHeight tints the cells of a side picture by their height above a
+// ground sphere (centre, radius metres), for a picture whose air is at least
+// one cell tall (the caller draws thinner air as a coloured ground line, not as
+// cells): a cell is tinted when any of its pixels is above the ground and its
+// lowest pixel is below the air's top, airM, with tone(h/airM, false) for the
+// height h of its middle. Nothing wholly below the ground, nothing at or above
+// airM, so a sky never shows in a column the air does not reach. tone returns ""
+// for a colour not worth drawing; such a cell is left alone. The bottom row is
+// never tinted: it carries the legend and the scale. This is the Landing View's
+// air (#1077): a side picture, not a camera, so height is real height.
+//
+// Air taller than the canvas is stretched to the canvas top (tone(h/top, true))
+// so the sky still visibly fades instead of showing one flat colour.
+func (c *Canvas) FillAirByHeight(center orbital.Vec3, radius, airM float64, tone func(u float64, stretched bool) lipgloss.Color) {
+	if radius <= 0 || airM <= 0 || c.scale <= 0 {
+		return
+	}
+	cx, cy, _ := c.Project(center)
+	pxR := radius * c.scale
+	height := func(x, y float64) float64 { return math.Hypot(x-float64(cx), y-float64(cy)) - pxR }
+	thick := airM * c.scale
+	if thick < airCellPxH {
+		return
+	}
+	stretched := false
+	top := 0.0
+	for col := 0; col < c.cols; col++ {
+		top = math.Max(top, height(float64(2*col)+0.5, 2))
+	}
+	if top > 0 && top < thick {
+		thick, stretched = top, true
+	}
+	for col := 0; col < c.cols; col++ {
+		for row := 0; row < c.rows-1; row++ {
+			x0, x1 := float64(2*col), float64(2*col+1)
+			y0, y1 := float64(row*4), float64(row*4+3)
+			hs := [4]float64{height(x0, y0), height(x1, y0), height(x0, y1), height(x1, y1)}
+			hMin, hMax := hs[0], hs[0]
+			for _, h := range hs[1:] {
+				hMin, hMax = math.Min(hMin, h), math.Max(hMax, h)
+			}
+			if hMax <= 0 || (!stretched && hMin >= thick) || (stretched && hMin > thick) {
+				continue
+			}
+			u := math.Min(math.Max(height(float64(2*col)+0.5, float64(row*4+2))/thick, 0), 1)
+			if t := tone(u, stretched); t != "" {
+				c.SetCellBackground(col, row, t)
+			}
+		}
+	}
+}
+
+// airCellPxH is a cell's height in pixels (the braille grid is 2x4).
+const airCellPxH = 4

@@ -98,7 +98,7 @@ func (c *Canvas) DrawEllipseClass(el orbital.Elements, offset orbital.Vec3, minS
 // no per-call-site hit-test code.
 func (c *Canvas) DrawEllipseClassTagged(el orbital.Elements, offset orbital.Vec3, minSpans int, class LineClass, bodyPos orbital.Vec3, bodyPxR int, tag CellTag) {
 	tag = classTag(tag, class)
-	near, far := classEllipseSpacings(class)
+	near, far := c.tagEllipseSpacings(class, tag)
 	c.drawEllipseAdaptiveTagged(el, offset, minSpans, near, far, bodyPos, bodyPxR, tag)
 }
 
@@ -121,6 +121,17 @@ func classTag(tag CellTag, class LineClass) CellTag {
 		tag.Backdrop = true
 	}
 	return tag
+}
+
+// tagEllipseSpacings is classEllipseSpacings for one drawn curve: in a solid
+// look the player's own orbit (tag.OwnLine) is solid on its far side too, so
+// its far spacing is 1; the dots look keeps the class's depth stipple (#1077).
+func (c *Canvas) tagEllipseSpacings(class LineClass, tag CellTag) (near, far int) {
+	near, far = classEllipseSpacings(class)
+	if tag.OwnLine && c.look != LookDots {
+		far = near
+	}
+	return near, far
 }
 
 func classEllipseSpacings(class LineClass) (near, far int) {

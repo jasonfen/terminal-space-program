@@ -24,6 +24,7 @@ func s7Moon(t *testing.T) *App {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	oldOpening(a)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, "Moon")}
 	return a

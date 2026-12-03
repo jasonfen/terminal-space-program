@@ -40,9 +40,11 @@ func TestMarkerColorByType(t *testing.T) {
 	}{
 		{MarkerApoapsis, ColorMarkerApoapsis},
 		{MarkerPeriapsis, ColorMarkerPeriapsis},
+		{MarkerPeriapsis, "#CC5500"}, // #1077: burnt orange, spelled out so a retune of the constant is caught
 		{MarkerAscendingNode, ColorMarkerAscendingNode},
 		{MarkerDescendingNode, ColorMarkerDescendingNode},
 		{MarkerPerilune, ColorMarkerPerilune},
+		{MarkerPerilune, "#CC5500"},
 		{MarkerClosestApproach, ColorMarkerClosestApproach},
 		{MarkerSOIEntry, ColorMarkerSOIEntry},
 		{MarkerSOIExit, ColorMarkerSOIExit},

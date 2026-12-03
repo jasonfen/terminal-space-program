@@ -13,7 +13,10 @@
 // mutates it through SetChip; nothing here imports the tui.
 package settings
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Chip identifies one toggle-able orbit-screen Chip — the contextual
 // blocks that ADR 0010 moves out of the slim HUD column and onto canvas
@@ -204,6 +207,12 @@ type Settings struct {
 	// never fails the load; read through LookMode, which maps an absent or
 	// unknown value to Dots.
 	LookName string `json:"look,omitempty"`
+
+	// LookDefault is the look a player who never chose one starts on (#1077):
+	// set at start-up from the terminal (DetectLook), never written to
+	// settings.json, and never consulted once LookName holds a value, so a
+	// saved look, saved "dots" included, always wins.
+	LookDefault Look `json:"-"`
 }
 
 // Look is how every picture turns its pixels into characters (ADR 0072).
@@ -232,12 +241,46 @@ func (l Look) Label() string {
 	return "dots"
 }
 
-// LookMode returns the effective Look: Dots when the field is absent, empty
-// or holds anything unrecognised.
+// LookMode returns the effective Look: the saved one; with nothing saved,
+// LookDefault (solid fine or dots); Dots for anything unrecognised.
 func (s Settings) LookMode() Look {
 	switch l := Look(s.LookName); l {
 	case LookSolidCoarse, LookSolidFine:
 		return l
+	case "":
+		if s.LookDefault == LookSolidFine {
+			return LookSolidFine
+		}
+	}
+	return LookDots
+}
+
+// DetectLook is the look a new player starts on (#1077, ADR 0072 decision 6):
+// solid fine where the terminal is known to draw the octant squares (Ghostty,
+// kitty, foot, Rex), dots everywhere else. Never solid coarse. tmux and
+// screen start in dots whatever sits behind them: they pass TERM_PROGRAM
+// through but not what the squares need. getenv is os.Getenv, or a fake.
+func DetectLook(getenv func(string) string) Look {
+	if getenv("TMUX") != "" || getenv("STY") != "" {
+		return LookDots
+	}
+	term := getenv("TERM")
+	for _, p := range []string{"tmux", "screen"} {
+		if strings.HasPrefix(term, p) {
+			return LookDots
+		}
+	}
+	switch getenv("TERM_PROGRAM") {
+	case "ghostty", "rex":
+		return LookSolidFine
+	}
+	for _, p := range []string{"xterm-ghostty", "xterm-kitty", "foot"} {
+		if strings.HasPrefix(term, p) {
+			return LookSolidFine
+		}
+	}
+	if getenv("KITTY_WINDOW_ID") != "" || getenv("GHOSTTY_RESOURCES_DIR") != "" {
+		return LookSolidFine
 	}
 	return LookDots
 }

@@ -34,6 +34,7 @@ func padApp(t *testing.T) (*App, *spacecraft.Spacecraft) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	oldOpening(a)
 	c, err := a.world.SpawnCraft(sim.SpawnSpec{
 		LoadoutID:       spacecraft.LoadoutSaturnVID,
 		ParentBodyID:    "earth",

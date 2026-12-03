@@ -281,10 +281,12 @@ func (v *OrbitView) paintBodyNames(w *sim.World, chips []builtChip, scale float6
 		above := floorDiv(cd.py-cd.r, 4) - 1
 		below := floorDiv(cd.py+cd.r, 4) + 1
 		spots := []spot{
-			{right, row, right - 1, row}, // right
-			{left, row, left + n, row},   // left
-			{cx - n/2, above, -1, -1},    // above
-			{cx - n/2, below, -1, -1},    // below
+			{right, row, right - 1, row},  // right
+			{left, row, left + n, row},    // left
+			{cx - n/2, above, -1, -1},     // above
+			{cx - n/2, below, -1, -1},     // below
+			{cx - n/2, above - 1, -1, -1}, // one row further above: a crowd of inner planets keeps the near rows (#1077)
+			{cx - n/2, below + 1, -1, -1}, // one row further below
 		}
 		ok := false
 		for _, s := range spots {

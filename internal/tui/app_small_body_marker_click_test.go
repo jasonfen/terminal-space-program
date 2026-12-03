@@ -28,6 +28,7 @@ func moonNodeApp(t *testing.T) (a *App, moonCells [][2]int, glyphCol, glyphRow i
 	if err != nil {
 		t.Fatal(err)
 	}
+	oldOpening(a)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	w := a.world
 	var earth, moon int

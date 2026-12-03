@@ -68,6 +68,7 @@ type inkScratch struct {
 	tagColor  []uint16         // pixel tag index (0-based) -> palette id
 	tagBack   []bool           // pixel tag index (0-based) -> Backdrop
 	tagStrong []bool           // pixel tag index (0-based) -> solid ink: wins over Backdrop
+	tagOwn    []bool           // pixel tag index (0-based) -> OwnLine
 	paletteOf map[lipgloss.Color]uint16
 	sgr       map[sgrKey]sgrWrap // styledRun's per-colour escape cache
 }
@@ -182,7 +183,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 	}
 	clear(s.paletteOf)
 	s.palette = append(s.palette[:0], "")
-	s.tagColor, s.tagBack, s.tagStrong = s.tagColor[:0], s.tagBack[:0], s.tagStrong[:0]
+	s.tagColor, s.tagBack, s.tagStrong, s.tagOwn = s.tagColor[:0], s.tagBack[:0], s.tagStrong[:0], s.tagOwn[:0]
 	for _, tag := range g.tags {
 		var id uint16
 		if tag.Color != "" {
@@ -195,6 +196,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 		}
 		s.tagColor = append(s.tagColor, id)
 		s.tagBack = append(s.tagBack, tag.Backdrop)
+		s.tagOwn = append(s.tagOwn, tag.OwnLine)
 		s.tagStrong = append(s.tagStrong, !tag.Backdrop && !tag.Sparse && tag.Color != "")
 	}
 

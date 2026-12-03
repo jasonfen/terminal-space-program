@@ -31,7 +31,7 @@ func runSeedLunarTransfer(t *testing.T, equatorial bool) seedLunarRun {
 	if equatorial {
 		makeActiveEquatorial(w)
 	}
-	w.AdjustStartForLunarTransferWindow(DefaultLunarTransferLead)
+	w.OpenFreshGame()
 	moonIdx := -1
 	for i, b := range w.System().Bodies {
 		if b.ID == "moon" {
