@@ -285,7 +285,10 @@ type OrbitView struct {
 	// quantized-element/clock-bucket change instead of every frame. The
 	// apoapsis-reach guard inside LiveSOIPass keeps a stable LEO's miss
 	// path cheap; this keeps a real pass off the per-frame hot path.
-	soiPassCache         soiPassRenderCache
+	// blinkNow overrides the wall clock behind the vessel blink (tests).
+blinkNow func() time.Time
+
+soiPassCache         soiPassRenderCache
 	soiPassCacheComputes int
 
 	// descentStopCache / descentStopCacheComputes: the predict-on-change
@@ -500,6 +503,27 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	// The map canvas follows the player's Look (ADR 0072); the launch view and
 	// the Proximity inset canvases read it at draw time.
 	v.canvas.SetLook(canvasLook(s))
+}
+
+// vesselBlinkMs is how long the player's own vessel mark holds white, then
+// its own colour, on the wall clock (so warp and pause do not change it).
+const vesselBlinkMs = 500
+
+// SetBlinkClock replaces the wall clock behind the vessel blink; tests pass a
+// fixed one so the arrow holds a known colour.
+func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
+
+// blinkVesselColor is the vessel mark's colour this instant: white for half
+// a second, then the vessel's own colour for half a second.
+func (v *OrbitView) blinkVesselColor(own lipgloss.Color) lipgloss.Color {
+	now := time.Now
+	if v.blinkNow != nil {
+		now = v.blinkNow
+	}
+	if now().UnixMilli()/vesselBlinkMs%2 == 0 {
+		return lipgloss.Color("#FFFFFF")
+	}
+	return own
 }
 
 // canvasLook is the canvas Look a player's setting asks for.
@@ -1510,7 +1534,11 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			if c.Color != "" {
 				activeColor = lipgloss.Color(c.Color)
 			}
-			activeColor = v.inspectLineColor(activeRef, activeColor)
+			if v.isInspected(activeRef) {
+				activeColor = render.ColorInspect
+			} else {
+				activeColor = v.blinkVesselColor(activeColor)
+			}
 			v.canvas.FillColoredDiskTagged(craftInertial, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true, Owner: activeRef.OwnerKey()})
 			if g := []rune(c.Glyph); len(g) > 0 {

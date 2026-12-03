@@ -412,6 +412,7 @@ func TestYawKeysNudgePhi(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	oldOpening(a)
 	if a.world.ViewMode != sim.ViewTilted {
 		t.Fatalf("expected the default ViewTilted, got %v", a.world.ViewMode)
 	}

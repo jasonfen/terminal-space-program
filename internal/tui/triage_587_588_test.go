@@ -34,6 +34,15 @@ func triagePlanTotals(a *App) (n int, dv float64) {
 	return len(a.world.ActiveCraft().Nodes), dv
 }
 
+// oldOpening puts a New(nil) game back on the opening it had before #1077
+// (Tilted view, J2000 + 12 days, a Moon burn minutes away), for tests whose
+// fixtures were built on it.
+func oldOpening(a *App) {
+	a.world.ViewMode = sim.ViewTilted
+	t0 := time.Date(2000, time.January, 13, 4, 4, 0, 0, time.UTC)
+	a.world.Clock.SimTime, a.world.Clock.RotationTime = t0, t0
+}
+
 func triageTick(a *App, n int) {
 	for i := 0; i < n; i++ {
 		a.Update(sim.TickMsg(time.Now()))
@@ -50,6 +59,7 @@ func TestSecondTransferRefusesWhilePlanted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	oldOpening(a)
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, "Moon")}
 
 	pressKey(a, 'H')

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -358,6 +359,7 @@ func TestApsisMarkersRenderDimmedAtNarrowCanvas(t *testing.T) {
 func TestVesselWinsItsCellOverNodeMarker(t *testing.T) {
 	v := NewOrbitView(Theme{HUDBox: lipgloss.NewStyle()})
 	v.Resize(200, 60)
+	v.blinkNow = func() time.Time { return time.UnixMilli(500) } // own-colour half of the blink
 	w := inclinedCircularEarthOrbitCraft(t, 45, 500e3)
 	for i, b := range w.System().Bodies {
 		if b.ID == "moon" {

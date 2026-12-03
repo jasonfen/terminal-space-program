@@ -342,6 +342,7 @@ func sisterAppScaled(t *testing.T, width, height int, scale float64) (*App, *spa
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	oldOpening(a)
 	a.Update(tea.WindowSizeMsg{Width: width, Height: height})
 	a.View()
 

@@ -91,14 +91,14 @@ var (
 // distinct from the orbit/leg/body palettes already in play.
 var (
 	ColorMarkerApoapsis        = lipgloss.Color("#5FC9E8") // sky cyan — apoapsis ▲
-	ColorMarkerPeriapsis       = lipgloss.Color("#FFAF00") // amber — periapsis ▼
+	ColorMarkerPeriapsis       = lipgloss.Color("#CC5500") // burnt orange — periapsis ▼
 	ColorMarkerAscendingNode   = lipgloss.Color("#5FD75F") // green — ascending node ◇
 	ColorMarkerDescendingNode  = lipgloss.Color("#AF5FFF") // violet — descending node ◆
-	ColorMarkerPerilune        = lipgloss.Color("#FFAF00") // amber — perilune ⊕ (the periapsis within a pass SOI; shares the apsis amber)
+	ColorMarkerPerilune        = lipgloss.Color("#CC5500") // burnt orange — perilune ⊕ (the periapsis within a pass SOI; shares the periapsis colour)
 	ColorMarkerClosestApproach = lipgloss.Color("#FF5FAF") // hot pink — craft-to-craft closest approach ✕
-	ColorMarkerSOIEntry        = ColorForeignSOI           // orchid — SOI entry ▷ (shares the foreign-SOI arc hue it brackets, like Perilune shares the apsis amber)
+	ColorMarkerSOIEntry        = ColorForeignSOI           // orchid — SOI entry ▷ (shares the foreign-SOI arc hue it brackets, like Perilune shares the periapsis orange)
 	ColorMarkerSOIExit         = ColorForeignSOI           // orchid — SOI exit ◁
-	ColorMarkerImpact          = lipgloss.Color("#FF8700") // orange — ground-contact point ⊗ (hotter than the apsis amber it sits near, cooler than the alert red MarkerAlarm promotes it to)
+	ColorMarkerImpact          = lipgloss.Color("#FF8700") // orange — ground-contact point ⊗ (hotter than the burnt-orange apsis it sits near, cooler than the alert red MarkerAlarm promotes it to)
 )
 
 // maneuverSegmentPalette cycles through distinct colors per planted
