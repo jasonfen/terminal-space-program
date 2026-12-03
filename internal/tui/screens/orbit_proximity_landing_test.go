@@ -413,9 +413,9 @@ func skyCells(v *OrbitView) (n int, top lipgloss.Color) {
 	return n, top
 }
 
-// #1077: the landing view shows the air the way the launch view does: the
-// sky is a cell tint above the ground line, in the atmosphere's haze, fading
-// to black by the cutoff altitude, and none over an airless body.
+// #1077: the landing view shows the air as a cell tint by real height above
+// the ground line, in the atmosphere's haze, fading to black by the cutoff
+// altitude, whatever the vessel's own altitude, and none over an airless body.
 func TestLandingViewDrawsTheSkyOnlyOverAir(t *testing.T) {
 	cases := []struct {
 		name string
@@ -424,7 +424,7 @@ func TestLandingViewDrawsTheSkyOnlyOverAir(t *testing.T) {
 		sky  bool
 	}{
 		{"Earth in the air", "earth", 100e3, true},
-		{"Earth past the cutoff", "earth", 200e3, false},
+		{"Earth, vessel above the cutoff", "earth", 200e3, true}, // the air shows on the way in from above it
 		{"the Moon", "moon", 100e3, false},
 	}
 	for _, tc := range cases {
@@ -435,15 +435,12 @@ func TestLandingViewDrawsTheSkyOnlyOverAir(t *testing.T) {
 			}
 			v := newProximityTestView(t, DesignWidth, DesignHeight)
 			v.Render(w, 0, DesignWidth, DesignHeight)
-			n, top := skyCells(v)
+			n, _ := skyCells(v)
 			if tc.sky && n == 0 {
 				t.Fatal("no sky tint over the air")
 			}
 			if !tc.sky && n != 0 {
 				t.Errorf("%d cells tinted, want a black sky", n)
-			}
-			if tc.sky && top == "" {
-				t.Error("the top row has no sky")
 			}
 		})
 	}

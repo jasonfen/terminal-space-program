@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -30,6 +33,28 @@ const (
 	// landingGroundSegments is how many edges the ground arc is drawn with.
 	landingGroundSegments = 96
 )
+
+// fillLandingAir tints the air of a side picture by real height above the
+// ground line (#1077): the launch view's haze at the ground, black at the
+// atmosphere's cutoff altitude, nothing above it or below the ground, nothing
+// over an airless body. It does not depend on the vessel's own altitude, so the
+// air shows on the way in from above it.
+func (v *OrbitView) fillLandingAir(body bodies.CelestialBody, centre orbital.Vec3, radius float64) {
+	atmo := body.Atmosphere
+	if atmo == nil || atmo.CutoffAltitude <= 0 {
+		return
+	}
+	r, g, b, ok := parseHexColor(hazeHex(body))
+	if !ok {
+		return
+	}
+	v.canvas.FillAirByHeight(centre, radius, atmo.CutoffAltitude, func(u float64, stretched bool) lipgloss.Color {
+		if stretched { // the air is taller than the canvas: fade to the launch view's top tone
+			return skyTone(r, g, b, u, 1)
+		}
+		return skyTone(r, g, b, u, 1-u) // haze at the ground, black at the cutoff
+	})
+}
 
 // landingSiteMark is the glyph at the aimed ground point: a flag for a site,
 // the target diamond for a landed vessel or ghost.
@@ -97,10 +122,7 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	if ship { // a drone ship floats: the line is the globe's ocean
 		groundCol = render.ColorEarthOcean
 	}
-	// The sky is the launch view's (#1077), under everything else: a cell
-	// tint above the ground, fading by the atmosphere's cutoff altitude,
-	// black over an airless body. The ground line is drawn as before.
-	v.canvas.FillHorizonBackdrop(centre, radius, "", skyRampFor(c.Primary, st.AltM))
+	v.fillLandingAir(c.Primary, centre, radius)
 	v.canvas.PlotPolylineClass(pts, groundCol, widgets.ClassReal)
 
 	arc, ok := w.LandingStopArc()

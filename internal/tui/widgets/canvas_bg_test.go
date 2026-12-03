@@ -3,6 +3,8 @@ package widgets
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -282,5 +284,90 @@ func TestStyledRunBGMatchesLipgloss(t *testing.T) {
 				t.Errorf("styledRunBG(%v,%q) pass %d = %q, lipgloss %q", tc.fg, tc.bg, pass, got, want)
 			}
 		}
+	}
+}
+
+// #1077: the Landing View's air is tinted by real height above the ground, not
+// by canvas height. On a flat-ish ground (horizon at px row 48, so the cell
+// rows 11, 10, 9 sit 2, 6, 10 px above it) the tint covers exactly the cells
+// under the air's top and nothing below the ground or above it.
+func airTone(u float64, stretched bool) lipgloss.Color {
+	if stretched {
+		return "#STRETCH"
+	}
+	return lipgloss.Color(fmt.Sprintf("u%.2f", u))
+}
+
+func tintedRows(c *Canvas, col int) (rows []int) {
+	for y := 0; y < 20; y++ {
+		if c.CellBackground(col, y) != "" {
+			rows = append(rows, y)
+		}
+	}
+	return
+}
+
+func TestAirByHeightTintsOnlyBetweenGroundAndTop(t *testing.T) {
+	cases := []struct {
+		air  float64
+		want []int
+	}{
+		{10.0001, []int{9, 10, 11}}, // the 10 px cell is just inside
+		{9.9999, []int{10, 11}},     // and just outside (the equal case: the top itself is not tinted)
+		{6.0001, []int{10, 11}},
+		{5.9999, []int{11}},
+	}
+	for _, tc := range cases {
+		c := backdropCanvas(1e6, 8)
+		c.FillAirByHeight(orbital.Vec3{}, 1e6, tc.air, airTone)
+		got := tintedRows(c, 20)
+		if fmt.Sprint(got) != fmt.Sprint(tc.want) {
+			t.Errorf("air %g px: rows %v tinted, want %v (nothing below the ground at row 12, nothing above the air)", tc.air, got, tc.want)
+		}
+	}
+}
+
+// Air under one cell tall is the one cell row along the ground, in the ground
+// tone; air taller than the canvas is stretched so it still fades to the top.
+func TestAirByHeightThinAndTallCases(t *testing.T) {
+	c := backdropCanvas(1e6, 8)
+	c.FillAirByHeight(orbital.Vec3{}, 1e6, 1, airTone)
+	if got := tintedRows(c, 20); fmt.Sprint(got) != "[11]" {
+		t.Errorf("thin air: rows %v, want just [11]", got)
+	}
+	if got := c.CellBackground(20, 11); got != "u0.00" {
+		t.Errorf("thin air tone %q, want the ground tone u0.00", got)
+	}
+	c = backdropCanvas(1e6, 8)
+	c.FillAirByHeight(orbital.Vec3{}, 1e6, 1e5, airTone)
+	if got := tintedRows(c, 20); len(got) != 12 || got[0] != 0 {
+		t.Errorf("tall air: rows %v, want 0..11", got)
+	}
+	if got := c.CellBackground(20, 0); got != "#STRETCH" {
+		t.Errorf("tall air top tone %q, want the stretched tone", got)
+	}
+}
+
+// Zoomed out, the ground is a dome: no cell more than one cell above the air's
+// top is tinted, whichever column, and none inside the sphere.
+func TestAirByHeightOnADomeStaysWithinOneCellOfTheAir(t *testing.T) {
+	const r, air = 30.0, 6.0
+	c := backdropCanvas(r, 5)
+	c.FillAirByHeight(orbital.Vec3{}, r, air, airTone)
+	n := 0
+	for row := 0; row < 20; row++ {
+		for col := 0; col < 40; col++ {
+			if c.CellBackground(col, row) == "" {
+				continue
+			}
+			n++
+			dx, dy := float64(2*col)+0.5-40, float64(row*4+2)-(40+5+r) // centre is r below the crown
+			if h := math.Hypot(dx, dy) - r; h <= 0 || h > air {
+				t.Fatalf("cell (%d,%d) tinted at height %.2f px, want 0 < h <= %g", col, row, h, air)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no air tinted on the dome")
 	}
 }

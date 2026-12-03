@@ -702,7 +702,10 @@ an airless Body), so every dot of every class draws over them unchanged and a
 dashed climb path keeps its cells.
 On the map the air is the haze on a body's disk edge (its texture's `limbTint`),
 in every look; there is no ring outside the body (#1077). The Landing View draws
-the launch view's sky above its ground line, by the same rule.
+the launch view's haze above its ground line, tinted by real height over the
+ground (haze at the ground, black at the Cutoff Altitude, nothing above or below,
+not by your own altitude; air thinner than a cell is one cell row, air taller
+than the canvas is stretched to its top).
 In a solid look a line over a body shows with the body behind it.
 _Avoid_: Line type, Stroke.
 
@@ -999,7 +1002,7 @@ arrows trim the nose instead (**Pitch Trim**).
 **Landing View** (ADR 0067):
 `o` with a **Site** or landed vessel targeted: the **Proximity View**'s
 horizon-frame sibling, a side picture through the track plane at the site
-(ground arc under the launch view's sky tint over a body with air, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
+(ground arc under the air's haze over a body with air, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
 LANDING chip (`alt rate:`, `fwd vel:`, `lat vel:`, `stop:`, `twr:`,
 `throttle:`, `hold:`, `aim:`) and the OVERHEAD inset in the top-right corner
 (along-track true scale, cross axis on its own bar; `F2` hides it). The track

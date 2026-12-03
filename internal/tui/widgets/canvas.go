@@ -907,9 +907,6 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 // Columns the sphere never reaches (a high camera over a small disk) have no
 // horizon: they are sky from top to bottom, graded against the disk's
 // equator row.
-//
-// An empty ground colour paints the sky only and leaves the ground cells as
-// they are (the landing view draws its own ground line, #1077).
 func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground lipgloss.Color, skyRamp []lipgloss.Color) {
 	if radius <= 0 {
 		return
@@ -930,7 +927,7 @@ func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground
 		for row := 0; row < c.rows; row++ {
 			mid := row*4 + 2
 			if onSphere && mid >= edgeRow {
-				if dy := float64(mid - cy); dy*dy <= pxR2 && ground != "" {
+				if dy := float64(mid - cy); dy*dy <= pxR2 {
 					c.SetCellBackground(col, row, ground)
 				}
 				continue
@@ -2109,3 +2106,58 @@ func (c *Canvas) CountOverlayColor(color lipgloss.Color) int {
 	}
 	return n
 }
+
+// FillAirByHeight tints the cells of a side picture by their own height above
+// a ground sphere (centre, radius metres): a cell whose centre is h metres
+// above the ground, 0 < h < airM, takes tone(h/airM, false). Nothing below the
+// ground, nothing at or above airM, so a sky never shows in a column the air
+// does not reach. It is the Landing View's air (#1077): a side picture, not a
+// camera, so height is real height, not canvas height.
+//
+// Two cases the true air does not fit: air under one cell tall is drawn as
+// the one cell row along the ground (tone(0, false)); air taller than the
+// canvas is stretched to the canvas top (tone(h/top, true)), so the sky still
+// visibly fades instead of showing one flat colour.
+func (c *Canvas) FillAirByHeight(center orbital.Vec3, radius, airM float64, tone func(u float64, stretched bool) lipgloss.Color) {
+	if radius <= 0 || airM <= 0 || c.scale <= 0 {
+		return
+	}
+	cx, cy, _ := c.Project(center)
+	pxR := radius * c.scale
+	height := func(col, row int) float64 {
+		dx := float64(2*col) + 0.5 - float64(cx)
+		dy := float64(row*4+2) - float64(cy)
+		return math.Hypot(dx, dy) - pxR
+	}
+	thick := airM * c.scale
+	flat, stretched := false, false
+	if thick < airCellPxH {
+		thick, flat = airCellPxH, true
+	} else {
+		top := 0.0
+		for col := 0; col < c.cols; col++ {
+			top = math.Max(top, height(col, 0))
+		}
+		if top > 0 && top < thick {
+			thick, stretched = top, true
+		}
+	}
+	for col := 0; col < c.cols; col++ {
+		for row := 0; row < c.rows; row++ {
+			h := height(col, row)
+			// A true air edge is exclusive (black at the cutoff is no tint); the
+			// one-row and stretched cases include their last row.
+			if h <= 0 || h > thick || (h == thick && !flat && !stretched) {
+				continue
+			}
+			u := h / thick
+			if flat {
+				u = 0
+			}
+			c.SetCellBackground(col, row, tone(u, stretched))
+		}
+	}
+}
+
+// airCellPxH is a cell's height in pixels (the braille grid is 2x4).
+const airCellPxH = 4

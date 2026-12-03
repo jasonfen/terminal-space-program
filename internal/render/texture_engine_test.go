@@ -1,6 +1,8 @@
 package render
 
 import (
+	"fmt"
+	"math"
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
@@ -261,4 +263,136 @@ func TestSmallDiskWithAirKeepsItsHaze(t *testing.T) {
 	if got, want := px(0, 0, r), Shade(ColorFor(b), light.FactorAt(0, 0, r, 0, 0, 0, 1)); got != want {
 		t.Errorf("small disk centre %v, want the shaded body colour %v", got, want)
 	}
+}
+
+// #1077: the haze is the map's only air mark, so it has to be one continuous
+// edge at every size a disk is drawn: every in-disk pixel with a neighbour
+// outside the disk (the boundary) carries the body's haze before shading, for
+// every shipped body with air, flat disks (3, 6, 11) and textured ones alike.
+func TestEveryAirBodyHasHazeOnEveryEdgePixelAtEverySize(t *testing.T) {
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	light := &SolarLight{EclipseFactor: 1}
+	checked := 0
+	for _, sys := range systems {
+		for _, b := range sys.Bodies {
+			if b.Atmosphere == nil {
+				continue
+			}
+			for _, r := range []int{3, 6, 11, 12, 20, 40} {
+				px := DiskShader(b, r, 0, 0, 0, 1, light, true)
+				if px == nil {
+					t.Fatalf("%s r=%d: no shader", b.ID, r)
+				}
+				in := func(x, y int) bool { return x*x+y*y <= r*r }
+				for y := -r; y <= r; y++ {
+					for x := -r; x <= r; x++ {
+						if !in(x, y) || (in(x+1, y) && in(x-1, y) && in(x, y+1) && in(x, y-1)) {
+							continue
+						}
+						checked++
+						want := Shade(lipgloss.Color(b.Texture.LimbTint), light.FactorAt(x, y, r, 0, 0, 0, 1))
+						if got := px(x, y, r); got != want {
+							t.Fatalf("%s r=%d edge pixel (%d,%d): %v, want the shaded haze %v", b.ID, r, x, y, got, want)
+						}
+					}
+				}
+			}
+		}
+	}
+	if checked < 1000 {
+		t.Fatalf("only %d edge pixels checked: the check is not looking", checked)
+	}
+}
+
+// The ring a large disk has is unchanged: from r = 25 up (0.04 r is a pixel
+// or more) it is exactly the pixels past 0.92 of r squared; at 24 and below it
+// is that plus whatever the one-pixel floor adds, never less.
+func TestLimbRingIsUnchangedOnLargeDisks(t *testing.T) {
+	count := func(r int, f func(dx, dy, r int) bool) (n int) {
+		for y := -r; y <= r; y++ {
+			for x := -r; x <= r; x++ {
+				if x*x+y*y <= r*r && f(x, y, r) {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	old := func(dx, dy, r int) bool {
+		nx, ny := float64(dx)/float64(r), float64(dy)/float64(r)
+		return nx*nx+ny*ny > limbTintThreshold
+	}
+	for _, r := range []int{25, 26, 40, 100} {
+		if got, want := count(r, inLimbRing), count(r, old); got != want {
+			t.Errorf("r=%d: %d ring pixels, want the unchanged %d", r, got, want)
+		}
+	}
+	for _, r := range []int{12, 20} {
+		if got, was := count(r, inLimbRing), count(r, old); got <= was {
+			t.Errorf("r=%d: %d ring pixels, want more than the old %d (the floor)", r, got, was)
+		}
+	}
+	if got, was := count(24, inLimbRing), count(24, old); got < was { // 0.04 r is 0.98 px: the lattice gives the same pixels
+		t.Errorf("r=24: %d ring pixels, fewer than the old %d", got, was)
+	}
+}
+
+// Mars and Daemon had no haze before #1077; theirs has to read against the
+// body's own lit colours. Measure: Euclidean RGB distance from the tint to every
+// colour the texture paints (base, bands, features, biomes), threshold 55. The
+// shipped values: Mars 60 (to its polar cap), Daemon 95.
+func TestMarsAndDaemonHazeContrastsWithTheirLitColours(t *testing.T) {
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const minDist = 55.0
+	seen := 0
+	for _, sys := range systems {
+		for _, b := range sys.Bodies {
+			if b.ID != "mars" && b.ID != "daemon" {
+				continue
+			}
+			seen++
+			tint := rgbOf(t, b.Texture.LimbTint)
+			own := []string{b.Texture.Base}
+			for _, x := range b.Texture.Bands {
+				own = append(own, x.Color)
+			}
+			for _, list := range [][]bodies.TextureEllipse{b.Texture.Continents, b.Texture.Craters, b.Texture.Spots} {
+				for _, e := range list {
+					own = append(own, e.Color, e.Rim)
+				}
+			}
+			if b.Texture.Mask != nil {
+				for _, c := range b.Texture.Mask.Biomes {
+					own = append(own, c)
+				}
+			}
+			for _, c := range own {
+				if c == "" {
+					continue
+				}
+				o := rgbOf(t, c)
+				if d := math.Sqrt(float64((tint[0]-o[0])*(tint[0]-o[0]) + (tint[1]-o[1])*(tint[1]-o[1]) + (tint[2]-o[2])*(tint[2]-o[2]))); d < minDist {
+					t.Errorf("%s haze %s is %.0f from its own colour %s, want >= %.0f", b.ID, b.Texture.LimbTint, d, c, minDist)
+				}
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("found %d of Mars and Daemon", seen)
+	}
+}
+
+func rgbOf(t *testing.T, hex string) [3]int {
+	t.Helper()
+	var r, g, b int
+	if _, err := fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &b); err != nil {
+		t.Fatalf("not a hex colour %q", hex)
+	}
+	return [3]int{r, g, b}
 }
