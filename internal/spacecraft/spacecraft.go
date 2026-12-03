@@ -534,8 +534,9 @@ type DockedComponent struct {
 	// not Prograde, the zero BurnMode.
 	AttitudeMode *BurnMode
 
-	// Mate (ADR 0074) says which port of which earlier component this one
-	// hangs on. nil is the legacy chain: component k sits on the far end of
+	// Mate (ADR 0074) says which port of which other component this one
+	// hangs on (the tree is rooted at component 0, so a host can have a higher
+	// index after a re-root). nil is the legacy chain: component k sits on the far end of
 	// component k-1, top to top. Not in the save wire before schema 26, so a
 	// reload reads every composite as a legacy chain (the stages and names
 	// survive; the picture and the free ports go back to the chain's).

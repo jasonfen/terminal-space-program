@@ -272,10 +272,188 @@ func TestSpaceOnAMatedStackKeepsEveryStageAndRenumbersMates(t *testing.T) {
 	if m := c.DockedComponents[1].Mate; m == nil || m.Host != 0 || m.HostEnd != "bottom" {
 		t.Errorf("C mate %+v, want host 0 bottom", m)
 	}
-	if c.DockedComponents[2].Mate != nil {
-		t.Errorf("D mate %+v, want the legacy chain", c.DockedComponents[2].Mate)
+	// D's host is gone: it docks nose first on the first free end of B (top).
+	if m := c.DockedComponents[2].Mate; m == nil || m.Host != 0 || m.HostEnd != "top" || m.End != "top" {
+		t.Errorf("D mate %+v, want host 0 top, nose first", m)
 	}
 	if _, ok := DockLayout(c); !ok {
 		t.Error("no layout after the stage drop")
+	}
+}
+
+// validTree says why a composite's mate records are not one valid tree: every
+// host in range, every end used once, a layout. "" when valid.
+func validTree(c *spacecraft.Spacecraft) string {
+	used := map[string]bool{}
+	n := len(c.DockedComponents)
+	for k := 1; k < n; k++ {
+		m := effectiveMate(c.DockedComponents, k)
+		if m.Host < 0 || m.Host >= n || m.Host == k {
+			return "host out of range"
+		}
+		for _, key := range []string{PortKey(k, m.End), PortKey(m.Host, m.HostEnd)} {
+			if used[key] {
+				return "end used twice: " + key
+			}
+			used[key] = true
+		}
+	}
+	if n > 0 && c.DockedComponents[0].Mate != nil {
+		return "root has a mate"
+	}
+	if n > 1 {
+		if _, ok := DockLayout(c); !ok {
+			return "no layout"
+		}
+	}
+	return ""
+}
+
+// Cutting the tree where the front components leave must always leave one
+// valid tree, whatever the shape and whichever component was the root: the
+// re-rooted case (a mate naming a HIGHER host) used to leave a cycle and a
+// straight stack that was not true. Every tree of 4 and 5 blocks hung from
+// the first, every root, every pop count: same stages and names, same mass.
+func TestPoppingTheFrontLeavesOneValidTree(t *testing.T) {
+	ends := []string{"top", "bottom", "side-a", "side-b"}
+	var build func(n int) [][]spacecraft.DockMate // mates for components 1..n-1
+	build = func(n int) [][]spacecraft.DockMate {
+		if n == 1 {
+			return [][]spacecraft.DockMate{nil}
+		}
+		var out [][]spacecraft.DockMate
+		for _, prev := range build(n - 1) {
+			used := map[string]bool{}
+			for i, m := range prev {
+				used[PortKey(i+1, m.End)], used[PortKey(m.Host, m.HostEnd)] = true, true
+			}
+			for h := 0; h < n-1; h++ {
+				for _, e := range ends {
+					if used[PortKey(h, e)] {
+						continue
+					}
+					out = append(out, append(append([]spacecraft.DockMate(nil), prev...), spacecraft.DockMate{End: "top", Host: h, HostEnd: e}))
+				}
+			}
+		}
+		return out
+	}
+	mk := func(k int, m *spacecraft.DockMate) spacecraft.DockedComponent {
+		st := stageOf(t, "rcs-tug")
+		st.Name = string(rune('a' + k))
+		c := compOf(string(rune('A'+k)), st)
+		c.Mate = m
+		return c
+	}
+	// local builds a tree of n blocks from its mates, then hangs it from root.
+	local := func(n int, mates []spacecraft.DockMate, root int) []spacecraft.DockedComponent {
+		var comps []spacecraft.DockedComponent
+		for k := 0; k < n; k++ {
+			var m *spacecraft.DockMate
+			if k > 0 {
+				mm := mates[k-1]
+				m = &mm
+			}
+			comps = append(comps, mk(k, m))
+		}
+		return rerootMates(comps, root)
+	}
+	cases := 0
+	for n := 4; n <= 5; n++ {
+		for m := 1; m < n; m++ { // lead blocks 0..m-1, then the re-rooted drop
+			for _, leadMates := range build(m) {
+				lead := local(m, leadMates, 0)
+				used := map[string]bool{}
+				for k := 1; k < m; k++ {
+					mt := lead[k].Mate
+					used[PortKey(k, mt.End)], used[PortKey(mt.Host, mt.HostEnd)] = true, true
+				}
+				leadEnd := ""
+				for _, e := range ends {
+					if !used[PortKey(0, e)] {
+						leadEnd = e
+						break
+					}
+				}
+				for _, dropMates := range build(n - m) {
+					for root := 0; root < n-m; root++ {
+						comps := append([]spacecraft.DockedComponent(nil), lead...)
+						dropped := local(n-m, dropMates, root)
+						// the drop's root docks by whichever of its own ends is free
+						rootUsed := map[string]bool{}
+						for i, k := range dropped {
+							if k.Mate != nil {
+								rootUsed[PortKey(i, k.Mate.End)], rootUsed[PortKey(k.Mate.Host, k.Mate.HostEnd)] = true, true
+							}
+						}
+						rootEnd := ""
+						for _, e := range ends {
+							if !rootUsed[PortKey(root, e)] {
+								rootEnd = e
+								break
+							}
+						}
+						for i, k := range dropped {
+							k.Name, k.Stages[0].Name = string(rune('A'+m+i)), string(rune('a'+m+i))
+							if k.Mate != nil {
+								k.Mate = &spacecraft.DockMate{End: k.Mate.End, Host: k.Mate.Host + m, HostEnd: k.Mate.HostEnd}
+							} else {
+								k.Mate = &spacecraft.DockMate{End: rootEnd, Host: 0, HostEnd: leadEnd}
+							}
+							comps = append(comps, k)
+						}
+						for pop := 1; pop < n; pop++ {
+							c := composite(append([]spacecraft.DockedComponent(nil), comps...)...)
+							if why := validTree(c); why != "" {
+								t.Fatalf("setup n=%d: %s (%+v)", n, why, comps)
+							}
+							c.Stages = c.Stages[pop:]
+							want := c.TotalMass()
+							c.ReconcileDockedComponents()
+							cases++
+							got := len(c.DockedComponents)
+							if got != n-pop && !(n-pop == 1 && got == 0) {
+								t.Fatalf("n=%d pop %d: %d components left", n, pop, got)
+							}
+							if why := validTree(c); why != "" {
+								t.Fatalf("n=%d split %d root %d pop %d: %s (from %+v)", n, m, root, pop, why, comps)
+							}
+							for i, k := range c.DockedComponents {
+								if k.Name != string(rune('A'+pop+i)) || k.Stages[0].Name != string(rune('a'+pop+i)) {
+									t.Fatalf("n=%d pop %d: component %d is %q/%q", n, pop, i, k.Name, k.Stages[0].Name)
+								}
+							}
+							if !near(c.TotalMass(), want, 1e-9) {
+								t.Fatalf("mass changed")
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if cases < 1000 {
+		t.Errorf("only %d cases ran, the enumeration is broken", cases)
+	}
+}
+
+// The review's loop: X leads, A hangs on B, B on C, C on X. After X leaves, B and
+// C used to hang on each other and DockLayout refused.
+func TestPoppingTheLeadOfARerootedChainKeepsALayout(t *testing.T) {
+	tug := func(n string) spacecraft.Stage { s := stageOf(t, "rcs-tug"); s.Name = n; return s }
+	c := composite(compOf("X", tug("x")), compOf("A", tug("a")), compOf("B", tug("b")), compOf("C", tug("c")))
+	c.DockedComponents[1].Mate = &spacecraft.DockMate{End: "top", Host: 2, HostEnd: "bottom"}
+	c.DockedComponents[2].Mate = &spacecraft.DockMate{End: "top", Host: 3, HostEnd: "bottom"}
+	c.DockedComponents[3].Mate = &spacecraft.DockMate{End: "top", Host: 0, HostEnd: "top"}
+	if _, ok := DockLayout(c); !ok {
+		t.Fatal("setup has no layout")
+	}
+	c.Stages = c.Stages[1:]
+	c.ReconcileDockedComponents()
+	if _, ok := DockLayout(c); !ok {
+		t.Error("no layout after the lead left: the survivors hang on each other")
+	}
+	if why := validTree(c); why != "" {
+		t.Error(why)
 	}
 }

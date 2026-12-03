@@ -1,5 +1,7 @@
 package spacecraft
 
+import "fmt"
+
 // ReconcileDockedComponents keeps the composite's docked-component breakdown
 // in step with the live stack after stages left it from the BOTTOM (staging,
 // a Decouple Plan group, a dropped Dragon trunk, a lit-stage drop). The
@@ -44,21 +46,17 @@ func (c *Spacecraft) ReconcileDockedComponents() bool {
 		comps[0] = rebuildComponentAround(comps[0], comps[0].Stages[excess:])
 		excess = 0
 	}
-	// Mates name components by index: renumber them for the components popped
-	// off the front. A component whose host was dropped hangs on nothing now and
-	// takes the legacy chain (a nil mate), as every survivor did before ADR 0074.
-	if popped := len(c.DockedComponents) - len(comps); popped > 0 {
+	// Mates name components by index and form a tree: cut it where the front
+	// components went (see RerootMates). A stack with no mates anywhere is the
+	// plain legacy chain and stays record-less.
+	if popped := len(c.DockedComponents) - len(comps); popped > 0 && anyMate(c.DockedComponents) {
+		cut := RerootMates(c.DockedComponents, popped, popped)
 		for i := range comps {
-			if m := comps[i].Mate; m != nil && i > 0 {
-				if m.Host-popped < 0 {
-					comps[i].Mate = nil
-				} else {
-					comps[i].Mate = &DockMate{End: m.End, Host: m.Host - popped, HostEnd: m.HostEnd}
-				}
+			if m := cut[popped+i].Mate; m != nil {
+				comps[i].Mate = &DockMate{End: m.End, Host: m.Host - popped, HostEnd: m.HostEnd}
+			} else {
+				comps[i].Mate = nil
 			}
-		}
-		if len(comps) > 0 {
-			comps[0].Mate = nil // the new root
 		}
 	}
 	// A lone survivor tagged with a cross-player Owner stays: it is the only
@@ -122,4 +120,117 @@ func PartsOfStages(stages []Stage) (command, antennaKind string, antennaRangeM f
 		ports = append(ports, st.PartPorts...)
 	}
 	return command, antennaKind, antennaRangeM, ports
+}
+
+func anyMate(comps []DockedComponent) bool {
+	for _, k := range comps {
+		if k.Mate != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// FarEnd is the end of a component opposite the one it docked by (top for the
+// root, which has no mate).
+func FarEnd(m *DockMate) string {
+	if m == nil || m.End == PortEndBottom {
+		return PortEndTop
+	}
+	return PortEndBottom
+}
+
+// EffectiveMate is component k's seam: its own record, or for a record-less
+// component the legacy chain: nose to the far end of component k-1. nil for 0.
+func EffectiveMate(comps []DockedComponent, k int) *DockMate {
+	if k <= 0 {
+		return nil
+	}
+	if m := comps[k].Mate; m != nil {
+		return m
+	}
+	var prev *DockMate
+	if k-1 > 0 {
+		prev = EffectiveMate(comps, k-1)
+	}
+	return &DockMate{End: PortEndTop, Host: k - 1, HostEnd: FarEnd(prev)}
+}
+
+// RerootMates returns comps with every Mate rewritten so the tree hangs from
+// root, over the components first.. only (those below first are gone). Each
+// seam keeps its two ends; only which side is "child" changes. A component the
+// seams no longer reach (its host was among those gone) docks nose first on the
+// first free end of the lowest-numbered component already placed, so the result
+// is always one tree over comps[first:], whatever was cut. Component first-1 and
+// below are left with a nil mate and no meaning.
+func RerootMates(comps []DockedComponent, root, first int) []DockedComponent {
+	type edge struct {
+		child, host  int
+		end, hostEnd string
+	}
+	var edges []edge
+	for k := first + 1; k < len(comps); k++ {
+		m := EffectiveMate(comps, k)
+		if m.Host >= first {
+			edges = append(edges, edge{k, m.Host, m.End, m.HostEnd})
+		}
+	}
+	out := append([]DockedComponent(nil), comps...)
+	for i := range out {
+		out[i].Mate = nil
+	}
+	seen := map[int]bool{root: true}
+	used := map[string]bool{} // "k:end" in use by a seam that survives the cut
+	for _, e := range edges {
+		used[fmt.Sprintf("%d:%s", e.child, e.end)] = true
+		used[fmt.Sprintf("%d:%s", e.host, e.hostEnd)] = true
+	}
+	freeEnd := func(k int) string {
+		for _, end := range []string{PortEndTop, PortEndBottom, PortEndSideA, PortEndSideB} {
+			if !used[fmt.Sprintf("%d:%s", k, end)] {
+				return end
+			}
+		}
+		return PortEndTop
+	}
+	link := func(child, host int, end, hostEnd string) {
+		seen[child] = true
+		out[child].Mate = &DockMate{End: end, Host: host, HostEnd: hostEnd}
+	}
+	grow := func(queue []int) {
+		for len(queue) > 0 {
+			p := queue[0]
+			queue = queue[1:]
+			for _, e := range edges {
+				switch {
+				case e.host == p && !seen[e.child]:
+					link(e.child, p, e.end, e.hostEnd)
+					queue = append(queue, e.child)
+				case e.child == p && !seen[e.host]:
+					link(e.host, p, e.hostEnd, e.end)
+					queue = append(queue, e.host)
+				}
+			}
+		}
+	}
+	grow([]int{root})
+	for k := first; k < len(comps); k++ {
+		if seen[k] {
+			continue
+		}
+	attach:
+		for h := first; h < len(comps); h++ {
+			if !seen[h] {
+				continue
+			}
+			if end := freeEnd(h); !used[fmt.Sprintf("%d:%s", h, end)] {
+				ce := freeEnd(k)
+				link(k, h, ce, end)
+				used[fmt.Sprintf("%d:%s", k, ce)], used[fmt.Sprintf("%d:%s", h, end)] = true, true
+				break attach
+			}
+		}
+		grow([]int{k}) // whatever hangs on the loose piece comes with it
+	}
+	return out
 }

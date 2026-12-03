@@ -937,38 +937,7 @@ func matedComponents(lead, drop []spacecraft.DockedComponent, pc *portChoice) []
 // seam read from the other side swaps host and child. The order of the
 // components, hence of their stages, is untouched. The root's Mate is nil.
 func rerootMates(comps []spacecraft.DockedComponent, root int) []spacecraft.DockedComponent {
-	type edge struct {
-		child, host  int
-		end, hostEnd string
-	}
-	var edges []edge
-	for k := 1; k < len(comps); k++ {
-		m := effectiveMate(comps, k)
-		edges = append(edges, edge{k, m.Host, m.End, m.HostEnd})
-	}
-	out := append([]spacecraft.DockedComponent(nil), comps...)
-	for i := range out {
-		out[i].Mate = nil
-	}
-	seen := map[int]bool{root: true}
-	queue := []int{root}
-	for len(queue) > 0 {
-		p := queue[0]
-		queue = queue[1:]
-		for _, e := range edges {
-			switch {
-			case e.host == p && !seen[e.child]:
-				seen[e.child] = true
-				out[e.child].Mate = &spacecraft.DockMate{End: e.end, Host: p, HostEnd: e.hostEnd}
-				queue = append(queue, e.child)
-			case e.child == p && !seen[e.host]:
-				seen[e.host] = true
-				out[e.host].Mate = &spacecraft.DockMate{End: e.hostEnd, Host: p, HostEnd: e.end}
-				queue = append(queue, e.host)
-			}
-		}
-	}
-	return out
+	return spacecraft.RerootMates(comps, root, 0)
 }
 
 // fuseCompositeWith is fuseCompositeAt with the ports that meet chosen.

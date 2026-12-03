@@ -95,27 +95,11 @@ func (b BlockPlace) endGeom(end string, t float64) (pt, face v2) {
 
 // farEnd is the end of a block opposite the one it hangs on: where the legacy
 // chain's next block docks.
-func farEnd(m *spacecraft.DockMate) string {
-	if m == nil || m.End == spacecraft.PortEndBottom {
-		return spacecraft.PortEndTop
-	}
-	return spacecraft.PortEndBottom
-}
+func farEnd(m *spacecraft.DockMate) string { return spacecraft.FarEnd(m) }
 
-// effectiveMate is component k's seam: its own record, or for a record-less
-// component the legacy chain: nose to the far end of component k-1. nil for 0.
+// effectiveMate: see spacecraft.EffectiveMate.
 func effectiveMate(comps []spacecraft.DockedComponent, k int) *spacecraft.DockMate {
-	if k <= 0 {
-		return nil
-	}
-	if m := comps[k].Mate; m != nil {
-		return m
-	}
-	prev := (*spacecraft.DockMate)(nil)
-	if k-1 > 0 {
-		prev = effectiveMate(comps, k-1)
-	}
-	return &spacecraft.DockMate{End: spacecraft.PortEndTop, Host: k - 1, HostEnd: farEnd(prev)}
+	return spacecraft.EffectiveMate(comps, k)
 }
 
 // DockLayout places every component of a docked vessel from its mate tree.
