@@ -243,6 +243,16 @@ type PortGeometry struct {
 	// Aimed is the Key of the port the aim names (Spacecraft.PortAim), "" for
 	// auto; PortPair honours it while that port is free.
 	Aimed string
+	// Blocks is the drawn hull of a vessel with dock mates: one segment per
+	// laid-out component, relative to the stack origin. Empty for a vessel with
+	// no mates (its hull is the one straight segment, NoseM long).
+	Blocks []HullBlock
+}
+
+// HullBlock is one component's hull as an axis segment (relative to R) and width.
+type HullBlock struct {
+	P0, P1 orbital.Vec3
+	W      float64
 }
 
 // HasPort reports whether the vessel carries at least one free port.
@@ -406,6 +416,13 @@ func VesselPortGeometry(c *spacecraft.Spacecraft) PortGeometry {
 		g.Ports = nil
 		if lay, ok := DockLayout(c); ok {
 			g.Ports = freeDockPorts(c, lay)
+			if g.Known {
+				for _, b := range lay {
+					top := b.Bottom.add(b.Axis.scale(b.LenM))
+					to3 := func(u, l float64) orbital.Vec3 { return g.Axis.Scale(u).Add(g.Side.Scale(l)) }
+					g.Blocks = append(g.Blocks, HullBlock{to3(b.Bottom.U, b.Bottom.L), to3(top.U, top.L), b.WidthM})
+				}
+			}
 		}
 		g.PortsInUse = inUse && len(g.Ports) == 0
 	}

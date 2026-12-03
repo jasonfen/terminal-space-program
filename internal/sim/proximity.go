@@ -213,10 +213,8 @@ func (w *World) ProximityState() (ProximityState, bool) {
 	st.HullGapM = rangeM
 	if st.Own.Known && st.Target.Known {
 		st.HullGapM = HullDistanceM(c.State.R, st.Own, rT, st.Target)
-		a0, a1, wa, okA := hullSegmentOf(c.State.R, st.Own)
-		b0, b1, wb, okB := hullSegmentOf(rT, st.Target)
-		if okA && okB {
-			_, _, overlap, n, parallel := hullRelation(a0, a1, wa, b0, b1, wb)
+		if x, y, _ := nearestHullPair(hullSegsOf(c.State.R, st.Own), hullSegsOf(rT, st.Target)); x.w > 0 && y.w > 0 {
+			_, _, overlap, n, parallel := hullRelation(x.p0, x.p1, x.w, y.p0, y.p1, y.w)
 			st.HullsAlongside = parallel && overlap
 			st.HullDepthM = math.Abs(n.Dot(frame.CrossTrack))
 		}

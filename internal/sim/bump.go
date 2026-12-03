@@ -94,46 +94,71 @@ type hullSeg struct {
 	w      float64
 }
 
-// hullSegs is a vessel's hull for the bump test: the main segment, plus one
-// per docked block that lies off the stack axis (a visitor on a radial port,
-// ADR 0074 decision 9), so a third vessel cannot pass through it. A block on an
-// axial port is already inside the main segment.
-func hullSegs(c *spacecraft.Spacecraft) []hullSeg {
-	var out []hullSeg
-	g := VesselPortGeometry(c)
-	if p0, p1, w, ok := hullSegmentOf(c.State.R, g); ok {
-		out = append(out, hullSeg{p0, p1, w})
-	} else {
-		return nil
-	}
-	if lay, ok := DockLayout(c); ok {
-		for _, b := range lay {
-			if math.Abs(b.Axis.L) < 0.5 { // along the stack axis
-				continue
-			}
-			to3 := func(u, l float64) orbital.Vec3 { return g.Axis.Scale(u).Add(g.Side.Scale(l)) }
-			top := b.Bottom.add(b.Axis.scale(b.LenM))
-			out = append(out, hullSeg{c.State.R.Add(to3(b.Bottom.U, b.Bottom.L)), c.State.R.Add(to3(top.U, top.L)), b.WidthM})
+// hullSegsOf is a hull as axis segments: one per laid-out component for a
+// vessel with dock mates (the drawn blocks, so empty space past them is not
+// solid and a radial visitor is a hull of its own), else the one straight
+// segment. nil when the shape is unknown.
+func hullSegsOf(r orbital.Vec3, g PortGeometry) []hullSeg {
+	if g.Known && len(g.Blocks) > 0 {
+		out := make([]hullSeg, len(g.Blocks))
+		for i, b := range g.Blocks {
+			out[i] = hullSeg{r.Add(b.P0), r.Add(b.P1), b.W}
 		}
+		return out
 	}
-	return out
+	if p0, p1, w, ok := hullSegmentOf(r, g); ok {
+		return []hullSeg{{p0, p1, w}}
+	}
+	return nil
 }
 
-// vesselHullsTouch reports whether any hull of a touches any of b, and the contact
-// normal of the first pair that does (pointing from b to a).
+func hullSegs(c *spacecraft.Spacecraft) []hullSeg {
+	return hullSegsOf(c.State.R, VesselPortGeometry(c))
+}
+
+// segsTouch reports whether any hull of a touches any of b, and the contact
+// normal (b to a) of the first pair that does.
+func segsTouch(sa, sb []hullSeg) (bool, orbital.Vec3) {
+	for _, x := range sa {
+		for _, y := range sb {
+			if t, nh := hullContact(x.p0, x.p1, x.w, y.p0, y.p1, y.w); t {
+				return true, nh
+			}
+		}
+	}
+	return false, orbital.Vec3{}
+}
+
+// vesselHullsTouch is segsTouch for two live vessels; known is false when
+// either shape is.
 func vesselHullsTouch(a, b *spacecraft.Spacecraft) (touch bool, n orbital.Vec3, known bool) {
 	sa, sb := hullSegs(a), hullSegs(b)
 	if len(sa) == 0 || len(sb) == 0 {
 		return false, orbital.Vec3{}, false
 	}
-	for _, x := range sa {
-		for _, y := range sb {
-			if t, nh := hullContact(x.p0, x.p1, x.w, y.p0, y.p1, y.w); t {
-				return true, nh, true
+	touch, n = segsTouch(sa, sb)
+	return touch, n, true
+}
+
+// nearestHullPair is the pair of hull segments with the smallest gap.
+func nearestHullPair(sa, sb []hullSeg) (x, y hullSeg, gap float64) {
+	gap = math.Inf(1)
+	for _, p := range sa {
+		for _, q := range sb {
+			if d := segPairGap(p, q); d < gap {
+				x, y, gap = p, q, d
 			}
 		}
 	}
-	return false, orbital.Vec3{}, true
+	return
+}
+
+func segPairGap(a, b hullSeg) float64 {
+	axial, lateral, _, n, parallel := hullRelation(a.p0, a.p1, a.w, b.p0, b.p1, b.w)
+	if !parallel {
+		return math.Max(0, n.Norm()-(a.w+b.w)/2)
+	}
+	return math.Hypot(axial, lateral)
 }
 
 // HullDistanceM is the gap between two hulls' SURFACES: how far apart the
@@ -149,16 +174,12 @@ func vesselHullsTouch(a, b *spacecraft.Spacecraft) (touch bool, n orbital.Vec3, 
 // hull whose shape is unknown (attitude uninitialised) falls back to the
 // anchor distance, the best that can be said.
 func HullDistanceM(aR orbital.Vec3, ga PortGeometry, bR orbital.Vec3, gb PortGeometry) float64 {
-	a0, a1, wa, okA := hullSegmentOf(aR, ga)
-	b0, b1, wb, okB := hullSegmentOf(bR, gb)
-	if !okA || !okB {
+	sa, sb := hullSegsOf(aR, ga), hullSegsOf(bR, gb)
+	if len(sa) == 0 || len(sb) == 0 {
 		return aR.Sub(bR).Norm()
 	}
-	axial, lateral, _, n, parallel := hullRelation(a0, a1, wa, b0, b1, wb)
-	if !parallel {
-		return math.Max(0, n.Norm()-(wa+wb)/2)
-	}
-	return math.Hypot(axial, lateral)
+	_, _, gap := nearestHullPair(sa, sb)
+	return gap
 }
 
 // hullTouchEpsilonM is the micrometre the Proximity box rule uses: spans within
@@ -447,12 +468,11 @@ func (w *World) bumpAgainstStanding(st, mv *spacecraft.Spacecraft) {
 	if st.Crashed || mv.Crashed || craftHullDistanceM(mv, st) > DockingDistM {
 		return
 	}
-	m0, m1, wm, okM := hullSegment(mv)
-	s0, s1, ws, okS := hullSegment(st)
-	if !okM || !okS {
+	sm, ss := hullSegs(mv), hullSegs(st)
+	if len(sm) == 0 || len(ss) == 0 {
 		return
 	}
-	if touch, _ := hullContact(m0, m1, wm, s0, s1, ws); !touch {
+	if touch, _ := segsTouch(sm, ss); !touch {
 		return
 	}
 	up := st.State.R.Unit()

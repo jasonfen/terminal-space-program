@@ -320,12 +320,12 @@ func (w *World) CheckGhostBumps() {
 			delete(w.ghostDock.bump, key)
 			continue
 		}
-		a0, a1, wa, okA := hullSegment(a)
+		sa := hullSegs(a)
 		g0, g1, wg, okG := ghostHullSegment(g)
-		if !okA || !okG {
+		if len(sa) == 0 || !okG {
 			continue
 		}
-		touch, nh := hullContact(a0, a1, wa, g0, g1, wg)
+		touch, nh := segsTouch(sa, []hullSeg{{g0, g1, wg}})
 		if !touch {
 			delete(w.ghostDock.bump, key)
 			continue

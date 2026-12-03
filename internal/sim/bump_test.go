@@ -722,10 +722,10 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 		fixComp{"Tug", "s-ivb-1", mt(1, "side-a"), false})
 	st.CurrentAttitudeDir = orbital.Vec3{Y: 1}
 	segs := hullSegs(st)
-	if len(segs) != 2 {
-		t.Fatalf("%d hull segments, want the main hull and the radial block", len(segs))
+	if len(segs) != 3 {
+		t.Fatalf("%d hull segments, want one per laid-out block", len(segs))
 	}
-	rad := segs[1]
+	rad := segs[2]
 	dir := rad.p0.Sub(rad.p1).Unit() // a block docked nose first lies with its tail outward
 	if math.Abs(dir.Dot(st.CurrentAttitudeDir.Unit())) > 0.1 {
 		t.Fatalf("the radial block lies along the stack axis (%v)", dir)
@@ -746,8 +746,10 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 	}{{rsum - 0.01, true}, {rsum + 0.01, false}} {
 		place(c.d)
 		if p0, p1, w3, ok := hullSegmentOf(third.State.R, VesselPortGeometry(third)); ok {
-			if main := segs[0]; func() bool { tc, _ := hullContact(main.p0, main.p1, main.w, p0, p1, w3); return tc }() {
-				t.Fatalf("setup: the third vessel touches the MAIN hull at d=%.2f", c.d)
+			for _, main := range segs[:2] {
+				if tc, _ := hullContact(main.p0, main.p1, main.w, p0, p1, w3); tc {
+					t.Fatalf("setup: the third vessel touches the axial hull at d=%.2f", c.d)
+				}
 			}
 		}
 		if got, _, ok := vesselHullsTouch(st, third); !ok || got != c.touch {
@@ -755,4 +757,87 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 		}
 	}
 	_ = w
+}
+
+// layoutExtentU is how far along the vessel's axis its drawn blocks reach (the
+// stack origin is 0), counting a cross-axis block's radii sum with a third hull
+// of width thirdW when radial.
+func layoutExtentU(g PortGeometry, radial bool, thirdW float64) float64 {
+	hi := math.Inf(-1)
+	for _, b := range g.Blocks {
+		d := b.P1.Sub(b.P0)
+		off := math.Abs(d.Dot(g.Side)) > 0.5
+		if off && !radial {
+			continue
+		}
+		for _, p := range []orbital.Vec3{b.P0, b.P1} {
+			u := p.Dot(g.Axis)
+			if off {
+				u += (b.W + thirdW) / 2 // a cross-axis block: the capsule radii sum
+			}
+			hi = math.Max(hi, u)
+		}
+	}
+	return hi
+}
+
+// A third vessel flying coaxially past the drawn end of a laid-out vessel does
+// not bump: empty space between the drawn blocks and the straight-stack length
+// is not solid. Equal case: bottom 0.01 m inside the drawn end touches, 0.01 m
+// beyond does not. Two shapes: a station with a tug on a radial port (axial
+// blocks end the hull), and a tug leading with the station across its axis
+// (the cross-axis block ends the hull). Redundant with: none.
+func TestBumpPastTheDrawnEndOfALaidOutVesselIsEmptySpace(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		comps  []fixComp
+		radial bool
+	}{
+		{"station with a side visitor", []fixComp{{"PPE", "ppe", nil, true}, {"HALO", "halo", mt(0, "top"), false}, {"Tug", "s-ivb-1", mt(1, "side-a"), false}}, false},
+		{"visitor leads, station across its axis", []fixComp{{"Tug", "s-ivb-1", nil, true}, {"HALO", "halo", &spacecraft.DockMate{End: "side-a", Host: 0, HostEnd: "top"}, false}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, st := stationOf(t, tc.comps...)
+			st.CurrentAttitudeDir = orbital.Vec3{Y: 1}
+			g := VesselPortGeometry(st)
+			if len(g.Blocks) != len(tc.comps) {
+				t.Fatalf("%d blocks, want %d", len(g.Blocks), len(tc.comps))
+			}
+			third := spacecraft.NewFromLoadout("RCS-tug")
+			hi := layoutExtentU(g, tc.radial, VesselPortGeometry(third).WidthM)
+			if straight := StackLengthM(st.Stages, DockSeams(st)); straight < hi+1 {
+				t.Fatalf("setup: straight-stack length %.2f is not past the drawn end %.2f", straight, hi)
+			}
+			third.Primary, third.SystemIdx, third.ID = st.Primary, st.SystemIdx, st.ID+500
+			third.CurrentAttitudeDir = st.CurrentAttitudeDir
+			third.State = st.State
+			for _, c := range []struct {
+				e     float64
+				touch bool
+			}{{-0.01, true}, {0.01, false}} {
+				third.State.R = st.State.R.Add(g.Axis.Scale(hi + dockPortTipInsetM + c.e))
+				if got, _, ok := vesselHullsTouch(st, third); !ok || got != c.touch {
+					t.Errorf("third bottom %+.2f m from the drawn end: touch %v, want %v", c.e, got, c.touch)
+				}
+				// the same cut feeds the 50 m zone: a gap past the drawn end, not the straight length
+				if c.e > 0 && tc.radial { // case A's gap is set by the side visitor's own width, not the end
+					if d := craftHullDistanceM(st, third); d < 0.005 || d > 0.05 {
+						t.Errorf("hull gap %.3f m at 0.01 m past the drawn end, want about 0.01", d)
+					}
+				}
+			}
+		})
+	}
+}
+
+// A vessel with no mates reads one straight hull exactly as before.
+// Redundant with: none.
+func TestHullOfAVesselWithNoMatesIsTheOneStraightSegment(t *testing.T) {
+	_, a, _ := bumpWorld(t, 30, 0)
+	g := VesselPortGeometry(a)
+	segs := hullSegs(a)
+	p0, p1, wd, _ := hullSegment(a)
+	if len(g.Blocks) != 0 || len(segs) != 1 || segs[0].p0 != p0 || segs[0].p1 != p1 || segs[0].w != wd {
+		t.Errorf("a mateless vessel drew %d blocks and %d segments", len(g.Blocks), len(segs))
+	}
 }
