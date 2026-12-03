@@ -154,9 +154,10 @@ func nearestHullPair(sa, sb []hullSeg) (x, y hullSeg, gap float64) {
 }
 
 func segPairGap(a, b hullSeg) float64 {
-	axial, lateral, _, n, parallel := hullRelation(a.p0, a.p1, a.w, b.p0, b.p1, b.w)
+	axial, lateral, _, _, parallel := hullRelation(a.p0, a.p1, a.w, b.p0, b.p1, b.w)
 	if !parallel {
-		return math.Max(0, n.Norm()-(a.w+b.w)/2)
+		gap, _ := steepGap(a.p0, a.p1, a.w, b.p0, b.p1, b.w)
+		return math.Max(0, gap)
 	}
 	return math.Hypot(axial, lateral)
 }
@@ -315,9 +316,22 @@ func hullContact(a0, a1 orbital.Vec3, wa float64, b0, b1 orbital.Vec3, wb float6
 	ua, ub := a1.Sub(a0).Unit(), b1.Sub(b0).Unit()
 	cos := ua.Dot(ub)
 	if math.Abs(cos) < hullNearParallelCos || ua.Norm() == 0 || ub.Norm() == 0 {
-		touch, n := hullsTouch(a0, a1, wa, b0, b1, wb)
-		if !touch || n.Norm() < bumpMinNormalM {
-			return touch, orbital.Vec3{}
+		pa, pb := segmentClosest(a0, a1, b0, b1)
+		endA, _ := segmentEnd(pa, a0, a1)
+		endB, _ := segmentEnd(pb, b0, b1)
+		if endA && endB { // nose against nose or tail: the flat-ended end rules of hullsTouch
+			touch, n := hullsTouch(a0, a1, wa, b0, b1, wb)
+			if !touch || n.Norm() < bumpMinNormalM {
+				return touch, orbital.Vec3{}
+			}
+			return true, n.Unit()
+		}
+		gap, n := steepGap(a0, a1, wa, b0, b1, wb)
+		if gap >= 0 {
+			return false, orbital.Vec3{}
+		}
+		if n.Norm() < bumpMinNormalM {
+			return true, orbital.Vec3{}
 		}
 		return true, n.Unit()
 	}
@@ -350,6 +364,69 @@ func hullContact(a0, a1 orbital.Vec3, wa float64, b0, b1 orbital.Vec3, wb float6
 		return true, orbital.Vec3{}
 	}
 	return true, n.Unit()
+}
+
+// steepGap is the surface gap (negative when touching) of two hulls at a steep
+// angle, and the vector from B to A to push along. Where the closest points of
+// the axes are an END of one hull and the middle of the other (a nose into a
+// flank) the end is the drawn FLAT face, not a capsule cap rounded by half its
+// width: the gap is how far the face's nearest point is from the flank's axis,
+// less its radius. Everything else (flank against flank, nose against nose) is
+// the capsule gap, as before.
+func steepGap(a0, a1 orbital.Vec3, wa float64, b0, b1 orbital.Vec3, wb float64) (gap float64, n orbital.Vec3) {
+	pa, pb := segmentClosest(a0, a1, b0, b1)
+	n = pa.Sub(pb)
+	gap = n.Norm() - (wa+wb)/2
+	endA, _ := segmentEnd(pa, a0, a1)
+	endB, _ := segmentEnd(pb, b0, b1)
+	switch {
+	case endA && !endB:
+		return faceGap(pa, a1.Sub(a0).Unit(), wa/2, b0, b1, wb/2)
+	case endB && !endA:
+		g, nn := faceGap(pb, b1.Sub(b0).Unit(), wb/2, a0, a1, wa/2)
+		return g, nn.Scale(-1)
+	}
+	return gap, n
+}
+
+// faceGap is the gap between the flat end face of one hull (centre e, axis
+// direction ua, radius ra) and the flank of the other (axis b0-b1, radius rb),
+// and the vector from the flank's axis to the face's nearest point. Seen along
+// the flank's axis the face is an ellipse (semi-axes ra across both axes and
+// ra*|ua.ub| the other way: a face square on to the flank is a line), and the
+// face touches when that ellipse comes within rb of the axis. A nose square on
+// to the flank therefore touches at the flank's surface, not half its width
+// earlier, and an off-centre one touches where its face meets the surface.
+func faceGap(e, ua orbital.Vec3, ra float64, b0, b1 orbital.Vec3, rb float64) (float64, orbital.Vec3) {
+	ub := b1.Sub(b0).Unit()
+	d := e.Sub(b0)
+	d = d.Sub(ub.Scale(d.Dot(ub))) // from the flank's axis to the face centre, across it
+	w := ua.Cross(ub)
+	if w.Norm() < 1e-9 { // axes parallel: not a steep pair; the capsule gap
+		return d.Norm() - ra - rb, d
+	}
+	w = w.Unit()
+	v := ua.Sub(ub.Scale(ua.Dot(ub))).Unit()
+	av, aw := ra*math.Abs(ua.Dot(ub)), ra
+	cv, cw := d.Dot(v), d.Dot(w)
+	if av > 0 && (cv/av)*(cv/av)+(cw/aw)*(cw/aw) <= 1 || av == 0 && cv == 0 && math.Abs(cw) <= aw {
+		return -rb, d // the axis runs through the face
+	}
+	best, bv, bw := math.Inf(1), cv, cw
+	const steps = 128
+	for i := 0; i < steps; i++ {
+		t := 2 * math.Pi * float64(i) / steps
+		pv, pw := cv+av*math.Cos(t), cw+aw*math.Sin(t)
+		if h := math.Hypot(pv, pw); h < best {
+			best, bv, bw = h, pv, pw
+		}
+	}
+	if av == 0 { // a line: its closest point is exact
+		bw = math.Max(-aw, math.Min(aw, -cw)) + cw
+		bv = cv
+		best = math.Hypot(bv, bw)
+	}
+	return best - rb, v.Scale(bv).Add(w.Scale(bw))
 }
 
 // segmentEnd reports whether p sits on an end of segment p0-p1, and if so

@@ -735,7 +735,7 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 	third.CurrentAttitudeDir = st.CurrentAttitudeDir
 	third.State = st.State
 	g3 := VesselPortGeometry(third)
-	rsum := (rad.w + g3.WidthM) / 2
+	rsum := g3.WidthM / 2 // the radial block's flat tip against the third vessel's flank: its half-width, not the capsule radii sum
 	place := func(d float64) {
 		mid := rad.p0.Add(dir.Scale(d))
 		third.State.R = mid.Sub(third.CurrentAttitudeDir.Unit().Scale(g3.NoseM/2 - dockPortTipInsetM))
@@ -760,9 +760,8 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 }
 
 // layoutExtentU is how far along the vessel's axis its drawn blocks reach (the
-// stack origin is 0), counting a cross-axis block's radii sum with a third hull
-// of width thirdW when radial.
-func layoutExtentU(g PortGeometry, radial bool, thirdW float64) float64 {
+// stack origin is 0), counting a cross-axis block's drawn half-width when radial.
+func layoutExtentU(g PortGeometry, radial bool) float64 {
 	hi := math.Inf(-1)
 	for _, b := range g.Blocks {
 		d := b.P1.Sub(b.P0)
@@ -773,7 +772,7 @@ func layoutExtentU(g PortGeometry, radial bool, thirdW float64) float64 {
 		for _, p := range []orbital.Vec3{b.P0, b.P1} {
 			u := p.Dot(g.Axis)
 			if off {
-				u += (b.W + thirdW) / 2 // a cross-axis block: the capsule radii sum
+				u += b.W / 2 // a cross-axis block: its drawn flank
 			}
 			hi = math.Max(hi, u)
 		}
@@ -803,11 +802,11 @@ func TestBumpPastTheDrawnEndOfALaidOutVesselIsEmptySpace(t *testing.T) {
 			if len(g.Blocks) != len(tc.comps) {
 				t.Fatalf("%d blocks, want %d", len(g.Blocks), len(tc.comps))
 			}
-			third := spacecraft.NewFromLoadout("RCS-tug")
-			hi := layoutExtentU(g, tc.radial, VesselPortGeometry(third).WidthM)
+			hi := layoutExtentU(g, tc.radial)
 			if straight := StackLengthM(st.Stages, DockSeams(st)); straight < hi+1 {
 				t.Fatalf("setup: straight-stack length %.2f is not past the drawn end %.2f", straight, hi)
 			}
+			third := spacecraft.NewFromLoadout("RCS-tug")
 			third.Primary, third.SystemIdx, third.ID = st.Primary, st.SystemIdx, st.ID+500
 			third.CurrentAttitudeDir = st.CurrentAttitudeDir
 			third.State = st.State
@@ -839,5 +838,108 @@ func TestHullOfAVesselWithNoMatesIsTheOneStraightSegment(t *testing.T) {
 	p0, p1, wd, _ := hullSegment(a)
 	if len(g.Blocks) != 0 || len(segs) != 1 || segs[0].p0 != p0 || segs[0].p1 != p1 || segs[0].w != wd {
 		t.Errorf("a mateless vessel drew %d blocks and %d segments", len(g.Blocks), len(segs))
+	}
+}
+
+// radialApproach puts a tug square on to one of Gateway's ports, its nose
+// `out` metres from the port along the port's face and `lat` metres across the
+// face (out of the stack's plane), at rest against the station. It returns the
+// world, the station and the tug.
+func radialApproach(t *testing.T, key string, out, lat float64) (*World, *spacecraft.Spacecraft, *spacecraft.Spacecraft) {
+	t.Helper()
+	w, g := spawnGateway(t, "Gateway", false)
+	tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gg := VesselPortGeometry(g)
+	pi := portIndexByKey(gg, key)
+	face, pt := gg.PortDir(pi), gg.PortPoint(g.State.R, pi)
+	tug.CurrentAttitudeDir = face.Scale(-1)
+	tug.State.V = g.State.V
+	tip := VesselPortGeometry(tug).PortPoint(tug.State.R, 0).Sub(tug.State.R)
+	tug.State.R = pt.Add(face.Scale(out)).Add(gg.Axis.Cross(gg.Side).Scale(lat)).Sub(tip)
+	tug.HoldInertial() // an inertial hold keeps the nose still against the stars for the whole approach
+	g.HoldInertial()
+	w.SetActiveCraftIdx(1)
+	w.SetTargetCraft(0)
+	w.SetTargetPort(key)
+	return w, g, tug
+}
+
+// A nose going into a flank touches at the DRAWN flat end: the flank's
+// surface, not half the nose's width in front of it (the capsule rounding).
+// At each radial port and each sideways offset, the hulls do not touch while
+// the nose is outside the port plane (0.01 m out) and do touch 0.01 m inside
+// it (the equal case sits between). Redundant with: none.
+func TestBumpNoseIntoAFlankTouchesAtTheDrawnFace(t *testing.T) {
+	for _, key := range []string{"1:side-a", "1:side-b"} {
+		for _, lat := range []float64{0, 0.1, 0.3, 0.49} {
+			for _, c := range []struct {
+				out   float64
+				touch bool
+			}{{0.01, false}, {-0.01, true}} {
+				_, g, tug := radialApproach(t, key, c.out, lat)
+				if got, _, ok := vesselHullsTouch(tug, g); !ok || got != c.touch {
+					t.Errorf("%s, %.2f m off, nose %+.2f m from the port plane: touch %v, want %v", key, lat, c.out, got, c.touch)
+				}
+				if c.out > 0 && craftHullDistanceM(tug, g) > c.out+0.02 {
+					t.Errorf("%s, %.2f m off: hull gap %.3f m at %.2f m out", key, lat, craftHullDistanceM(tug, g), c.out)
+				}
+			}
+		}
+	}
+}
+
+// Flying a tug at 0.05 m/s into each radial port, square and 0.1, 0.3 and
+// 0.49 m off centre, docks without a bump: the 0.5 m gate holds before the
+// hulls touch. Redundant with: none.
+func TestApproachToARadialPortDocksWithoutABump(t *testing.T) {
+	for _, key := range []string{"1:side-a", "1:side-b"} {
+		for _, lat := range []float64{0, 0.1, 0.3, 0.49} {
+			w, g, tug := radialApproach(t, key, 2, lat)
+			gg := VesselPortGeometry(g)
+			face := gg.PortDir(portIndexByKey(gg, key))
+			tug.State.V = g.State.V.Add(face.Scale(-0.05))
+			docked := false
+			for i := 0; i < 1500 && !docked; i++ {
+				w.Tick()
+				if w.LastBumpEvent != nil {
+					t.Fatalf("%s, %.2f m off: bumped at %s, %.2f m/s", key, lat, w.Clock.SimTime.Format("15:04:05"), w.LastBumpEvent.SpeedMS)
+				}
+				docked = len(w.Crafts) == 1
+			}
+			if !docked {
+				t.Errorf("%s, %.2f m off: no dock after the approach", key, lat)
+			}
+		}
+	}
+}
+
+// A nose that reaches the flank away from any port still bumps, with a normal
+// pointing out of the flank and the vessels opening afterwards. Redundant
+// with: none.
+func TestNoseIntoAFlankAwayFromAPortStillBumps(t *testing.T) {
+	w, g, tug := radialApproach(t, "1:side-a", 1, 0)
+	gg := VesselPortGeometry(g)
+	face := gg.PortDir(portIndexByKey(gg, "1:side-a"))
+	tug.State.R = tug.State.R.Add(gg.Axis.Scale(2.4)) // 2.4 m along the HALO block: beyond the 0.5 m gate
+	tug.State.V = g.State.V.Add(face.Scale(-0.3))
+	if got, _, _ := vesselHullsTouch(tug, g); got {
+		t.Fatal("setup: already touching")
+	}
+	for i := 0; i < 400 && w.LastBumpEvent == nil; i++ {
+		w.Tick()
+	}
+	if w.LastBumpEvent == nil {
+		t.Fatal("the nose reached the flank and passed through: no bump")
+	}
+	if open := tug.State.V.Sub(g.State.V).Dot(face); open <= 0 {
+		t.Errorf("after the bump the tug still closes at %.3f m/s along the face", -open)
+	}
+	touch, n, _ := vesselHullsTouch(tug, g)
+	_ = touch
+	if n.Norm() > 0 && n.Unit().Dot(face) < 0.9 {
+		t.Errorf("contact normal %v is not out of the flank (%v)", n.Unit(), face)
 	}
 }
