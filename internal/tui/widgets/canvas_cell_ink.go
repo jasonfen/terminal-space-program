@@ -54,6 +54,7 @@ type cellInk struct {
 	foreDots  uint8
 	backdrop  bool
 	knockout  bool
+	joint     uint16 // colour id of a Joint pixel in the cell, 0 when none
 }
 
 // inkScratch is resolveCellInk's working set, kept on the Canvas and reused
@@ -69,6 +70,7 @@ type inkScratch struct {
 	tagBack   []bool           // pixel tag index (0-based) -> Backdrop
 	tagStrong []bool           // pixel tag index (0-based) -> solid ink: wins over Backdrop
 	tagOwn    []bool           // pixel tag index (0-based) -> OwnLine
+	tagJoint  []bool           // pixel tag index (0-based) -> Joint
 	paletteOf map[lipgloss.Color]uint16
 	sgr       map[sgrKey]sgrWrap // styledRun's per-colour escape cache
 }
@@ -183,7 +185,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 	}
 	clear(s.paletteOf)
 	s.palette = append(s.palette[:0], "")
-	s.tagColor, s.tagBack, s.tagStrong, s.tagOwn = s.tagColor[:0], s.tagBack[:0], s.tagStrong[:0], s.tagOwn[:0]
+	s.tagColor, s.tagBack, s.tagStrong, s.tagOwn, s.tagJoint = s.tagColor[:0], s.tagBack[:0], s.tagStrong[:0], s.tagOwn[:0], s.tagJoint[:0]
 	for _, tag := range g.tags {
 		var id uint16
 		if tag.Color != "" {
@@ -197,6 +199,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 		s.tagColor = append(s.tagColor, id)
 		s.tagBack = append(s.tagBack, tag.Backdrop)
 		s.tagOwn = append(s.tagOwn, tag.OwnLine)
+		s.tagJoint = append(s.tagJoint, tag.Joint)
 		s.tagStrong = append(s.tagStrong, !tag.Backdrop && !tag.Sparse && tag.Color != "")
 	}
 
@@ -218,6 +221,9 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 		}
 		bit := uint8(brailleDotBit[py%4][px%2])
 		id := s.tagColor[t]
+		if s.tagJoint[t] {
+			ci.joint = id
+		}
 		if s.tagBack[t] {
 			ci.backdrop = true
 			ci.all.add(id)
@@ -239,6 +245,9 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 			ci.knockout = true
 		case ci.all.n > 0:
 			ci.color = ci.all.dominant(s.palette)
+		}
+		if ci.joint != 0 {
+			ci.color = ci.joint
 		}
 	}
 	return s

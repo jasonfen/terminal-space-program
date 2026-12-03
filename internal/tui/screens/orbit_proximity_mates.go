@@ -20,6 +20,7 @@ type placedRect struct {
 	offU, offL, dirU, dirL float64
 	tailM, headM, widthM   float64
 	color                  lipgloss.Color
+	joint                  bool // a dock seam's line: wins its cell
 }
 
 // proximityMatedRects draws every component where the mate layout puts it:
@@ -42,7 +43,7 @@ func proximityMatedRects(c *spacecraft.Spacecraft) []placedRect {
 		}
 	}
 	for _, s := range sim.DockSeamPlaces(c, lay) {
-		out = append(out, placedRect{offU: s.PointU, offL: s.PointL, dirU: s.FaceU, dirL: s.FaceL, widthM: s.WidthM, color: dockSeamColor()})
+		out = append(out, placedRect{offU: s.PointU, offL: s.PointL, dirU: s.FaceU, dirL: s.FaceL, widthM: s.WidthM, color: dockSeamColor(), joint: true})
 	}
 	return out
 }
@@ -68,7 +69,7 @@ func (v *OrbitView) drawProximityMated(shown *bool, c *spacecraft.Spacecraft, si
 		origin := anchorWorld.Add(along.Scale(r.offU)).Add(across.Scale(r.offL))
 		axis := along.Scale(r.dirU).Add(across.Scale(r.dirL))
 		perp := along.Scale(-r.dirL).Add(across.Scale(r.dirU))
-		v.fillHullRect(origin, axis, perp, r.tailM, r.headM, r.widthM, widgets.CellTag{Color: r.color, IsVessel: true})
+		v.fillHullRect(origin, axis, perp, r.tailM, r.headM, r.widthM, widgets.CellTag{Color: r.color, IsVessel: true, Joint: r.joint})
 	}
 	return true
 }

@@ -1597,3 +1597,48 @@ func TestProximityDockedBoxListsEachPortWithItsVessel(t *testing.T) {
 		}
 	}
 }
+
+// A dock seam is a line narrower than a cell at the default zoom, so the hull
+// dots beside it used to outvote it: the joint showed on one side of a station
+// and not the other, by where the cell grid fell. The Joint tag wins its cell,
+// so every joint (the HALO-PPE one and the two tug ones) shows at every zoom.
+// Redundant with: none.
+func TestProximityEveryDockSeamShowsAtEveryZoom(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, aim := range []string{"1:side-a", "2:side-b"} {
+		v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v2.State.R, v2.State.V = g.State.R, g.State.V
+		vi := len(w.Crafts) - 1
+		w.SetActiveCraftIdx(vi)
+		w.SetTargetCraft(0)
+		w.SetTargetPort(aim)
+		w.DockCrafts(vi, 0)
+		g = w.Crafts[0]
+	}
+	if len(g.DockedComponents) != 4 {
+		t.Fatalf("setup: %d components, want 4", len(g.DockedComponents))
+	}
+	w.SetActiveCraftIdx(0)
+	w.ViewMode = sim.ViewProximity
+	v := newProximityTestView(t, 140, 40)
+	for z := 0; z < 4; z++ {
+		v.Render(w, 0, 140, 40)
+		got := v.canvas.CountColor(dockSeamColor())
+		if got < 3 {
+			t.Errorf("zoom step %d: %d cells in the seam colour, want one per joint (3)", z, got)
+		}
+		v.ZoomIn()
+		v.ZoomIn()
+	}
+}
