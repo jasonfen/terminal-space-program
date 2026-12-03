@@ -101,14 +101,14 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 	if len(cycle) > 1 {
 		idx := 0
 		for i, t := range cycle {
-			if t == w.Target {
+			if t.SameAim(w.Target) {
 				idx = i
 				break
 			}
 		}
 		next := cycle[(idx+1)%len(cycle)]
 		for i, r := range rows {
-			if r.Target == next {
+			if r.Target.SameAim(next) {
 				open = i
 			}
 		}

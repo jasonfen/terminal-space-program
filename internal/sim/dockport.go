@@ -198,7 +198,8 @@ type DockPort struct {
 	// Name is the component the port sits on (its top stage's name), what
 	// the chip header shows as "port: CM".
 	Name string
-	// End is the stack end the port is on ("top" = the nose).
+	// End is the stack end the port is on: "top" (the nose), "bottom",
+	// "side-a", "side-b" (spacecraft.PortEnd*).
 	End string
 	// OffsetM is the port's distance from the vessel position along the
 	// attitude axis: the drawn nose, half a row inside the hull length
@@ -213,8 +214,12 @@ type PortGeometry struct {
 	Axis orbital.Vec3
 	// NoseM / WidthM are the hull length (stack bottom to nose) and width.
 	NoseM, WidthM float64
-	// Ports is the free ports of the vessel, as a list: today none or one.
+	// Ports is the free ports of the vessel, as a list, in the order top,
+	// bottom, side-a, side-b.
 	Ports []DockPort
+	// Side is the unit direction of the side-a port (side-b is its opposite),
+	// from SideDir. Zero only on a ghost, which reports top ports alone.
+	Side orbital.Vec3
 	// TopName is the top stage's name; Stacked is true for more than one
 	// stage (a composite or a loaded carrier). Both explain a port-less
 	// vessel on the chip ("S-IVB has no port" / "top is Relay Comsat-3").
@@ -233,9 +238,99 @@ type PortGeometry struct {
 // HasPort reports whether the vessel carries at least one free port.
 func (g PortGeometry) HasPort() bool { return len(g.Ports) > 0 }
 
+// PortDir is the unit direction port i faces: the nose for top, the far end
+// for bottom, the side direction for the radial ports. The gate's alignment,
+// the magnet's turn and the PORT frame all read this one function.
+func (g PortGeometry) PortDir(i int) orbital.Vec3 {
+	switch g.Ports[i].End {
+	case spacecraft.PortEndBottom:
+		return g.Axis.Scale(-1)
+	case spacecraft.PortEndSideA:
+		return g.Side
+	case spacecraft.PortEndSideB:
+		return g.Side.Scale(-1)
+	}
+	return g.Axis
+}
+
+// PortRel is the vector from the vessel position to port i: along the axis by
+// OffsetM, and for a radial port out to the hull's skin along its direction.
+func (g PortGeometry) PortRel(i int) orbital.Vec3 {
+	p := g.Ports[i]
+	rel := g.Axis.Scale(p.OffsetM)
+	if p.End == spacecraft.PortEndSideA || p.End == spacecraft.PortEndSideB {
+		rel = rel.Add(g.PortDir(i).Scale(g.WidthM / 2))
+	}
+	return rel
+}
+
 // PortPoint is the world position of port i of a vessel whose position is r.
 func (g PortGeometry) PortPoint(r orbital.Vec3, i int) orbital.Vec3 {
-	return r.Add(g.Axis.Scale(g.Ports[i].OffsetM))
+	return r.Add(g.PortRel(i))
+}
+
+// sideEpsilon is the sine of the angle (about 5.7 degrees) inside which the
+// nose is "along the orbit normal" and the in-plane side direction fades to a
+// fixed inertial one.
+const sideEpsilon = 0.1
+
+// SideDir is the unit direction of the side-a port: in the orbit plane and
+// perpendicular to the nose, n x axis with n the orbit normal. The game has no
+// roll, so this is a free choice; the normal is undefined where the nose lies
+// along it, so inside sideEpsilon the direction fades to X x axis (X the fixed
+// inertial x axis, Y if the nose is along X). The fade is continuous, and the
+// fallback is inertially fixed, so a station holding Inertial never swings its
+// side ports, and a nose crossing the normal in small steps never flips them.
+// r and v are the vessel's primary-relative position and velocity; zero gives
+// the fixed fallback alone.
+func SideDir(axis, r, v orbital.Vec3) orbital.Vec3 {
+	a := axis.Unit()
+	ref := orbital.Vec3{X: 1}
+	if math.Abs(a.X) > 0.9 {
+		ref = orbital.Vec3{Y: 1}
+	}
+	fb := ref.Cross(a).Unit()
+	n := r.Cross(v).Unit()
+	raw := n.Cross(a)
+	if n.Norm() == 0 || raw.Norm() >= sideEpsilon {
+		if n.Norm() == 0 {
+			return fb
+		}
+		return raw.Unit()
+	}
+	s := raw.Add(fb.Scale(sideEpsilon - raw.Norm()))
+	if s.Norm() < 1e-9 {
+		return fb
+	}
+	return s.Unit()
+}
+
+// PortPair picks the two ports that meet: j on b is aimB when it names a free
+// port (aimB < 0 is auto), else the port of b nearest a's nose; i on a is then
+// the port of a nearest that one. For two single-port vessels it is (0, 0).
+func PortPair(ga PortGeometry, ra orbital.Vec3, gb PortGeometry, rb orbital.Vec3, aimB int) (i, j int) {
+	if len(ga.Ports) == 0 || len(gb.Ports) == 0 {
+		return 0, 0
+	}
+	if aimB >= 0 && aimB < len(gb.Ports) {
+		j = aimB
+	} else {
+		best := math.Inf(1)
+		for jj := range gb.Ports {
+			for ii := range ga.Ports {
+				if d := gb.PortPoint(rb, jj).Sub(ga.PortPoint(ra, ii)).Norm(); d < best {
+					best, j = d, jj
+				}
+			}
+		}
+	}
+	best := math.Inf(1)
+	for ii := range ga.Ports {
+		if d := gb.PortPoint(rb, j).Sub(ga.PortPoint(ra, ii)).Norm(); d < best {
+			best, i = d, ii
+		}
+	}
+	return i, j
 }
 
 // PortGeometryOf derives a stack's hull and port from its stages and
@@ -243,7 +338,12 @@ func (g PortGeometry) PortPoint(r orbital.Vec3, i int) orbital.Vec3 {
 // raw stack: VesselPortGeometry removes the ports a dock seam consumes, so a
 // docked composite or a loaded carrier has none until the partner leaves.
 func PortGeometryOf(stages []spacecraft.Stage, attitude orbital.Vec3, seams ...int) PortGeometry {
+	return portGeometryOf(stages, attitude, SideDir(attitude, orbital.Vec3{}, orbital.Vec3{}), seams...)
+}
+
+func portGeometryOf(stages []spacecraft.Stage, attitude, side orbital.Vec3, seams ...int) PortGeometry {
 	g := PortGeometry{
+		Side:    side,
 		Axis:    attitude.Unit(),
 		NoseM:   StackLengthM(stages, seams),
 		WidthM:  StackWidthM(stages),
@@ -255,8 +355,27 @@ func PortGeometryOf(stages []spacecraft.Stage, attitude orbital.Vec3, seams ...i
 	}
 	top := stages[len(stages)-1]
 	g.TopName = top.Name
+	// Top ports sit at the nose of the top stage, bottom ports at the foot of
+	// the first, radial ports at the middle of a lone stage (shortcut: a
+	// radial port on a stack of several stages waits for the mate layout).
 	for _, p := range top.Ports() {
-		g.Ports = append(g.Ports, DockPort{Name: top.Name, End: p.End, OffsetM: g.NoseM - dockPortTipInsetM})
+		if p.End == spacecraft.PortEndTop {
+			g.Ports = append(g.Ports, DockPort{Name: top.Name, End: p.End, OffsetM: g.NoseM - dockPortTipInsetM})
+		}
+	}
+	for _, p := range stages[0].Ports() {
+		if p.End == spacecraft.PortEndBottom {
+			g.Ports = append(g.Ports, DockPort{Name: stages[0].Name, End: p.End, OffsetM: -dockPortTipInsetM})
+		}
+	}
+	if len(stages) == 1 {
+		for _, end := range []string{spacecraft.PortEndSideA, spacecraft.PortEndSideB} {
+			for _, p := range top.Ports() {
+				if p.End == end {
+					g.Ports = append(g.Ports, DockPort{Name: top.Name, End: end, OffsetM: (g.NoseM - DockStrideM) / 2})
+				}
+			}
+		}
 	}
 	return g
 }
@@ -277,7 +396,7 @@ func VesselPortGeometry(c *spacecraft.Spacecraft) PortGeometry {
 		return PortGeometry{}
 	}
 	seams := DockSeams(c)
-	g := PortGeometryOf(c.Stages, c.CurrentAttitudeDir, seams...)
+	g := portGeometryOf(c.Stages, c.CurrentAttitudeDir, SideDir(c.CurrentAttitudeDir, c.State.R, c.State.V), seams...)
 	if len(seams) > 0 && len(g.Ports) > 0 {
 		g.Ports = nil
 		g.PortsInUse = true

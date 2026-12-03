@@ -127,6 +127,8 @@ type ProximityState struct {
 	// Own / Target are the two hulls' derived geometry, for the screen to
 	// draw ports on.
 	Own, Target PortGeometry
+	// OwnPort / TargetPort index the ports that meet (PortPair).
+	OwnPort, TargetPort int
 
 	// Docked is the ADR 0063 section 2 scene: the active vessel is a
 	// composite and no target resolves, so the view anchors on the newest
@@ -399,23 +401,26 @@ func (w *World) resolveProximityPorts(st *ProximityState, own *spacecraft.Spacec
 		return
 	}
 	st.HasPort = true
-	pa := st.Own.PortPoint(own.State.R, 0)
-	pb := st.Target.PortPoint(rT, 0)
+	i, j := PortPair(st.Own, own.State.R, st.Target, rT, -1)
+	st.OwnPort, st.TargetPort = i, j
+	pa := st.Own.PortPoint(own.State.R, i)
+	pb := st.Target.PortPoint(rT, j)
 	delta := pb.Sub(pa)
+	ownDir, tgtDir := st.Own.PortDir(i), st.Target.PortDir(j)
 	st.PortRangeM = delta.Norm()
-	st.PortAxialM = delta.Dot(st.Own.Axis.Unit())
-	st.AlignDeg = PortAlignmentDeg(st.Own.Axis, st.Target.Axis)
-	if up, right, ok := PortFaceBasis(st.Target.Axis, st.Frame); ok {
+	st.PortAxialM = delta.Dot(ownDir)
+	st.AlignDeg = PortAlignmentDeg(ownDir, tgtDir)
+	if up, right, ok := PortFaceBasis(tgtDir, st.Frame); ok {
 		st.OffAxisUpM = delta.Dot(up)
 		st.OffAxisRightM = delta.Dot(right)
-		st.MisalignUpDeg = misalignDeg(st.Own.Axis.Unit().Dot(up))
-		st.MisalignRightDeg = misalignDeg(st.Own.Axis.Unit().Dot(right))
+		st.MisalignUpDeg = misalignDeg(ownDir.Dot(up))
+		st.MisalignRightDeg = misalignDeg(ownDir.Dot(right))
 	}
 	// ADR 0055 slice 0: rel speed: and closing: read the PORT POINTS' relative
 	// velocity, the rate of change of the separation port range and lateral:
 	// measure, through the one reader the dock gate uses (portRelVelocity).
 	// closing keeps its sign: positive while the port separation shrinks.
-	st.RelPortVel = portRelVelocity(own.State.V, own.AttitudeRate, st.Own, vT, tgtRate, st.Target)
+	st.RelPortVel = portRelVelocity(own.State.V, own.AttitudeRate, st.Own, i, vT, tgtRate, st.Target, j)
 	st.VRelMS = st.RelPortVel.Norm()
 	if st.PortRangeM > 0 {
 		st.ClosingMS = delta.Dot(st.RelPortVel) / st.PortRangeM

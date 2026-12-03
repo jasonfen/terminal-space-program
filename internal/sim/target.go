@@ -618,7 +618,27 @@ func (w *World) TargetPortAxis() (axis orbital.Vec3, ok bool) {
 	if !g.Known || !g.HasPort() {
 		return orbital.Vec3{}, false
 	}
-	return g.Axis, true
+	return g.PortDir(w.aimedPortIndex(g)), true
+}
+
+// portIndexByEnd is the index of the free port on end, or -1 when that end is
+// not a free port of g (full, absent, or the vessel left).
+func portIndexByEnd(g PortGeometry, end string) int {
+	for i, p := range g.Ports {
+		if p.End == end && end != "" {
+			return i
+		}
+	}
+	return -1
+}
+
+// aimedPortIndex is the target port the aim names in g: Target.Port when that
+// end is free, else the first free port (auto; the nearest-port auto rule lives in PortPair).
+func (w *World) aimedPortIndex(g PortGeometry) int {
+	if i := portIndexByEnd(g, w.Target.Port); i >= 0 {
+		return i
+	}
+	return 0
 }
 
 // TargetHasPort reports whether the PORT frame is available: the target

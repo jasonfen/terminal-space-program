@@ -57,13 +57,14 @@ func ghostPairGate(a *spacecraft.Spacecraft, g Ghost) (hasPort bool, portRangeM,
 	ga, gg := VesselPortGeometry(a), GhostPortGeometry(g)
 	// A ghost carries no attitude rate on the wire: its port point reads its
 	// stack-bottom velocity, ours includes the pivot.
-	relSpeedMS = portRelVelocity(a.State.V, a.AttitudeRate, ga, g.Vel, orbital.Vec3{}, gg).Norm()
+	i, j := PortPair(ga, a.State.R, gg, g.RelPos, -1)
+	relSpeedMS = portRelVelocity(a.State.V, a.AttitudeRate, ga, i, g.Vel, orbital.Vec3{}, gg, j).Norm()
 	if !ga.HasPort() || !gg.HasPort() || !ga.Known || !gg.Known {
 		return false, 0, relSpeedMS, 0
 	}
-	pa := ga.PortPoint(a.State.R, 0)
-	pg := gg.PortPoint(g.RelPos, 0)
-	return true, pg.Sub(pa).Norm(), relSpeedMS, PortAlignmentDeg(ga.Axis, gg.Axis)
+	pa := ga.PortPoint(a.State.R, i)
+	pg := gg.PortPoint(g.RelPos, j)
+	return true, pg.Sub(pa).Norm(), relSpeedMS, PortAlignmentDeg(ga.PortDir(i), gg.PortDir(j))
 }
 
 // ghostPairGateHolds is dockGateHolds for the active vessel and a ghost.
@@ -256,9 +257,10 @@ func (w *World) pullToGhost(a *spacecraft.Spacecraft, g Ghost) (GhostRef, bool) 
 	// position, so a turn after the measurement would move it again and leave
 	// the vessel a few millimetres short of the port at completion.
 	gg := GhostPortGeometry(g)
-	a.CurrentAttitudeDir = turnToward(a.CurrentAttitudeDir, gg.Axis.Scale(-1), frac)
+	i, j := PortPair(VesselPortGeometry(a), a.State.R, gg, g.RelPos, -1)
+	a.CurrentAttitudeDir = turnToward(a.CurrentAttitudeDir, pullerAxisFor(VesselPortGeometry(a), i, gg.PortDir(j).Scale(-1), a.State.R, a.State.V), frac)
 	ga := VesselPortGeometry(a)
-	gap := gg.PortPoint(g.RelPos, 0).Sub(ga.PortPoint(a.State.R, 0))
+	gap := gg.PortPoint(g.RelPos, j).Sub(ga.PortPoint(a.State.R, i))
 	a.State.R = a.State.R.Add(gap.Scale(frac))
 	if now.Sub(m.startedAt) < DockMagnetDuration {
 		return GhostRef{}, false

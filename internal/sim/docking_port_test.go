@@ -403,3 +403,44 @@ func TestDockLatchKeepsNoseAndTurnsPortHoldInertial(t *testing.T) {
 		})
 	}
 }
+
+// A radial port docks like a nose port: the gate reads the same port point
+// and the same port direction the picture and the aim use. A's side-a port
+// meets B's side-b port; the equal case sits on the 0.5 m range gate.
+func TestDockGateOnRadialPorts(t *testing.T) {
+	mk := func(r orbital.Vec3) *spacecraft.Spacecraft {
+		c := &spacecraft.Spacecraft{Stages: []spacecraft.Stage{fourPortStage(t)}, CurrentAttitudeDir: orbital.Vec3{Y: 1}}
+		c.State.R, c.State.V = r, orbital.Vec3{Y: 7.5e3}
+		return c
+	}
+	a := mk(orbital.Vec3{X: 7e6})
+	ga := VesselPortGeometry(a)
+	idx := func(g PortGeometry, end string) int { return portIndexByEnd(g, end) }
+	ia, ib := idx(ga, "side-a"), idx(ga, "side-b")
+	if ia < 0 || ib < 0 {
+		t.Fatal("no radial ports")
+	}
+	for _, c := range []struct {
+		off    float64
+		holds  bool
+		reason string
+	}{{0, true, "port to port"}, {DockPortRangeM, true, "exactly on the range gate"}, {DockPortRangeM + 0.01, false, "just outside"}} {
+		b := mk(a.State.R) // same R so the orbit normal, hence the side direction, is A's
+		gb := VesselPortGeometry(b)
+		b.State.R = a.State.R.Add(ga.PortRel(ia)).Sub(gb.PortRel(ib)).Add(ga.PortDir(ia).Scale(c.off))
+		b.State.V = a.State.V
+		has, rng, rel, al := dockPairGate(a, b)
+		if !has || !near(rng, c.off, 1e-6) || !near(al, 0, 1e-6) || rel != 0 {
+			t.Fatalf("%s: gate = %v range %.6f rel %.6f align %.6f", c.reason, has, rng, rel, al)
+		}
+		if got := dockGateHolds(has, rng, rel, al); got != c.holds {
+			t.Errorf("%s: gate holds = %v, want %v", c.reason, got, c.holds)
+		}
+	}
+	// The magnet turns the nose until port ia faces the wanted direction.
+	want := orbital.Vec3{X: 1}
+	a.CurrentAttitudeDir = pullerAxisFor(ga, ia, want, a.State.R, a.State.V)
+	if d := VesselPortGeometry(a).PortDir(ia).Sub(want).Norm(); d > 1e-9 {
+		t.Errorf("after the turn the radial port faces %.3g off the wanted direction", d)
+	}
+}

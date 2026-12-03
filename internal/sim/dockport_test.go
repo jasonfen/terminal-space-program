@@ -520,3 +520,129 @@ func TestProximityHullsAlongsideHasNoRangeGate(t *testing.T) {
 		t.Errorf("alongside=%v depth=%.3f at 60 m, want true and 60", st.HullsAlongside, st.HullDepthM)
 	}
 }
+
+// fourPortStage is an RCS-Tug-sized hull (4 rows, 6 m) carrying all four port
+// ends and a 3 m diameter: HALO's shape before its data lands (ADR 0074).
+func fourPortStage(t *testing.T) spacecraft.Stage {
+	t.Helper()
+	st := stageOf(t, "rcs-tug")
+	st.DiameterM = 3
+	st.PartPorts = []spacecraft.PartPort{{End: "side-b"}, {End: "bottom"}, {End: "top"}, {End: "side-a"}}
+	return st
+}
+
+// Hand-counted: 4 rows = 6 m hull from -0.75 to 5.25. Top port at the nose
+// 5.25, bottom at the foot -0.75, radial ports at mid-hull (6-1.5)/2 = 2.25
+// and out to the skin, 1.5 m for a 3 m hull. The list order is fixed (top,
+// bottom, side-a, side-b) whatever order the data names them in.
+func TestDockPortFourEndsHandCounted(t *testing.T) {
+	g := PortGeometryOf([]spacecraft.Stage{fourPortStage(t)}, orbital.Vec3{Y: 1})
+	wantEnds := []string{"top", "bottom", "side-a", "side-b"}
+	if len(g.Ports) != 4 {
+		t.Fatalf("ports = %d, want 4", len(g.Ports))
+	}
+	for i, e := range wantEnds {
+		if g.Ports[i].End != e {
+			t.Errorf("port %d end %q, want %q", i, g.Ports[i].End, e)
+		}
+	}
+	// Zero R and V: SideDir is the fixed fallback X x Y = Z.
+	want := []orbital.Vec3{{Y: 5.25}, {Y: -0.75}, {Y: 2.25, Z: 1.5}, {Y: 2.25, Z: -1.5}}
+	dir := []orbital.Vec3{{Y: 1}, {Y: -1}, {Z: 1}, {Z: -1}}
+	for i := range want {
+		if got := g.PortRel(i); !near(got.Sub(want[i]).Norm(), 0, 1e-9) {
+			t.Errorf("port %d rel = %v, want %v", i, got, want[i])
+		}
+		if got := g.PortDir(i); !near(got.Sub(dir[i]).Norm(), 0, 1e-9) {
+			t.Errorf("port %d dir = %v, want %v", i, got, dir[i])
+		}
+	}
+	// A stack of two stages keeps no radial port until the layout lands.
+	two := PortGeometryOf([]spacecraft.Stage{fourPortStage(t), fourPortStage(t)}, orbital.Vec3{Y: 1})
+	for _, p := range two.Ports {
+		if p.End == "side-a" || p.End == "side-b" {
+			t.Errorf("two stages expose %s", p.End)
+		}
+	}
+}
+
+func circleRV(ang float64) (r, v orbital.Vec3) {
+	const rad, spd = 7.0e6, 7.5e3
+	return orbital.Vec3{X: rad * math.Cos(ang), Y: rad * math.Sin(ang)}, orbital.Vec3{X: -spd * math.Sin(ang), Y: spd * math.Cos(ang)}
+}
+
+func angleBetween(a, b orbital.Vec3) float64 {
+	return math.Acos(math.Max(-1, math.Min(1, a.Unit().Dot(b.Unit()))))
+}
+
+// SideDir: in the orbit plane, perpendicular to the nose, and (ADR 0074 rule)
+// the same one number whether the station holds Inertial for a full orbit
+// with its nose ALONG the orbit normal (the case with no defined in-plane
+// direction) or not; and a nose that sweeps through the normal in 1 mrad
+// steps never moves it by more than 0.2 rad at once.
+func TestSideDirIsPerpendicularInPlaneAndStillWhileInertial(t *testing.T) {
+	for _, axis := range []orbital.Vec3{{Y: 1}, {Z: 1}, {Z: 1, X: 0.05}, {Z: -1}} {
+		r0, v0 := circleRV(0)
+		first := SideDir(axis, r0, v0)
+		for k := 0; k <= 360; k++ {
+			r, v := circleRV(float64(k) * math.Pi / 180)
+			s := SideDir(axis, r, v)
+			if !near(s.Dot(axis.Unit()), 0, 1e-9) || !near(s.Norm(), 1, 1e-9) {
+				t.Fatalf("axis %v step %d: side %v not a unit perpendicular", axis, k, s)
+			}
+			if d := s.Sub(first).Norm(); d > 1e-9 {
+				t.Fatalf("axis %v step %d: side moved %.3g while the nose is held inertial", axis, k, d)
+			}
+		}
+	}
+	r, v := circleRV(1.0)
+	prev := orbital.Vec3{}
+	worst := 0.0
+	for k := -300; k <= 300; k++ { // the nose tilts 0.3 rad each side of the normal, about X
+		th := float64(k) * 1e-3
+		axis := orbital.Vec3{Y: math.Sin(th), Z: math.Cos(th)}
+		s := SideDir(axis, r, v)
+		if prev.Norm() > 0 {
+			worst = math.Max(worst, angleBetween(prev, s))
+		}
+		prev = s
+	}
+	if worst > 0.2 {
+		t.Errorf("side direction jumped %.3f rad in one 1 mrad step near the normal", worst)
+	}
+}
+
+// Equal case: at exactly sin(theta) = sideEpsilon the fade has run out and
+// the plain in-plane direction takes over, with no step across the boundary.
+func TestSideDirFadeBoundaryIsContinuous(t *testing.T) {
+	r, v := circleRV(0.3)
+	at := func(sin float64) orbital.Vec3 {
+		return SideDir(orbital.Vec3{Y: sin, Z: math.Sqrt(1 - sin*sin)}, r, v)
+	}
+	if d := angleBetween(at(sideEpsilon-1e-9), at(sideEpsilon+1e-9)); d > 1e-6 {
+		t.Errorf("step %.3g rad across the fade boundary", d)
+	}
+}
+
+func TestPortPairIsZeroZeroForOnePortEachAndHonoursTheAim(t *testing.T) {
+	one := PortGeometryOf([]spacecraft.Stage{stageOf(t, "rcs-tug")}, orbital.Vec3{Y: 1})
+	if i, j := PortPair(one, orbital.Vec3{}, one, orbital.Vec3{Y: 20}, -1); i != 0 || j != 0 {
+		t.Errorf("one port each: pair (%d,%d), want (0,0)", i, j)
+	}
+	four := PortGeometryOf([]spacecraft.Stage{fourPortStage(t)}, orbital.Vec3{Y: 1})
+	// Auto: a vessel above the station nose meets the top port (index 0).
+	if _, j := PortPair(one, orbital.Vec3{Y: 30}, four, orbital.Vec3{}, -1); j != 0 {
+		t.Errorf("auto above the nose chose port %d, want 0 (top)", j)
+	}
+	// Auto: a vessel off the +Z side meets side-a.
+	if _, j := PortPair(one, orbital.Vec3{Y: 2.25, Z: 30}, four, orbital.Vec3{}, -1); four.Ports[j].End != "side-a" {
+		t.Errorf("auto off +Z chose %s, want side-a", four.Ports[j].End)
+	}
+	// The aim wins over the nearer port, and an out-of-range aim is auto.
+	if _, j := PortPair(one, orbital.Vec3{Y: 30}, four, orbital.Vec3{}, 1); j != 1 {
+		t.Errorf("aim 1 chose %d", j)
+	}
+	if _, j := PortPair(one, orbital.Vec3{Y: 30}, four, orbital.Vec3{}, 9); j != 0 {
+		t.Errorf("aim 9 (not a port) chose %d, want auto 0", j)
+	}
+}
