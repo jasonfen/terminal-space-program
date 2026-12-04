@@ -2083,6 +2083,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.flash(reason)
 					return a, nil
 				}
+				// ADR 0074 decision 4: the same list as any docked stack. The
+				// friend's vessel releases through the ledger as before; the
+				// owner's own rows keep the shipped refusal.
+				if rows := a.world.SharedRows(a.world.ActiveCraftIdx); len(rows) > 0 {
+					a.askUndockShared(rows)
+					return a, nil
+				}
 				a.flash("releasing your partner's vessel…")
 				return a, func() tea.Msg { return ReleaseGuestMsg{} }
 			}
@@ -2890,6 +2897,45 @@ func (a *App) askUndock(rows []sim.ReleaseRow) {
 				a.world.RecordAction(missions.ActionUndock) // ADR 0025 §7
 			}
 			return a, nil
+		})
+	c.stamp, c.stamped = a.currentAskContext(), true
+}
+
+// askUndockShared is the U list on a stack carrying a friend's vessel (ADR 0074
+// decision 4). Choosing the friend's row releases it through the dock ledger
+// (ReleaseGuestMsg, as the single U did before); choosing one of your own rows
+// says what U said for it before: the friend releases a shared stack from
+// their seat.
+func (a *App) askUndockShared(rows []sim.SharedRow) {
+	cr := make([]screens.CardRow, 0, len(rows)+1)
+	guest := map[string]bool{}
+	for _, r := range rows {
+		id := strconv.Itoa(r.Comp)
+		guest[id] = r.Guest
+		label := r.Name
+		if r.Port != "" {
+			label += "  " + r.Port
+		}
+		cr = append(cr, screens.CardRow{ID: id, Label: label})
+	}
+	open := 0
+	for i, r := range rows {
+		if r.Guest {
+			open = i
+		}
+	}
+	cr = append(cr, outRow("cancel"))
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+		func(a *App, id string) (tea.Model, tea.Cmd) {
+			if id == rowOut {
+				return a, nil
+			}
+			if !guest[id] {
+				a.flash(a.world.UndockRefusal(a.world.ActiveCraftIdx))
+				return a, nil
+			}
+			a.flash("releasing your partner's vessel…")
+			return a, func() tea.Msg { return ReleaseGuestMsg{} }
 		})
 	c.stamp, c.stamped = a.currentAskContext(), true
 }

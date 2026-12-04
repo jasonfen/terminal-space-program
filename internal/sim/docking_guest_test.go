@@ -444,3 +444,101 @@ func TestDockGuestCraftKeepsTheDockersPosition(t *testing.T) {
 		t.Errorf("composite moved %.3f m from the docker's position (mass-centroid jump)", d)
 	}
 }
+
+// guestStationWorld is a Gateway with an own tug docked on radial 1 and a
+// friend's tug (ID 700) docked by DockGuestCraft: a shared stack with a side
+// visitor of the owner's.
+func guestStationWorld(t *testing.T) *World {
+	t.Helper()
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(w.Crafts) == 2 {
+			c.State = w.Crafts[0].State
+		}
+	}
+	w.SetActiveCraftIdx(1)
+	w.SetTargetCraft(0)
+	w.SetTargetPort("1:side-a")
+	w.DockCrafts(1, 0)
+	guest := spacecraft.NewFromLoadout("rcs-tug")
+	guest.Primary = w.Crafts[0].Primary
+	guest.ID = 700
+	guest.State = w.Crafts[0].State
+	if _, _, ok := w.DockGuestCraft(0, guest, guestFP); !ok {
+		t.Fatal("setup: guest dock refused")
+	}
+	return w
+}
+
+// ADR 0074 decision 4: the U list on a shared stack names the friend's vessel
+// as the one the owner seat may release, and the owner's own vessels as rows
+// that stay refused; a stack with no guest has no shared list. Redundant with:
+// none.
+func TestSharedRowsMarkTheFriendsVessel(t *testing.T) {
+	w := guestStationWorld(t)
+	rows := w.SharedRows(0)
+	var guests []string
+	for _, r := range rows {
+		if r.Guest {
+			guests = append(guests, r.Name)
+		}
+	}
+	if len(rows) < 3 || len(guests) != 1 {
+		t.Fatalf("rows %+v: want the owner's vessels and one guest row", rows)
+	}
+	if w.SharedRows(-1) != nil {
+		t.Error("a bad index has rows")
+	}
+	solo := guestStationWorld(t)
+	solo.Crafts[0].DockedComponents[len(solo.Crafts[0].DockedComponents)-1].Owner = ""
+	if solo.SharedRows(0) != nil {
+		t.Error("a stack with no guest has a shared list")
+	}
+}
+
+// The guest dock honours the ports that meet (ADR 0074 decision 7): a guest
+// sitting off the station's open radial 2 port hangs on that port, not nose to
+// nose, and the dock is a flight dock by mark. Redundant with: none.
+func TestDockGuestCraftHangsWhereItDockedAndMarksIt(t *testing.T) {
+	w := guestStationWorld(t)
+	w.Crafts[0].DockedComponents = w.Crafts[0].DockedComponents[:len(w.Crafts[0].DockedComponents)-1] // the guest leaves again: rebuild below
+	st := w.Crafts[0]
+	st.Stages = st.Stages[:len(st.Stages)-1]
+	st.SyncFields()
+	g := VesselPortGeometry(st)
+	var target DockPort
+	for _, p := range g.Ports {
+		if p.End == spacecraft.PortEndSideB {
+			target = p
+		}
+	}
+	if target.End == "" {
+		t.Fatalf("setup: no open radial 2 port in %+v", g.Ports)
+	}
+	guest := spacecraft.NewFromLoadout("rcs-tug")
+	guest.Primary = st.Primary
+	guest.ID = 701
+	guest.CurrentAttitudeDir = g.Axis // so the guest has a known shape and a free port
+	guest.State = st.State
+	guest.State.R = st.State.R.Add(g.Axis.Scale(target.OffsetM)).Add(g.Side.Scale(target.LateralM + 1.0*target.DirL))
+	comp, _, ok := w.DockGuestCraft(0, guest, guestFP)
+	if !ok {
+		t.Fatal("guest dock refused")
+	}
+	k := len(comp.DockedComponents) - 1
+	m := comp.DockedComponents[k].Mate
+	if comp.DockedComponents[k].Owner != guestFP || m == nil || m.HostEnd != spacecraft.PortEndSideB {
+		t.Errorf("guest component %+v mate %+v: want it hung on the radial 2 port", comp.DockedComponents[k].Owner, m)
+	}
+	if !spacecraft.SeamIsDock(comp.DockedComponents, k) {
+		t.Error("the guest's seam is not a flight dock")
+	}
+}

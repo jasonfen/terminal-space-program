@@ -125,6 +125,41 @@ func (w *World) ReleaseRows(idx int) []ReleaseRow {
 	return rows
 }
 
+// SharedRow is one line of the U list on a stack carrying a friend's vessel:
+// the vessel, the port it hangs on, and whether it is the friend's (the owner
+// seat may release it through the dock ledger) or the owner's own (refused
+// here, as today: the friend releases a shared stack from their seat).
+type SharedRow struct {
+	ReleaseRow
+	Guest bool
+}
+
+// SharedRows lists the U rows of a cross-player stack at idx: every docked
+// vessel but the parent, and the friend's vessel even when it is the parent
+// (the owner must always be able to give it back). nil when idx carries no
+// guest or has no tiling record.
+func (w *World) SharedRows(idx int) []SharedRow {
+	if idx < 0 || idx >= len(w.Crafts) || w.Crafts[idx] == nil || !StackHasGuest(w.Crafts[idx]) {
+		return nil
+	}
+	c := w.Crafts[idx]
+	t := newReleaseTree(c)
+	if t == nil {
+		return nil
+	}
+	var rows []SharedRow
+	for k, dc := range c.DockedComponents {
+		if k != t.parent || dc.Owner != "" {
+			port := ""
+			if k != t.parent {
+				port = PortLabel(t.parEnd[k])
+			}
+			rows = append(rows, SharedRow{ReleaseRow{k, dc.Name, port}, dc.Owner != ""})
+		}
+	}
+	return rows
+}
+
 // SIVBRows are the extra U rows that part a component's own S-IVB (ReleaseSIVB):
 // one for each docked vessel still sitting on its S-IVB. They come after the
 // ReleaseRows, which are unchanged.
