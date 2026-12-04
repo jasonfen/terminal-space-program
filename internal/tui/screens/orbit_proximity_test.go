@@ -1642,3 +1642,81 @@ func TestProximityEveryDockSeamShowsAtEveryZoom(t *testing.T) {
 		v.ZoomIn()
 	}
 }
+
+// The joint line is drawn by how many canvas dots the 0.6 m gap covers
+// (jointMinGapDots), so it does not depend on the window: every joint of a
+// lone pair and of a station with one and two side visitors, straight or
+// turned, shows as a green line at the docked first view and closer, and none
+// shows one press of - out, where the gap is 1.28 dots. Redundant with: none.
+func TestProximityJointLineIsDrawnByGapSizeInDots(t *testing.T) {
+	mk := func(aims ...string) *sim.World {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, aim := range aims {
+			v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			v2.State.R, v2.State.V = g.State.R, g.State.V
+			vi := len(w.Crafts) - 1
+			w.SetActiveCraftIdx(vi)
+			w.SetTargetCraft(0)
+			w.SetTargetPort(aim)
+			w.DockCrafts(vi, 0)
+			g = w.Crafts[0]
+		}
+		w.SetActiveCraftIdx(0)
+		w.ViewMode = sim.ViewProximity
+		return w
+	}
+	turned := func(w *sim.World) *sim.World {
+		c := w.Crafts[0]
+		th := math.Pi / 3
+		c.CurrentAttitudeDir = c.State.V.Unit().Scale(math.Sin(th)).Add(c.State.R.Unit().Scale(math.Cos(th)))
+		c.HoldInertial()
+		return w
+	}
+	for _, tc := range []struct {
+		name   string
+		w      *sim.World
+		joints int
+	}{
+		{"pair", mk(), 1},
+		{"one visitor", mk("1:side-a"), 2},
+		{"two visitors", mk("1:side-a", "2:side-b"), 3},
+		{"two visitors turned 60 degrees", turned(mk("1:side-a", "2:side-b")), 3},
+	} {
+		v := newProximityTestView(t, 140, 40)
+		v.Render(tc.w, 0, 140, 40)
+		if got := v.canvas.CountColor(dockSeamColor()); got < tc.joints {
+			t.Errorf("%s at the first view: %d cells in the joint colour, want at least one per joint (%d)", tc.name, got, tc.joints)
+		}
+		if gap := sim.DockSeamGapM * v.canvas.Scale(); gap < jointMinGapDots {
+			t.Fatalf("%s: the first view covers %.2f dots, under the cutoff %.2f", tc.name, gap, jointMinGapDots)
+		}
+		v.ZoomOut()
+		v.Render(tc.w, 0, 140, 40)
+		if got := v.canvas.CountColor(dockSeamColor()); got != 0 {
+			t.Errorf("%s one press out (%.2f dots): %d cells in the joint colour, want none", tc.name, sim.DockSeamGapM*v.canvas.Scale(), got)
+		}
+	}
+	// At the cutoff the line is drawn; the next scale down, it is not. (The
+	// product rounds, so the smallest scale reaching the cutoff is used.)
+	at := jointMinGapDots / sim.DockSeamGapM
+	for sim.DockSeamGapM*at < jointMinGapDots {
+		at = math.Nextafter(at, math.Inf(1))
+	}
+	for sim.DockSeamGapM*math.Nextafter(at, 0) >= jointMinGapDots {
+		at = math.Nextafter(at, 0)
+	}
+	if !jointShows(at) || jointShows(math.Nextafter(at, 0)) {
+		t.Errorf("cutoff: shows at %v px/m = %v, at the next scale down = %v; want true, false", at, jointShows(at), jointShows(math.Nextafter(at, 0)))
+	}
+}

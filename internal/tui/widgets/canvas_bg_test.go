@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"math/bits"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -389,5 +391,47 @@ func TestAirByHeightOnADomeStaysWithinOneCellOfTheAir(t *testing.T) {
 	}
 	if n == 0 {
 		t.Fatal("no air tinted on the dome")
+	}
+}
+
+// A Joint pixel wins its cell's colour, and the cell shows only the joint's
+// dots: the line stays one dot thick instead of painting the whole 2x4 cell
+// green with the hull dots beside it. Redundant with: none.
+func TestJointCellShowsOnlyTheLineDots(t *testing.T) {
+	trueColour(t)
+	c := NewCanvas(20, 6)
+	c.SetScale(1)
+	c.Clear()
+	hull := CellTag{Color: "#FF0000", IsVessel: true}
+	for y := -8; y <= 8; y++ {
+		if y != 0 {
+			c.PlotDenseLineTagged(orbital.Vec3{X: -8, Y: float64(y)}, orbital.Vec3{X: 8, Y: float64(y)}, hull)
+		}
+	}
+	c.PlotDenseLineTagged(orbital.Vec3{X: -8}, orbital.Vec3{X: 8}, CellTag{Color: "#3DDC84", IsVessel: true, Joint: true})
+	var green, red int
+	colour := ""
+	for _, m := range regexp.MustCompile(`\x1b\[([0-9;]*)m([^\x1b]*)`).FindAllStringSubmatch(c.String(), -1) {
+		colour = m[1]
+		if colour == "0" {
+			colour = ""
+		}
+		for _, r := range m[2] {
+			if r < 0x2800 || r > 0x28FF {
+				continue
+			}
+			switch {
+			case strings.Contains(colour, "60;220;131"):
+				green++
+				if n := bits.OnesCount8(uint8(r - 0x2800)); n < 1 || n > 2 {
+					t.Errorf("joint cell %q has %d dots lit, want the line's 1 or 2", r, n)
+				}
+			case strings.Contains(colour, "255;0;0"):
+				red++
+			}
+		}
+	}
+	if green < 4 || red == 0 {
+		t.Errorf("%d joint cells and %d hull cells drawn, want a line of cells and hull around it", green, red)
 	}
 }

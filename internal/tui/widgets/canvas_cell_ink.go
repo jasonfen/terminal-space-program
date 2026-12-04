@@ -55,6 +55,7 @@ type cellInk struct {
 	backdrop  bool
 	knockout  bool
 	joint     uint16 // colour id of a Joint pixel in the cell, 0 when none
+	jointDots uint8
 }
 
 // inkScratch is resolveCellInk's working set, kept on the Canvas and reused
@@ -223,6 +224,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 		id := s.tagColor[t]
 		if s.tagJoint[t] {
 			ci.joint = id
+			ci.jointDots |= bit
 		}
 		if s.tagBack[t] {
 			ci.backdrop = true
@@ -248,6 +250,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 		}
 		if ci.joint != 0 {
 			ci.color = ci.joint
+			ci.knockout, ci.foreDots = true, ci.jointDots
 		}
 	}
 	return s

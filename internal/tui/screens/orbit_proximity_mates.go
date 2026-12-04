@@ -13,6 +13,20 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 )
 
+// jointMinGapDots is how many canvas dots the 0.6 m joint gap must cover
+// before its green line is drawn. The line is one dot thick and wins its whole
+// cell, so below this it costs more hull than the gap it marks. At the
+// docked first view (2.66 px/m) the gap is 1.6 dots; one press of - is 1.28,
+// where the line already shortens a hull by up to three dot rows.
+const jointMinGapDots = 1.4
+
+// jointShows reports whether the joint line is drawn at this canvas scale
+// (pixels per metre): by the gap's size in dots, so it does not depend on the
+// window size.
+func jointShows(pxPerMetre float64) bool {
+	return sim.DockSeamGapM*pxPerMetre >= jointMinGapDots
+}
+
 // placedRect is one hull rectangle of a laid-out vessel: its centre line
 // starts at (offU, offL) in the vessel's (nose, side-a) plane and runs along
 // the unit direction (dirU, dirL); tailM/headM are measured along it.
@@ -65,7 +79,11 @@ func (v *OrbitView) drawProximityMated(shown *bool, c *spacecraft.Spacecraft, si
 	sx, sy := stackDirScreen(c.CurrentAttitudeDir, basis)
 	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
 	across := basis.X.Scale(side.Dot(basis.X)).Add(basis.Y.Scale(side.Dot(basis.Y))).Unit()
+	drawJoints := jointShows(v.canvas.Scale())
 	for _, r := range rects {
+		if r.joint && !drawJoints {
+			continue
+		}
 		origin := anchorWorld.Add(along.Scale(r.offU)).Add(across.Scale(r.offL))
 		axis := along.Scale(r.dirU).Add(across.Scale(r.dirL))
 		perp := along.Scale(-r.dirL).Add(across.Scale(r.dirU))

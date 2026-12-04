@@ -691,6 +691,7 @@ func stageHullWidthM(s spacecraft.Stage) float64 {
 type hullRect struct {
 	tailM, headM, widthM, acrossM float64
 	color                         lipgloss.Color
+	joint                         bool // the dock seam's line
 }
 
 // proximityHullRects lays a stack out at true metres from launchStackLayout:
@@ -706,6 +707,7 @@ func proximityHullRects(stages []spacecraft.Stage, seams []int) []hullRect {
 		if r.kind == rectSeam { // the joint: a zero-length line, one dot thick at any zoom
 			h.tailM = r.seamLineRow() * vesselSubPixelM // a dot row, so no half-row edge inset
 			h.headM = h.tailM
+			h.joint = true
 		}
 		if r.kind == rectSide {
 			if st := stages[r.stage]; st.DiameterM <= 0 {
@@ -778,9 +780,13 @@ func (v *OrbitView) drawProximityHull(shown *bool, stages []spacecraft.Stage, at
 	// clickable across its whole silhouette. No bell, legs, flame or canopy:
 	// the bell and legs were sized off the 4-px lattice throat and left the
 	// view with it (ADR 0061 decision 3).
+	drawJoints := jointShows(v.canvas.Scale())
 	for _, r := range rects {
+		if r.joint && !drawJoints {
+			continue
+		}
 		v.fillHullRect(anchorWorld.Add(across.Scale(r.acrossM)), along, across, r.tailM, r.headM, r.widthM,
-			widgets.CellTag{Color: r.color, IsVessel: true})
+			widgets.CellTag{Color: r.color, IsVessel: true, Joint: r.joint})
 	}
 	return true
 }
