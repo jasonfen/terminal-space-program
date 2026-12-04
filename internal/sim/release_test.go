@@ -412,3 +412,39 @@ func TestDockMarkSurvivesReleaseStagingAndUndock(t *testing.T) {
 		}
 	}
 }
+
+// A Gateway's PPE released with U and docked back is a flight dock and counts
+// (+1); a Gateway docked to a Gateway is +1 too. New function: the one case the
+// three-Gateway test above does not build. Redundant with: none.
+func TestDockCountPPEBackOnTheStationAndTwoStations(t *testing.T) {
+	w, c := spawnGateway(t, "Gateway", false)
+	if n := spacecraft.DockedCount(c.DockedComponents); n != 0 {
+		t.Fatalf("a Gateway as built counts %d", n)
+	}
+	rows := w.ReleaseRows(0)
+	if len(rows) != 1 {
+		t.Fatalf("rows %v, want one", rows)
+	}
+	if !w.ReleaseVessel(0, rows[0].Comp) || len(w.Crafts) != 2 {
+		t.Fatal("release refused")
+	}
+	w.Crafts[1].State = w.Crafts[0].State
+	w.SetActiveCraftIdx(0)
+	w.DockCrafts(0, 1)
+	if n := spacecraft.DockedCount(w.ActiveCraft().DockedComponents); len(w.Crafts) != 1 || n != 1 {
+		t.Errorf("%s: %d vessels, count %d, want 1 and 1", w.ActiveCraft().Name, len(w.Crafts), n)
+	}
+	w2 := mustWorld(t)
+	w2.Crafts, w2.ActiveCraftIdx = nil, -1
+	for i := 0; i < 2; i++ {
+		v, _ := w2.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if i > 0 {
+			v.State = w2.Crafts[0].State
+		}
+	}
+	w2.SetActiveCraftIdx(0)
+	w2.DockCrafts(0, 1)
+	if n := spacecraft.DockedCount(w2.ActiveCraft().DockedComponents); n != 1 {
+		t.Errorf("Gateway docked to Gateway counts %d, want 1", n)
+	}
+}
