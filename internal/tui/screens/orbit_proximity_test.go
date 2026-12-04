@@ -1556,6 +1556,50 @@ func TestProximityStaysUpWhileDocked(t *testing.T) {
 	}
 }
 
+// Zoomed in on the port, your stack still draws once its bottom (the anchor)
+// is off frame (Jason 2026-12-04: below a 10 m scale the vessels vanished).
+func TestProximityHullDrawsWithItsBottomOffFrame(t *testing.T) {
+	v, w, _, _, _, _, _, _ := dockedProximityFlow(t, 140, 40)
+	v.panOffset = orbital.Vec3{}
+	st, _ := w.ProximityState()
+	for i := 0; i < 40; i++ {
+		v.ZoomIn()
+		v.Render(w, 0, 140, 40)
+		if _, _, on := v.canvasCell(st.CraftWorld); !on {
+			break
+		}
+	}
+	if _, _, on := v.canvasCell(st.CraftWorld); on {
+		t.Fatal("fixture: the stack's bottom never left the frame")
+	}
+	hull := 0
+	for col := 0; col < v.canvas.Cols(); col++ {
+		for row := 0; row < v.canvas.Rows(); row++ {
+			if v.canvas.HitAt(col, row).IsVessel {
+				hull++
+			}
+		}
+	}
+	if hull == 0 {
+		t.Errorf("no hull cells at %.3g px/m with the stack's bottom off frame", v.canvas.Scale())
+	}
+}
+
+// The other side of the reach test: zoomed in on a target 1 km off, your
+// vessel can't reach the frame, so the off-frame note shows.
+func TestProximityOffFrameNoteWhenOutOfReach(t *testing.T) {
+	w := proximityWorld(t, orbital.Vec3{X: 1000})
+	w.ViewMode = sim.ViewProximity
+	v := newProximityTestView(t, 140, 40)
+	v.Render(w, 0, 140, 40)
+	for i := 0; i < 20; i++ {
+		v.ZoomIn()
+	}
+	if out := v.Render(w, 0, 140, 40); !strings.Contains(out, "your vessel is off frame") {
+		t.Errorf("no off-frame note at %.3g px/m\n%s", v.canvas.Scale(), out)
+	}
+}
+
 // Compact Form keeps the header, range: and hold: while docked.
 func TestProximityDockedCompactForm(t *testing.T) {
 	_, _, partner, _, after, _, _, _ := dockedProximityFlow(t, 80, 24)

@@ -862,7 +862,8 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 			glyph = g[0]
 		}
 	}
-	if _, _, onCanvas := v.canvasCell(st.CraftWorld); onCanvas {
+	_, _, onCanvas := v.canvasCell(st.CraftWorld)
+	if onCanvas || (active != nil && v.hullReachesFrame(st.CraftWorld, active.Stages)) {
 		var ownStages []spacecraft.Stage
 		var ownAttitude orbital.Vec3
 		if active != nil {
@@ -875,21 +876,43 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 		} else {
 			drawn = v.drawProximityHull(&v.proxOwnSpriteShown, ownStages, ownAttitude, st.CraftWorld, st.Frame, sim.DockSeams(active)...)
 		}
-		if !drawn {
+		if drawn {
+			if st.Own.HasPort() {
+				v.drawProximityPortMarks(st.CraftWorld, st.Own, ownAttitude, st.Frame, st.OwnPort, activeColor)
+			}
+			return
+		}
+		if onCanvas {
 			v.canvas.FillColoredDiskTagged(st.CraftWorld, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true})
 			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, activeColor)
-		} else if st.Own.HasPort() {
-			v.drawProximityPortMarks(st.CraftWorld, st.Own, ownAttitude, st.Frame, st.OwnPort, activeColor)
+			return
 		}
-		return
 	}
 	// Zoomed past your own vessel. The entry fit can't produce this, but a
 	// manual zoom-in can, and an empty frame with a live readout is the
 	// kind of silent nothing that reads as broken — so say what happened
 	// and which key undoes it.
-	v.canvas.SetCellLabelColored(0, 0, "your vessel is off frame — [-] zooms out",
+	// Bottom left, above the view label: the top left sits under the box.
+	v.canvas.SetCellLabelColored(1, v.canvas.Rows()-3, "your vessel is off frame — [-] zooms out",
 		v.theme.Warning.GetForeground())
+}
+
+// hullReachesFrame reports whether a stack anchored (at its bottom) off frame
+// could still reach into it: zoomed in on the port, a long stack's bottom
+// leaves the frame while the rest of it fills the view. Its reach is every
+// stage end to end plus every width, an upper bound for any docked layout.
+func (v *OrbitView) hullReachesFrame(anchor orbital.Vec3, stages []spacecraft.Stage) bool {
+	scale := v.canvas.Scale()
+	if scale <= 0 {
+		return false
+	}
+	reach := float64(composedStackRows(stages)) * vesselSubPixelM
+	for _, s := range stages {
+		reach += stageHullWidthM(s)
+	}
+	halfDiag := math.Hypot(float64(v.canvas.Cols()*2), float64(v.canvas.Rows()*4)) / 2 / scale
+	return anchor.Sub(v.canvas.CenterWorld()).Norm() <= halfDiag+reach
 }
 
 // canvasCell projects a world point to its terminal CELL (not pixel)
