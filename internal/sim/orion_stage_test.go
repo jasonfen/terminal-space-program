@@ -53,8 +53,8 @@ func TestSLSOrionPadAndStagingChain(t *testing.T) {
 	if len(c.Stages) != 2 || c.Stages[0].Name != "ESM" || c.Stages[1].Name != "Orion" {
 		t.Fatalf("after three presses: %+v, want [ESM, Orion]", c.Stages)
 	}
-	if c.Name != "ESM" {
-		t.Errorf("vessel name = %q, want ESM", c.Name)
+	if c.Name != "Orion" { // [ESM, Orion] is the whole Orion block, so it takes the block's name
+		t.Errorf("vessel name = %q, want Orion", c.Name)
 	}
 	if c.Thrust != 26_600 {
 		t.Errorf("lit engine = %g N, want 26600", c.Thrust)

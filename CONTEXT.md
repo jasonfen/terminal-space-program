@@ -297,7 +297,8 @@ internal **Dock Seam** and **Fuse** marks and a role for the whole block: a
 the chain). The same catalog fragment as a **Design** plus `subassembly_role`,
 stored under `$XDG_CONFIG_HOME/terminal-space-program/subassemblies/`; seven
 ship (Comsat, Starlink, LM, CSM+LM, Dragon, Cargo Dragon, Orion) as embedded data a user file can replace by ID. A
-released payload block is named after the subassembly (`Comsat-1`).
+released payload block is named after the subassembly (`Comsat-1`), and so is
+a vessel that stages down to exactly a shipped block (`Gateway`, not `PPE`).
 _Avoid_: Design (a whole vehicle the spawn form lists), Part (one catalog
 stage), Module, Block, Kit, Bundle, Sub-assembly (hyphenated).
 

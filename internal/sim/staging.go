@@ -187,6 +187,9 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	// Named for the lit stage: an inert stage under it (a Dragon's trunk) is cargo, not the vessel.
 	if n := c.Stages[spacecraft.LitStageIdx(c.Stages)].Name; n != "" && !keepName {
 		c.Name = n
+		if b := spacecraft.BlockName(c.Stages); b != "" {
+			c.Name = b // what is left is a whole named block: Gateway, not PPE
+		}
 	}
 
 	// ADR 0058 decision 5: a marked stage models a pair of boosters, so

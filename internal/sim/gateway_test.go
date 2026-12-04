@@ -68,8 +68,8 @@ func TestGatewaySpaceNeverSplitsThePair(t *testing.T) {
 			t.Fatalf("space #%d: %v", i, err)
 		}
 	}
-	if len(c.Stages) != 2 || c.Stages[0].Name != "PPE" || c.Stages[1].Name != "HALO" || c.Name != "PPE" {
-		t.Fatalf("after three presses: name %q stages %+v, want [PPE HALO] named PPE", c.Name, c.Stages)
+	if len(c.Stages) != 2 || c.Stages[0].Name != "PPE" || c.Stages[1].Name != "HALO" || c.Name != "Gateway" {
+		t.Fatalf("after three presses: name %q stages %+v, want [PPE HALO] named Gateway", c.Name, c.Stages)
 	}
 	n := len(w.Crafts)
 	if _, _, err := w.StageActive(idx); !errors.Is(err, ErrStageOnlyOne) {
