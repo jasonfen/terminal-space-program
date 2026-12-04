@@ -183,7 +183,7 @@ var helpSections = []helpSection{
 		{"f", "spawn form: toggle scale-class system filter (show all ↔ filter to this system)"},
 		{"[ / ]", "cycle active vessel"},
 		{"1-9", "jump to vessel N (no-op when the slot is empty)"},
-		{"U", "undock: pick from the docked vessels (newest first), it leaves with what hangs on it, at 0.05 m/s"},
+		{"U", "undock: pick from the docked vessels (newest first), it leaves with what hangs on it, at 0.05 m/s; S-IVB alone"},
 		{"U (batch)", "a carrier with two or more payloads: asks, then releases them all in a fan, parting sideways at cm/s; refused within 10° of the velocity ([q] radial first)"},
 		{"batch", "U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick"},
 		{"U (cross-player)", "release your partner's vessel from a shared stack; theirs comes back even if they're offline"},
@@ -214,7 +214,7 @@ var helpSections = []helpSection{
 		{"arrows (PORT)", "in PORT ↑ / ↓ / ← / → tip your nose 1° up / down / left / right across the port face (alt 0.25°); | clears"},
 		{"navball (PORT)", "pitch / yaw: how far your nose is above or below, right or left of, parallel to their port axis"},
 		{"p", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s; the last metres want 0.01 or finer"},
-		{"U", "undock: pick from the docked vessels (newest first), it leaves with what hangs on it, at 0.05 m/s"},
+		{"U", "undock: pick from the docked vessels (newest first), it leaves with what hangs on it, at 0.05 m/s; S-IVB alone"},
 		{"alt+u", "re-arm docking: an undocked pair re-docks once its ports are 5 m apart or after ten minutes; [alt+u] clears it now"},
 	}},
 	{"SPAWN FORM (n)", [][2]string{

@@ -43,7 +43,7 @@ func (c *Spacecraft) ReconcileDockedComponents() bool {
 			c.NewestSeam-- // the marked block moved down with the components
 			continue
 		}
-		comps[0] = rebuildComponentAround(comps[0], comps[0].Stages[excess:])
+		comps[0] = RebuildComponentAround(comps[0], comps[0].Stages[excess:])
 		excess = 0
 	}
 	// Mates name components by index and form a tree: cut it where the front
@@ -85,10 +85,10 @@ func (c *Spacecraft) NewestSeamStart() int {
 	return n - 1
 }
 
-// rebuildComponentAround returns dc re-recorded around the stages that are
+// RebuildComponentAround returns dc re-recorded around the stages that are
 // left of it: same name, role, owner and craft ID, with the flat mirrors and
 // the bottom-stage identity (loadout, glyph, colour) taken from the survivors.
-func rebuildComponentAround(dc DockedComponent, left []Stage) DockedComponent {
+func RebuildComponentAround(dc DockedComponent, left []Stage) DockedComponent {
 	tmp := &Spacecraft{Stages: append([]Stage(nil), left...)}
 	tmp.SyncFields()
 	bottom := tmp.Stages[0]

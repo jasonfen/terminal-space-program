@@ -2869,14 +2869,23 @@ func (a *App) askUndock(rows []sim.ReleaseRow) {
 			open = i
 		}
 	}
+	for _, r := range a.world.SIVBRows(idx) { // the S-IVB alone: "s" + the component
+		cr = append(cr, screens.CardRow{ID: "s" + strconv.Itoa(r.Comp), Label: r.Name + "  " + r.Port})
+	}
 	cr = append(cr, outRow("cancel"))
 	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
-			k, err := strconv.Atoi(id)
+			stage := strings.HasPrefix(id, "s")
+			k, err := strconv.Atoi(strings.TrimPrefix(id, "s"))
 			if id == rowOut || err != nil {
 				return a, nil
 			}
-			if idx := a.world.ActiveCraftIdx; a.world.ReleaseVessel(idx, k) {
+			if idx := a.world.ActiveCraftIdx; stage {
+				if a.world.ReleaseSIVB(idx, k) {
+					a.flash("S-IVB released")
+					a.world.RecordAction(missions.ActionUndock) // ADR 0025 §7
+				}
+			} else if a.world.ReleaseVessel(idx, k) {
 				a.flash("undocked from " + a.world.Crafts[idx+1].Name)
 				a.world.RecordAction(missions.ActionUndock) // ADR 0025 §7
 			}

@@ -181,3 +181,166 @@ func TestReleaseMiddleOfALegacyChainTakesWhatHangsOnIt(t *testing.T) {
 		t.Errorf("%s, want %s", got, want)
 	}
 }
+
+// csmOnSIVBLM is the CSM docked to an LM that still sits on its S-IVB, built
+// from two Apollo stacks as a player would fly it by hand. flown picks which
+// of the two the player flies.
+func csmOnSIVBLM(t *testing.T, csmFlown bool) (*World, *spacecraft.Spacecraft) {
+	t.Helper()
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	lm, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Apollo-Stack", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	csm, _ := w.SpawnCraft(SpawnSpec{LoadoutID: "Apollo-Stack", ParentBodyID: "earth", AltitudeM: 400e3})
+	n := len(lm.Stages)
+	lm.Stages = append(lm.Stages[:0:0], lm.Stages[2:n-2]...) // S-IVB, Descent, Ascent
+	lm.DockedComponents, lm.DecouplePlan, lm.Name = nil, nil, "S-IVB"
+	csm.Stages = append(csm.Stages[:0:0], csm.Stages[n-2:]...) // SM, CM
+	csm.DockedComponents, csm.DecouplePlan, csm.Name = nil, nil, "CSM"
+	lm.SyncFields()
+	csm.SyncFields()
+	csm.State = lm.State
+	csm.State.M = csm.TotalMass()
+	li, ci := 0, 1
+	if csmFlown {
+		w.SetActiveCraftIdx(ci)
+		w.DockCrafts(ci, li)
+	} else {
+		w.SetActiveCraftIdx(li)
+		w.DockCrafts(li, ci)
+	}
+	c := w.ActiveCraft()
+	c.HoldInertial()
+	return w, c
+}
+
+// U lists the S-IVB by itself next to the fused row, and only for a stage run
+// that is an S-IVB: no other vessel's own stages (SM, a Dragon's trunk, a
+// Falcon's second stage) gain a row. Redundant with: none.
+func TestReleaseListsTheSIVBAloneAndNoOtherStage(t *testing.T) {
+	for _, csmFlown := range []bool{true, false} {
+		w, _ := csmOnSIVBLM(t, csmFlown)
+		idx := w.ActiveCraftIdx
+		if rows := w.SIVBRows(idx); len(rows) != 1 || rows[0].Name != "S-IVB only" {
+			t.Errorf("CSM flown %v: S-IVB rows %v, want one, S-IVB only", csmFlown, rows)
+		}
+		if rows := w.ReleaseRows(idx); len(rows) != 1 {
+			t.Errorf("CSM flown %v: the fused rows are %v, want the one that was", csmFlown, rows)
+		}
+	}
+	var gain []string
+	for _, id := range spacecraft.LoadoutOrder {
+		w, _ := NewWorld()
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		a, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := w.SpawnCraft(SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil || len(w.Crafts) != 2 {
+			continue
+		}
+		b.State.R, b.State.V = a.State.R, a.State.V
+		w.SetActiveCraftIdx(0)
+		w.DockCrafts(0, 1)
+		if len(w.SIVBRows(w.ActiveCraftIdx)) != 0 {
+			gain = append(gain, id)
+		}
+	}
+	if got, want := strings.Join(gain, ","), "Apollo-TLI"; got != want {
+		t.Errorf("vessels that gain an S-IVB row when docked to a tug: %q, want %q", got, want)
+	}
+}
+
+// Releasing the S-IVB by itself leaves the CSM and the LM docked, the flown
+// one still flown with its ID, slot and hold, the S-IVB a vessel of its own with
+// its own fuel, and nothing that stays moves: the stack origin goes with the
+// stage that left, mass and momentum are conserved. Redundant with: none.
+func TestReleaseSIVBLeavesCSMAndLMDockedAndNothingJumps(t *testing.T) {
+	for _, csmFlown := range []bool{true, false} {
+		w, c := csmOnSIVBLM(t, csmFlown)
+		idx, id, mode := w.ActiveCraftIdx, c.ID, c.AttitudeMode
+		var sivbFuel float64
+		for _, s := range c.Stages {
+			if s.Name == "S-IVB" {
+				sivbFuel = s.FuelMass
+			}
+		}
+		lay, _ := DockLayout(c)
+		axis := stackAxis(c)
+		side := SideDir(axis, c.State.R, c.State.V)
+		to3 := func(u, l float64) orbital.Vec3 { return axis.Scale(u).Add(side.Scale(l)) }
+		csmK, sivbK := -1, -1
+		for k, d := range c.DockedComponents {
+			if d.Stages[0].Name == "SM" {
+				csmK = k
+			} else {
+				sivbK = k
+			}
+		}
+		csmAt := c.State.R.Add(to3(lay[csmK].Bottom.U, lay[csmK].Bottom.L))
+		sivbAt := c.State.R.Add(to3(lay[sivbK].Bottom.U+lay[sivbK].Axis.U*dockPortTipInsetM, lay[sivbK].Bottom.L+lay[sivbK].Axis.L*dockPortTipInsetM))
+		m0, p0 := 0.0, orbital.Vec3{}
+		for _, v := range w.Crafts {
+			m0 += v.TotalMass()
+			p0 = p0.Add(v.State.V.Scale(v.TotalMass()))
+		}
+		if !w.ReleaseSIVB(idx, sivbK) {
+			t.Fatalf("CSM flown %v: refused", csmFlown)
+		}
+		got := w.ActiveCraft()
+		if got != c || c.ID != id || w.ActiveCraftIdx != idx || c.AttitudeMode != mode || len(c.DockedComponents) != 2 || len(w.Crafts) != 2 {
+			t.Fatalf("CSM flown %v: flown vessel changed: id %d->%d slot %d->%d mode %v->%v comps %d vessels %d", csmFlown, id, c.ID, idx, w.ActiveCraftIdx, mode, c.AttitudeMode, len(c.DockedComponents), len(w.Crafts))
+		}
+		var sivb *spacecraft.Spacecraft
+		for _, v := range w.Crafts {
+			if v != c {
+				sivb = v
+			}
+		}
+		if sivb == nil || len(sivb.Stages) != 1 || sivb.Stages[0].Name != "S-IVB" || sivb.Stages[0].FuelMass != sivbFuel || !strings.HasPrefix(sivb.Name, "S-IVB") {
+			t.Fatalf("CSM flown %v: S-IVB vessel is %+v", csmFlown, sivb)
+		}
+		for _, s := range c.Stages {
+			if s.Name == "S-IVB" {
+				t.Errorf("CSM flown %v: the composite still holds the S-IVB", csmFlown)
+			}
+		}
+		lay2, _ := DockLayout(c)
+		csmK2 := -1
+		for k, d := range c.DockedComponents {
+			if d.Stages[0].Name == "SM" {
+				csmK2 = k
+			}
+		}
+		csmNow := c.State.R.Add(to3(lay2[csmK2].Bottom.U, lay2[csmK2].Bottom.L))
+		if d := csmNow.Sub(csmAt).Norm(); d > 1e-6 {
+			t.Errorf("CSM flown %v: the CSM block moved %.6f m", csmFlown, d)
+		}
+		if d := sivb.State.R.Sub(sivbAt).Norm(); d > 1e-6 {
+			t.Errorf("CSM flown %v: the S-IVB starts %.6f m from where it was drawn", csmFlown, d)
+		}
+		m1, p1 := 0.0, orbital.Vec3{}
+		for _, v := range w.Crafts {
+			m1 += v.TotalMass()
+			p1 = p1.Add(v.State.V.Scale(v.TotalMass()))
+		}
+		if m1 != m0 || p1.Sub(p0).Norm() > 1e-6*m0 {
+			t.Errorf("CSM flown %v: mass %v->%v, momentum off by %v", csmFlown, m0, m1, p1.Sub(p0).Norm())
+		}
+		if dv := sivb.State.V.Sub(c.State.V).Norm(); dv <= 0 || dv > UndockSpringMS*1.001 {
+			t.Errorf("CSM flown %v: separation speed %v, want up to %v", csmFlown, dv, UndockSpringMS)
+		}
+		for i := 0; i < 400; i++ { // 20 s on: no re-fuse, the CSM and the LM stay one vessel
+			w.Tick()
+		}
+		if len(w.Crafts) != 2 || len(c.DockedComponents) != 2 {
+			t.Errorf("CSM flown %v: after 20 s there are %d vessels, %d components", csmFlown, len(w.Crafts), len(c.DockedComponents))
+		}
+	}
+}

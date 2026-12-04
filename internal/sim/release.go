@@ -13,6 +13,20 @@ type ReleaseRow struct {
 	Port string
 }
 
+// sivbStageName keys the S-IVB row: it is the one launch-vehicle stage that
+// rides under a docked lander (the CSM docks to an LM still on its S-IVB), and
+// no other stage run in the catalog is told apart by its structure (every
+// booster, trunk and second stage has the same ports, thrust and command
+// source). Transpose keys on stage names the same way.
+const sivbStageName = "S-IVB"
+
+// sivbRow is the component k whose own bottom stage is an S-IVB with something
+// above it, so the S-IVB can leave by itself.
+func sivbRow(c *spacecraft.Spacecraft, k int) bool {
+	st := c.DockedComponents[k].Stages
+	return len(st) > 1 && st[0].Name == sivbStageName
+}
+
 // releaseTree is a composite's mate tree rooted at its parent: the component
 // the composite is named for (a dock names the composite for the vessel with
 // more ports, so that vessel's own name is the record), else the component with
@@ -106,6 +120,24 @@ func (w *World) ReleaseRows(idx int) []ReleaseRow {
 	for k := range c.DockedComponents {
 		if k != t.parent {
 			rows = append(rows, ReleaseRow{k, c.DockedComponents[k].Name, PortLabel(t.parEnd[k])})
+		}
+	}
+	return rows
+}
+
+// SIVBRows are the extra U rows that part a component's own S-IVB (ReleaseSIVB):
+// one for each docked vessel still sitting on its S-IVB. They come after the
+// ReleaseRows, which are unchanged.
+func (w *World) SIVBRows(idx int) []ReleaseRow {
+	if len(w.ReleaseRows(idx)) == 0 {
+		return nil
+	}
+	c := w.Crafts[idx]
+	t := newReleaseTree(c)
+	var rows []ReleaseRow
+	for k := range c.DockedComponents {
+		if sivbRow(c, k) {
+			rows = append(rows, ReleaseRow{k, sivbStageName + " only", PortLabel(t.parEnd[k])})
 		}
 	}
 	return rows
@@ -287,4 +319,90 @@ func (w *World) UndockDefaultRow(idx int) int {
 		}
 	}
 	return pick
+}
+
+// ReleaseSIVB is the U row that parts component k's own S-IVB and nothing else
+// (the CSM docked to an LM that is still on its S-IVB). The stage becomes a
+// vessel of its own with its own fuel, at the place its block was drawn, pushed
+// off along the block's axis; the vessels stay docked, the flown one keeps c.ID,
+// the slate slot, the hold and the target, and every component that stays keeps
+// its place in the world: the stack origin moves with the stage that left.
+func (w *World) ReleaseSIVB(idx, k int) bool {
+	if idx < 0 || idx >= len(w.Crafts) || w.Crafts[idx] == nil {
+		return false
+	}
+	c := w.Crafts[idx]
+	c.ReconcileDockedComponents()
+	if w.UndockRefusal(idx) != "" || k < 0 || k >= len(c.DockedComponents) || !sivbRow(c, k) || BoosterSolidsLit(c) {
+		return false
+	}
+	t := newReleaseTree(c)
+	lay, ok := DockLayout(c)
+	if t == nil || !ok {
+		return false
+	}
+	w.StopRaise(idx)
+	comps := append([]spacecraft.DockedComponent(nil), c.DockedComponents...)
+	s0 := 0
+	for i := 0; i < k; i++ {
+		s0 += len(comps[i].Stages)
+	}
+	n := len(comps[k].Stages)
+	axis := stackAxis(c)
+	side := SideDir(axis, c.State.R, c.State.V)
+	to3 := func(u, l float64) orbital.Vec3 { return axis.Scale(u).Add(side.Scale(l)) }
+	p := lay[k]
+	at := c.State.R.Add(to3(p.Bottom.U+p.Axis.U*dockPortTipInsetM, p.Bottom.L+p.Axis.L*dockPortTipInsetM))
+	nose, away := to3(p.Axis.U, p.Axis.L), to3(-p.Axis.U, -p.Axis.L)
+	ref := t.flown // a component that stays whole keeps its world place
+	if ref == k {
+		ref = 0
+		if k == 0 {
+			ref = 1
+		}
+	}
+	before := c.State.R.Add(to3(lay[ref].Bottom.U, lay[ref].Bottom.L))
+
+	dropped := append([]spacecraft.Stage(nil), c.Stages[s0])
+	dropped[0].ReleaseReserve()
+	rest := append([]spacecraft.Stage(nil), c.Stages[s0+1:s0+n]...)
+	c.Stages = append(append([]spacecraft.Stage(nil), c.Stages[:s0]...), c.Stages[s0+1:]...)
+	delete(w.recRT, c.ID)
+	if len(c.DecouplePlan) > 0 {
+		if s0 == 0 && c.DecouplePlan[0] == 1 {
+			c.DecouplePlan = c.DecouplePlan[1:]
+		} else {
+			c.DecouplePlan = nil
+		}
+	}
+	wasName := comps[k].Name
+	comps[k] = spacecraft.RebuildComponentAround(comps[k], rest)
+	if n := rest[spacecraft.LitStageIdx(rest)].Name; n != "" {
+		comps[k].Name = n
+	}
+	c.DockedComponents = comps
+	if c.Name == wasName {
+		c.Name = comps[k].Name
+	}
+	c.SyncFields()
+	c.State.M = c.TotalMass()
+	if lay2, ok := DockLayout(c); ok {
+		c.State.R = c.State.R.Add(before.Sub(c.State.R.Add(to3(lay2[ref].Bottom.U, lay2[ref].Bottom.L))))
+	}
+
+	gone := buildJettisonedCraft(dropped, c)
+	gone.Name = w.nextCraftName(gone.Name)
+	gone.State.R, gone.CurrentAttitudeDir = at, nose
+	if mTot := c.TotalMass() + gone.TotalMass(); mTot > 0 {
+		v0 := c.State.V
+		gone.State.V = v0.Add(away.Scale(c.TotalMass() / mTot * UndockSpringMS))
+		c.State.V = v0.Add(away.Scale(-gone.TotalMass() / mTot * UndockSpringMS))
+	}
+	gone.HoldInertial()
+	w.stampCraftID(gone)
+	w.Crafts = append(w.Crafts, gone)
+	w.armLocalReArms([]*spacecraft.Spacecraft{c, gone})
+	w.stagedThisSession = true
+	w.recordStage(c, dropped)
+	return true
 }
