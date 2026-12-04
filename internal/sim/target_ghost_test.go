@@ -95,3 +95,42 @@ func TestGhostOwnerHandleFromSession(t *testing.T) {
 		t.Errorf("TargetName = %q, want the roster handle in the pending label", name)
 	}
 }
+
+// A friend's craft ID is the friend's own counter, so it can equal a local
+// vessel's (v0.66.0 bug: lookups by ID alone). Aiming at a port of the friend's
+// ghost must reach the ghost only: the local vessel with the same ID keeps no
+// aim, and the ghost's port rows carry the friend's owner so a pick cannot land
+// on the local vessel. Redundant with: none.
+func TestGhostPortAimIgnoresALocalVesselWithTheSameID(t *testing.T) {
+	w := guestStationWorld(t) // a local station, craft ID w.Crafts[0].ID
+	local := w.Crafts[0]
+	g := Ghost{Owner: ghostOwner, CraftID: local.ID, Handle: "pal", Name: "Station", PrimaryID: local.Primary.ID,
+		RelPos: local.State.R, Vel: local.State.V, Pos: w.BodyPosition(local.Primary).Add(local.State.R),
+		Attitude: orbital.Vec3{X: 1}, NoseM: 10, WidthM: 3,
+		Ports: []GhostPort{{OffsetM: 9, Name: "PPE", End: "top", FaceU: 1}, {OffsetM: 4, Name: "HALO", End: "side-a", LateralM: 2, FaceL: 1}}}
+	w.Ghosts = []Ghost{g}
+	rows, _ := w.TargetMenu()
+	var port TargetRow
+	for _, r := range rows {
+		if r.IsPort && r.Kind == TargetGhost {
+			port = r
+		}
+	}
+	if port.GhostOwner != ghostOwner || port.CraftID != local.ID || port.Port == "" {
+		t.Fatalf("ghost port row %+v lacks the owner or the key", port)
+	}
+	w.SetTargetGhost(port.GhostOwner, port.CraftID)
+	w.SetTargetPort(port.Port)
+	if local.PortAim != "" {
+		t.Errorf("the local vessel with the friend's craft ID took the aim %q", local.PortAim)
+	}
+	if gh, _, ok := w.ResolveTargetGhost(); !ok || gh.Aimed != port.Port {
+		t.Errorf("the ghost did not take the aim: %+v", gh)
+	}
+	other := g
+	other.Owner = "SHA256:someone-else" // same craft ID, another friend: no aim
+	w.Ghosts = []Ghost{other}
+	if gh, ok := w.ghostByRef(other.Owner, other.CraftID); !ok || gh.Aimed != "" {
+		t.Errorf("another friend's ghost with the same ID took the aim: %+v", gh)
+	}
+}
