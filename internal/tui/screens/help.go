@@ -183,7 +183,7 @@ var helpSections = []helpSection{
 		{"f", "spawn form: toggle scale-class system filter (show all ↔ filter to this system)"},
 		{"[ / ]", "cycle active vessel"},
 		{"1-9", "jump to vessel N (no-op when the slot is empty)"},
-		{"U", "undock: pick from the docked vessels (newest first), it leaves with what hangs on it, at 0.05 m/s; S-IVB alone"},
+		{"U", "undock: pick a docked vessel, it leaves at 0.05 m/s with its dockees; S-IVB alone; friend's: you free theirs"},
 		{"U (batch)", "a carrier with two or more payloads: asks, then releases them all in a fan, parting sideways at cm/s; refused within 10° of the velocity ([q] radial first)"},
 		{"batch", "U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick"},
 		{"U (cross-player)", "release your partner's vessel from a shared stack; theirs comes back even if they're offline"},
@@ -201,8 +201,8 @@ var helpSections = []helpSection{
 		{"E", "end flight: clear a crashed vessel from the slate (asks first)"},
 	}},
 	{"DOCKING (port to port)", [][2]string{
-		{"ports", "on the nose of crewed modules, tugs, keepers, relays, stations, Probe Sat; not launchers, bare stages, comsats"},
-		{"stack port", "a lone vessel's port is its top stage's; a docked pair or loaded carrier has none free until the partner leaves"},
+		{"ports", "on the nose of crewed modules, tugs, keepers, relays, stations; HALO has four; not launchers, stages, comsats"},
+		{"stack port", "a docked stack keeps its free ports; a loaded carrier has none; [t] picks one; the title counts +3 docked"},
 		{"the gate", "ports within 0.5 m, 4° of facing, rel speed under 0.1 m/s (still in the picture = gap × orbit rate); all at once"},
 		{"centerline", "scope: crosshair = your port, ring = theirs, circles apart = clear, theirs solid = beside you; ◌ = behind; 2-64 m"},
 		{"chip rows", "misalign: angle between the axes; lateral: their port across your face (↑ ↓ ◂ ▸); hold: the attitude you hold"},
@@ -214,7 +214,7 @@ var helpSections = []helpSection{
 		{"arrows (PORT)", "in PORT ↑ / ↓ / ← / → tip your nose 1° up / down / left / right across the port face (alt 0.25°); | clears"},
 		{"navball (PORT)", "pitch / yaw: how far your nose is above or below, right or left of, parallel to their port axis"},
 		{"p", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s; the last metres want 0.01 or finer"},
-		{"U", "undock: pick from the docked vessels (newest first), it leaves with what hangs on it, at 0.05 m/s; S-IVB alone"},
+		{"U", "undock: pick a docked vessel, it leaves at 0.05 m/s with its dockees; S-IVB alone; friend's: you free theirs"},
 		{"alt+u", "re-arm docking: an undocked pair re-docks once its ports are 5 m apart or after ten minutes; [alt+u] clears it now"},
 	}},
 	{"SPAWN FORM (n)", [][2]string{

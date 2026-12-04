@@ -1975,18 +1975,24 @@ roles; the lead's identity (name, glyph, colour, Nodes, Burn, attitude
 mode) survives and the partner becomes a **Docked Component** stacked above
 the **Dock Seam**, drawn nose to the seam.
 
-Undocking releases the newest component in place, where its hull was drawn,
-pointing back along the seam, with a 0.05 m/s **Spring Release** shared by
+Undocking (ADR 0074) is a general release: `U` opens a list of every docked
+vessel but the **Parent** (also with only two joined), each with the port it
+hangs on, and the one chosen leaves with whatever is docked through it while
+the rest stays joined. It leaves in place, where its hull was drawn, pointing
+back along its seam, with a 0.05 m/s **Spring Release** shared by
 mass; the live per-stage fuel comes back with it (the legacy prorate applies
-only to pre-ADR-0009 saves). The flown vessel keeps its ID, and the released
-one gets the ID it docked with (so a target on it resolves again). The flown
-vessel resumes the hold it flew before the latch (`Inertial` when the record
-predates schema 20); the released one holds `Inertial`, so its port does not
-swing with the orbit while you back off. Composite-level state (Nodes, active Burn, Manual Burn,
-engine mode) is dropped on a two-piece split. The pair is held apart by the
+only to pre-ADR-0009 saves). The side holding the flown vessel keeps its ID,
+slot, target and hold, and the released one gets the ID it docked with (so a
+target on it resolves again). The flown vessel resumes the hold it flew before
+the latch (`Inertial` when the record predates schema 20); the released one holds
+`Inertial`, so its port does not swing with the orbit while you back off.
+Composite-level state (Nodes, active Burn, Manual Burn, engine mode) is dropped
+on a split. The pair is held apart by the
 **Re-arm Latch** until its ports clear 5 m or ten minutes pass, or `alt+u`
-clears it.
-_Avoid_: Mate / Demate, Fuse / Split, Couple / Decouple (collides with
+clears it. A stack shared with a friend lists the same rows; each seat may
+release only what it could before (the owner releases the friend's vessel
+through the dock ledger, the friend releases their own).
+_Avoid_: Demate (as the verb for this), Fuse / Split, Couple / Decouple (collides with
 **Stage** decoupling).
 
 **Composite**:
@@ -2039,19 +2045,21 @@ _Avoid_: Docking window (collides with launch / transfer windows, which are
 time intervals), Docking envelope, Docking threshold.
 
 **Docking Port**:
-A place on a Vessel where it can dock. Today every port is the nose, the
-top of the stack, the end away from the engine, and a Vessel has at most
-one (a list in the model, so stations may later carry several). A catalog
-part lists its `ports` and a composed stage gets one from the **Docking
-Port** component (a **Component** of kind structure); the ports are copied
-onto the runtime Stage when it is built and saved with it (schema 15), never
-looked up by name. A Vessel whose top stage has no ports cannot dock at all,
-and a loaded carrier has none until its last payload is deployed. A
-**Composite**'s port is its top component's. The port sits at the drawn nose
-(half a sprite row inside `rows x 1.5 m` from the Vessel's position, which is
-the bottom of its stack). On screen: `· port` on the VAB stage header,
+A place on a Vessel where it can dock, each one on a **Port End**. Most parts
+have the one at the nose (`top`, the end away from the engine) and the
+Gateway's HALO has four. A catalog part lists its `ports` and a composed stage
+gets one from the **Docking Port** component (a **Component** of kind
+structure); the ports are copied onto the runtime Stage when it is built
+and saved with it (schema 15), never looked up by name. A Vessel whose stages
+have no ports cannot dock at all, and a loaded carrier has none until its last
+payload is deployed. A **Composite** exposes the ports that are still free on
+any of its parts: a station with visitors on its sides still has its other
+ends. Any port mates with any port, no sizes. A port sits at the drawn end of its part
+(half a sprite row inside `rows x 1.5 m` from the Vessel's position at the
+nose; the radial ones on the part's side, in the orbit plane). On screen: `· port` on the VAB stage header,
 `port: nose` in the VAB's INSPECT, and a `○` on the hull in the Proximity
-View, TARGET green for the aimed one, your vessel's colour for yours.
+View, TARGET green for the aimed one, your vessel's colour for yours; every
+open port of the target is ringed and named there.
 _Avoid_: Docking node, Hatch, Clamp, Part (the catalog word), derived port
 (the pre-schema-15 rule).
 
@@ -2142,10 +2150,55 @@ current state with no inherited Nodes or Burns.
 
 Chained Docking flattens components: a Composite that Docks with
 another Composite produces a single flat `DockedComponents` list
-covering every original identity, not a nested tree.
+covering every original identity. Where each one sits is its **Mate**,
+not its list position, and which of its seams were made by docking in
+flight is its **Flight-Dock Mark**.
 _Avoid_: Component (bare, ambiguous — see Flagged ambiguities for
 the **Stage** / Component collision), Module (overloaded with stage
 modules in aerospace), Sub-vessel.
+
+**Port End**:
+One of the four named ends of a part where a **Docking Port** can sit: `top`
+(the nose, axial 1), `bottom` (axial 2), `side-a` (radial 1) and `side-b`
+(radial 2). The names are stable, so a port choice never dangles when ports
+fill or free up; the player-facing words are axial 1 and 2, radial 1 and 2.
+Radial ports lie in the orbit plane, where the flat Proximity View shows them.
+_Avoid_: Port index, Port number (a list position changes as ports fill).
+
+**Mate**:
+The record `DockedComponent.Mate{End, Host, HostEnd}` of which port of which
+other **Docked Component** one component hangs on. The components form a tree
+of Mates; the drawing (`DockLayout`) is derived from it, never stored. No Mate
+(nil) is the legacy chain: the component sits on the previous one's far end,
+top to top. Saved from schema 26; an older save reads every composite as the
+chain.
+_Avoid_: Link, Joint (a Dock Seam is the spawn-time marker; the seam of a
+docked pair is the Mate between two parts).
+
+**Flight-Dock Mark**:
+The ends of a **Docked Component** (`DockedEnds`) whose seam was made by two
+vessels docking in flight. It marks the end, not child or host, so it stays
+true when a release re-roots the tree. `space` never parts a seam that has the
+mark, the title's `+N docked` counts the marked seams, and a seam without the
+mark (a spawned stack or pack, a vessel's own stages) falls back to the older
+CraftID rule. Saved from schema 26.
+_Avoid_: Dock flag, Docked tag.
+
+**Parent**:
+The vessel of a **Composite** that keeps its name: the one with more ports,
+the one you were flying on a tie. A Dragon docking to `Gateway-1` is
+`Gateway-1`; each vessel that leaves gets its own name back. Only the name and
+the `U` list's missing row depend on it; the flown vessel's ID rule is
+unchanged.
+_Avoid_: Host (the Mate's word for the part another hangs on), Lead.
+
+**S-IVB Row**:
+The second row of the `U` list, `S-IVB only`, for a docked vessel still sitting
+on its S-IVB (a CSM docked to an LM on its S-IVB): it releases the S-IVB by
+itself and leaves the CSM and the LM docked. Keyed on the stage name `S-IVB`
+with stages above it in the same component; no other vessel's own stages gain
+a row.
+_Avoid_: Stage release (that is `space`).
 
 **Dock Event**:
 An HUD-flash record stashed on `World.LastDockEvent` when a Docking

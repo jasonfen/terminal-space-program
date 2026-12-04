@@ -176,7 +176,7 @@ On the Keyboard layout screen `←` / `→`, `Space` or `Enter` cycle the layout
 | `v` | Cycle the projection: Tilted (a 3D-style perspective; a new game opens in Right) → Top → Right → Bottom → Left → Orbit-flat. Two rows above the `view:` label read which way north points (`N ↑` up the screen, `N ⊙` toward you, `N ⊗` away; in Tilted and Orbit-flat a degree figure, `N ↑ 42°`, is how far north tilts out of the screen toward or away from you, 0° being flat on the screen, and it is not the orbit ring's `plane` angle) and how open your orbit ring looks (`plane ◠ 67° open`: 0° `─` is a flat line, 90° `○` a full circle); the maneuver planner shows the same cue. The camera re-frames once when focus, view, or system changes and otherwise stays where you put it |
 | `>` / `<` | Tilt the 3D view up / down (tilted view only). Camera only: a missed shift can move the view, never the vessel |
 | `{` / `}` | Yaw the 3D view left / right in 5° steps, wrapping (tilted view only) |
-| `o` | **Proximity view** for the last kilometres of a rendezvous: the target vessel sits dead centre, its direction of travel runs right, the planet is below, so you read your drift the way the physics works. Needs a vessel target; a `CLOSE RANGE` chip reminds you once within 35 km. The side picture takes the full width and draws both hulls at their real widths (a Dragon 4.0 m across, a tug 1.0 m; no engine bell or legs here), with a dotted corridor running 50 m out along the target's port axis; at the 140x40 design size the [Centerline scope](#docking) sits in its top-right corner, over the navball's twin slot. Below that size the scope is dropped. Both vessels' docking ports are marked `○` (theirs in target green, yours in your vessel's colour), a port line joins them with its length, and the chip gains `port:`, `misalign:`, `lateral:` and `hold:` rows (see [Docking](#docking)). A target hull that is further out of your plane (across the view's depth) than the two half-widths added is drawn as a dotted outline instead of a filled block, port mark kept; your own hull is always filled. The `range:` row reads one decimal under 10 m (`range: 1.0 m`) and whole metres from 10 m. The plain arrows still trim your vessel here; the PROXIMITY chip's `trim:` row and the bottom legend show it. Press again to return to the map as you left it. On a flag, a landed vessel or a parked partner `o` opens the **landing view** instead: the ground is a line (over a body with air the air above it is tinted by its height over the ground, the launch view's haze at the ground fading to black at the atmosphere's cutoff altitude, whatever your own altitude; zoomed out until the air is under one cell tall, the ground line itself is drawn in the haze colour instead), the target sits at the centre, and you fall in from the left along the dashed powered stop (flown at the 90% brake, or the autopilot's own while it brakes) that ends in a `⊙`; the entry fit frames the range to the target at 2.25 times (50 m floor) and then holds. The LANDING chip takes the PROXIMITY chip's place (41 cells): `range:`, `alt:`, `alt rate:`, `stop:`, `fwd vel:`, `lat vel:`, `lpd:`, `miss:`, `cross:`, `aim:`, `hold:`, `throttle:`, `rcs:`, `monoprop:`, with `twr:` (thrust over weight) under `throttle:`. The side picture shows no crossrange: `cross:` and `lat vel:` carry it, and the OVERHEAD inset in the top-right corner draws it (`F2` hides it); `fwd vel:` and `lat vel:` are measured against the track you entered the view on |
+| `o` | **Proximity view** for the last kilometres of a rendezvous: the target vessel sits dead centre, its direction of travel runs right, the planet is below, so you read your drift the way the physics works. Needs a vessel target; a `CLOSE RANGE` chip reminds you once within 35 km. The side picture takes the full width and draws both hulls at their real widths (a Dragon 4.0 m across, a tug 1.0 m; no engine bell or legs here), with a dotted corridor running 50 m out along the target's port axis; at the 140x40 design size the [Centerline scope](#docking) sits in its top-right corner, over the navball's twin slot. Below that size the scope is dropped. Both vessels' docking ports are marked `○` (theirs in target green, yours in your vessel's colour), every open port of the target is ringed and named (the aimed one bright green), the vessels docked on a station are drawn on it, side visitors included, a port line joins them with its length, and the chip gains `port:`, `misalign:`, `lateral:` and `hold:` rows (see [Docking](#docking)). A target hull that is further out of your plane (across the view's depth) than the two half-widths added is drawn as a dotted outline instead of a filled block, port mark kept; your own hull is always filled. The `range:` row reads one decimal under 10 m (`range: 1.0 m`) and whole metres from 10 m. The plain arrows still trim your vessel here; the PROXIMITY chip's `trim:` row and the bottom legend show it. Press again to return to the map as you left it. On a flag, a landed vessel or a parked partner `o` opens the **landing view** instead: the ground is a line (over a body with air the air above it is tinted by its height over the ground, the launch view's haze at the ground fading to black at the atmosphere's cutoff altitude, whatever your own altitude; zoomed out until the air is under one cell tall, the ground line itself is drawn in the haze colour instead), the target sits at the centre, and you fall in from the left along the dashed powered stop (flown at the 90% brake, or the autopilot's own while it brakes) that ends in a `⊙`; the entry fit frames the range to the target at 2.25 times (50 m floor) and then holds. The LANDING chip takes the PROXIMITY chip's place (41 cells): `range:`, `alt:`, `alt rate:`, `stop:`, `fwd vel:`, `lat vel:`, `lpd:`, `miss:`, `cross:`, `aim:`, `hold:`, `throttle:`, `rcs:`, `monoprop:`, with `twr:` (thrust over weight) under `throttle:`. The side picture shows no crossrange: `cross:` and `lat vel:` carry it, and the OVERHEAD inset in the top-right corner draws it (`F2` hides it); `fwd vel:` and `lat vel:` are measured against the track you entered the view on |
 | `V` | **Launch / surface view**: chase-cam on your active vessel with a curved horizon, pad marker, and breadcrumb trail, scaled tight at liftoff and pulled back high up. Lifting off routes you here automatically. Draws the targeted flag `⚑`. Press again to return to the map |
 | `F3` | **Surface marks** card: show or hide landed vessels (`v`), flags (`f`), wrecks (`w`), ships (`s`), partners' marks (`p`) and coverage now (`c`) on the map; `space` flips the highlighted row. Remembered in Settings. Only the map is filtered: the `t` menu still lists every site, and a mark you have targeted stays drawn |
 | `j` | **Inspect**: each press steps a bright highlight onto the next thing drawn (bodies, vessels, other players' ghosts, planned burns, flags and wrecks, the closest-approach `✕`) and names it in a chip. One press past the last item clears it; `Esc` clears immediately. Clicking any orbit line or marker jumps the highlight there |
@@ -267,7 +267,7 @@ refuse in one phrase.
 | `r` / `d` (target menu) | On a site you own: rename it / delete it (asks first) |
 | `+` / `-` (target menu) | On a flag you own: `+` adds an LZ (nine at most), `-` takes the last one away unless a vessel stands on it or is flying to it; one LZ stays. Not on a wreck, a partner's site or a shipped zone. A partner sees your LZ count |
 | `←` / `→` (target menu) | On a site with more than one LZ: choose which, `auto` then `LZ-1` up. `N`, `B` and `enter` use it; a taken LZ can be chosen. Saved with the vessel |
-| `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them. A port says `open` or the name of the vessel docked there (dim, skipped by the cursor). `enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose. Reopening the menu shows the port you chose. Not saved yet |
+| `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them. A port says `open` or the name of the vessel docked there (dim, skipped by the cursor). `enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose. Reopening the menu shows the port you chose, and a save keeps it (schema 26) |
 | `l` / `h` | Move the map cursor to the next / previous body |
 
 ### Planning burns
@@ -312,13 +312,21 @@ slowly and straight, and the last half metre closes by itself.
 
 - **Who has a port.** One docking port sits on the nose, the end away from the
   engine, of crewed modules and capsules, ascent stages, tugs, keepers,
-  relays, stations and the Probe Sat. Launch vehicles, bare upper stages
+  relays, stations and the Probe Sat. The Gateway's HALO has four, named axial 1
+  (the nose, where PPE docks), axial 2 (forward), radial 1 and radial 2 (its
+  sides, in the orbit plane). Launch vehicles, bare upper stages
   (the S-IVB, the ICPS), comsats, relay nodes and science probes have none
-  and cannot dock. A lone vessel's port is its top stage's. A docked
-  stack has no free port: the seam uses both noses and the far end is the
-  partner's engine, so nothing docks there, and each piece gets its port back
-  when the other leaves (a carrier with payload aboard likewise). Any port mates with any port. Targeting a port-less
-  vessel in the Proximity view reads `no port`.
+  and cannot dock. A lone vessel's ports are its parts'. A docked stack
+  keeps every port that is still free: a Gateway with PPE on and a tug on
+  radial 1 still has axial 2 and radial 2, and with PPE gone HALO takes four
+  visitors. Where two vessels meet they fill the ports you aimed at on `t`
+  (the one nearest your nose when you aimed at the vessel); each piece
+  gets its ports back when the other leaves (a carrier with payload aboard likewise).
+  Any port mates with any port. Targeting a port-less
+  vessel in the Proximity view reads `no port`. The title row counts the
+  vessels docked in flight: `Gateway-1 +3 docked` (a vessel as spawned, such as a
+  Gateway or a Falcon 9 with its Starlinks, shows no count). The docked vessels' names
+  are in the `U` list and the `t` rows, not on the map.
 - **The gate.** A dock needs all three at once: the two ports within 0.5 m,
   relative speed under 0.1 m/s (port to port: a long stack turning with the
   orbit swings its port, and that counts; a pair holding still in the picture reads
@@ -411,8 +419,10 @@ slowly and straight, and the last half metre closes by itself.
   where the mass sits, not how much there is. Across players the Dragon's owner
   presses `u`, whoever approached.
 - **Across players.** Docking to a friend's vessel is the same skill: the
-  approacher flies it, their hull and port are drawn from what they last
-  reported, and `;` reaches `[PORT]` against their vessel too. A friend whose
+  approacher flies it, their hull and ports are drawn from what they last
+  reported (a friend's station is drawn with its side visitors as plain
+  blocks, and its `t` and PARTNERS rows list its ports with the vessels docked
+  on them; an older client draws every port on the nose), and `;` reaches `[PORT]` against their vessel too. A friend whose
   report carries no hull reads `port: unknown` and cannot be captured. See
   [multiplayer.md](multiplayer.md#docking-to-a-friend).
 

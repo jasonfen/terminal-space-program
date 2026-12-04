@@ -54,6 +54,13 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`; a docked vessel's own stages still drop |",
 		"has a second row, `S-IVB only`, that releases the S-IVB by itself",
 		"On a stack shared with a friend the same list opens",
+		// ADR 0074 part 10: ports as ends, the title count, the picture, the save.
+		"The Gateway's HALO has four, named axial 1",
+		"keeps every port that is still free",
+		"`Gateway-1 +3 docked`",
+		"every open port of the target is ringed and named",
+		"and a save keeps it (schema 26)",
+		"a friend's station is drawn with its side visitors as plain",
 		"| `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them.",
 		"`enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose.",
 		"| `recover:` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |",

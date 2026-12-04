@@ -343,8 +343,15 @@ func TestHelpSpaceRowSaysNothingAtADockingJoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "never parts docked vessels (U does): there it does nothing, says nothing, and the box shows no [space]"
-	if !strings.Contains(string(src), want) {
-		t.Errorf("help.go's `space` row lacks %q", want)
+	// the other F1 rows ADR 0074 changed read help.go for the same reason
+	for _, want := range []string{
+		"never parts docked vessels (U does): there it does nothing, says nothing, and the box shows no [space]",
+		"stations; HALO has four; not launchers, stages, comsats",
+		"a docked stack keeps its free ports; a loaded carrier has none; [t] picks one; the title counts +3 docked",
+		"S-IVB alone; friend's: you free theirs",
+	} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("help.go lacks %q", want)
+		}
 	}
 }
