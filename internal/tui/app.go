@@ -2472,7 +2472,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.flash("stage: cannot drop the only remaining stage")
 				}
 			case errors.Is(err, sim.ErrStageAtDock):
-				a.flash("stage: cannot drop the only remaining stage") // the game's usual refused press
+				// space at a docking joint does nothing and says nothing (Jason, ADR 0074 settled 7)
 			case errors.Is(err, sim.ErrStageSolidsLit):
 				a.flash(err.Error()) // ADR 0058: the bare refusal, "boosters still burning"
 			default:

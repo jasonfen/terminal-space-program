@@ -40,13 +40,42 @@ var (
 	// it burns. The text is the Event Flash.
 	ErrStageSolidsLit = errors.New("boosters still burning")
 	// ErrStageAtDock: the press would part docked vessels (ADR 0074 settled 7);
-	// U is the only way to do that. The TUI flashes the plain refusal.
+	// U is the only way to do that. The press does nothing and says nothing.
 	ErrStageAtDock = errors.New("stage: docked vessels part with U")
 	// ErrTransposeNotReady — Transpose called on a craft that is not in
 	// the pre-transposition [Descent, Ascent, SM, CM] shape (ADR 0009).
 	// The player must drop the three Saturn stages first.
 	ErrTransposeNotReady = errors.New("transpose: stack not in [Descent, Ascent, SM, CM] shape — drop the launch vehicle first")
 )
+
+// stagePressRefusal is the one answer to "would `space` drop anything here":
+// the bottom group size, and ErrStageOnlyOne when that group is the whole
+// vessel (it leaves no surviving core, which also covers a lone stage) or
+// ErrStageAtDock when the drop would part docked vessels. StageActive acts on
+// it and the STAGES box reads it (StagePressRefused).
+func stagePressRefusal(c *spacecraft.Spacecraft) (groupSize int, err error) {
+	groupSize = 1
+	if len(c.DecouplePlan) > 0 {
+		groupSize = c.DecouplePlan[0]
+	}
+	if groupSize < 1 {
+		groupSize = 1
+	}
+	if groupSize >= len(c.Stages) {
+		return groupSize, ErrStageOnlyOne
+	}
+	if dropPartsDockedVessels(c, groupSize) {
+		return groupSize, ErrStageAtDock
+	}
+	return groupSize, nil
+}
+
+// StagePressRefused reports whether `space` on c would drop nothing: the
+// STAGES box shows [space] only when it would.
+func StagePressRefused(c *spacecraft.Spacecraft) bool {
+	_, err := stagePressRefusal(c)
+	return err != nil
+}
 
 // StageActive jettisons the bottom stage (Stages[0]) of the craft
 // at craftIdx, spawning it as a passive Spacecraft at the active
@@ -90,19 +119,9 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	// len(Stages) refuses with ErrStageOnlyOne — which also covers the
 	// single-stage "can't drop your last stage" case (groupSize 1,
 	// len 1).
-	groupSize := 1
-	if len(c.DecouplePlan) > 0 {
-		groupSize = c.DecouplePlan[0]
-	}
-	if groupSize < 1 {
-		groupSize = 1
-	}
-	if groupSize >= len(c.Stages) {
-		return 0, 0, ErrStageOnlyOne
-	}
-
-	if dropPartsDockedVessels(c, groupSize) {
-		return 0, 0, ErrStageAtDock
+	groupSize, refusal := stagePressRefusal(c)
+	if refusal != nil {
+		return 0, 0, refusal
 	}
 
 	// ADR 0058 decision 5: a lit solid booster cannot be dropped. Unlit

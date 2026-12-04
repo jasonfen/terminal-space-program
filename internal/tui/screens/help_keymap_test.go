@@ -261,7 +261,7 @@ func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 		"planted burn ignores the pitch and heading trims: it flies its node's direction; manual burns and pulses keep them",
 	} {
 		if !strings.Contains(f1, want) {
-			t.Errorf("F1 MANUAL FLIGHT page lacks %q", want)
+			t.Errorf("F1 VESSEL page lacks %q", want)
 		}
 	}
 	for _, want := range []string{
@@ -330,5 +330,21 @@ func TestControlsDocNamesTheLandingView(t *testing.T) {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("docs/controls.md lacks %q", want)
 		}
+	}
+}
+
+// TestHelpSpaceRowSaysNothingAtADockingJoint: the F1 `space` row says what
+// controls.md says (the press does nothing at a joint, and the box shows no
+// [space]). New function, one-line reason: no test reads the F1 `space` row.
+// It reads help.go: the overlay clips this long row at the terminal width, so
+// the rendered page never shows its tail.
+func TestHelpSpaceRowSaysNothingAtADockingJoint(t *testing.T) {
+	src, err := os.ReadFile("help.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "never parts docked vessels (U does): there it does nothing, says nothing, and the box shows no [space]"
+	if !strings.Contains(string(src), want) {
+		t.Errorf("help.go's `space` row lacks %q", want)
 	}
 }

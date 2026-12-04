@@ -51,7 +51,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"(`DRY T-` instead while no landing works)",
 		"| `➤` | your vessel, in yellow (or your theme's craftmarker colour); other vessels and ghosts dim grey |",
 		"| `recover:` ship auto | Falcon Heavy core's default: starts 250 km out, then stays under the core's fall until the cutoff; `Enter` types a km |",
-		"Never parts docked vessels (`U` does); a docked vessel's own stages still drop |",
+		"Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`; a docked vessel's own stages still drop |",
 		"| `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them.",
 		"`enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose.",
 		"| `recover:` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |",

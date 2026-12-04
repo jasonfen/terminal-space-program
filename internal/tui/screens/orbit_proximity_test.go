@@ -1601,9 +1601,9 @@ func TestProximityDockedBoxListsEachPortWithItsVessel(t *testing.T) {
 // A dock seam is a line narrower than a cell at the default zoom, so the hull
 // dots beside it used to outvote it: the joint showed on one side of a station
 // and not the other, by where the cell grid fell. The Joint tag wins its cell,
-// so every joint (the HALO-PPE one and the two tug ones) shows at every zoom.
+// so every joint (the HALO-PPE one and the two tug ones) shows at every zoom step in from the first view (zoomed out the line is hidden).
 // Redundant with: none.
-func TestProximityEveryDockSeamShowsAtEveryZoom(t *testing.T) {
+func TestProximityEveryDockSeamShowsFromTheFirstViewIn(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatal(err)

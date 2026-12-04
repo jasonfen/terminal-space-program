@@ -197,7 +197,7 @@ var helpSections = []helpSection{
 		{"+ / - (target menu)", "on a flag you own: + adds an LZ (nine at most), - takes the last one away unless a vessel stands on it or is flying to it; one LZ stays; not on a wreck, a partner's site or LC-13, Kern LZ, Tranquility Base, Sinus Medii"},
 		{"←/→ (target menu)", "on a site with more than one LZ: choose which, auto then LZ-1 up; N, B and enter use it; a taken LZ can be chosen"},
 		{"→/← (target menu)", "on a vessel with several ports: → shows its ports (open, or the vessel docked there), ← folds; enter on a port aims there, on the vessel at the nearest"},
-		{"space", "decouple bottom stage, instantly, pad included (the STAGES box names it; bare chute capsule: arm the chute; a Dragon drops its trunk first, then the next press arms the chute; on an open chute: cut it, for good); refused while lit solid boosters burn; a booster stage drops as two vessels; never parts docked vessels (U does)"},
+		{"space", "decouple bottom stage, instantly, pad included (the STAGES box names it; bare chute capsule: arm the chute; a Dragon drops its trunk first, then the next press arms the chute; on an open chute: cut it, for good); refused while lit solid boosters burn; a booster stage drops as two vessels; never parts docked vessels (U does): there it does nothing, says nothing, and the box shows no [space]"},
 		{"E", "end flight: clear a crashed vessel from the slate (asks first)"},
 	}},
 	{"DOCKING (port to port)", [][2]string{

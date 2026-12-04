@@ -49,7 +49,7 @@ func (v *OrbitView) buildStagesBox(w *sim.World) []string {
 	// so it carries no suffix. The suffix is never truncated; the name
 	// gives way instead.
 	keyHint := ""
-	if len(c.Stages) > 1 {
+	if len(c.Stages) > 1 && !sim.StagePressRefused(c) { // no [space] where the press would do nothing
 		keyHint = " [space]"
 		// Review LOW 58: under a standing dry order that one press also
 		// lights the next engine at the standing throttle; say so.

@@ -1092,9 +1092,9 @@ func TestStartingLookDefaultSavedLookAndGuests(t *testing.T) {
 	}
 }
 
-// ADR 0074 settled 7: `space` at a docking joint is the game's plain refused
-// press, and nothing drops. Redundant with: none.
-func TestSpaceAtADockingJointFlashesTheRefusedPress(t *testing.T) {
+// ADR 0074 settled 7 (Jason): `space` at a docking joint does nothing and
+// says nothing: no flash, nothing drops. Redundant with: none.
+func TestSpaceAtADockingJointDoesNothingAndSaysNothing(t *testing.T) {
 	a, err := New(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -1104,9 +1104,10 @@ func TestSpaceAtADockingJointFlashesTheRefusedPress(t *testing.T) {
 	}
 	a.world.DockCrafts(0, 1)
 	n := len(a.world.ActiveCraft().Stages)
+	a.statusMsg = ""
 	pressMsg(a, tea.KeyMsg{Type: tea.KeySpace})
-	if a.statusMsg != "stage: cannot drop the only remaining stage" {
-		t.Errorf("flash %q, want the refused-press text", a.statusMsg)
+	if a.statusMsg != "" {
+		t.Errorf("flash %q, want none", a.statusMsg)
 	}
 	if got := len(a.world.ActiveCraft().Stages); got != n {
 		t.Errorf("stages %d -> %d: the refused press dropped something", n, got)
