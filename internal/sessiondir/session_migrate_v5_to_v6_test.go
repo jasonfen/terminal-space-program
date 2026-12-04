@@ -29,8 +29,8 @@ func TestMigrateMetaV5ToV6(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Version != 7 || MetaVersion != 7 || len(m.Sites) != 0 || len(m.Docks) != 1 {
-		t.Fatalf("version %d/%d sites %d docks %d, want 7/7 0 1", m.Version, MetaVersion, len(m.Sites), len(m.Docks))
+	if m.Version != 8 || MetaVersion != 8 || len(m.Sites) != 0 || len(m.Docks) != 1 {
+		t.Fatalf("version %d/%d sites %d docks %d, want 8/8 0 1", m.Version, MetaVersion, len(m.Sites), len(m.Docks))
 	}
 	want := SiteLink{Owner: "SHA256:a", ID: 2, BodyID: "moon", System: "Sol", LatDeg: 12.5, LonDeg: -33, Name: "Eagle site", UpdatedAtNano: 9,
 		LZCount: 3, LZNames: []string{"", "", "Alpha"}}
@@ -46,7 +46,7 @@ func TestMigrateMetaV5ToV6(t *testing.T) {
 	}
 	raw, _ := os.ReadFile(filepath.Join(dir, "session.json"))
 	var probe struct{ Version int }
-	if err := json.Unmarshal(raw, &probe); err != nil || probe.Version != 7 {
-		t.Errorf("on-disk version %d (%v), want 7", probe.Version, err)
+	if err := json.Unmarshal(raw, &probe); err != nil || probe.Version != 8 {
+		t.Errorf("on-disk version %d (%v), want 8", probe.Version, err)
 	}
 }

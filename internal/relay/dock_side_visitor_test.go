@@ -5,6 +5,8 @@ package relay
 // hold the other scenarios) with one new ingredient, a side visitor on the stack.
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -152,7 +154,7 @@ func TestSharedStackWithASideVisitorSurvivesEveryPath(t *testing.T) {
 		r.l.Repair(r.wA, fpA)
 		r.settle()
 		r.oneGuestVessel("after the repair")
-		r.visitorOnce("after the repair", false, -1) // the reload dropped the mates
+		r.visitorOnce("after the repair", true, -1)
 	})
 	t.Run("host restart mid-dock", func(t *testing.T) {
 		r := newSideRig(t, 505)
@@ -173,19 +175,30 @@ func TestSharedStackWithASideVisitorSurvivesEveryPath(t *testing.T) {
 		r.guestTick()
 		r.ownerTick()
 		r.ack()
+		want := stackPicture(r.wA)
 		r.crash()
 		r.wA, r.wB = viaDisk(t, r.wA), viaDisk(t, r.wB)
 		r.l.Repair(r.wA, fpA)
 		r.l.Repair(r.wB, fpB)
 		r.settle()
 		r.oneGuestVessel("after a restart that reloads both worlds")
-		r.visitorOnce("after a restart that reloads both worlds", false, -1) // mates and marks are not in the save yet: part 9
-		// What the reload cost the stack, for the part 9 list: the picture goes back to a chain.
-		c := r.wA.Crafts[0]
-		for _, p := range sim.ReportPorts(c) {
-			if p.Docked == "RCS Tug-1" {
-				t.Logf("after the reload the visitor still hangs on %s", p.End)
-			}
+		r.visitorOnce("after a restart that reloads both worlds", true, 2) // schema 26 keeps the mate and the mark
+		if got := stackPicture(r.wA); got != want {
+			t.Errorf("the shared stack came back different from disk:\n--- before\n%s--- after\n%s", want, got)
 		}
+		r.l.RequestUndock(fpB, r.xID)
+		r.settle()
+		r.oneGuestVessel("after the reload and the undock")
+		r.visitorOnce("after the reload and the undock", true, 1)
 	})
+}
+
+// stackPicture is what a friend sees of the owner's stack: the ports with the
+// docked names, the blocks, the count and `space`'s refusal.
+func stackPicture(w *sim.World) string {
+	var b strings.Builder
+	for _, c := range w.Crafts {
+		fmt.Fprintf(&b, "%s count=%d ports=%v blocks=%v\n", c.Name, spacecraft.DockedCount(c.DockedComponents), sim.ReportPorts(c), sim.ReportBlocks(c))
+	}
+	return b.String()
 }

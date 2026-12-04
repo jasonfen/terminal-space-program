@@ -159,7 +159,15 @@ import (
 // rule still finds a half) and the catalog's Isp pair, so there is no transform
 // and no migrate function; the bump makes a v24 binary refuse a v25 envelope
 // instead of dropping a stage's recovery.
-const SchemaVersion = 25
+//
+// Schema 26 (ADR 0074 decision 8): a docked part's mate (which port of which
+// part it hangs on), the ends of it whose seam was made by docking in flight,
+// the t card's port choice and the vessel's port aim. All additive and omitempty:
+// a v25 save reads every composite as the legacy chain with no marks (the
+// CraftID rule still decides what `space` may part), the t card on auto. No
+// transform and no migrate function; the bump makes a v25 binary refuse the
+// file instead of silently flattening a station's side visitors to a chain.
+const SchemaVersion = 26
 
 // LandingWire is spacecraft.LandingAutopilot on the wire (schema v22). Only
 // state that cannot be re-derived is saved: the brake's pitch-up, track plane
@@ -280,6 +288,14 @@ type Target struct {
 	GhostOwner string `json:"ghost_owner,omitempty"`
 	SiteID     uint64 `json:"site_id,omitempty"` // schema v21 (ADR 0066)
 	LZ         int    `json:"lz,omitempty"`      // schema v24 (ADR 0068): 0 = auto
+	Port       string `json:"port,omitempty"`    // schema v26 (ADR 0074): the t card's port, "" = auto
+}
+
+// MateWire is spacecraft.DockMate on the wire (schema v26).
+type MateWire struct {
+	End     string `json:"end"`
+	Host    int    `json:"host"`
+	HostEnd string `json:"host_end"`
 }
 
 // LZClaimWire is spacecraft.LZClaim on the wire (schema v24).
@@ -362,6 +378,9 @@ type Craft struct {
 	// NewestSeam (schema v20, ADR 0063 §4): where the block docked last begins.
 	// Absent decodes to 0, which reads as the last component.
 	NewestSeam int `json:"newest_seam,omitempty"`
+	// PortAim (schema v26, ADR 0074 decision 5): the port of this vessel the
+	// active target aims at, so a reload keeps the aim the t card showed.
+	PortAim string `json:"port_aim,omitempty"`
 	// v0.8.1+ — per-craft burn state. Pre-v5 saves had Nodes /
 	// ActiveBurn / etc. on the Payload (one shared list); the
 	// migration on load splits the singular into the active craft's
@@ -712,6 +731,10 @@ type DockedComponent struct {
 	// before the latch. A pointer so an absent key (an older save) stays nil,
 	// which the undock reads as Inertial, never as Prograde (0).
 	AttitudeMode *int `json:"attitude_mode,omitempty"`
+	// Mate / DockedEnds (schema v26, ADR 0074 decision 8): where the part hangs
+	// in the stack and which of its ends were docked in flight.
+	Mate       *MateWire `json:"mate,omitempty"`
+	DockedEnds []string  `json:"docked_ends,omitempty"`
 }
 
 // ActiveBurn mirrors sim.ActiveBurn. Throttle (v0.7.6+, schema v4)
