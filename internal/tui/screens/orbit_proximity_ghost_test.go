@@ -150,6 +150,55 @@ func TestProximityGhostHullIsTheReportedRectangle(t *testing.T) {
 	}
 }
 
+// ADR 0074 decision 7: a friend's station reports one block per component and
+// the ghost draws them, a visitor on a side port included, as plain filled
+// blocks beside the main hull; a ghost with no blocks stays the one rectangle.
+// Measured on the canvas: lit in the middle of the side block, dark just past
+// its far end and just past its outer face. Redundant with: none.
+func TestProximityGhostDrawsTheReportedSideBlock(t *testing.T) {
+	w := ghostPairWorld(t, []string{"rcs-tug"}, []string{"ntr-tug"}, orbital.Vec3{X: 8}, 0)
+	g := w.Ghosts[0]
+	const sideW, sideLen, gap = 1.5, 3.0, 0.1
+	l0 := g.WidthM/2 + gap + sideW/2 // the visitor's centreline, beside the main hull
+	mid := g.NoseM/2 - sim.DockPortTipInsetM()
+	g.Blocks = []sim.GhostBlock{
+		{U0: -sim.DockPortTipInsetM(), U1: g.NoseM - sim.DockPortTipInsetM(), W: g.WidthM},
+		{U0: mid, L0: l0, U1: mid, L1: l0 + sideLen, W: sideW}, // a block lying along the side-a direction
+	}
+	w.Ghosts[0] = g
+	v := newProximityTestView(t, DesignWidth, DesignHeight)
+	v.Render(w, 0, DesignWidth, DesignHeight)
+	st, _ := w.ProximityState()
+	v.userZoom = 3
+	v.panOffset = st.Frame.AlongTrack.Scale(8)
+	v.Render(w, 0, DesignWidth, DesignHeight)
+	basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
+	sx, sy := stackDirScreen(g.Attitude, basis)
+	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
+	qx, qy := stackDirScreen(sim.GhostPortGeometry(g).Side, basis)
+	side := basis.X.Scale(qx).Add(basis.Y.Scale(qy))
+	scale := v.canvas.Scale()
+	lit := func(u, l float64) bool {
+		p := st.TargetWorld.Add(along.Scale(u)).Add(side.Scale(l))
+		px, py, ok := v.canvas.Project(p)
+		return ok && v.canvas.SubPixelSet(px, py)
+	}
+	if !lit(mid, l0+sideLen/2) {
+		t.Error("the side block's middle is not lit")
+	}
+	if lit(mid, l0+sideLen+4/scale) {
+		t.Error("lit past the side block's far end")
+	}
+	if lit(mid+sideW/2+4/scale, l0+sideLen/2) {
+		t.Error("lit past the side block's flank")
+	}
+	w.Ghosts[0].Blocks = nil
+	v.Render(w, 0, DesignWidth, DesignHeight)
+	if lit(mid, l0+sideLen/2) {
+		t.Error("a ghost with no blocks drew a side block")
+	}
+}
+
 // A friend's vessel out of your plane is the same dotted box as a local one,
 // in the dim ghost colour, with both port marks (ADR 0055 B1). 8 m along
 // track and 8 m deep: the sibling of TestProximityGhostHullIsTheReportedRectangle,

@@ -104,8 +104,15 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 		}
 	}
 	for _, g := range w.Ghosts {
-		rows = append(rows, TargetRow{Group: GroupPartners, Target: Target{Kind: TargetGhost, CraftID: g.CraftID, GhostOwner: g.Owner},
-			Name: g.Handle + ": " + g.Name, DistM: g.Pos.Sub(from).Norm()})
+		gt := Target{Kind: TargetGhost, CraftID: g.CraftID, GhostOwner: g.Owner}
+		dist := g.Pos.Sub(from).Norm()
+		ports := ghostPortRows(g)
+		rows = append(rows, TargetRow{Group: GroupPartners, Target: gt, Name: g.Handle + ": " + g.Name, DistM: dist, Ports: len(ports)})
+		for _, p := range ports { // the friend's ports under their vessel, a visitor named on its port (ADR 0074 decision 7)
+			pt := gt
+			pt.Port = p.Key
+			rows = append(rows, TargetRow{Group: GroupPartners, Target: pt, Name: p.Label, DistM: dist, IsPort: true, Docked: p.Docked})
+		}
 	}
 	sort.SliceStable(rows, func(a, b int) bool {
 		if rows[a].Group != rows[b].Group {
@@ -180,6 +187,38 @@ func vesselPortRows(c *spacecraft.Spacecraft) []PortRow {
 				out = append(out, PortRow{key, label, comps[n].Name})
 			}
 		}
+	}
+	return out
+}
+
+// ghostPortRows are the t card rows under a friend's vessel: its open ports
+// and the ports a visitor is on, from the report. Fewer than two (one port, or
+// a report from an older build) shows no fold, as for a local vessel. A label
+// two ports share also names the part it is on.
+func ghostPortRows(g Ghost) []PortRow {
+	var out []PortRow
+	seen := map[string]int{}
+	rank := map[string]int{spacecraft.PortEndTop: 0, spacecraft.PortEndBottom: 1, spacecraft.PortEndSideA: 2, spacecraft.PortEndSideB: 3}
+	ports := append([]GhostPort(nil), g.Ports...)
+	sort.SliceStable(ports, func(i, j int) bool { return rank[ports[i].End] < rank[ports[j].End] }) // open and docked in one order: axial 1, 2, radial 1, 2
+	g.Ports = ports
+	for _, p := range g.Ports {
+		if p.End != "" {
+			seen[PortLabel(p.End)]++
+		}
+	}
+	for _, p := range g.Ports {
+		if p.End == "" {
+			continue
+		}
+		label := PortLabel(p.End)
+		if seen[label] > 1 && p.Name != "" {
+			label = p.Name + " " + label
+		}
+		out = append(out, PortRow{GhostPortKey(p), label, p.Docked})
+	}
+	if len(out) < 2 {
+		return nil
 	}
 	return out
 }

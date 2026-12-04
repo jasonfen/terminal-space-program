@@ -5303,6 +5303,7 @@ func (a *App) commitTargetRow(r sim.TargetRow) {
 		}
 	case sim.TargetGhost:
 		a.world.SetTargetGhost(r.GhostOwner, r.CraftID)
+		a.world.SetTargetPort(r.Target.Port) // "" is auto: the vessel row; a port row aims there
 	case sim.TargetSite:
 		if r.GhostOwner != "" { // a partner's site (PARTNERS group)
 			a.world.SetTargetPartnerSiteLZ(r.GhostOwner, r.SiteID, r.LZ)

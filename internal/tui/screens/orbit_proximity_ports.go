@@ -378,8 +378,29 @@ func (v *OrbitView) drawProximityGhostHull(shown *bool, g sim.Ghost, anchor orbi
 	sx, sy := stackDirScreen(g.Attitude, basis)
 	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy)) // screen-plane unit along the hull
 	across := basis.X.Scale(-sy).Add(basis.Y.Scale(sx))
+	tag := widgets.CellTag{Color: render.ColorDim}
+	if len(g.Blocks) > 0 {
+		// A docked station (ADR 0074 decision 7): one plain filled block per
+		// component, visitors included, laid out in the stack plane the owner
+		// reported (U along the nose, L along side-a). No marks, no names.
+		qx, qy := stackDirScreen(pg.Side, basis)
+		side := basis.X.Scale(qx).Add(basis.Y.Scale(qy))
+		at := func(u, l float64) orbital.Vec3 { return anchor.Add(along.Scale(u)).Add(side.Scale(l)) }
+		for _, b := range g.Blocks {
+			p0, p1 := at(b.U0, b.L0), at(b.U1, b.L1)
+			d := p1.Sub(p0)
+			n := d.Norm()
+			if n < 1e-9 {
+				continue
+			}
+			dir := d.Scale(1 / n)
+			perp := basis.X.Scale(-dir.Dot(basis.Y)).Add(basis.Y.Scale(dir.Dot(basis.X)))
+			v.fillHullRect(p0, dir, perp, 0, n, b.W, tag)
+		}
+		return true
+	}
 	tail := -sim.DockPortTipInsetM()
-	v.fillHullRect(anchor, along, across, tail, pg.NoseM+tail, pg.WidthM, widgets.CellTag{Color: render.ColorDim})
+	v.fillHullRect(anchor, along, across, tail, pg.NoseM+tail, pg.WidthM, tag)
 	return true
 }
 

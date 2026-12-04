@@ -70,6 +70,7 @@ func GhostsFor(w *sim.World, reports []CraftReport, handles map[string]string) [
 				NoseM:    cs.NoseM,
 				WidthM:   cs.WidthM,
 				Ports:    ghostPortsOf(cs.Ports),
+				Blocks:   ghostBlocksOf(cs.Blocks),
 			})
 		}
 	}
@@ -110,7 +111,30 @@ func ghostPortsOf(ps []PortState) []sim.GhostPort {
 	}
 	out := make([]sim.GhostPort, len(ps))
 	for i, p := range ps {
-		out[i] = sim.GhostPort{OffsetM: p.OffsetM, Name: sim.PrintableOnly(p.Name)}
+		out[i] = sim.GhostPort{OffsetM: p.OffsetM, Name: sim.PrintableOnly(p.Name), End: sanitizeEnd(p.End),
+			LateralM: p.LateralM, FaceU: p.FaceU, FaceL: p.FaceL, Docked: sim.PrintableOnly(p.Docked)}
 	}
 	return out
+}
+
+func ghostBlocksOf(bs []BlockState) []sim.GhostBlock {
+	if len(bs) == 0 {
+		return nil
+	}
+	out := make([]sim.GhostBlock, len(bs))
+	for i, b := range bs {
+		out[i] = sim.GhostBlock{U0: b.U0, L0: b.L0, U1: b.U1, L1: b.L1, W: b.W}
+	}
+	return out
+}
+
+// sanitizeEnd keeps only the four port ends: the string rides a friend's
+// report into Target.Port and the card, so an unknown one reads as an older
+// report's open axial port.
+func sanitizeEnd(e string) string {
+	switch e {
+	case "top", "bottom", "side-a", "side-b":
+		return e
+	}
+	return ""
 }

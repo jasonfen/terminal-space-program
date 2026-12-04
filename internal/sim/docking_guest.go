@@ -50,7 +50,9 @@ func (w *World) DockGuestCraft(dockerIdx int, guest *spacecraft.Spacecraft, gues
 	// ADR 0053 "Settled here" item 1: the docker, pulled onto the guest's
 	// port by the magnet, is the lead and its hull does not move; the guest
 	// stacks above the seam. No mass-centroid jump.
-	comp, idx, ok := w.fuseCompositeAt(dockerIdx, guestIdx, false)
+	// ADR 0074 decision 7: the ports that meet decide the mate here too, so a
+	// guest on a side port hangs where it docked (nil is the legacy chain).
+	comp, idx, ok := w.fuseCompositeWith(dockerIdx, guestIdx, false, portChoiceFor(w.Crafts[dockerIdx], guest))
 	if !ok {
 		return nil, -1, false
 	}

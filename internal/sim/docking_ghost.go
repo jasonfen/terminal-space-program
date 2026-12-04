@@ -44,8 +44,21 @@ func GhostPortGeometry(g Ghost) PortGeometry {
 	if !pg.Known {
 		return pg
 	}
+	pg.Aimed = g.Aimed
+	pg.Side = SideDir(pg.Axis, g.RelPos, g.Vel)
 	for _, p := range g.Ports {
-		pg.Ports = append(pg.Ports, DockPort{Name: p.Name, End: "top", Key: "top", OffsetM: p.OffsetM, DirU: 1})
+		switch {
+		case p.Docked != "": // a visitor is on it: a row in the t card, never a port to dock to
+		case p.End == "": // an older report: an open axial port
+			pg.Ports = append(pg.Ports, DockPort{Name: p.Name, End: "top", Key: "top", OffsetM: p.OffsetM, DirU: 1})
+		default:
+			pg.Ports = append(pg.Ports, DockPort{Name: p.Name, End: p.End, Key: GhostPortKey(p),
+				OffsetM: p.OffsetM, LateralM: p.LateralM, DirU: p.FaceU, DirL: p.FaceL})
+		}
+	}
+	to3 := func(u, l float64) orbital.Vec3 { return pg.Axis.Scale(u).Add(pg.Side.Scale(l)) }
+	for _, b := range g.Blocks {
+		pg.Blocks = append(pg.Blocks, HullBlock{to3(b.U0, b.L0), to3(b.U1, b.L1), b.W})
 	}
 	return pg
 }

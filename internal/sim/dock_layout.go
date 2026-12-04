@@ -288,3 +288,77 @@ func PortLabel(end string) string {
 	}
 	return end
 }
+
+// ReportPort is one port of a vessel as the wire says it (relay.PortState):
+// the free ports, and the ports a visitor hangs on with the visitor's name.
+type ReportPort struct {
+	DockPort
+	Docked string
+}
+
+// ReportPorts lists a laid-out vessel's ports for a report: every free port,
+// then every port a visitor is docked on (named for the visitor). A lone
+// vessel, or a record that does not tile, lists its free ports as
+// VesselPortGeometry derives them.
+func ReportPorts(c *spacecraft.Spacecraft) []ReportPort {
+	g := VesselPortGeometry(c)
+	var out []ReportPort
+	for _, p := range g.Ports {
+		out = append(out, ReportPort{DockPort: p})
+	}
+	lay, ok := DockLayout(c)
+	if !ok {
+		return out
+	}
+	t := newReleaseTree(c)
+	if t == nil {
+		return out
+	}
+	comps := c.DockedComponents
+	for k := 1; k < len(comps); k++ {
+		m := effectiveMate(comps, k)
+		for _, side := range []struct {
+			comp int
+			end  string
+			by   int
+		}{{m.Host, m.HostEnd, k}, {k, m.End, m.Host}} {
+			if t.par[side.by] != side.comp { // the vessel hangs by this port: it is the parent's row
+				continue
+			}
+			specs, _ := blockPortSpecs(comps[side.comp].Stages)
+			pt, face := lay[side.comp].endGeom(side.end, specT(specs, side.end))
+			out = append(out, ReportPort{DockPort: DockPort{Name: specName(specs, side.end), End: side.end,
+				Comp: side.comp, Key: PortKey(side.comp, side.end), OffsetM: pt.U, LateralM: pt.L, DirU: face.U, DirL: face.L},
+				Docked: comps[side.by].Name})
+		}
+	}
+	return out
+}
+
+func specName(specs []portSpec, end string) string {
+	for _, s := range specs {
+		if s.End == end {
+			return s.Name
+		}
+	}
+	return ""
+}
+
+// ReportBlock is one component's hull in the stack plane: bottom and top as
+// (U along the axis, L along side-a) and the width.
+type ReportBlock struct{ U0, L0, U1, L1, W float64 }
+
+// ReportBlocks is the drawn hull of a docked vessel for a report, one block
+// per component; nil for a lone vessel (its hull is the one straight segment).
+func ReportBlocks(c *spacecraft.Spacecraft) []ReportBlock {
+	lay, ok := DockLayout(c)
+	if !ok {
+		return nil
+	}
+	out := make([]ReportBlock, len(lay))
+	for i, b := range lay {
+		top := b.Bottom.add(b.Axis.scale(b.LenM))
+		out[i] = ReportBlock{b.Bottom.U, b.Bottom.L, top.U, top.L, b.WidthM}
+	}
+	return out
+}

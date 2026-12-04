@@ -56,15 +56,39 @@ type CraftState struct {
 	NoseM    float64      `json:"nose_m,omitempty"`
 	WidthM   float64      `json:"width_m,omitempty"`
 	Ports    []PortState  `json:"ports,omitempty"`
+	Blocks   []BlockState `json:"blocks,omitempty"`
 }
 
 // PortState is one docking port on the wire: where it sits along the stack
 // (metres from the vessel position along Attitude, the same offset
 // sim.DockPort.OffsetM derives) and the component it is on, for the chip's
 // "port: CM".
+//
+// ADR 0074 decision 7 adds four additive, omitempty fields. End is the port's
+// end of its component (top, bottom, side-a, side-b), LateralM its offset along
+// the side-a direction, FaceU / FaceL the way it faces in the (axis, side-a)
+// plane, Docked the name of the vessel docked on it ("" is an open port). A
+// report without them reads as an open axial port at OffsetM, as before.
 type PortState struct {
-	OffsetM float64 `json:"offset_m"`
-	Name    string  `json:"name,omitempty"`
+	OffsetM  float64 `json:"offset_m"`
+	Name     string  `json:"name,omitempty"`
+	End      string  `json:"end,omitempty"`
+	LateralM float64 `json:"lateral_m,omitempty"`
+	FaceU    float64 `json:"face_u,omitempty"`
+	FaceL    float64 `json:"face_l,omitempty"`
+	Docked   string  `json:"docked,omitempty"`
+}
+
+// BlockState is one component's hull of a docked vessel in the stack plane:
+// bottom and top as (U along the axis, L along side-a) and the width. A
+// friend's station is drawn from these (visitors as plain blocks); a report
+// without them is one straight hull of NoseM, as before.
+type BlockState struct {
+	U0 float64 `json:"u0"`
+	L0 float64 `json:"l0,omitempty"`
+	U1 float64 `json:"u1"`
+	L1 float64 `json:"l1,omitempty"`
+	W  float64 `json:"w"`
 }
 
 // CraftReport is one player's full craft set at a moment of their

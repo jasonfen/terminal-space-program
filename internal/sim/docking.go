@@ -764,11 +764,7 @@ func (w *World) DockCrafts(idxA, idxB int) {
 	var pc *portChoice
 	parentName := ""
 	if a, b := w.Crafts[lead], w.Crafts[drop]; a != nil && b != nil {
-		ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
-		if ga.HasPort() && gb.HasPort() {
-			i, j := PortPair(ga, a.State.R, gb, b.State.R, -1)
-			pc = &portChoice{ga.Ports[i].Comp, ga.Ports[i].End, gb.Ports[j].Comp, gb.Ports[j].End}
-		}
+		pc = portChoiceFor(a, b)
 		parentName = a.Name
 		if declaredPorts(b) > declaredPorts(a) {
 			parentName = b.Name
@@ -817,6 +813,18 @@ func (w *World) fuseComposite(lead, drop int) (*spacecraft.Spacecraft, int, bool
 // only for callers that want it.
 func (w *World) fuseCompositeAt(lead, drop int, atCentroid bool) (*spacecraft.Spacecraft, int, bool) {
 	return w.fuseCompositeWith(lead, drop, atCentroid, nil)
+}
+
+// portChoiceFor is the pair of ports that meet when a (the lead) and b dock:
+// the nearest free pair, or the aimed one. nil when either has no free port
+// (the legacy nose to nose chain).
+func portChoiceFor(a, b *spacecraft.Spacecraft) *portChoice {
+	ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
+	if !ga.HasPort() || !gb.HasPort() {
+		return nil
+	}
+	i, j := PortPair(ga, a.State.R, gb, b.State.R, -1)
+	return &portChoice{ga.Ports[i].Comp, ga.Ports[i].End, gb.Ports[j].Comp, gb.Ports[j].End}
 }
 
 // portChoice is the pair of ports a dock closes: the lead's component and end,

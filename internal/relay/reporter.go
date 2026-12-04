@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -83,6 +84,10 @@ type craftKey struct {
 	// moves no orbit, but the partner's port gate reads the pointing, so a
 	// turn past attitudeTolDeg must reach them before the heartbeat.
 	attitude orbital.Vec3
+	// shape is the reported ports and blocks: a visitor docking or leaving
+	// moves no orbit but changes what a friend sees and can dock to, so it
+	// must reach them before the heartbeat (ADR 0074 decision 7).
+	shape string
 }
 
 func NewReporter(store *Store, owner string) *Reporter {
@@ -236,10 +241,15 @@ func snapshotWorld(w *sim.World) ([]craftKey, []CraftState) {
 		// shape known" (ADR 0053 decision 9).
 		if g := sim.VesselPortGeometry(c); !onGround && g.Known {
 			cs.Attitude, cs.NoseM, cs.WidthM = g.Axis, g.NoseM, g.WidthM
-			for _, p := range g.Ports {
-				cs.Ports = append(cs.Ports, PortState{OffsetM: p.OffsetM, Name: p.Name})
+			for _, p := range sim.ReportPorts(c) {
+				cs.Ports = append(cs.Ports, PortState{OffsetM: p.OffsetM, Name: p.Name, End: p.End,
+					LateralM: p.LateralM, FaceU: p.DirU, FaceL: p.DirL, Docked: p.Docked})
+			}
+			for _, b := range sim.ReportBlocks(c) {
+				cs.Blocks = append(cs.Blocks, BlockState{b.U0, b.L0, b.U1, b.L1, b.W})
 			}
 			keys[len(keys)-1].attitude = g.Axis
+			keys[len(keys)-1].shape = fmt.Sprint(cs.Ports, cs.Blocks)
 		}
 		states = append(states, cs)
 	}
@@ -255,7 +265,7 @@ func keysEqual(a, b []craftKey) bool {
 			a[i].primary != b[i].primary || a[i].landed != b[i].landed {
 			return false
 		}
-		if !elementsClose(a[i].el, b[i].el) {
+		if (a[i].shape != b[i].shape && a[i].shape != "" && b[i].shape != "") || !elementsClose(a[i].el, b[i].el) {
 			return false
 		}
 	}

@@ -266,3 +266,51 @@ func TestConcurrentReportSubscribe(t *testing.T) {
 		t.Errorf("owners stored = %d, want 4", got)
 	}
 }
+
+// A visitor docking (or leaving) moves no orbit but changes the ports and
+// blocks a friend sees, so it forces a report before the heartbeat (ADR 0074
+// decision 7). Equal case: the same station a tick later sends nothing.
+// Redundant with: none.
+func TestDockingAVisitorForcesAReport(t *testing.T) {
+	store := NewStore()
+	ch, cancel := store.Subscribe()
+	defer cancel()
+	w := sideVisitorStation(t)
+	vis, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vis.State = w.Crafts[0].State
+	rep := NewReporter(store, "SHA256:alice")
+	now := time.Now()
+	rep.Tick(w, now)
+	drain(ch)
+	rep.Tick(w, now.Add(100*time.Millisecond))
+	if got := drain(ch); got != 0 {
+		t.Fatalf("the same station re-reported %d times", got)
+	}
+	w.SetActiveCraftIdx(1)
+	w.SetTargetCraft(0)
+	w.SetTargetPort("1:side-b")
+	w.DockCrafts(1, 0)
+	rep.Tick(w, now.Add(200*time.Millisecond))
+	if got := drain(ch); got != 1 {
+		t.Errorf("a docked visitor sent %d reports, want 1", got)
+	}
+}
+
+// The shape alone (ports and blocks, orbit untouched) decides keysEqual: the
+// same station reads equal, one visitor more does not. Redundant with: none.
+func TestKeysEqualSeesAVisitorEvenWithTheSameOrbit(t *testing.T) {
+	w := sideVisitorStation(t)
+	before, _ := snapshotWorld(w)
+	same, _ := snapshotWorld(w)
+	if !keysEqual(before, same) {
+		t.Fatal("the same station reads unequal")
+	}
+	after := append([]craftKey(nil), before...)
+	after[0].shape += "+visitor" // one more port, one more block
+	if keysEqual(before, after) {
+		t.Error("a changed shape reads equal: a visitor would wait for the heartbeat")
+	}
+}

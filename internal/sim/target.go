@@ -446,6 +446,9 @@ func (w *World) TargetRelState(owner string, craftID uint64, primary bodies.Cele
 func (w *World) ghostByRef(owner string, craftID uint64) (Ghost, bool) {
 	for _, g := range w.Ghosts {
 		if g.Owner == owner && g.CraftID == craftID {
+			if w.Target.Kind == TargetGhost && w.Target.GhostOwner == owner && w.Target.CraftID == craftID {
+				g.Aimed = w.Target.Port // the t card's port row: the port the dock closes on
+			}
 			return g, true
 		}
 	}
@@ -650,7 +653,7 @@ func portIndexByKey(g PortGeometry, key string) int {
 // SetTargetPort aims the target vessel at one of its ports (a PortKey; "" is
 // auto). Ignored unless the target is a vessel.
 func (w *World) SetTargetPort(key string) {
-	if w.Target.Kind != TargetCraft {
+	if w.Target.Kind != TargetCraft && w.Target.Kind != TargetGhost {
 		return
 	}
 	w.Target.Port = key
