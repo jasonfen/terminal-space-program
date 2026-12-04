@@ -1681,9 +1681,6 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	if n := len(w.Crafts); n > 1 {
 		craftChip = fmt.Sprintf(" · VESSEL %d/%d", w.ActiveCraftIdx+1, n)
 	}
-	if c := w.ActiveCraft(); c != nil {
-		craftChip += " · " + c.Name
-	}
 	title := v.renderTitleBar(sys.Name+craftChip, w, totalCols)
 
 	// v0.13 playtest move: VESSEL/PROPELLANT became a pinned canvas chip,
@@ -1803,8 +1800,23 @@ func (v *OrbitView) flightTitleRow(w *sim.World, totalCols int, parts ...string)
 	// decision 6 (grilled 2026-09-06): the `[F2 declutter]` tag, beside the
 	// warp/clock readout. Can be empty.
 	declutterPlain, declutterRendered := v.declutterTagText()
+	// The active vessel's name follows the first part (system + VESSEL n/m),
+	// with `+N docked` for a composite (ADR 0074 decision 6, settled 1).
+	left, fit := titleLeft(parts...), (func(int) string)(nil)
+	if c := w.ActiveCraft(); c != nil && len(parts) > 0 {
+		head := titleLeft(parts[0]) + titleSep
+		var tail string
+		for _, p := range parts[1:] {
+			if p != "" {
+				tail += titleSep + p
+			}
+		}
+		n := len(c.DockedComponents) - 1
+		left, fit = dockedTitleName(head, c.Name, n, tail)
+	}
 	lay := renderTitleRow(v.theme, titleSpec{
-		left:          titleLeft(parts...),
+		left:          left,
+		fit:           fit,
 		w:             w,
 		extraPlain:    declutterPlain,
 		extraRendered: declutterRendered,

@@ -4,6 +4,7 @@
 package screens
 
 import (
+	"github.com/charmbracelet/lipgloss"
 	"strings"
 	"testing"
 
@@ -76,5 +77,64 @@ func TestMapTitleNamesActiveVesselOnceAndFocusOnlyOffIt(t *testing.T) {
 				t.Errorf("title lacks %q: %q", tc.wantFocus, title)
 			}
 		})
+	}
+}
+
+// ADR 0074 settled 1: a composite's title reads `Gateway-1 +3 docked`; short of
+// room the NAME is cut first (to dockedNameMin cells beside the long tail), then
+// the tail shortens to `+3` and the name takes the room back; the count is never
+// cut. The equal-width rows pin each cut. Redundant with: none. (Lives here, not
+// in a chrome test, because chrome.go has none and this file pins the title.)
+func TestDockedTitleNameCutsNameFirstThenTheTailNeverTheCount(t *testing.T) {
+	_, fit := dockedTitleName("Sol · ", "Gateway-1", 3, "")
+	const full = "Sol · Gateway-1 +3 docked" // 25 cells
+	for _, tc := range []struct {
+		avail int
+		want  string
+	}{
+		{25, full},                       // equal: nothing cut
+		{24, "Sol · Gateway… +3 docked"}, // one short: the name gives a cell
+		{20, "Sol · Gat… +3 docked"},     // name down to dockedNameMin (4 cells)
+		{19, "Sol · Gateway-1 +3"},       // the long tail no longer fits with 4 name cells: short tail, whole name back
+		{14, "Sol · Gate… +3"},
+		{10, "Sol · … +3"},
+	} {
+		got := fit(tc.avail)
+		if got != tc.want || lipgloss.Width(got) > tc.avail {
+			t.Errorf("avail %d: %q (%d cells), want %q", tc.avail, got, lipgloss.Width(got), tc.want)
+		}
+	}
+	if _, f := dockedTitleName("Sol · ", "Kern-1", 0, ""); f(100) != "Sol · Kern-1" {
+		t.Errorf("a lone vessel gets a count: %q", f(100))
+	}
+}
+
+// The map and Proximity titles at 140 columns carry `+N docked` for a composite
+// and the count survives F2 declutter. Redundant with: none.
+func TestMapTitleShowsTheDockedCountAt140(t *testing.T) {
+	v := NewOrbitView(launchThemeForTest())
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	c.Name = "Gateway-1"
+	c.DockedComponents = make([]spacecraft.DockedComponent, 4)
+	for _, cols := range []int{200, DesignWidth} {
+		v.Resize(cols, DesignHeight)
+		title := strings.TrimRight(strings.Split(v.Render(w, 0, cols, DesignHeight), "\n")[0], " ")
+		t.Logf("%d: %s", cols, title)
+		if !strings.Contains(title, "Gateway-1 +3 docked") {
+			t.Errorf("%d cols: title lacks `Gateway-1 +3 docked`: %q", cols, title)
+		}
+	}
+	// Short of room (F2 declutter adds 16 cells on the right) the long name is
+	// cut and the count stays whole.
+	c.Name = "Falcon Heavy-1-booster2"
+	v.declutter = true
+	v.Resize(DesignWidth, DesignHeight)
+	title := strings.Split(v.Render(w, 0, DesignWidth, DesignHeight), "\n")[0]
+	if !strings.Contains(title, "… +3 docked") {
+		t.Errorf("cut name, whole count expected: %q", title)
 	}
 }

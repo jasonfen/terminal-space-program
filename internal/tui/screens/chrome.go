@@ -56,7 +56,10 @@ type titleButton struct {
 // titleSpec describes a Title Row.
 type titleSpec struct {
 	left string // plain text; rendered in the Title style
-	w    *sim.World
+	// fit, when set, replaces the plain right-end truncation of left: it
+	// returns the left field for avail cells (the docked count never cut).
+	fit func(avail int) string
+	w   *sim.World
 	// extraPlain / extraRendered ride after the clock (the flight
 	// bar's `[F2 declutter]` tag); empty on every other screen.
 	extraPlain, extraRendered string
@@ -128,7 +131,11 @@ func renderTitleRow(th Theme, sp titleSpec, cols int) titleLayout {
 		// Below titleMinLeft the row is hopeless and clips from the right
 		// as before (ADR 0046 decision 3).
 		if avail := cols - lipgloss.Width(rightPlain) - 1; avail >= titleMinLeft {
-			left = ansi.Truncate(left, avail, "…")
+			if sp.fit != nil {
+				left = sp.fit(avail)
+			} else {
+				left = ansi.Truncate(left, avail, "…")
+			}
 			leftW = lipgloss.Width(left)
 			pad = cols - leftW - lipgloss.Width(rightPlain)
 		}
@@ -283,3 +290,44 @@ func formFrame(th Theme, body []string, w, h int, legend string) string {
 	}
 	return strings.Join(rows, "\n")
 }
+
+// dockedTitleName is the active vessel's title name with its docked count:
+// `Gateway-1 +3 docked`. fit(avail) cuts the NAME first (ADR 0074 settled 1),
+// keeping at least dockedNameMin cells of it beside the long tail; below that
+// the tail shortens to `+3` and the name takes the room back; the count is
+// never cut. head and rest are the title text before and after the name.
+func dockedTitleName(head, name string, docked int, rest string) (full string, fit func(int) string) {
+	tail := func(short bool) string {
+		switch {
+		case docked <= 0:
+			return ""
+		case short:
+			return fmt.Sprintf(" +%d", docked)
+		}
+		return fmt.Sprintf(" +%d docked", docked)
+	}
+	build := func(n string, short bool) string { return head + n + tail(short) + rest }
+	full = build(name, false)
+	fit = func(avail int) string {
+		if lipgloss.Width(full) <= avail {
+			return full
+		}
+		for _, short := range []bool{false, true} {
+			lo := dockedNameMin
+			if short {
+				lo = 1
+			}
+			for k := lipgloss.Width(name); k >= lo; k-- {
+				if c := build(ansi.Truncate(name, k, "…"), short); lipgloss.Width(c) <= avail {
+					return c
+				}
+			}
+		}
+		return ansi.Truncate(full, avail, "…")
+	}
+	return full, fit
+}
+
+// dockedNameMin is the fewest name cells (the cut mark included) kept next to
+// the long `+3 docked` tail before the tail shortens to `+3`.
+const dockedNameMin = 4
