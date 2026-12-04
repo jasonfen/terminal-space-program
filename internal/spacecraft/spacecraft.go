@@ -547,6 +547,14 @@ type DockedComponent struct {
 	// reload reads every composite as a legacy chain (the stages and names
 	// survive; the picture and the free ports go back to the chain's).
 	Mate *DockMate
+
+	// DockedEnds lists this part's own ends (top, bottom, side-a, side-b)
+	// whose seam was made by two vessels docking in flight. It is a mark on
+	// the END, not on child or host, so it stays true when a release or a
+	// re-root swaps which side of the seam is the child. nil (a spawned stack
+	// or pack, or a save from before the mark) says nothing: SeamIsDock then
+	// falls back to the CraftID rule. Not in the save wire yet (schema 26).
+	DockedEnds []string
 }
 
 // DockMate is one seam of the mate tree: End is the end of THIS component at

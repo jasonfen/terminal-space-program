@@ -119,7 +119,10 @@ func TestMapTitleShowsTheDockedCountAt140(t *testing.T) {
 	}
 	c := w.ActiveCraft()
 	c.Name = "Gateway-1"
-	c.DockedComponents = make([]spacecraft.DockedComponent, 4)
+	c.DockedComponents = make([]spacecraft.DockedComponent, 5) // Gateway's two parts, three tugs docked on
+	for k := 2; k < 5; k++ {
+		c.DockedComponents[k].CraftID = uint64(k)
+	}
 	for _, cols := range []int{200, DesignWidth} {
 		v.Resize(cols, DesignHeight)
 		title := strings.TrimRight(strings.Split(v.Render(w, 0, cols, DesignHeight), "\n")[0], " ")
@@ -136,5 +139,25 @@ func TestMapTitleShowsTheDockedCountAt140(t *testing.T) {
 	title := strings.Split(v.Render(w, 0, DesignWidth, DesignHeight), "\n")[0]
 	if !strings.Contains(title, "… +3 docked") {
 		t.Errorf("cut name, whole count expected: %q", title)
+	}
+}
+
+// A vessel as spawned shows no count, whatever its parts: every loadout in the
+// catalog, with the title read at 200 columns. Redundant with: none.
+func TestTitleShowsNoCountForAVesselAsSpawned(t *testing.T) {
+	for _, id := range spacecraft.LoadoutOrder {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil || len(w.Crafts) != 1 {
+			continue
+		}
+		v := NewOrbitView(launchThemeForTest())
+		v.Resize(200, DesignHeight)
+		if title := strings.Split(v.Render(w, 0, 200, DesignHeight), "\n")[0]; strings.Contains(title, "docked") {
+			t.Errorf("%s as spawned: %q", id, title)
+		}
 	}
 }

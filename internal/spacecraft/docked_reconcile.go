@@ -97,6 +97,7 @@ func RebuildComponentAround(dc DockedComponent, left []Stage) DockedComponent {
 	out.Owner, out.CraftID = dc.Owner, dc.CraftID
 	out.AttitudeMode = dc.AttitudeMode // the pre-latch hold survives a stage drop while docked
 	out.Mate = dc.Mate
+	out.DockedEnds = dc.DockedEnds
 	out.LoadoutID, out.Glyph, out.Color = bottom.LoadoutID, bottom.Glyph, bottom.Color
 	return out
 }
@@ -233,4 +234,48 @@ func RerootMates(comps []DockedComponent, root, first int) []DockedComponent {
 		grow([]int{k}) // whatever hangs on the loose piece comes with it
 	}
 	return out
+}
+
+// MarkDockedEnd records end on a copy-safe basis: it adds end to c's DockedEnds
+// once.
+func (c *DockedComponent) MarkDockedEnd(end string) {
+	for _, e := range c.DockedEnds {
+		if e == end {
+			return
+		}
+	}
+	c.DockedEnds = append(append([]string(nil), c.DockedEnds...), end)
+}
+
+func (c DockedComponent) hasDockedEnd(end string) bool {
+	for _, e := range c.DockedEnds {
+		if e == end {
+			return true
+		}
+	}
+	return false
+}
+
+// SeamIsDock says whether component k's seam to its host was made by docking:
+// the mark on either end of the seam, else (a record with no mark, an old
+// save) when either side was a vessel of its own, CraftID set. A seam of a
+// spawned stack or pack, whose components have no CraftID, is not a dock.
+func SeamIsDock(comps []DockedComponent, k int) bool {
+	m := EffectiveMate(comps, k)
+	if m == nil {
+		return false
+	}
+	return comps[k].hasDockedEnd(m.End) || comps[m.Host].hasDockedEnd(m.HostEnd) ||
+		comps[k].CraftID != 0 || comps[m.Host].CraftID != 0
+}
+
+// DockedCount is how many vessels were docked on: the seams that SeamIsDock.
+func DockedCount(comps []DockedComponent) int {
+	n := 0
+	for k := 1; k < len(comps); k++ {
+		if SeamIsDock(comps, k) {
+			n++
+		}
+	}
+	return n
 }

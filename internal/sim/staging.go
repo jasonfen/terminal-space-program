@@ -249,7 +249,7 @@ func dropPartsDockedVessels(c *spacecraft.Spacecraft, g int) bool {
 	}
 	for k := 1; k < len(comps); k++ {
 		m := spacecraft.EffectiveMate(comps, k)
-		if gone[k] != gone[m.Host] && (comps[k].CraftID != 0 || comps[m.Host].CraftID != 0) {
+		if gone[k] != gone[m.Host] && spacecraft.SeamIsDock(comps, k) {
 			return true
 		}
 	}

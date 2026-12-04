@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -341,6 +342,73 @@ func TestReleaseSIVBLeavesCSMAndLMDockedAndNothingJumps(t *testing.T) {
 		}
 		if len(w.Crafts) != 2 || len(c.DockedComponents) != 2 {
 			t.Errorf("CSM flown %v: after 20 s there are %d vessels, %d components", csmFlown, len(w.Crafts), len(c.DockedComponents))
+		}
+	}
+}
+
+// threeGateways docks three spawned Gateways in flight (no CraftID anywhere):
+// the only thing saying "docked" is the mark.
+func threeGateways(t *testing.T) *World {
+	t.Helper()
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for i := 0; i < 3; i++ {
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 {
+			c.State = w.Crafts[0].State
+		}
+	}
+	w.SetActiveCraftIdx(0)
+	w.DockCrafts(0, 1)
+	w.DockCrafts(0, 1)
+	if len(w.Crafts) != 1 || len(w.Crafts[0].DockedComponents) != 6 {
+		t.Fatalf("setup: %d vessels", len(w.Crafts))
+	}
+	return w
+}
+
+// The flight-dock mark survives a release, a stage press and an undock: space
+// keeps refusing at every joint that is left, and the count follows. Equal case:
+// the last joint still counts as one. Redundant with: none.
+func TestDockMarkSurvivesReleaseStagingAndUndock(t *testing.T) {
+	w := threeGateways(t)
+	c := w.ActiveCraft()
+	if n := spacecraft.DockedCount(c.DockedComponents); n != 2 {
+		t.Fatalf("three Gateways docked: count %d, want 2", n)
+	}
+	if _, _, err := w.StageActive(0); !errors.Is(err, ErrStageAtDock) {
+		t.Fatalf("space at a Gateway-to-Gateway joint: %v", err)
+	}
+	for _, r := range w.ReleaseRows(0) { // the first row whose release takes a whole Gateway (two blocks)
+		if sub := threeGateways(t); sub.ReleaseVessel(0, r.Comp) && len(sub.ActiveCraft().DockedComponents) == 4 {
+			w = sub
+			break
+		}
+	}
+	if len(w.Crafts) != 2 && !w.ReleaseVessel(0, 4) {
+		t.Fatal("release refused")
+	}
+	t.Logf("%d vessels, comps %d", len(w.Crafts), len(w.ActiveCraft().DockedComponents))
+	c = w.ActiveCraft()
+	if n := spacecraft.DockedCount(c.DockedComponents); n != 1 || len(c.DockedComponents) != 4 {
+		t.Errorf("after the release: count %d comps %d, want 1 and 4", n, len(c.DockedComponents))
+	}
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); !errors.Is(err, ErrStageAtDock) {
+		t.Errorf("space after the release: %v, want the joint to hold", err)
+	}
+	left := w.Crafts[1-w.ActiveCraftIdx]
+	if n := spacecraft.DockedCount(left.DockedComponents); n != 0 {
+		t.Errorf("the vessel that left is a plain Gateway: count %d", n)
+	}
+	if !w.Undock(w.ActiveCraftIdx) {
+		t.Fatal("undock refused")
+	}
+	for _, v := range w.Crafts {
+		if n := spacecraft.DockedCount(v.DockedComponents); n != 0 {
+			t.Errorf("%s after the undock: count %d, want 0", v.Name, n)
 		}
 	}
 }

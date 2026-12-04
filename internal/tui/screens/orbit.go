@@ -1811,7 +1811,7 @@ func (v *OrbitView) flightTitleRow(w *sim.World, totalCols int, parts ...string)
 				tail += titleSep + p
 			}
 		}
-		n := len(c.DockedComponents) - 1
+		n := spacecraft.DockedCount(c.DockedComponents) // vessels docked in flight, not a stack's own parts
 		left, fit = dockedTitleName(head, c.Name, n, tail)
 	}
 	lay := renderTitleRow(v.theme, titleSpec{

@@ -836,15 +836,21 @@ type portChoice struct {
 // legacy chain (the lead's far end, the drop's nose) records no mate.
 func matedComponents(lead, drop []spacecraft.DockedComponent, pc *portChoice) []spacecraft.DockedComponent {
 	out := append(append([]spacecraft.DockedComponent(nil), lead...), drop...)
-	if pc == nil {
-		return out
-	}
 	legacyHost := len(lead) - 1
 	hostEnd := spacecraft.PortEndTop
 	if len(lead) > 1 {
 		hostEnd = farEnd(effectiveMate(lead, len(lead)-1))
 	}
-	if len(drop) == 1 && pc.leadComp == legacyHost && pc.leadEnd == hostEnd && pc.dropEnd == spacecraft.PortEndTop {
+	// The seam this dock closes is a flight dock: mark both of its ends.
+	markHost, markEnd, markDrop, markDropEnd := legacyHost, hostEnd, len(lead), spacecraft.PortEndTop
+	if pc != nil {
+		markHost, markEnd, markDrop, markDropEnd = pc.leadComp, pc.leadEnd, len(lead)+pc.dropComp, pc.dropEnd
+	}
+	defer func() { // out shares its array with the returned slice
+		out[markHost].MarkDockedEnd(markEnd)
+		out[markDrop].MarkDockedEnd(markDropEnd)
+	}()
+	if pc == nil || (len(drop) == 1 && pc.leadComp == legacyHost && pc.leadEnd == hostEnd && pc.dropEnd == spacecraft.PortEndTop) {
 		return out
 	}
 	rooted := rerootMates(drop, pc.dropComp)

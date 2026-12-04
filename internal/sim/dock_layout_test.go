@@ -457,3 +457,34 @@ func TestPoppingTheLeadOfARerootedChainKeepsALayout(t *testing.T) {
 		t.Error(why)
 	}
 }
+
+// The flight-dock mark rides through ReconcileDockedComponents: the front
+// component going (a staged-away PPE) re-roots the mate tree and rebuilds the
+// records, and the joints between the vessels still count and still hold.
+// Redundant with: none. (Here, not a new file: docked_reconcile.go has no test
+// file and this file pins the mate tree it re-roots.)
+func TestDockMarkSurvivesReconcile(t *testing.T) {
+	w := threeGateways(t)
+	c := w.ActiveCraft()
+	c.Stages = c.Stages[1:] // the front PPE goes
+	c.SyncFields()
+	if !c.ReconcileDockedComponents() && len(c.DockedComponents) != 5 {
+		t.Fatalf("reconcile left %d components", len(c.DockedComponents))
+	}
+	if n := spacecraft.DockedCount(c.DockedComponents); n != 2 || len(c.DockedComponents) != 5 {
+		t.Errorf("after the front component went: count %d comps %d, want 2 and 5", n, len(c.DockedComponents))
+	}
+}
+
+// A component that loses its front stage while it stays (a four-stage core
+// staging down) is re-recorded around the stages left: the mark stays on it.
+// Redundant with: none.
+func TestDockMarkSurvivesARebuiltComponent(t *testing.T) {
+	s := stageOf(t, "rcs-tug")
+	dc := compOf("Core", s, s)
+	dc.MarkDockedEnd("bottom")
+	got := spacecraft.RebuildComponentAround(dc, dc.Stages[1:])
+	if len(got.DockedEnds) != 1 || got.DockedEnds[0] != "bottom" {
+		t.Errorf("rebuilt component's DockedEnds = %v, want [bottom]", got.DockedEnds)
+	}
+}

@@ -634,6 +634,11 @@ func TestSpaceDoesNothingAtADockingJoint(t *testing.T) {
 		{[2]string{"Dragon", "Dragon"}, 0, 1},   // multi-stage on both sides
 		{[2]string{"RCS-tug", "RCS-tug"}, 0, 0}, // one stage each: the exact-component case
 		{[2]string{"RCS-tug", "Dragon"}, 0, 0},
+		// both sides spawned as packs (no CraftID anywhere): the flight dock's mark decides
+		{[2]string{"Gateway", "Gateway"}, 0, 0},
+		{[2]string{"Gateway", "Comsat-Carrier-3"}, 0, 0},
+		{[2]string{"Comsat-Carrier-3", "Gateway"}, 0, 3}, // the carrier's own stages go, then the joint holds
+		{[2]string{"Survey-Pack", "Gateway"}, 0, 2},
 	}
 	for _, tc := range cases {
 		w, c := dockSpawned(t, tc.ids, tc.flown)
@@ -645,6 +650,7 @@ func TestSpaceDoesNothingAtADockingJoint(t *testing.T) {
 		}
 		n -= tc.okay
 		nvessels += tc.okay
+		name, ncomp = w.ActiveCraft().Name, len(w.ActiveCraft().DockedComponents) // own stages that went take their components and the lit name with them
 		for i := 0; i < 3; i++ {
 			_, _, err := w.StageActive(w.ActiveCraftIdx)
 			if !errors.Is(err, ErrStageAtDock) {
@@ -698,5 +704,18 @@ func TestDropPartsDockedVesselsReadsTheMateTree(t *testing.T) {
 	}
 	if dropPartsDockedVessels(mk(0), 1) {
 		t.Error("the same shape from a spawn (no vessel behind the visitor) is a stack")
+	}
+	// The flight-dock mark is what says "dock" for packs with no CraftID: on the
+	// seam's end it parts the dock, on an end the seam does not use it does not.
+	marked := func(end string) *spacecraft.Spacecraft {
+		c := mk(0)
+		c.DockedComponents[2].MarkDockedEnd(end)
+		return c
+	}
+	if !dropPartsDockedVessels(marked("top"), 1) {
+		t.Error("a marked seam (end top) must part the dock")
+	}
+	if dropPartsDockedVessels(marked("bottom"), 1) {
+		t.Error("a mark on an end the seam does not use must not count")
 	}
 }
