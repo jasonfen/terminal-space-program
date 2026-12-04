@@ -56,6 +56,8 @@ type cellInk struct {
 	knockout  bool
 	joint     uint16 // colour id of a Joint pixel in the cell, 0 when none
 	jointDots uint8
+	own       uint16 // colour id of an OwnLine pixel in the cell, 0 when none
+	under     bool   // an Under pixel shares the cell: the own colour wins it
 }
 
 // inkScratch is resolveCellInk's working set, kept on the Canvas and reused
@@ -72,6 +74,7 @@ type inkScratch struct {
 	tagStrong []bool           // pixel tag index (0-based) -> solid ink: wins over Backdrop
 	tagOwn    []bool           // pixel tag index (0-based) -> OwnLine
 	tagJoint  []bool           // pixel tag index (0-based) -> Joint
+	tagUnder  []bool           // pixel tag index (0-based) -> Under
 	paletteOf map[lipgloss.Color]uint16
 	sgr       map[sgrKey]sgrWrap // styledRun's per-colour escape cache
 }
@@ -186,7 +189,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 	}
 	clear(s.paletteOf)
 	s.palette = append(s.palette[:0], "")
-	s.tagColor, s.tagBack, s.tagStrong, s.tagOwn, s.tagJoint = s.tagColor[:0], s.tagBack[:0], s.tagStrong[:0], s.tagOwn[:0], s.tagJoint[:0]
+	s.tagColor, s.tagBack, s.tagStrong, s.tagOwn, s.tagJoint, s.tagUnder = s.tagColor[:0], s.tagBack[:0], s.tagStrong[:0], s.tagOwn[:0], s.tagJoint[:0], s.tagUnder[:0]
 	for _, tag := range g.tags {
 		var id uint16
 		if tag.Color != "" {
@@ -201,6 +204,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 		s.tagBack = append(s.tagBack, tag.Backdrop)
 		s.tagOwn = append(s.tagOwn, tag.OwnLine)
 		s.tagJoint = append(s.tagJoint, tag.Joint)
+		s.tagUnder = append(s.tagUnder, tag.Under)
 		s.tagStrong = append(s.tagStrong, !tag.Backdrop && !tag.Sparse && tag.Color != "")
 	}
 
@@ -226,6 +230,12 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 			ci.joint = id
 			ci.jointDots |= bit
 		}
+		if s.tagOwn[t] {
+			ci.own = id
+		}
+		if s.tagUnder[t] {
+			ci.under = true
+		}
 		if s.tagBack[t] {
 			ci.backdrop = true
 			ci.all.add(id)
@@ -247,6 +257,9 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 			ci.knockout = true
 		case ci.all.n > 0:
 			ci.color = ci.all.dominant(s.palette)
+		}
+		if ci.under && ci.own != 0 {
+			ci.color = ci.own // your orbit keeps a cell it shares with a dim one
 		}
 		if ci.joint != 0 {
 			ci.color = ci.joint

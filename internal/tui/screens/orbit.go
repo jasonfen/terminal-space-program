@@ -1488,7 +1488,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// like the active vessel's — the TARGET promotion above is
 				// a color change, not a denser pattern.
 				v.canvas.DrawEllipseClassCachedTagged(otherRef.OwnerKey(), otherEl, otherPrimaryPos, 180, widgets.ClassReal, otherPrimaryPos, otherPxR,
-					widgets.CellTag{Color: otherColor, Owner: otherRef.OwnerKey()})
+					// A dim orbit goes under yours where they meet; the target's
+					// green and an inspected white line still draw over it.
+					widgets.CellTag{Color: otherColor, Owner: otherRef.OwnerKey(), Under: otherColor == render.ColorDim})
 				if isTarget {
 					// Target's Ap/Pe (ADR 0020 / #346): the targeted
 					// craft's own apsides, dimmed via MarkerCounterfactual

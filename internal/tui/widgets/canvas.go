@@ -88,6 +88,10 @@ type CellTag struct {
 	// instead of turning into braille dots, and no ring or dotted ink takes a
 	// pixel from it. The dots look ignores it.
 	OwnLine bool
+	// Under marks a line drawn beneath your own orbit: another vessel's dim
+	// orbit never takes an OwnLine pixel, in any look, so a spent stage left
+	// in your orbit doesn't turn your line grey.
+	Under bool
 	// OwnerTied is a HitAt OUTPUT only — never set by a drawer, and
 	// ignored on any tag passed into a draw helper. It reports that two
 	// or more owners inked the same number of the cell's pixels, so the
