@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"testing"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -408,5 +409,112 @@ func TestNavFrameUnofferedDropsOnSwitch(t *testing.T) {
 	w.SetActiveCraftIdx(1)
 	if w.NavMode != NavSurface {
 		t.Errorf("stored SURFACE arrives on %v", w.NavMode)
+	}
+}
+
+// Each nav mode keeps its own pitch trim + heading; SURF and ORBIT share
+// one pair. Sabotage: navTrimSlot giving ORBIT its own slot, or setNavMode
+// not swapping, fails these.
+func TestNavModesKeepTheirOwnTrimPairs(t *testing.T) {
+	w := portPairWorld(t)
+	c := w.ActiveCraft()
+	hdg, pit := 72*math.Pi/180, -5*math.Pi/180
+	w.setNavMode(NavSurface)
+	c.PitchTrim, c.HeadingTrim = pit, hdg
+	pair := func() [2]float64 { return [2]float64{c.PitchTrim, c.HeadingTrim} }
+	want := func(step string, p, h float64) {
+		t.Helper()
+		if got := pair(); got != [2]float64{p, h} {
+			t.Errorf("%s: pair = %v, want {%v %v}", step, got, p, h)
+		}
+	}
+	if w.CycleNavMode() != NavOrbit {
+		t.Fatal("SURF + ; should be ORBIT")
+	}
+	want("SURF->ORBIT shares the pair", pit, hdg)
+	w.setNavMode(NavOrbit) // equal case: same mode changes nothing
+	want("ORBIT->ORBIT", pit, hdg)
+	if w.CycleNavMode() != NavTarget {
+		t.Fatal("ORBIT + ; should be TGT")
+	}
+	want("first TGT entry is zero", 0, 0)
+	c.PitchTrim = 2 * math.Pi / 180
+	if w.CycleNavMode() != NavPort {
+		t.Fatal("TGT + ; should be PORT")
+	}
+	want("first PORT entry is zero", 0, 0)
+	if w.CycleNavMode() != NavSurface {
+		t.Fatal("PORT + ; should be SURF")
+	}
+	want("back in SURF", pit, hdg)
+	w.CycleNavMode() // ORBIT
+	w.CycleNavMode() // TGT
+	want("back in TGT", 2*math.Pi/180, 0)
+}
+
+// A target that drops under TGT returns to ORBIT with the flight pair, not
+// the TGT lean.
+func TestTargetDroppedReturnsOrbitWithFlightPair(t *testing.T) {
+	w := portPairWorld(t)
+	c := w.ActiveCraft()
+	w.setNavMode(NavOrbit)
+	c.PitchTrim, c.HeadingTrim = 0.1, 1.2
+	w.setNavMode(NavTarget)
+	c.PitchTrim = 0.03
+	w.ClearTarget()
+	if w.NavMode != NavOrbit || c.PitchTrim != 0.1 || c.HeadingTrim != 1.2 {
+		t.Errorf("after drop: %v pair (%v, %v), want ORBIT (0.1, 1.2)", w.NavMode, c.PitchTrim, c.HeadingTrim)
+	}
+}
+
+// The auto SURF->ORBIT flip is same-slot: the launch heading survives it.
+func TestNavAutoFlipKeepsLaunchPair(t *testing.T) {
+	w := navPadWorld(t)
+	c := w.ActiveCraft()
+	c.PitchTrim, c.HeadingTrim = 0.2, 1.1
+	w.Tick()
+	liftTo(t, w, w.NavAutoAscentAltitudeFor(c.Primary)*1.1)
+	if w.NavMode != NavOrbit || c.PitchTrim != 0.2 || c.HeadingTrim != 1.1 {
+		t.Errorf("after auto flip: %v pair (%v, %v), want ORBIT (0.2, 1.1)", w.NavMode, c.PitchTrim, c.HeadingTrim)
+	}
+	w.CycleNavMode() // no target: SURF; the shared slot still holds it
+	if c.PitchTrim != 0.2 || c.HeadingTrim != 1.1 {
+		t.Errorf("after ; to SURF: pair (%v, %v), want (0.2, 1.1)", c.PitchTrim, c.HeadingTrim)
+	}
+}
+
+// A landed vessel cycling through every offered mode keeps its launch heading.
+func TestLandedCyclingKeepsLaunchHeading(t *testing.T) {
+	w := portPairWorld(t)
+	c := w.ActiveCraft()
+	c.Landed = true
+	w.setNavMode(NavSurface)
+	c.PitchTrim, c.HeadingTrim = 0.1, 3.3
+	for i := 0; i < 8; i++ {
+		m := w.CycleNavMode()
+		if (m == NavSurface || m == NavOrbit) && (c.PitchTrim != 0.1 || c.HeadingTrim != 3.3) {
+			t.Fatalf("step %d in %v: pair (%v, %v), want the launch heading", i, m, c.PitchTrim, c.HeadingTrim)
+		}
+	}
+}
+
+// Stashed pairs belong to the vessel: cycling one never touches another.
+func TestNavTrimStashIsPerVessel(t *testing.T) {
+	w := portPairWorld(t)
+	a, b := w.Crafts[0], w.Crafts[1]
+	w.setNavMode(NavOrbit)
+	a.PitchTrim = 0.1
+	w.setNavMode(NavTarget) // stashes 0.1 on a
+	w.SetActiveCraftIdx(1)
+	w.setNavMode(NavSurface)
+	b.PitchTrim = 0.4
+	w.setNavMode(NavTarget)
+	w.SetActiveCraftIdx(0)
+	if a.NavTrimStash[0][0] != 0.1 || b.NavTrimStash[0][0] != 0.4 {
+		t.Fatalf("stashes a=%v b=%v, want 0.1 / 0.4", a.NavTrimStash[0], b.NavTrimStash[0])
+	}
+	w.setNavMode(NavOrbit)
+	if a.PitchTrim != 0.1 || b.PitchTrim != 0 {
+		t.Errorf("a=%v b=%v, want 0.1 / 0 (b's live pair is its TGT pair)", a.PitchTrim, b.PitchTrim)
 	}
 }

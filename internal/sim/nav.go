@@ -262,7 +262,7 @@ func (w *World) SiteFrameOffered() bool {
 // v0.9.3+; Port ADR 0053.
 func (w *World) reconcileNavMode() {
 	if w.NavMode == NavTarget && !w.HasRelativeTarget() {
-		w.NavMode = NavOrbit
+		w.setNavMode(NavOrbit)
 	}
 	if w.NavMode == NavPort && !w.TargetHasPort() {
 		w.setNavMode(NavOrbit)
@@ -271,6 +271,21 @@ func (w *World) reconcileNavMode() {
 	if w.NavMode == NavSite && !w.SiteFrameOffered() {
 		w.setNavMode(NavOrbit) // the autopilot, if engaged, keeps flying its own target
 	}
+}
+
+// navTrimSlot is the index into Spacecraft.NavTrimStash: SURF and ORBIT
+// share slot 0, because the auto SURF<->ORBIT flip must keep the launch
+// heading.
+func navTrimSlot(m NavMode) int {
+	switch m {
+	case NavTarget:
+		return 1
+	case NavPort:
+		return 2
+	case NavSite:
+		return 3
+	}
+	return 0
 }
 
 // setNavMode is the one writer of NavMode that moves between PORT and the
@@ -291,10 +306,17 @@ func (w *World) setNavMode(next NavMode) {
 	if c == nil {
 		return
 	}
-	if next == NavPort {
-		if !c.Landed {
-			c.PitchTrim, c.HeadingTrim = 0, 0
+	// Each nav mode keeps its own pitch trim + heading (SURF and ORBIT share
+	// one pair): stash the live pair under the leaving slot, load the
+	// entering slot's (zero the first time). A landed vessel entering PORT
+	// keeps the pair live, its nose doesn't steer (ADR 0055 d4).
+	if ps, ns := navTrimSlot(prev), navTrimSlot(next); ps != ns {
+		c.NavTrimStash[ps] = [2]float64{c.PitchTrim, c.HeadingTrim}
+		if next != NavPort || !c.Landed {
+			c.PitchTrim, c.HeadingTrim = c.NavTrimStash[ns][0], c.NavTrimStash[ns][1]
 		}
+	}
+	if next == NavPort {
 		c.PortPitchTrim, c.PortYawTrim = 0, 0
 	}
 	if prev == NavPort {
