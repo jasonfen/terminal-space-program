@@ -380,6 +380,11 @@ func (w *World) restoreComponentCraft(c *spacecraft.Spacecraft, comp spacecraft.
 		SystemIdx: c.SystemIdx,
 		State:     physics.StateVector{R: r, V: v},
 	}
+	// An intact released vessel gets its loadout's decouple plan back: it is
+	// what keeps a Gateway's PPE and HALO together under `space` (review L2 F6).
+	if l, ok := spacecraft.Loadouts[comp.LoadoutID]; ok && len(l.DecouplePlan) > 0 && len(l.Stages) == len(stages) {
+		s.DecouplePlan = append([]int(nil), l.DecouplePlan...)
+	}
 	spacecraft.EnsureCommandSource(s)
 	s.SyncFields()
 	s.State.M = s.TotalMass()
