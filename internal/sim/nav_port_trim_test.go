@@ -142,8 +142,8 @@ func TestCycleSkippingPortKeepsSurfaceTrims(t *testing.T) {
 	}
 }
 
-// #689: ORBIT with a ported target walks through TARGET (trims kept) and
-// then reaches PORT (surface pair zeroed as designed).
+// #689: ORBIT with a ported target walks through TARGET (its own pair, zero
+// on first entry) and then reaches PORT (surface pair zeroed as designed).
 func TestCycleReachingPortStillZeroesSurfacePair(t *testing.T) {
 	w := portPairWorld(t)
 	c := w.ActiveCraft()
@@ -152,9 +152,10 @@ func TestCycleReachingPortStillZeroesSurfacePair(t *testing.T) {
 	if got := w.CycleNavMode(); got != NavTarget {
 		t.Fatalf("ORBIT -> %v, want TARGET", got)
 	}
-	if c.PitchTrim != 0.1 || c.HeadingTrim != -0.2 {
-		t.Errorf("TARGET entry zeroed trims: (%v, %v)", c.PitchTrim, c.HeadingTrim)
+	if c.PitchTrim != 0 || c.HeadingTrim != 0 {
+		t.Errorf("TARGET entry carried ORBIT's trims: (%v, %v), want its own zero pair", c.PitchTrim, c.HeadingTrim)
 	}
+	c.PitchTrim, c.HeadingTrim = 0.1, -0.2 // a TGT lean, so PORT entry has a pair to zero
 	if got := w.CycleNavMode(); got != NavPort {
 		t.Fatalf("TARGET -> %v, want PORT", got)
 	}
