@@ -1764,3 +1764,72 @@ func TestProximityJointLineIsDrawnByGapSizeInDots(t *testing.T) {
 		t.Errorf("cutoff: shows at %v px/m = %v, at the next scale down = %v; want true, false", at, jointShows(at), jointShows(math.Nextafter(at, 0)))
 	}
 }
+
+// The docked Proximity view is centred on the newest joint wherever it is, not on the
+// straight-chain seam: with a visitor on a side port it was 3.8 m to 13.2 m off (review L3 F2).
+func TestDockedViewIsCentredOnTheNewestSeam(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		aims []string
+	}{
+		{"axial 2 only (straight chain, control)", []string{"1:bottom"}},
+		{"one tug on radial 1", []string{"1:side-a"}},
+		{"radial 1, radial 2, axial 2", []string{"1:side-a", "1:side-b", "1:bottom"}},
+	} {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, aim := range tc.aims {
+			// The station is flown (the lead); a tug is brought onto the named port.
+			v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gg := sim.VesselPortGeometry(g)
+			gi := -1
+			for i, p := range gg.Ports {
+				if p.Key == aim {
+					gi = i
+				}
+			}
+			if gi < 0 {
+				t.Fatalf("%s: no free port %s on the station (free: %d)", tc.name, aim, len(gg.Ports))
+			}
+			v2.CurrentAttitudeDir = gg.PortDir(gi).Scale(-1)
+			v2.State = g.State
+			tg := sim.VesselPortGeometry(v2)
+			v2.State.R = gg.PortPoint(g.State.R, gi).Sub(tg.PortRel(0))
+			w.SetActiveCraftIdx(0)
+			w.DockCrafts(0, len(w.Crafts)-1)
+			g = w.Crafts[0]
+		}
+		w.SetActiveCraftIdx(0)
+		w.ViewMode = sim.ViewProximity
+		st, ok := w.ProximityState()
+		if !ok || !st.Docked {
+			t.Fatalf("%s: not docked in the proximity state (ok=%v)", tc.name, ok)
+		}
+		lay, ok := sim.DockLayout(g)
+		if !ok {
+			t.Fatalf("%s: no layout", tc.name)
+		}
+		seams := sim.DockSeamPlaces(g, lay)
+		k := g.NewestSeamStart()
+		s := seams[k-1] // the newest seam, as sim's own docked state names it
+		basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
+		sx, sy := stackDirScreen(st.Own.Axis, basis)
+		along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
+		across := basis.X.Scale(st.Own.Side.Dot(basis.X)).Add(basis.Y.Scale(st.Own.Side.Dot(basis.Y))).Unit()
+		joint := st.CraftWorld.Add(along.Scale(s.PointU)).Add(across.Scale(s.PointL))
+		d := proximityGateRingCentre(st).Sub(joint).Norm()
+		if d > 0.5 { // the straight chain (equal case) is 0.00 m
+			t.Errorf("%s: the docked view is centred %.2f m from the newest joint", tc.name, d)
+		}
+	}
+}

@@ -518,7 +518,15 @@ func proximityGateRingCentre(st sim.ProximityState) orbital.Vec3 {
 	if st.Docked {
 		// The newest seam as the own sprite draws it (the same screen-plane
 		// projection the port marks use), not the raw 3-D axis.
-		return proximityPortWorld(st.CraftWorld, st.Own.Axis, widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}, st.SeamOffsetM)
+		basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
+		c := proximityPortWorld(st.CraftWorld, st.Own.Axis, basis, st.SeamOffsetM)
+		if st.SeamSideM != 0 { // a side seam: the same projection of the hull's side
+			sx, sy := st.Own.Side.Dot(basis.X), st.Own.Side.Dot(basis.Y)
+			if m := math.Hypot(sx, sy); m > 1e-9 {
+				c = c.Add(basis.X.Scale(sx / m * st.SeamSideM)).Add(basis.Y.Scale(sy / m * st.SeamSideM))
+			}
+		}
+		return c
 	}
 	g := st.Target
 	switch {

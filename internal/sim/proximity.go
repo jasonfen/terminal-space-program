@@ -137,6 +137,9 @@ type ProximityState struct {
 	// seam; TargetWorld is the seam point. Every gap field stays zero.
 	Docked      bool
 	SeamOffsetM float64
+	// SeamSideM is the seam's offset across the axis (along Own.Side): nonzero
+	// when the newest part hangs on a side port, zero on a straight chain.
+	SeamSideM float64
 
 	// Surface is the ADR 0067 decision 8 scene: the target is ground (a site,
 	// a landed vessel, a landed ghost) on the active vessel's primary. Frame is
@@ -338,16 +341,26 @@ func (w *World) dockedProximityState(c *spacecraft.Spacecraft) (ProximityState, 
 	k := c.NewestSeamStart() // seams[k-1] is where component k begins
 	// The seam's gap centre: the lower block's top edge, half the gap on.
 	off := StackLengthM(c.Stages[:seams[k-1]], seams) - dockPortTipInsetM + DockSeamGapM/2
+	own := VesselPortGeometry(c)
+	// With mates the seam is where the layout puts it, not at the end of the
+	// stages laid end to end: a visitor on a side port sits beside the hull.
+	var side float64
+	if lay, ok := DockLayout(c); ok && HasMates(c) {
+		if places := DockSeamPlaces(c, lay); k-1 < len(places) {
+			off, side = places[k-1].PointU, places[k-1].PointL
+		}
+	}
 	primaryPos := w.BodyPosition(c.Primary)
 	craft := primaryPos.Add(c.State.R)
 	return ProximityState{
 		Frame:       frame,
-		TargetWorld: craft.Add(c.CurrentAttitudeDir.Unit().Scale(off)),
+		TargetWorld: craft.Add(c.CurrentAttitudeDir.Unit().Scale(off)).Add(own.Side.Scale(side)),
 		CraftWorld:  craft,
 		TargetName:  c.DockedComponents[k].Name,
-		Own:         VesselPortGeometry(c),
+		Own:         own,
 		Docked:      true,
 		SeamOffsetM: off,
+		SeamSideM:   side,
 	}, true
 }
 
