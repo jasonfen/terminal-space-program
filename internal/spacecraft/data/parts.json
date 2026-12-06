@@ -497,7 +497,7 @@
     },
     {
       "id": "halo",
-      "ports": [{"end": "top"}],
+      "ports": [{"end": "top"}, {"end": "bottom"}, {"end": "side-a"}, {"end": "side-b"}],
       "name": "HALO",
       "command_source": "probe",
       "antenna": {"kind": "direct", "range_m": 10000000},
@@ -509,7 +509,7 @@
       "launch_sprite_rows_px": 4,
       "launch_sprite_width_px": 2,
       "launch_sprite_color": "#E8E8EE",
-      "description": "3 IDSS docking ports, 1 modelled"
+      "description": "4 IDSS docking ports, 4 modelled"
     },
     {
       "id": "europa-clipper",

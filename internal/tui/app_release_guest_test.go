@@ -53,12 +53,19 @@ func TestUndockFromTheOwnerSeatReleasesThroughTheLedger(t *testing.T) {
 	a := crossPlayerStack(t)
 	before := len(a.World().Crafts)
 
-	a, cmd := pressUndock(t, a)
+	// Changed 2026-12-03 (ADR 0074 decision 4): [U] used to emit the intent
+	// itself; it now opens the shared-stack list, and enter on the friend's row
+	// (the card opens on it) emits the same ReleaseGuestMsg.
+	a, _ = pressUndock(t, a)
+	if a.card == nil || a.card.kind != cardUndockList {
+		t.Fatalf("[U] on an owner-held cross-player stack raised no list")
+	}
+	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if cmd == nil {
-		t.Fatalf("[U] on an owner-held cross-player stack produced no intent")
+		t.Fatalf("enter on the friend's row produced no intent")
 	}
 	if _, ok := cmd().(ReleaseGuestMsg); !ok {
-		t.Fatalf("[U] emitted %T, want ReleaseGuestMsg", cmd())
+		t.Fatalf("enter emitted %T, want ReleaseGuestMsg", cmd())
 	}
 	if len(a.World().Crafts) != before {
 		t.Errorf("the stack was split locally — the guest's craft is now cloned into this World")

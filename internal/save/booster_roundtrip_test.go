@@ -127,11 +127,11 @@ func TestEveryFixtureStillLoads(t *testing.T) {
 	}
 }
 
-// The writer stamps 25, so a v24 reader (accepts [1,24]) refuses the file;
+// The writer stamps 26, so a v25 reader (accepts [1,25]) refuses the file;
 // a version past ours is refused here for the same reason.
-func TestWriterStampsV25AndNewerIsRefused(t *testing.T) {
-	if save.SchemaVersion != 25 {
-		t.Fatalf("SchemaVersion = %d, want 25", save.SchemaVersion)
+func TestWriterStampsV26AndNewerIsRefused(t *testing.T) {
+	if save.SchemaVersion != 26 {
+		t.Fatalf("SchemaVersion = %d, want 26", save.SchemaVersion)
 	}
 	w, _ := slsSaveWorld(t)
 	path := filepath.Join(t.TempDir(), "save.json")
@@ -143,14 +143,14 @@ func TestWriterStampsV25AndNewerIsRefused(t *testing.T) {
 	if err := json.Unmarshal(raw, &f); err != nil {
 		t.Fatal(err)
 	}
-	if f.Version != 25 {
-		t.Errorf("written version = %d, want 25", f.Version)
+	if f.Version != 26 {
+		t.Errorf("written version = %d, want 26", f.Version)
 	}
-	f.Version = 26
+	f.Version = 27
 	raw, _ = json.Marshal(f)
 	_ = os.WriteFile(path, raw, 0o644)
 	if _, err := save.Load(path); !errors.Is(err, save.ErrSchemaMismatch) {
-		t.Errorf("v26 load = %v, want ErrSchemaMismatch", err)
+		t.Errorf("v27 load = %v, want ErrSchemaMismatch", err)
 	}
 }
 
@@ -270,5 +270,85 @@ func TestSaveLoadPutsNsAdvisoryNodesOnTheSuperDracos(t *testing.T) {
 		if n.Engine != want {
 			t.Errorf("node %q on engine %v after load, want %v", n.AdvisoryKey, n.Engine, want)
 		}
+	}
+}
+
+// ADR 0074 decision 8 (schema 26): a save from main (v25, a Gateway docked with
+// a Dragon) loads as the legacy chain it always was, with no mate and no mark;
+// a composite with a mate and a mark that is saved keeps both. (Until schema 26
+// the mate was the one thing a reload lost, and this test pinned that.)
+func TestV25CompositeLoadsAsTheChainAndSchema26KeepsMates(t *testing.T) {
+	w, err := save.Load("testdata/v25_main_c9904a7.json")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	c := craftNamed(t, w, "Gateway-1")
+	if len(c.DockedComponents) != 2 || len(c.Stages) != 4 || c.DockedComponents[0].Name != "Gateway-1" || c.DockedComponents[1].Name != "Dragon-1" {
+		t.Fatalf("v25 composite loaded as %d components, %d stages", len(c.DockedComponents), len(c.Stages))
+	}
+	for i, k := range c.DockedComponents {
+		if k.Mate != nil || k.DockedEnds != nil {
+			t.Errorf("component %d loaded with a mate or a mark from a v25 save", i)
+		}
+	}
+	fuel := func(c *spacecraft.Spacecraft) (f float64) {
+		for _, s := range c.Stages {
+			f += s.FuelMass
+		}
+		return
+	}
+	f0 := fuel(c)
+	c.DockedComponents[1].Mate = &spacecraft.DockMate{End: "top", Host: 0, HostEnd: "side-a"}
+	c.DockedComponents[1].DockedEnds = []string{"top"}
+	path := filepath.Join(t.TempDir(), "s.json")
+	if err := save.Save(w, path); err != nil {
+		t.Fatal(err)
+	}
+	back, err := save.Load(path)
+	if err != nil {
+		t.Fatalf("reload with a mate: %v", err)
+	}
+	r := craftNamed(t, back, "Gateway-1")
+	if len(back.Crafts) != len(w.Crafts) || len(r.DockedComponents) != 2 || len(r.Stages) != 4 || fuel(r) != f0 ||
+		r.DockedComponents[0].Name != "Gateway-1" || r.DockedComponents[1].Name != "Dragon-1" {
+		t.Errorf("reload lost something: %d vessels, %d components, %d stages, fuel %.3f vs %.3f", len(back.Crafts), len(r.DockedComponents), len(r.Stages), fuel(r), f0)
+	}
+	m := r.DockedComponents[1].Mate
+	if m == nil || *m != *c.DockedComponents[1].Mate || len(r.DockedComponents[1].DockedEnds) != 1 {
+		t.Errorf("the mate and the mark did not survive a schema 26 save: %+v %v", m, r.DockedComponents[1].DockedEnds)
+	}
+}
+
+// A damaged mate record (a host out of range, a part hosted on itself, a
+// loop) loads as the legacy chain, with every name and stage still there; it
+// never loops the layout. Equal case: the last valid host index is accepted.
+func TestCorruptMatesLoadAsTheChain(t *testing.T) {
+	for name, mates := range map[string][2]*spacecraft.DockMate{
+		"host out of range": {nil, {End: "top", Host: 2, HostEnd: "bottom"}},
+		"negative host":     {nil, {End: "top", Host: -1, HostEnd: "bottom"}},
+		"hosted on itself":  {nil, {End: "top", Host: 1, HostEnd: "bottom"}},
+		"a loop":            {{End: "top", Host: 1, HostEnd: "bottom"}, {End: "top", Host: 0, HostEnd: "bottom"}},
+		"last valid host":   {nil, {End: "top", Host: 0, HostEnd: "bottom"}},
+	} {
+		w, err := save.Load("testdata/v25_main_c9904a7.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := craftNamed(t, w, "Gateway-1")
+		c.DockedComponents[0].Mate, c.DockedComponents[1].Mate = mates[0], mates[1]
+		path := filepath.Join(t.TempDir(), "s.json")
+		if err := save.Save(w, path); err != nil {
+			t.Fatal(err)
+		}
+		back, err := save.Load(path)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		r := craftNamed(t, back, "Gateway-1")
+		got := r.DockedComponents[1].Mate != nil
+		if got != (name == "last valid host") || len(r.DockedComponents) != 2 || len(r.Stages) != 4 {
+			t.Errorf("%s: mate kept %v, %d components, %d stages", name, got, len(r.DockedComponents), len(r.Stages))
+		}
+		_ = sim.ReportBlocks(r) // the layout terminates
 	}
 }

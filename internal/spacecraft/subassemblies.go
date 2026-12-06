@@ -183,3 +183,32 @@ func DeleteSubassembly(id string) error {
 	}
 	return os.Remove(path)
 }
+
+// shippedBlocks is read once: BlockName runs on every stage drop.
+var shippedBlocks = embeddedSubassemblies()
+
+// BlockName is the name of the shipped subassembly whose parts are exactly
+// stages, bottom up, or "" for one stage or no match. A stack that stages down
+// to a whole named block takes its name (Gateway, not PPE).
+func BlockName(stages []Stage) string {
+	if len(stages) < 2 {
+		return ""
+	}
+	for _, b := range shippedBlocks {
+		parts := b.Loadout.Parts
+		if len(parts) != len(stages) {
+			continue
+		}
+		match := true
+		for i, p := range parts {
+			if StageCatalog[p.PartID].Name != stages[i].Name {
+				match = false
+				break
+			}
+		}
+		if match {
+			return b.Name()
+		}
+	}
+	return ""
+}

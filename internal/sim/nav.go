@@ -261,6 +261,7 @@ func (w *World) SiteFrameOffered() bool {
 // port) so NavMode stays self-consistent with what the HUD displays.
 // v0.9.3+; Port ADR 0053.
 func (w *World) reconcileNavMode() {
+	w.syncPortAim() // every w.Target change ends here: the aim mark follows it (ADR 0074 decision 5)
 	if w.NavMode == NavTarget && !w.HasRelativeTarget() {
 		w.NavMode = NavOrbit
 	}

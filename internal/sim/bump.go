@@ -88,6 +88,120 @@ func hullSegmentOf(r orbital.Vec3, g PortGeometry) (p0, p1 orbital.Vec3, width f
 	return p0, p1, g.WidthM, true
 }
 
+// hullSeg is one hull as an axis segment and a width.
+type hullSeg struct {
+	p0, p1 orbital.Vec3
+	w      float64
+}
+
+// hullSegsOf is a hull as axis segments: one per laid-out component for a
+// vessel with dock mates (the drawn blocks, so empty space past them is not
+// solid and a radial visitor is a hull of its own), else the one straight
+// segment. nil when the shape is unknown.
+func hullSegsOf(r orbital.Vec3, g PortGeometry) []hullSeg {
+	if g.Known && len(g.Blocks) > 0 {
+		blocks := mergeInlineBlocks(append([]HullBlock(nil), g.Blocks...))
+		out := make([]hullSeg, len(blocks))
+		for i, b := range blocks {
+			out[i] = hullSeg{r.Add(b.P0), r.Add(b.P1), b.W}
+		}
+		return out
+	}
+	if p0, p1, w, ok := hullSegmentOf(r, g); ok {
+		return []hullSeg{{p0, p1, w}}
+	}
+	return nil
+}
+
+// mergeInlineBlocks joins blocks that lie on one line and meet at a joint (a
+// gap no wider than a dock seam) into one segment as wide as the widest, so a
+// straight stack is the single hull it always was (the drawn blocks stay
+// as they are): two blocks with a 0.6 m
+// gap let a fast hit slide from one block's contact to the other's without a
+// second bump. Side blocks stay separate.
+func mergeInlineBlocks(bs []HullBlock) []HullBlock {
+	const tol = 1e-6
+	for again := true; again; {
+		again = false
+	scan:
+		for i := range bs {
+			for j := i + 1; j < len(bs); j++ {
+				a, b := bs[i], bs[j]
+				u := a.P1.Sub(a.P0)
+				if u.Norm() == 0 || b.P1.Sub(b.P0).Norm() == 0 {
+					continue
+				}
+				u = u.Unit()
+				if u.Cross(b.P1.Sub(b.P0).Unit()).Norm() > tol || b.P0.Sub(a.P0).Cross(u).Norm() > tol {
+					continue
+				}
+				a0, a1 := 0.0, a.P1.Sub(a.P0).Dot(u)
+				b0, b1 := b.P0.Sub(a.P0).Dot(u), b.P1.Sub(a.P0).Dot(u)
+				loA, hiA, loB, hiB := math.Min(a0, a1), math.Max(a0, a1), math.Min(b0, b1), math.Max(b0, b1)
+				if math.Max(loA, loB)-math.Min(hiA, hiB) > DockSeamGapM+tol {
+					continue
+				}
+				lo, hi := math.Min(loA, loB), math.Max(hiA, hiB)
+				bs[i] = HullBlock{a.P0.Add(u.Scale(lo)), a.P0.Add(u.Scale(hi)), math.Max(a.W, b.W)}
+				bs = append(bs[:j], bs[j+1:]...)
+				again = true
+				break scan
+			}
+		}
+	}
+	return bs
+}
+
+func hullSegs(c *spacecraft.Spacecraft) []hullSeg {
+	return hullSegsOf(c.State.R, VesselPortGeometry(c))
+}
+
+// segsTouch reports whether any hull of a touches any of b, and the contact
+// normal (b to a) of the first pair that does.
+func segsTouch(sa, sb []hullSeg) (bool, orbital.Vec3) {
+	for _, x := range sa {
+		for _, y := range sb {
+			if t, nh := hullContact(x.p0, x.p1, x.w, y.p0, y.p1, y.w); t {
+				return true, nh
+			}
+		}
+	}
+	return false, orbital.Vec3{}
+}
+
+// vesselHullsTouch is segsTouch for two live vessels; known is false when
+// either shape is.
+func vesselHullsTouch(a, b *spacecraft.Spacecraft) (touch bool, n orbital.Vec3, known bool) {
+	sa, sb := hullSegs(a), hullSegs(b)
+	if len(sa) == 0 || len(sb) == 0 {
+		return false, orbital.Vec3{}, false
+	}
+	touch, n = segsTouch(sa, sb)
+	return touch, n, true
+}
+
+// nearestHullPair is the pair of hull segments with the smallest gap.
+func nearestHullPair(sa, sb []hullSeg) (x, y hullSeg, gap float64) {
+	gap = math.Inf(1)
+	for _, p := range sa {
+		for _, q := range sb {
+			if d := segPairGap(p, q); d < gap {
+				x, y, gap = p, q, d
+			}
+		}
+	}
+	return
+}
+
+func segPairGap(a, b hullSeg) float64 {
+	axial, lateral, _, _, parallel := hullRelation(a.p0, a.p1, a.w, b.p0, b.p1, b.w)
+	if !parallel {
+		gap, _ := steepGap(a.p0, a.p1, a.w, b.p0, b.p1, b.w)
+		return math.Max(0, gap)
+	}
+	return math.Hypot(axial, lateral)
+}
+
 // HullDistanceM is the gap between two hulls' SURFACES: how far apart the
 // vessels ARE, as opposed to how far apart their anchors are (State.R is the
 // BOTTOM of a stack, so a 55 m stack's nose is 55 m from its anchor; ADR 0053
@@ -101,16 +215,12 @@ func hullSegmentOf(r orbital.Vec3, g PortGeometry) (p0, p1 orbital.Vec3, width f
 // hull whose shape is unknown (attitude uninitialised) falls back to the
 // anchor distance, the best that can be said.
 func HullDistanceM(aR orbital.Vec3, ga PortGeometry, bR orbital.Vec3, gb PortGeometry) float64 {
-	a0, a1, wa, okA := hullSegmentOf(aR, ga)
-	b0, b1, wb, okB := hullSegmentOf(bR, gb)
-	if !okA || !okB {
+	sa, sb := hullSegsOf(aR, ga), hullSegsOf(bR, gb)
+	if len(sa) == 0 || len(sb) == 0 {
 		return aR.Sub(bR).Norm()
 	}
-	axial, lateral, _, n, parallel := hullRelation(a0, a1, wa, b0, b1, wb)
-	if !parallel {
-		return math.Max(0, n.Norm()-(wa+wb)/2)
-	}
-	return math.Hypot(axial, lateral)
+	_, _, gap := nearestHullPair(sa, sb)
+	return gap
 }
 
 // hullTouchEpsilonM is the micrometre the Proximity box rule uses: spans within
@@ -246,9 +356,22 @@ func hullContact(a0, a1 orbital.Vec3, wa float64, b0, b1 orbital.Vec3, wb float6
 	ua, ub := a1.Sub(a0).Unit(), b1.Sub(b0).Unit()
 	cos := ua.Dot(ub)
 	if math.Abs(cos) < hullNearParallelCos || ua.Norm() == 0 || ub.Norm() == 0 {
-		touch, n := hullsTouch(a0, a1, wa, b0, b1, wb)
-		if !touch || n.Norm() < bumpMinNormalM {
-			return touch, orbital.Vec3{}
+		pa, pb := segmentClosest(a0, a1, b0, b1)
+		endA, _ := segmentEnd(pa, a0, a1)
+		endB, _ := segmentEnd(pb, b0, b1)
+		if endA && endB { // nose against nose or tail: the flat-ended end rules of hullsTouch
+			touch, n := hullsTouch(a0, a1, wa, b0, b1, wb)
+			if !touch || n.Norm() < bumpMinNormalM {
+				return touch, orbital.Vec3{}
+			}
+			return true, n.Unit()
+		}
+		gap, n := steepGap(a0, a1, wa, b0, b1, wb)
+		if gap >= 0 {
+			return false, orbital.Vec3{}
+		}
+		if n.Norm() < bumpMinNormalM {
+			return true, orbital.Vec3{}
 		}
 		return true, n.Unit()
 	}
@@ -281,6 +404,69 @@ func hullContact(a0, a1 orbital.Vec3, wa float64, b0, b1 orbital.Vec3, wb float6
 		return true, orbital.Vec3{}
 	}
 	return true, n.Unit()
+}
+
+// steepGap is the surface gap (negative when touching) of two hulls at a steep
+// angle, and the vector from B to A to push along. Where the closest points of
+// the axes are an END of one hull and the middle of the other (a nose into a
+// flank) the end is the drawn FLAT face, not a capsule cap rounded by half its
+// width: the gap is how far the face's nearest point is from the flank's axis,
+// less its radius. Everything else (flank against flank, nose against nose) is
+// the capsule gap, as before.
+func steepGap(a0, a1 orbital.Vec3, wa float64, b0, b1 orbital.Vec3, wb float64) (gap float64, n orbital.Vec3) {
+	pa, pb := segmentClosest(a0, a1, b0, b1)
+	n = pa.Sub(pb)
+	gap = n.Norm() - (wa+wb)/2
+	endA, _ := segmentEnd(pa, a0, a1)
+	endB, _ := segmentEnd(pb, b0, b1)
+	switch {
+	case endA && !endB:
+		return faceGap(pa, a1.Sub(a0).Unit(), wa/2, b0, b1, wb/2)
+	case endB && !endA:
+		g, nn := faceGap(pb, b1.Sub(b0).Unit(), wb/2, a0, a1, wa/2)
+		return g, nn.Scale(-1)
+	}
+	return gap, n
+}
+
+// faceGap is the gap between the flat end face of one hull (centre e, axis
+// direction ua, radius ra) and the flank of the other (axis b0-b1, radius rb),
+// and the vector from the flank's axis to the face's nearest point. Seen along
+// the flank's axis the face is an ellipse (semi-axes ra across both axes and
+// ra*|ua.ub| the other way: a face square on to the flank is a line), and the
+// face touches when that ellipse comes within rb of the axis. A nose square on
+// to the flank therefore touches at the flank's surface, not half its width
+// earlier, and an off-centre one touches where its face meets the surface.
+func faceGap(e, ua orbital.Vec3, ra float64, b0, b1 orbital.Vec3, rb float64) (float64, orbital.Vec3) {
+	ub := b1.Sub(b0).Unit()
+	d := e.Sub(b0)
+	d = d.Sub(ub.Scale(d.Dot(ub))) // from the flank's axis to the face centre, across it
+	w := ua.Cross(ub)
+	if w.Norm() < 1e-9 { // axes parallel: not a steep pair; the capsule gap
+		return d.Norm() - ra - rb, d
+	}
+	w = w.Unit()
+	v := ua.Sub(ub.Scale(ua.Dot(ub))).Unit()
+	av, aw := ra*math.Abs(ua.Dot(ub)), ra
+	cv, cw := d.Dot(v), d.Dot(w)
+	if av > 0 && (cv/av)*(cv/av)+(cw/aw)*(cw/aw) <= 1 || av == 0 && cv == 0 && math.Abs(cw) <= aw {
+		return -rb, d // the axis runs through the face
+	}
+	best, bv, bw := math.Inf(1), cv, cw
+	const steps = 128
+	for i := 0; i < steps; i++ {
+		t := 2 * math.Pi * float64(i) / steps
+		pv, pw := cv+av*math.Cos(t), cw+aw*math.Sin(t)
+		if h := math.Hypot(pv, pw); h < best {
+			best, bv, bw = h, pv, pw
+		}
+	}
+	if av == 0 { // a line: its closest point is exact
+		bw = math.Max(-aw, math.Min(aw, -cw)) + cw
+		bv = cv
+		best = math.Hypot(bv, bw)
+	}
+	return best - rb, v.Scale(bv).Add(w.Scale(bw))
 }
 
 // segmentEnd reports whether p sits on an end of segment p0-p1, and if so
@@ -336,12 +522,10 @@ func (w *World) checkBumps() {
 				delete(w.bumpOverlap, key)
 				continue
 			}
-			a0, a1, wa, okA := hullSegment(a)
-			b0, b1, wb, okB := hullSegment(b)
-			if !okA || !okB {
+			touch, nh, okH := vesselHullsTouch(a, b)
+			if !okH {
 				continue
 			}
-			touch, nh := hullContact(a0, a1, wa, b0, b1, wb)
 			if !touch {
 				delete(w.bumpOverlap, key)
 				continue
@@ -401,12 +585,11 @@ func (w *World) bumpAgainstStanding(st, mv *spacecraft.Spacecraft) {
 	if st.Crashed || mv.Crashed || craftHullDistanceM(mv, st) > DockingDistM {
 		return
 	}
-	m0, m1, wm, okM := hullSegment(mv)
-	s0, s1, ws, okS := hullSegment(st)
-	if !okM || !okS {
+	sm, ss := hullSegs(mv), hullSegs(st)
+	if len(sm) == 0 || len(ss) == 0 {
 		return
 	}
-	if touch, _ := hullContact(m0, m1, wm, s0, s1, ws); !touch {
+	if touch, _ := segsTouch(sm, ss); !touch {
 		return
 	}
 	up := st.State.R.Unit()

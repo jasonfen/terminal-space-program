@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
 // TargetGroup is a menu section, in display order.
@@ -31,6 +32,12 @@ type TargetRow struct {
 	Wreck bool
 	Count int
 	LZs   int // the site's LZ count (site rows)
+	// Ports is the vessel's port-row count when it has more than one (the card
+	// shows a fold arrow); IsPort marks a port row, whose Target.Port names the
+	// port and Docked the vessel on it ("" is open).
+	Ports  int
+	IsPort bool
+	Docked string
 }
 
 // TargetMenu lists the targets by group, nearest first inside each, plus the
@@ -56,8 +63,17 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 					}
 				}
 			}
-			rows = append(rows, TargetRow{Group: GroupVessels, Target: t, Name: c.Name, Count: n,
-				DistM: w.BodyPosition(c.Primary).Add(c.State.R).Sub(from).Norm()})
+			dist := w.BodyPosition(c.Primary).Add(c.State.R).Sub(from).Norm()
+			ports := vesselPortRows(c)
+			if len(ports) < 2 {
+				ports = nil
+			}
+			rows = append(rows, TargetRow{Group: GroupVessels, Target: t, Name: c.Name, Count: n, DistM: dist, Ports: len(ports)})
+			for _, p := range ports { // equal DistM and a stable sort keep them under their vessel
+				pt := t
+				pt.Port = p.Key
+				rows = append(rows, TargetRow{Group: GroupVessels, Target: pt, Name: p.Label, DistM: dist, IsPort: true, Docked: p.Docked})
+			}
 		case TargetBody:
 			b := sys.Bodies[t.BodyIdx]
 			rows = append(rows, TargetRow{Group: GroupBodies, Target: t, Name: b.EnglishName,
@@ -88,8 +104,15 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 		}
 	}
 	for _, g := range w.Ghosts {
-		rows = append(rows, TargetRow{Group: GroupPartners, Target: Target{Kind: TargetGhost, CraftID: g.CraftID, GhostOwner: g.Owner},
-			Name: g.Handle + ": " + g.Name, DistM: g.Pos.Sub(from).Norm()})
+		gt := Target{Kind: TargetGhost, CraftID: g.CraftID, GhostOwner: g.Owner}
+		dist := g.Pos.Sub(from).Norm()
+		ports := ghostPortRows(g)
+		rows = append(rows, TargetRow{Group: GroupPartners, Target: gt, Name: g.Handle + ": " + g.Name, DistM: dist, Ports: len(ports)})
+		for _, p := range ports { // the friend's ports under their vessel, a visitor named on its port (ADR 0074 decision 7)
+			pt := gt
+			pt.Port = p.Key
+			rows = append(rows, TargetRow{Group: GroupPartners, Target: pt, Name: p.Label, DistM: dist, IsPort: true, Docked: p.Docked})
+		}
 	}
 	sort.SliceStable(rows, func(a, b int) bool {
 		if rows[a].Group != rows[b].Group {
@@ -101,14 +124,14 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 	if len(cycle) > 1 {
 		idx := 0
 		for i, t := range cycle {
-			if t == w.Target {
+			if t.SameAim(w.Target) {
 				idx = i
 				break
 			}
 		}
 		next := cycle[(idx+1)%len(cycle)]
 		for i, r := range rows {
-			if r.Target == next {
+			if !r.IsPort && r.Target.SameAim(next) {
 				open = i
 			}
 		}
@@ -119,3 +142,92 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 // RecentActions is the event-objective sink as of now (ADR 0025 section 6),
 // read by the tui tests that pin a menu commit records cycle_target.
 func (w *World) RecentActions() []missions.Action { return w.recentActions }
+
+// PortRow is one line under a vessel in the t card: a port, open or with the
+// vessel docked on it.
+type PortRow struct {
+	Key, Label, Docked string
+}
+
+// vesselPortRows lists the ports the t card shows for a vessel: every free
+// port, and every port a visitor hangs on (named for the visitor). The ports a
+// vessel itself hangs by (its side of a seam toward the parent) are not
+// listed: they are the parent's rows. Labels are NASA's axial and radial with
+// our number; a port of a component other than the parent also names it.
+func vesselPortRows(c *spacecraft.Spacecraft) []PortRow {
+	t := newReleaseTree(c)
+	if t == nil {
+		specs, _ := blockPortSpecs(c.Stages)
+		var out []PortRow
+		for _, sp := range specs {
+			out = append(out, PortRow{sp.End, PortLabel(sp.End), ""})
+		}
+		return out
+	}
+	comps := c.DockedComponents
+	over := map[string]int{} // port key -> component hanging on it
+	for k := 1; k < len(comps); k++ {
+		m := effectiveMate(comps, k)
+		over[PortKey(m.Host, m.HostEnd)], over[PortKey(k, m.End)] = k, m.Host
+	}
+	var out []PortRow
+	for k, comp := range comps {
+		specs, _ := blockPortSpecs(comp.Stages)
+		for _, sp := range specs {
+			key := PortKey(k, sp.End)
+			label := PortLabel(sp.End)
+			if k != t.parent {
+				label = comp.Name + " " + label
+			}
+			n, taken := over[key]
+			switch {
+			case !taken:
+				out = append(out, PortRow{key, label, ""})
+			case t.par[n] == k:
+				out = append(out, PortRow{key, label, comps[n].Name})
+			}
+		}
+	}
+	return out
+}
+
+// ghostPortRows are the t card rows under a friend's vessel: its open ports
+// and the ports a visitor is on, from the report. Fewer than two (one port, or
+// a report from an older build) shows no fold, as for a local vessel. A label
+// two ports share also names the part it is on.
+func ghostPortRows(g Ghost) []PortRow {
+	var out []PortRow
+	seen := map[string]int{}
+	rank := map[string]int{spacecraft.PortEndTop: 0, spacecraft.PortEndBottom: 1, spacecraft.PortEndSideA: 2, spacecraft.PortEndSideB: 3}
+	ports := append([]GhostPort(nil), g.Ports...)
+	sort.SliceStable(ports, func(i, j int) bool { return rank[ports[i].End] < rank[ports[j].End] }) // open and docked in one order: axial 1, 2, radial 1, 2
+	g.Ports = ports
+	for _, p := range g.Ports {
+		if p.End != "" {
+			seen[PortLabel(p.End)]++
+		}
+	}
+	for _, p := range g.Ports {
+		if p.End == "" {
+			continue
+		}
+		label := PortLabel(p.End)
+		if seen[label] > 1 && p.Name != "" {
+			label = p.Name + " " + label
+		}
+		out = append(out, PortRow{GhostPortKey(p), label, p.Docked})
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	return out
+}
+
+// ActivePortRows lists the active vessel's ports the way the t card does for a
+// target: open ones, and the vessel docked on each other one (the docked box).
+func (w *World) ActivePortRows() []PortRow {
+	if c := w.ActiveCraft(); c != nil {
+		return vesselPortRows(c)
+	}
+	return nil
+}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -158,6 +159,151 @@ func TestTargetMenuPlusMinusAndFooter(t *testing.T) {
 			if w := lipgloss.Width(ln); w != CardW {
 				t.Errorf("%s: line %d is %d cells, want %d", c.name, i, w, CardW)
 			}
+		}
+	}
+}
+
+func portsMenu() *TargetMenu {
+	m := NewTargetMenu(Theme{})
+	m.unfolded = map[int]bool{}
+	m.rows = []sim.TargetRow{
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7}, Name: "Gateway-1", Ports: 4, DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:top"}, Name: "axial 1", IsPort: true, Docked: "PPE", DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:bottom"}, Name: "axial 2", IsPort: true, DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:side-a"}, Name: "radial 1", IsPort: true, DistM: 10},
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 7, Port: "1:side-b"}, Name: "radial 2", IsPort: true, DistM: 10},
+	}
+	return m
+}
+
+// ADR 0074 Q2: ports are folded under their vessel (an arrow), `→` opens and
+// `←` folds, the cursor skips a port with a vessel on it, enter on a port aims
+// there and enter on the vessel aims at auto. The equal case: a vessel with
+// ports hidden is one item, opened it is five. Redundant with: none.
+func TestTargetMenuPortsFoldSkipFullAndCommit(t *testing.T) {
+	m := portsMenu()
+	if len(m.items()) != 1 || !strings.Contains(m.Render(), "▷ Gateway-1") || strings.Contains(m.Render(), "axial 2") {
+		t.Fatalf("folded: %d items\n%s", len(m.items()), m.Render())
+	}
+	m.HandleKey("right")
+	out := m.Render()
+	if len(m.items()) != 5 || !strings.Contains(out, "▽ Gateway-1") || !strings.Contains(out, "axial 2") || !strings.Contains(out, "open") || !strings.Contains(out, "PPE") {
+		t.Fatalf("opened: %d items\n%s", len(m.items()), out)
+	}
+	m.HandleKey("down") // axial 1 has the PPE on it: skipped
+	if r, _ := m.Row(); r.Name != "axial 2" {
+		t.Errorf("down from the vessel landed on %q, want axial 2 (axial 1 is full)", r.Name)
+	}
+	if m.HandleKey("enter") != TargetMenuCommit {
+		t.Fatal("enter on a port did not commit")
+	}
+	if r, _ := m.Row(); r.Target.Port != "1:bottom" {
+		t.Errorf("committed port %q, want 1:bottom", r.Target.Port)
+	}
+	m.HandleKey("up")
+	if r, _ := m.Row(); r.Name != "Gateway-1" || r.Target.Port != "" {
+		t.Errorf("up landed on %+v, want the vessel row at auto", r)
+	}
+	m.HandleKey("down")
+	m.HandleKey("left") // on a port, left folds and goes back to the vessel
+	if r, _ := m.Row(); r.Name != "Gateway-1" || len(m.items()) != 1 {
+		t.Errorf("left on a port: row %q, %d items, want the vessel and a fold", r.Name, len(m.items()))
+	}
+}
+
+// Reopening the card shows the port already chosen: its vessel unfolded and the
+// cursor on it. A port that has filled since reads as no choice: folded.
+func TestTargetMenuReopensOnTheChosenPort(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.SetActiveCraftIdx(1)
+	w.SetTargetCraft(0)
+	m := NewTargetMenu(Theme{})
+	m.Open(w)
+	if strings.Contains(m.Render(), "axial 2") {
+		t.Error("no port chosen: the ports must start folded")
+	}
+	w.SetTargetPort("1:side-b")
+	m.Open(w)
+	if r, _ := m.Row(); r.Target.Port != "1:side-b" || !strings.Contains(m.Render(), "radial 2") {
+		t.Errorf("reopened on %+v, want the chosen port shown\n%s", r, m.Render())
+	}
+	w.SetTargetPort("1:top") // the PPE end is full: reads as auto
+	m.Open(w)
+	if strings.Contains(m.Render(), "axial 2") {
+		t.Error("a full port was shown as chosen")
+	}
+}
+
+// The port rows of a second HALO (a Gateway docked on a Gateway) keep their whole
+// names: "HALO radial 1" and "HALO radial 2" were both cut to "HALO radi…", so
+// `enter` aimed at one of two rows that read alike (review L3 F3). The lone
+// Gateway is the control; every line stays card-wide. Redundant with: none.
+func TestTargetMenuPortRowsOfASecondHaloAreNotCut(t *testing.T) {
+	card := func(twoGateways bool) string {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		n := 1
+		if twoGateways {
+			n = 2
+		}
+		for i := 0; i < n; i++ {
+			c, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if i > 0 {
+				c.State = w.Crafts[0].State
+			}
+		}
+		if twoGateways {
+			w.SetActiveCraftIdx(0)
+			w.DockCrafts(0, 1)
+		}
+		tug, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tug.State.R = w.Crafts[0].State.R.Scale(1.0005)
+		w.SetActiveCraftIdx(len(w.Crafts) - 1)
+		w.SetTargetCraft(0)
+		m := NewTargetMenu(Theme{})
+		m.Open(w)
+		for i := 0; i < 20 && !strings.Contains(m.Render(), "▽"); i++ { // find the vessel row, unfold it
+			m.HandleKey("right")
+			if !strings.Contains(m.Render(), "▽") {
+				m.HandleKey("down")
+			}
+		}
+		return ansi.Strip(m.Render())
+	}
+	lone := card(false)
+	if !strings.Contains(lone, "radial 1") || !strings.Contains(lone, "radial 2") {
+		t.Fatalf("control: a lone Gateway card lacks radial 1 / radial 2:\n%s", lone)
+	}
+	two := card(true)
+	for _, want := range []string{"HALO axial 1", "HALO radial 1", "HALO radial 2"} {
+		if !strings.Contains(two, want) {
+			t.Errorf("the Gateway-on-Gateway card has no full %q row:\n%s", want, two)
+		}
+	}
+	if strings.Contains(two, "…") {
+		t.Errorf("the card cuts a port row with an ellipsis:\n%s", two)
+	}
+	for i, ln := range strings.Split(two, "\n") {
+		if w := lipgloss.Width(ln); w != CardW {
+			t.Errorf("line %d is %d cells, want %d: %q", i, w, CardW, ln)
 		}
 	}
 }

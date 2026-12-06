@@ -129,6 +129,11 @@ magnet closes the last half metre.
 Dock your vessel to theirs and you fly one shared stack.
 
 - The guest can `U` **undock** their own component at any time.
+- On a stack with a friend docked, the pilot's `U` opens the same list as on
+  any docked stack: the friend's vessel row releases it, the pilot's own rows
+  say the friend releases a shared stack from their seat. Side visitors of the
+  pilot's own (a tug on radial 1) stay docked through the friend's dock, an
+  undock, a reconnect and a host restart.
 - The pilot can hand the whole stack over with `J` **transfer control**. It
   is refused if the partner isn't in the session; someone has to be there to
   take the stick.

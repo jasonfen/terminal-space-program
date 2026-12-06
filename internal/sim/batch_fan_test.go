@@ -297,3 +297,30 @@ func TestAPairIsNotABatch(t *testing.T) {
 		t.Error("a pair's pieces carry a batch id")
 	}
 }
+
+// Two spawned Gateways docked in flight are four authored parts with no CraftID,
+// but they are stations, not a batch: U lists release rows (review L2 F2).
+func TestGatewayDockedOnGatewayIsNotABatch(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for i := 0; i < 2; i++ {
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 {
+			c.State = w.Crafts[0].State
+		}
+	}
+	w.SetActiveCraftIdx(0)
+	if w.IsBatch(0) {
+		t.Fatal("control: a lone Gateway reads as a batch")
+	}
+	w.DockCrafts(0, 1)
+	if len(w.Crafts) != 1 || len(w.Crafts[0].DockedComponents) != 4 {
+		t.Fatalf("setup: %d vessels", len(w.Crafts))
+	}
+	if w.IsBatch(0) {
+		t.Error("Gateway on Gateway is a batch")
+	}
+}

@@ -2,6 +2,7 @@ package relay
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -229,5 +230,103 @@ func TestGhostCrashedStaysAtCrater(t *testing.T) {
 	}
 	if !g.Landed || g.LatDeg != 10 || g.LonDeg != 20 {
 		t.Errorf("crashed ghost not pinned to the crater: %+v", g)
+	}
+}
+
+// sideVisitorStation is a Gateway with an RCS tug docked on HALO's radial 1
+// port: a station with a side visitor, the one shape ADR 0074 decision 7 sends.
+func sideVisitorStation(t *testing.T) *sim.World {
+	t.Helper()
+	w := newWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		c, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(w.Crafts) == 2 {
+			c.State = w.Crafts[0].State
+		}
+	}
+	w.SetActiveCraftIdx(1)
+	w.SetTargetCraft(0)
+	w.SetTargetPort("1:side-a")
+	w.DockCrafts(1, 0)
+	if len(w.Crafts) != 1 || len(w.Crafts[0].DockedComponents) != 3 {
+		t.Fatalf("setup: %d vessels", len(w.Crafts))
+	}
+	return w
+}
+
+// ADR 0074 decision 7: a friend's station reports its ports with the docked
+// names and its blocks, the viewer's ghost carries them, and the t card lists
+// the ports under the friend's vessel (open ports, and the visitor's name on
+// its port). A report without the new fields (an older build) shows no port
+// rows and no blocks. Redundant with: none.
+func TestFriendStationShowsSideVisitorPortsAndBlocks(t *testing.T) {
+	owner := sideVisitorStation(t)
+	rep := reportFor(t, owner, "SHA256:owner")
+	cs := rep.Crafts[0]
+	docked := ""
+	for _, p := range cs.Ports {
+		if p.Docked == "RCS Tug-1" {
+			docked = p.Docked
+			if p.End != "side-a" {
+				t.Errorf("the visitor's port is %q, want side-a", p.End)
+			}
+		}
+	}
+	if docked != "RCS Tug-1" || len(cs.Blocks) != 3 {
+		t.Fatalf("report: docked %q, %d blocks, ports %+v", docked, len(cs.Blocks), cs.Ports)
+	}
+	viewer := newWorld(t)
+	viewer.Clock.SimTime = rep.SubspaceTime
+	viewer.Ghosts = GhostsFor(viewer, []CraftReport{rep}, map[string]string{"SHA256:owner": "gern"})
+	if len(viewer.Ghosts) != 1 || len(viewer.Ghosts[0].Blocks) != 3 {
+		t.Fatalf("ghost: %+v", viewer.Ghosts)
+	}
+	rows, _ := viewer.TargetMenu()
+	var vesselRow *sim.TargetRow
+	var portRows []sim.TargetRow
+	for i, r := range rows {
+		switch {
+		case r.Group == sim.GroupPartners && !r.IsPort:
+			vesselRow = &rows[i]
+		case r.Group == sim.GroupPartners && r.IsPort:
+			portRows = append(portRows, r)
+		}
+	}
+	if vesselRow == nil || vesselRow.Ports != len(portRows) || len(portRows) < 2 {
+		t.Fatalf("t card: vessel row %+v, %d port rows", vesselRow, len(portRows))
+	}
+	var order []string
+	for _, r := range portRows {
+		order = append(order, r.Name)
+	}
+	if got, want := strings.Join(order, ","), "axial 1,axial 2,radial 1,radial 2"; got != want {
+		t.Errorf("port rows %s, want %s", got, want)
+	}
+	seenVisitor := false
+	for _, r := range portRows {
+		if r.Docked == "RCS Tug-1" {
+			seenVisitor = true
+		} else if r.Docked != "" && r.Docked != "PPE" { // HALO's top has the PPE on it, as on a local t card
+			t.Errorf("port row %q names %q", r.Name, r.Docked)
+		}
+	}
+	if !seenVisitor {
+		t.Errorf("no port row names the visitor: %+v", portRows)
+	}
+	// An older report: no ends, no docked names, no blocks.
+	old := rep
+	old.Crafts = append([]CraftState(nil), rep.Crafts...)
+	old.Crafts[0].Blocks = nil
+	old.Crafts[0].Ports = []PortState{{OffsetM: 3, Name: "PPE"}}
+	viewer.Ghosts = GhostsFor(viewer, []CraftReport{old}, map[string]string{"SHA256:owner": "gern"})
+	rows, _ = viewer.TargetMenu()
+	for _, r := range rows {
+		if r.IsPort && r.Group == sim.GroupPartners {
+			t.Errorf("an older report grew a port row: %+v", r)
+		}
 	}
 }

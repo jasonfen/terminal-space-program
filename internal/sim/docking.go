@@ -115,7 +115,7 @@ func (w *World) undockSplit(idx int, batch bool) bool {
 	// shortcut: a pre-breakdown record (no per-stage tiling) with 3+ components
 	// releases them all, spring i x 0.05, as before; upgrade if such saves matter.
 	if !batch && useBreakdown {
-		return w.releaseNewestSeam(idx, c, axis)
+		return w.ReleaseVessel(idx, w.UndockDefaultRow(idx))
 	}
 
 	restored := make([]*spacecraft.Spacecraft, 0, len(c.DockedComponents))
@@ -253,81 +253,6 @@ func (w *World) legacyComponentStages(c *spacecraft.Spacecraft, comp spacecraft.
 	}}
 }
 
-// releaseNewestSeam is the ADR 0063 §4-§8 release: the block docked last (from
-// NewestSeamStart to the top) leaves as one vessel, straight back along the
-// stack axis at the shared spring, with its own internal seams kept when it is
-// several components; the flown vessel keeps its ID, its place in the slate,
-// and (when more than one component is left) the composite itself. Needs the
-// per-stage breakdown (undockSplit's useBreakdown).
-func (w *World) releaseNewestSeam(idx int, c *spacecraft.Spacecraft, axis orbital.Vec3) bool {
-	k := c.NewestSeamStart()
-	blockComps := append([]spacecraft.DockedComponent(nil), c.DockedComponents[k:]...)
-	keep := 0
-	for _, comp := range c.DockedComponents[:k] {
-		keep += len(comp.Stages)
-	}
-	top := blockComps[0]
-	// Where the released hull was drawn: its bottom row sits at the top of
-	// the stack's block (the composite sprite reflects it).
-	r := c.State.R
-	if StackRows(c.Stages) > 0 {
-		r = r.Add(axis.Scale(StackLengthM(c.Stages, DockSeams(c)) - DockStrideM))
-	}
-	blockStages := append([]spacecraft.Stage(nil), c.Stages[keep:]...)
-	released := w.restoreComponentCraft(c, top, blockStages, r, c.State.V)
-	if len(blockComps) > 1 {
-		released.DockedComponents = blockComps // its own seams come back with it
-	}
-	released.CurrentAttitudeDir = axis.Scale(-1)
-	released.ID = top.CraftID
-	w.claimCraftID(released)
-
-	var lead *spacecraft.Spacecraft
-	if k == 1 {
-		lead = w.restoreComponentCraft(c, c.DockedComponents[0], append([]spacecraft.Stage(nil), c.Stages[:keep]...), c.State.R, c.State.V)
-		lead.CurrentAttitudeDir = c.CurrentAttitudeDir
-		// The flown vessel's launch bookkeeping rides along so its recording
-		// (same file, same ID) keeps its T+ clock and header facts.
-		lead.LiftoffSimTime, lead.HasLaunchSite = c.LiftoffSimTime, c.HasLaunchSite
-		lead.LaunchLatDeg, lead.LaunchLonDeg = c.LaunchLatDeg, c.LaunchLonDeg
-	} else {
-		// Two or more left: the composite shrinks in place (as Deploy does).
-		lead = c
-		lead.Stages = append([]spacecraft.Stage(nil), c.Stages[:keep]...)
-		lead.DockedComponents = append([]spacecraft.DockedComponent(nil), c.DockedComponents[:k]...)
-		lead.NewestSeam = 0 // the history before this seam is not recorded
-		lead.SyncFields()
-		lead.State.M = lead.TotalMass()
-	}
-	lead.ID = c.ID
-
-	// §8: the spring is shared by mass; the lead side is the kept composite.
-	mLead, mTop := lead.TotalMass(), released.TotalMass()
-	if mTot := mLead + mTop; mTot > 0 {
-		lead.State.V = c.State.V.Add(axis.Scale(-mTop / mTot * UndockSpringMS))
-		released.State.V = c.State.V.Add(axis.Scale(mLead / mTot * UndockSpringMS))
-	}
-	w.armLocalReArms([]*spacecraft.Spacecraft{lead, released})
-
-	if lead == c {
-		w.Crafts = append(w.Crafts[:idx+1], append([]*spacecraft.Spacecraft{released}, w.Crafts[idx+1:]...)...)
-	} else {
-		tail := append([]*spacecraft.Spacecraft{}, w.Crafts[idx+1:]...)
-		w.Crafts = append(append(w.Crafts[:idx], lead, released), tail...)
-	}
-	w.SetActiveCraftIdx(idx)
-	w.StopManualBurn()
-	if lead != c { // a kept composite keeps the hold it is flying
-		w.restoreHold(lead, c.DockedComponents[0].AttitudeMode, true)
-	}
-	// The released vessel holds still: a restored orbit-relative hold turns
-	// with the orbit and swings a long hull's port across your path (v0.64.0
-	// playtest, Apollo's port 13 m off in 80 s).
-	released.HoldInertial()
-	w.recordSplit([]*spacecraft.Spacecraft{lead, released}, c.Name, false)
-	return true
-}
-
 // armLocalReArms is #343's latch for every pair among the just-restored
 // pieces, mirroring the cross-player DockCooldown latch's shape: checkDocking
 // refuses to re-fuse any of these pairs until their ports have separated past
@@ -455,6 +380,11 @@ func (w *World) restoreComponentCraft(c *spacecraft.Spacecraft, comp spacecraft.
 		SystemIdx: c.SystemIdx,
 		State:     physics.StateVector{R: r, V: v},
 	}
+	// An intact released vessel gets its loadout's decouple plan back: it is
+	// what keeps a Gateway's PPE and HALO together under `space` (review L2 F6).
+	if l, ok := spacecraft.Loadouts[comp.LoadoutID]; ok && len(l.DecouplePlan) > 0 && len(l.Stages) == len(stages) {
+		s.DecouplePlan = append([]int(nil), l.DecouplePlan...)
+	}
 	spacecraft.EnsureCommandSource(s)
 	s.SyncFields()
 	s.State.M = s.TotalMass()
@@ -476,7 +406,15 @@ func (w *World) deployablePayload(idx int) (*spacecraft.Spacecraft, spacecraft.D
 	// The top payload is the last component; its live stages are the top of
 	// the composite's Stages (newCustomCraft / DockCrafts / Transpose all build
 	// Stages as the in-order concatenation of the components, bottom-to-top).
-	top := c.DockedComponents[len(c.DockedComponents)-1]
+	last := len(c.DockedComponents) - 1
+	top := c.DockedComponents[last]
+	// A component another one hangs from cannot be peeled alone: its mate would
+	// point past the shrunken list. Release it with U instead.
+	for _, k := range c.DockedComponents {
+		if k.Mate != nil && k.Mate.Host == last {
+			return nil, spacecraft.DockedComponent{}, false
+		}
+	}
 	cnt := len(top.Stages)
 	if cnt <= 0 || cnt >= len(c.Stages) {
 		// Malformed component breakdown (no per-stage record, or it claims the
@@ -834,9 +772,23 @@ func (w *World) DockCrafts(idxA, idxB int) {
 	if c := w.Crafts[drop]; c != nil {
 		partnerName = c.Name
 	}
-	composite, newLead, ok := w.fuseComposite(lead, drop)
+	// ADR 0074: the ports that meet decide the mate; the parent (the vessel
+	// with more ports, a tie to the one flown) keeps its name.
+	var pc *portChoice
+	parentName := ""
+	if a, b := w.Crafts[lead], w.Crafts[drop]; a != nil && b != nil {
+		pc = portChoiceFor(a, b)
+		parentName = a.Name
+		if declaredPorts(b) > declaredPorts(a) {
+			parentName = b.Name
+		}
+	}
+	composite, newLead, ok := w.fuseCompositeWith(lead, drop, false, pc)
 	if !ok || composite == nil {
 		return
+	}
+	if parentName != "" {
+		composite.Name = parentName
 	}
 	var when time.Time
 	if w.Clock != nil {
@@ -873,6 +825,75 @@ func (w *World) fuseComposite(lead, drop int) (*spacecraft.Spacecraft, int, bool
 // (DockGuestCraft) follow; true is the legacy mass-weighted centroid, kept
 // only for callers that want it.
 func (w *World) fuseCompositeAt(lead, drop int, atCentroid bool) (*spacecraft.Spacecraft, int, bool) {
+	return w.fuseCompositeWith(lead, drop, atCentroid, nil)
+}
+
+// portChoiceFor is the pair of ports that meet when a (the lead) and b dock:
+// the nearest free pair, or the aimed one. nil when either has no free port
+// (the legacy nose to nose chain).
+func portChoiceFor(a, b *spacecraft.Spacecraft) *portChoice {
+	ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
+	if !ga.HasPort() || !gb.HasPort() {
+		return nil
+	}
+	i, j := PortPair(ga, a.State.R, gb, b.State.R, -1)
+	return &portChoice{ga.Ports[i].Comp, ga.Ports[i].End, gb.Ports[j].Comp, gb.Ports[j].End}
+}
+
+// portChoice is the pair of ports a dock closes: the lead's component and end,
+// the drop's component and end. nil means the legacy nose to nose chain.
+type portChoice struct {
+	leadComp int
+	leadEnd  string
+	dropComp int
+	dropEnd  string
+}
+
+// matedComponents is the composite's component list for a dock of the two
+// vessels' components over the chosen ports. The components keep dock order
+// (lead's, then drop's), so the stage order, the lit engine and what staging
+// drops are what they were before the dock; only the mate record, hence the
+// layout, says where the drop's components lie. A dock that is exactly the
+// legacy chain (the lead's far end, the drop's nose) records no mate.
+func matedComponents(lead, drop []spacecraft.DockedComponent, pc *portChoice) []spacecraft.DockedComponent {
+	out := append(append([]spacecraft.DockedComponent(nil), lead...), drop...)
+	legacyHost := len(lead) - 1
+	hostEnd := spacecraft.PortEndTop
+	if len(lead) > 1 {
+		hostEnd = farEnd(effectiveMate(lead, len(lead)-1))
+	}
+	// The seam this dock closes is a flight dock: mark both of its ends.
+	markHost, markEnd, markDrop, markDropEnd := legacyHost, hostEnd, len(lead), spacecraft.PortEndTop
+	if pc != nil {
+		markHost, markEnd, markDrop, markDropEnd = pc.leadComp, pc.leadEnd, len(lead)+pc.dropComp, pc.dropEnd
+	}
+	defer func() { // out shares its array with the returned slice
+		out[markHost].MarkDockedEnd(markEnd)
+		out[markDrop].MarkDockedEnd(markDropEnd)
+	}()
+	if pc == nil || (len(drop) == 1 && pc.leadComp == legacyHost && pc.leadEnd == hostEnd && pc.dropEnd == spacecraft.PortEndTop) {
+		return out
+	}
+	rooted := rerootMates(drop, pc.dropComp)
+	for i := range rooted {
+		if m := rooted[i].Mate; m != nil {
+			m.Host += len(lead)
+		}
+		out[len(lead)+i] = rooted[i]
+	}
+	out[len(lead)+pc.dropComp].Mate = &spacecraft.DockMate{End: pc.dropEnd, Host: pc.leadComp, HostEnd: pc.leadEnd}
+	return out
+}
+
+// rerootMates returns comps with every seam explicit and re-rooted at root: a
+// seam read from the other side swaps host and child. The order of the
+// components, hence of their stages, is untouched. The root's Mate is nil.
+func rerootMates(comps []spacecraft.DockedComponent, root int) []spacecraft.DockedComponent {
+	return spacecraft.RerootMates(comps, root, 0)
+}
+
+// fuseCompositeWith is fuseCompositeAt with the ports that meet chosen.
+func (w *World) fuseCompositeWith(lead, drop int, atCentroid bool, pc *portChoice) (*spacecraft.Spacecraft, int, bool) {
 	if lead == drop || lead < 0 || drop < 0 || lead >= len(w.Crafts) || drop >= len(w.Crafts) {
 		return nil, -1, false
 	}
@@ -956,18 +977,17 @@ func (w *World) fuseCompositeAt(lead, drop int, atCentroid bool) (*spacecraft.Sp
 	// than nesting.
 	composite.DockedComponents = nil
 	composite.NewestSeam = 0
-	if len(a.DockedComponents) > 0 {
-		composite.DockedComponents = append(composite.DockedComponents, a.DockedComponents...)
-	} else {
-		composite.DockedComponents = append(composite.DockedComponents, a.AsDockedComponent())
+	leadComps := a.DockedComponents
+	if len(leadComps) == 0 {
+		leadComps = []spacecraft.DockedComponent{a.AsDockedComponent()}
+	}
+	dropComps := b.DockedComponents
+	if len(dropComps) == 0 {
+		dropComps = []spacecraft.DockedComponent{b.AsDockedComponent()}
 	}
 	// ADR 0063 §4: the drop's block starts here, whichever vessel led.
-	composite.NewestSeam = len(composite.DockedComponents)
-	if len(b.DockedComponents) > 0 {
-		composite.DockedComponents = append(composite.DockedComponents, b.DockedComponents...)
-	} else {
-		composite.DockedComponents = append(composite.DockedComponents, b.AsDockedComponent())
-	}
+	composite.NewestSeam = len(leadComps)
+	composite.DockedComponents = matedComponents(leadComps, dropComps, pc)
 
 	w.Crafts[lead] = &composite
 	// Player ends up on the composite regardless of which slot they were

@@ -1107,3 +1107,57 @@ func TestSolidLookEdgeCellsOfAHazedDiskAreDrawnInTheHaze(t *testing.T) {
 		}
 	}
 }
+
+// Guard: another vessel's dim orbit (Under) on or beside your own orbit never
+// takes a cell your orbit is in, in any look, so a spent stage left in your
+// orbit doesn't turn your yellow line grey (Jason 2026-12-04). Without Under
+// the same line takes some, so the check can see a takeover.
+func TestUnderLineNeverTakesOwnLineCells(t *testing.T) {
+	const otherHex = lipgloss.Color("#5F5F5F")
+	el := orbital.Elements{A: 30}
+	draw := func(l Look, other *orbital.Elements, under bool) *Canvas {
+		c := NewCanvas(60, 20)
+		c.SetLook(l)
+		c.SetScale(1)
+		c.Clear()
+		c.DrawEllipseClassCachedTagged("own", el, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 0, CellTag{Color: ownHex, Owner: "own", OwnLine: true})
+		if other != nil {
+			c.DrawEllipseClassCachedTagged("other", *other, orbital.Vec3{}, 180, ClassReal, orbital.Vec3{}, 0, CellTag{Color: otherHex, Owner: "other", Under: under})
+		}
+		return c
+	}
+	// The same orbit, and one half a pixel outside it (other pixels in the
+	// same cells, where the cell's colour vote decides).
+	for _, otherEl := range []orbital.Elements{el, {A: 30.5}} {
+		for _, l := range []Look{LookDots, LookSolidCoarse, LookSolidFine} {
+			alone := draw(l, nil, false)
+			lost := map[bool]int{}
+			cells := 0
+			for _, under := range []bool{true, false} {
+				c := draw(l, &otherEl, under)
+				for col := 0; col < c.Cols(); col++ {
+					for row := 0; row < c.Rows(); row++ {
+						if alone.CountColorIn(ownHex, col, row, col, row) == 0 {
+							continue
+						}
+						if under {
+							cells++
+						}
+						if c.CountColorIn(ownHex, col, row, col, row) == 0 {
+							lost[under]++
+						}
+					}
+				}
+			}
+			if cells == 0 {
+				t.Fatalf("look %d: your orbit drew no cells", l)
+			}
+			if lost[true] != 0 {
+				t.Errorf("look %d, other A %.1f: %d of your orbit's %d cells went grey under another vessel's line", l, otherEl.A, lost[true], cells)
+			}
+			if lost[false] == 0 {
+				t.Fatalf("look %d, other A %.1f: control: without Under the other line took no cell, so the check is blind", l, otherEl.A)
+			}
+		}
+	}
+}

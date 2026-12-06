@@ -2,6 +2,7 @@ package sim
 
 import (
 	"errors"
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"strings"
 	"testing"
 
@@ -28,7 +29,18 @@ func spawnGateway(t *testing.T, id string, pad bool) (*World, *spacecraft.Spacec
 	return w, c
 }
 
-// Guard 3: Gateway spawns docked, 18,034.8 kg, no free port.
+// freeKeys lists the keys of a vessel's free ports.
+func freeKeys(c *spacecraft.Spacecraft) string {
+	var k []string
+	for _, p := range VesselPortGeometry(c).Ports {
+		k = append(k, p.Key)
+	}
+	return strings.Join(k, " ")
+}
+
+// Guard 3: Gateway spawns docked, 18,034.8 kg. ADR 0074 Q1 amends ADR 0073's
+// "no free port": the PPE end is taken, so HALO's other three (axial 2, radial
+// 1, radial 2) are free: component 1's bottom, side-a, side-b.
 func TestGatewaySpawnsDocked(t *testing.T) {
 	_, c := spawnGateway(t, "Gateway", false)
 	if len(c.DockedComponents) != 2 {
@@ -40,8 +52,8 @@ func TestGatewaySpawnsDocked(t *testing.T) {
 	if !near(c.TotalMass(), 18034.8, 0.5) {
 		t.Errorf("mass = %.1f kg, want 18034.8", c.TotalMass())
 	}
-	if VesselPortGeometry(c).HasPort() {
-		t.Error("a docked pair reports a free port")
+	if got := freeKeys(c); got != "1:bottom 1:side-a 1:side-b" {
+		t.Errorf("a docked Gateway pair frees %q, want HALO's three other ports", got)
 	}
 }
 
@@ -56,8 +68,8 @@ func TestGatewaySpaceNeverSplitsThePair(t *testing.T) {
 			t.Fatalf("space #%d: %v", i, err)
 		}
 	}
-	if len(c.Stages) != 2 || c.Stages[0].Name != "PPE" || c.Stages[1].Name != "HALO" || c.Name != "PPE" {
-		t.Fatalf("after three presses: name %q stages %+v, want [PPE HALO] named PPE", c.Name, c.Stages)
+	if len(c.Stages) != 2 || c.Stages[0].Name != "PPE" || c.Stages[1].Name != "HALO" || c.Name != "Gateway" {
+		t.Fatalf("after three presses: name %q stages %+v, want [PPE HALO] named Gateway", c.Name, c.Stages)
 	}
 	n := len(w.Crafts)
 	if _, _, err := w.StageActive(idx); !errors.Is(err, ErrStageOnlyOne) {
@@ -97,8 +109,12 @@ func TestGatewayUndockGivesTwoPortedVessels(t *testing.T) {
 		t.Errorf("HALO = %.1f kg %g N, want 8999.9 kg and no thrust", halo.TotalMass(), halo.Thrust)
 	}
 	for _, v := range []*spacecraft.Spacecraft{ppe, halo} {
-		if n := len(VesselPortGeometry(v).Ports); n != 1 {
-			t.Errorf("%s has %d free ports, want 1", v.Name, n)
+		want := 1 // PPE; ADR 0074: HALO alone has all four
+		if v == halo {
+			want = 4
+		}
+		if n := len(VesselPortGeometry(v).Ports); n != want {
+			t.Errorf("%s has %d free ports, want %d", v.Name, n, want)
 		}
 	}
 	w.RecomputeCommGraph()
@@ -117,12 +133,13 @@ func TestGatewayDockBack(t *testing.T) {
 		t.Fatalf("slate = %d vessels, want one composite", len(p.w.Crafts))
 	}
 	c := p.w.Crafts[0]
-	if len(c.DockedComponents) != 2 || VesselPortGeometry(c).HasPort() {
-		t.Errorf("composite: %d components, free port %v, want 2 and none", len(c.DockedComponents), VesselPortGeometry(c).HasPort())
+	if len(c.DockedComponents) != 2 || freeKeys(c) != "1:bottom 1:side-a 1:side-b" {
+		t.Errorf("composite: %d components, free ports %q, want 2 and HALO's three others", len(c.DockedComponents), freeKeys(c))
 	}
 }
 
-// Guard 7: a Dragon docks to a lone HALO; the docked pair offers no port.
+// Guard 7: a Dragon docks to a lone HALO; ADR 0074 amends "the docked pair
+// offers no port": HALO's three other ports are free.
 func TestGatewayDragonDocksToLoneHaloOnly(t *testing.T) {
 	p := newPortPair(t, "dragon-crew", "halo", 0.4, 0.05, 2)
 	tickFor(p.w, 0.2)
@@ -130,9 +147,8 @@ func TestGatewayDragonDocksToLoneHaloOnly(t *testing.T) {
 	if len(p.w.Crafts) != 1 {
 		t.Fatalf("slate = %d vessels after a Dragon docked to HALO, want one composite", len(p.w.Crafts))
 	}
-	_, pair := spawnGateway(t, "Gateway", false)
-	if VesselPortGeometry(pair).HasPort() {
-		t.Error("the docked pair offers a port to a visitor")
+	if got := freeKeys(p.w.Crafts[0]); got != "1:bottom 1:side-a 1:side-b" {
+		t.Errorf("Dragon on HALO frees %q, want HALO's three other ports", got)
 	}
 }
 
@@ -276,4 +292,60 @@ func TestGatewayUndockStopsSpiral(t *testing.T) {
 	if len(w.PendingRaiseEvents) != 1 || !strings.Contains(w.PendingRaiseEvents[0].Text, "raise stopped at ") {
 		t.Errorf("flash = %+v, want one `raise stopped at N km`", w.PendingRaiseEvents)
 	}
+}
+
+// ADR 0074 Q1: HALO alone shows four free ports and takes four visitors, one
+// on each, docked through the real DockCrafts with each visitor's nose put
+// 0.3 m off the port it meets and turned onto it. Afterwards no port is free,
+// the layout has the hand-counted places (the four visitors at the top end
+// 5.85, below -7.35, and 2.1 m off each side of the 3 m hull), no visitor is
+// lost, and the stage order stays station first.
+func TestHaloAloneTakesFourVisitors(t *testing.T) {
+	halo := spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "halo")})
+	halo.Name = "Gateway-1"
+	halo.CurrentAttitudeDir = orbital.Vec3{Y: 1}
+	halo.State.R, halo.State.V = orbital.Vec3{X: 6.9e6}, orbital.Vec3{Y: 7.6e3}
+	w := dockWorld(t, halo, spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "rcs-tug")}))
+	w.Crafts = w.Crafts[:1]
+	if got := freeKeys(halo); got != "top bottom side-a side-b" {
+		t.Fatalf("HALO alone frees %q, want all four", got)
+	}
+	var mass0 float64 = halo.TotalMass()
+	for i, key := range []string{"top", "bottom", "side-a", "side-b"} {
+		c := w.Crafts[0]
+		g := VesselPortGeometry(c)
+		hi := portIndexByKey(g, key)
+		if hi < 0 {
+			t.Fatalf("visitor %d: port %s not free (free: %q)", i, key, freeKeys(c))
+		}
+		v := spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "rcs-tug")})
+		v.Name = "Visitor-" + key
+		v.Primary = c.Primary
+		v.State.V = c.State.V
+		v.CurrentAttitudeDir = pullerAxisFor(VesselPortGeometry(v), 0, g.PortDir(hi).Scale(-1), c.State.R, c.State.V)
+		v.State.R = c.State.R
+		gv := VesselPortGeometry(v)
+		v.State.R = c.State.R.Add(g.PortRel(hi)).Add(g.PortDir(hi).Scale(0.3)).Sub(gv.PortRel(0))
+		v.State.M = v.TotalMass()
+		mass0 += v.TotalMass()
+		w.Crafts = append(w.Crafts, v)
+		w.stampCraftID(v)
+		w.ActiveCraftIdx = 0
+		w.DockCrafts(0, 1)
+		if len(w.Crafts) != 1 || len(w.Crafts[0].DockedComponents) != i+2 {
+			t.Fatalf("visitor %d (%s): slate %d, components %d", i, key, len(w.Crafts), len(w.Crafts[0].DockedComponents))
+		}
+	}
+	c := w.Crafts[0]
+	if got := freeKeys(c); got != "" {
+		t.Errorf("four visitors on, free ports %q", got)
+	}
+	if !near(c.TotalMass(), mass0, 1e-6) || c.Name != "Gateway-1" || c.DockedComponents[0].Name != "Gateway-1" && c.Stages[0].Name != "HALO" {
+		t.Errorf("mass %.3f of %.3f, name %q, first stage %q", c.TotalMass(), mass0, c.Name, c.Stages[0].Name)
+	}
+	lay := place(t, c)
+	eq2(t, "top visitor", lay[1].Bottom, v2{11.85, 0})
+	eq2(t, "bottom visitor", lay[2].Bottom, v2{-7.35, 0})
+	eq2(t, "side-a visitor", lay[3].Bottom, v2{2.25, 8.1})
+	eq2(t, "side-b visitor", lay[4].Bottom, v2{2.25, -8.1})
 }

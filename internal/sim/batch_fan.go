@@ -52,7 +52,8 @@ func (w *World) IsBatch(idx int) bool {
 		return false
 	}
 	for _, comp := range c.DockedComponents {
-		if comp.CraftID != 0 {
+		// A mate record means a flown dock (a spawned Gateway's own pair too), not a batch.
+		if comp.CraftID != 0 || comp.Mate != nil {
 			return false
 		}
 	}

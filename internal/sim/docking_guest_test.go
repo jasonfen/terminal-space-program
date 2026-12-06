@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"errors"
+	"fmt"
 	"math"
 	"testing"
 
@@ -442,5 +444,218 @@ func TestDockGuestCraftKeepsTheDockersPosition(t *testing.T) {
 	}
 	if d := comp.State.R.Sub(before).Norm(); d > 1e-9 {
 		t.Errorf("composite moved %.3f m from the docker's position (mass-centroid jump)", d)
+	}
+}
+
+// guestStationWorld is a Gateway with an own tug docked on radial 1 and a
+// friend's tug (ID 700) docked by DockGuestCraft: a shared stack with a side
+// visitor of the owner's.
+func guestStationWorld(t *testing.T) *World {
+	t.Helper()
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(w.Crafts) == 2 {
+			c.State = w.Crafts[0].State
+		}
+	}
+	w.SetActiveCraftIdx(1)
+	w.SetTargetCraft(0)
+	w.SetTargetPort("1:side-a")
+	w.DockCrafts(1, 0)
+	guest := spacecraft.NewFromLoadout("rcs-tug")
+	guest.Primary = w.Crafts[0].Primary
+	guest.ID = 700
+	guest.State = w.Crafts[0].State
+	if _, _, ok := w.DockGuestCraft(0, guest, guestFP); !ok {
+		t.Fatal("setup: guest dock refused")
+	}
+	return w
+}
+
+// ADR 0074 decision 4: the U list on a shared stack names the friend's vessel
+// as the one the owner seat may release, and the owner's own vessels as rows
+// that stay refused; a stack with no guest has no shared list. Redundant with:
+// none.
+func TestSharedRowsMarkTheFriendsVessel(t *testing.T) {
+	w := guestStationWorld(t)
+	rows := w.SharedRows(0)
+	var guests []string
+	for _, r := range rows {
+		if r.Guest {
+			guests = append(guests, r.Name)
+		}
+	}
+	if len(rows) < 3 || len(guests) != 1 {
+		t.Fatalf("rows %+v: want the owner's vessels and one guest row", rows)
+	}
+	if w.SharedRows(-1) != nil {
+		t.Error("a bad index has rows")
+	}
+	solo := guestStationWorld(t)
+	solo.Crafts[0].DockedComponents[len(solo.Crafts[0].DockedComponents)-1].Owner = ""
+	if solo.SharedRows(0) != nil {
+		t.Error("a stack with no guest has a shared list")
+	}
+}
+
+// The guest dock honours the ports that meet (ADR 0074 decision 7): a guest
+// sitting off the station's open radial 2 port hangs on that port, not nose to
+// nose, and the dock is a flight dock by mark. Redundant with: none.
+func TestDockGuestCraftHangsWhereItDockedAndMarksIt(t *testing.T) {
+	w := guestStationWorld(t)
+	w.Crafts[0].DockedComponents = w.Crafts[0].DockedComponents[:len(w.Crafts[0].DockedComponents)-1] // the guest leaves again: rebuild below
+	st := w.Crafts[0]
+	st.Stages = st.Stages[:len(st.Stages)-1]
+	st.SyncFields()
+	g := VesselPortGeometry(st)
+	var target DockPort
+	for _, p := range g.Ports {
+		if p.End == spacecraft.PortEndSideB {
+			target = p
+		}
+	}
+	if target.End == "" {
+		t.Fatalf("setup: no open radial 2 port in %+v", g.Ports)
+	}
+	guest := spacecraft.NewFromLoadout("rcs-tug")
+	guest.Primary = st.Primary
+	guest.ID = 701
+	guest.CurrentAttitudeDir = g.Axis // so the guest has a known shape and a free port
+	guest.State = st.State
+	guest.State.R = st.State.R.Add(g.Axis.Scale(target.OffsetM)).Add(g.Side.Scale(target.LateralM + 1.0*target.DirL))
+	comp, _, ok := w.DockGuestCraft(0, guest, guestFP)
+	if !ok {
+		t.Fatal("guest dock refused")
+	}
+	k := len(comp.DockedComponents) - 1
+	m := comp.DockedComponents[k].Mate
+	if comp.DockedComponents[k].Owner != guestFP || m == nil || m.HostEnd != spacecraft.PortEndSideB {
+		t.Errorf("guest component %+v mate %+v: want it hung on the radial 2 port", comp.DockedComponents[k].Owner, m)
+	}
+	if !spacecraft.SeamIsDock(comp.DockedComponents, k) {
+		t.Error("the guest's seam is not a flight dock")
+	}
+}
+
+// The two Worlds of a cross-player dock are never on the same instant, so the port
+// recorded is the one the tug faces, not the one the skew points at; skew 0 is the
+// equal case (review L2 F3).
+func TestGuestDockPortIgnoresClockSkew(t *testing.T) {
+	const guestFPx = guestFP
+	for _, flown := range []string{"1:bottom", "1:side-a", "1:side-b"} {
+		for _, skew := range []float64{0, 0.05, -0.05} {
+			w := mustWorld(t)
+			w.Crafts, w.ActiveCraftIdx = nil, -1
+			tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gw, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gw.State = tug.State
+			gw.State.R = gw.State.R.Add(tug.State.V.Unit().Scale(1000)) // station well clear
+			gg := VesselPortGeometry(gw)
+			var gi0 int
+			for i, p := range gg.Ports {
+				if p.Key == flown {
+					gi0 = i
+				}
+			}
+			tug.CurrentAttitudeDir = gg.PortDir(gi0).Scale(-1) // the magnet's turn: nose to nose
+			tg := VesselPortGeometry(tug)
+			gi := -1
+			for i, p := range gg.Ports {
+				if p.Key == flown {
+					gi = i
+				}
+			}
+			if gi < 0 || len(tg.Ports) == 0 {
+				t.Fatalf("setup: ports %q / tug %d", freeKeys(gw), len(tg.Ports))
+			}
+			// Tug flown onto the station's port: tug's port point == station's port point.
+			target := gg.PortPoint(gw.State.R, gi)
+			tug.State.R = target.Sub(tg.PortRel(0))
+			// The station's report is from the friend's clock: one tick off along track.
+			gw.State.R = gw.State.R.Add(gw.State.V.Scale(skew))
+			guest, ok := w.RemoveCraftByID(gw.ID)
+			if !ok {
+				t.Fatal("remove guest")
+			}
+			comp, _, ok := w.DockGuestCraft(0, guest, guestFPx)
+			if !ok {
+				t.Fatal("DockGuestCraft refused")
+			}
+			got := "?"
+			for i, k := range comp.DockedComponents {
+				if k.Owner == guestFPx && k.Mate != nil && k.Mate.Host == 0 && i > 0 {
+					got = fmt.Sprintf("%d:%s", i-1, k.Mate.End)
+				}
+			}
+			if got != flown {
+				t.Errorf("flown to %s with skew %+.2fs: dock recorded on %s", flown, skew, got)
+			}
+		}
+	}
+}
+
+// A Gateway that docked as a guest comes home whole: both parts, the PPE-to-HALO
+// mate, its three free ports, and `space` still refused, not as a part-less PPE
+// (review L2 F4). The docker is left a lone tug.
+func TestUndockGuestReturnsAWholeGateway(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw.ID = 777
+	gw.State = tug.State
+	gg := VesselPortGeometry(gw)
+	tug.CurrentAttitudeDir = gg.PortDir(0).Scale(-1)
+	tg := VesselPortGeometry(tug)
+	tug.State.R = gg.PortPoint(gw.State.R, 0).Sub(tg.PortRel(0))
+	want := freeKeys(gw)
+	guest, ok := w.RemoveCraftByID(gw.ID)
+	if !ok {
+		t.Fatal("remove guest")
+	}
+	if _, _, ok := w.DockGuestCraft(0, guest, guestFP); !ok {
+		t.Fatal("DockGuestCraft refused")
+	}
+	back, ok := w.UndockGuest(0, guestFP, 777)
+	if !ok {
+		t.Fatal("UndockGuest refused a multi-part guest")
+	}
+	if len(back.Stages) != 2 || len(back.DockedComponents) != 2 {
+		t.Fatalf("guest came home with %d stages, %d parts, want 2 and 2", len(back.Stages), len(back.DockedComponents))
+	}
+	for i, k := range back.DockedComponents {
+		if k.Owner != "" || (k.Mate != nil && (k.Mate.Host < 0 || k.Mate.Host >= len(back.DockedComponents))) {
+			t.Errorf("part %d: owner %q mate %+v", i, k.Owner, k.Mate)
+		}
+	}
+	if got := freeKeys(back); got != want {
+		t.Errorf("free ports %q, want %q", got, want)
+	}
+	w.Crafts = append(w.Crafts, back)
+	if _, _, err := w.StageActive(len(w.Crafts) - 1); !errors.Is(err, ErrStageOnlyOne) {
+		t.Errorf("space on the returned Gateway = %v, want ErrStageOnlyOne", err)
+	}
+	if len(w.Crafts[0].DockedComponents) != 0 {
+		t.Errorf("docker still a composite: %d parts", len(w.Crafts[0].DockedComponents))
 	}
 }

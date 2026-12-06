@@ -1,6 +1,10 @@
 package sim
 
-import "github.com/jasonfen/terminal-space-program/internal/orbital"
+import (
+	"fmt"
+
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
+)
 
 // Ghost is one remote player's craft placed at this world's sim-time
 // (v0.27 S5, ADR 0034): the last-reported orbit evaluated analytically
@@ -28,6 +32,12 @@ type Ghost struct {
 	NoseM    float64
 	WidthM   float64
 	Ports    []GhostPort
+	// Blocks is the drawn hull of a docked station, one per component in the
+	// (axis, side-a) plane; empty for one straight hull of NoseM.
+	Blocks []GhostBlock
+	// Aimed is the Key of the port the viewer's t card aims at (set when the
+	// ghost is looked up as the target, never on the wire); "" is auto.
+	Aimed string
 
 	// Landed ghosts (ADR 0066 decision 4): parked on the surface at
 	// LatDeg/LonDeg, placed by body rotation at the viewer's clock, so Pos
@@ -46,4 +56,21 @@ type Ghost struct {
 type GhostPort struct {
 	OffsetM float64
 	Name    string
+	// ADR 0074 decision 7: End is the port's end ("" on a report from an older
+	// build: an open axial port), LateralM its offset along side-a, FaceU/FaceL
+	// the way it faces, Docked the name of the vessel on it ("" is open).
+	End                    string
+	LateralM, FaceU, FaceL float64
+	Docked                 string
+}
+
+// GhostBlock is one reported component hull: bottom and top as (U along the
+// attitude, L along side-a) and the width.
+type GhostBlock struct{ U0, L0, U1, L1, W float64 }
+
+// GhostPortKey is the Target.Port name of a ghost's port: its end and where it
+// sits, so it is the same port while the station stays as reported and reads
+// as gone (auto) when a visitor fills it or the layout moves.
+func GhostPortKey(p GhostPort) string {
+	return fmt.Sprintf("%s@%.1f,%.1f", p.End, p.OffsetM, p.LateralM)
 }

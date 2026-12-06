@@ -69,7 +69,7 @@ func portPointVelocity(v, omega orbital.Vec3, g PortGeometry, i int) orbital.Vec
 	if !g.Known || i >= len(g.Ports) {
 		return v
 	}
-	return v.Add(omega.Cross(g.Axis.Scale(g.Ports[i].OffsetM)))
+	return v.Add(omega.Cross(g.PortRel(i)))
 }
 
 // portRelVelocity is THE relative velocity of the dock gate, the chip's
@@ -78,11 +78,11 @@ func portPointVelocity(v, omega orbital.Vec3, g PortGeometry, i int) orbital.Vec
 // range and lateral: measure. The chip (ProximityState), dockPairGate and
 // ghostPairGate all call it, so the three cannot drift apart. Either side
 // without a known port reads its stack-bottom velocity.
-func portRelVelocity(vOwn, wOwn orbital.Vec3, gOwn PortGeometry, vTgt, wTgt orbital.Vec3, gTgt PortGeometry) orbital.Vec3 {
-	return portPointVelocity(vOwn, wOwn, gOwn, 0).Sub(portPointVelocity(vTgt, wTgt, gTgt, 0))
+func portRelVelocity(vOwn, wOwn orbital.Vec3, gOwn PortGeometry, i int, vTgt, wTgt orbital.Vec3, gTgt PortGeometry, j int) orbital.Vec3 {
+	return portPointVelocity(vOwn, wOwn, gOwn, i).Sub(portPointVelocity(vTgt, wTgt, gTgt, j))
 }
 
-// PortGapM is the distance between two vessels' first ports, the measure of
+// PortGapM is the distance between two vessels' nearest pair of ports, the measure of
 // the re-arm latch (ReArmDistM). ok is false when either vessel has no port
 // or no known shape, so the caller can hold rather than guess. The cross-player
 // latch calls it with a ghost's reported geometry.
@@ -90,7 +90,8 @@ func PortGapM(ga PortGeometry, ra orbital.Vec3, gb PortGeometry, rb orbital.Vec3
 	if !ga.HasPort() || !gb.HasPort() || !ga.Known || !gb.Known {
 		return 0, false
 	}
-	return gb.PortPoint(rb, 0).Sub(ga.PortPoint(ra, 0)).Norm(), true
+	i, j := PortPair(ga, ra, gb, rb, -1)
+	return gb.PortPoint(rb, j).Sub(ga.PortPoint(ra, i)).Norm(), true
 }
 
 // dockPairGate is the gate's three readings for two vessels, from their
@@ -98,13 +99,15 @@ func PortGapM(ga PortGeometry, ra orbital.Vec3, gb PortGeometry, rb orbital.Vec3
 // either attitude is uninitialised (no shape is known).
 func dockPairGate(a, b *spacecraft.Spacecraft) (hasPort bool, portRangeM, relSpeedMS, alignDeg float64) {
 	ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
-	relSpeedMS = portRelVelocity(a.State.V, a.AttitudeRate, ga, b.State.V, b.AttitudeRate, gb).Norm()
+	i, j := PortPair(ga, a.State.R, gb, b.State.R, -1)
 	if !ga.HasPort() || !gb.HasPort() || !ga.Known || !gb.Known {
+		relSpeedMS = portRelVelocity(a.State.V, a.AttitudeRate, ga, i, b.State.V, b.AttitudeRate, gb, j).Norm()
 		return false, 0, relSpeedMS, 0
 	}
-	pa := ga.PortPoint(a.State.R, 0)
-	pb := gb.PortPoint(b.State.R, 0)
-	return true, pb.Sub(pa).Norm(), relSpeedMS, PortAlignmentDeg(ga.Axis, gb.Axis)
+	relSpeedMS = portRelVelocity(a.State.V, a.AttitudeRate, ga, i, b.State.V, b.AttitudeRate, gb, j).Norm()
+	pa := ga.PortPoint(a.State.R, i)
+	pb := gb.PortPoint(b.State.R, j)
+	return true, pb.Sub(pa).Norm(), relSpeedMS, PortAlignmentDeg(ga.PortDir(i), gb.PortDir(j))
 }
 
 // dockPairGateHolds is dockGateHolds for two vessels.
@@ -222,14 +225,15 @@ func (w *World) stepDockMagnet() (int, int, bool) {
 	// Close the gap by the fraction of what is left that this tick covers:
 	// linear to zero, and robust to the other vessel's own drift.
 	ga, gb := VesselPortGeometry(puller), VesselPortGeometry(other)
-	pa := ga.PortPoint(puller.State.R, 0)
-	gap := gb.PortPoint(other.State.R, 0).Sub(pa)
+	i, j := PortPair(ga, puller.State.R, gb, other.State.R, -1)
+	pa := ga.PortPoint(puller.State.R, i)
+	gap := gb.PortPoint(other.State.R, j).Sub(pa)
 	// Turn the nose onto the port axis (anti-parallel to theirs) by the same
 	// fraction of the remaining angle, about the port point: the stack pivots
 	// on its bottom, so on a long stack a turn about State.R swings the port
 	// sideways out of the gate.
-	puller.CurrentAttitudeDir = turnToward(puller.CurrentAttitudeDir, gb.Axis.Scale(-1), frac)
-	puller.State.R = puller.State.R.Add(pa.Sub(VesselPortGeometry(puller).PortPoint(puller.State.R, 0)))
+	puller.CurrentAttitudeDir = turnToward(puller.CurrentAttitudeDir, pullerAxisFor(ga, i, gb.PortDir(j).Scale(-1), puller.State.R, puller.State.V), frac)
+	puller.State.R = puller.State.R.Add(pa.Sub(VesselPortGeometry(puller).PortPoint(puller.State.R, i)))
 	puller.State.R = puller.State.R.Add(gap.Scale(frac))
 
 	if now.Sub(m.startedAt) < DockMagnetDuration {
@@ -242,6 +246,22 @@ func (w *World) stepDockMagnet() (int, int, bool) {
 	}
 	w.DockCrafts(lo, hi)
 	return lo, hi, true
+}
+
+// pullerAxisFor is the nose direction that makes port i of g face want: the
+// port faces DirU*axis + DirL*(n x axis), the nose turned by atan2(DirL, DirU)
+// about the orbit normal n, so the nose is want turned back by that angle.
+func pullerAxisFor(g PortGeometry, i int, want, r, v orbital.Vec3) orbital.Vec3 {
+	p := g.Ports[i]
+	n := r.Cross(v).Unit()
+	if p.DirL == 0 || n.Norm() == 0 {
+		return want.Scale(p.DirU) // axial: the nose is the port direction (or its opposite)
+	}
+	// dir = DirU*a + DirL*(n x a) is a turned by alpha about n: undo it.
+	if a := orbital.Rotate(want, n, -math.Atan2(p.DirL, p.DirU)); a.Norm() > 1e-9 {
+		return a.Unit()
+	}
+	return want
 }
 
 // turnToward rotates unit vector cur toward target by frac (0..1) of the

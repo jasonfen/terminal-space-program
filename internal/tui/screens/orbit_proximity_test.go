@@ -1525,6 +1525,7 @@ func TestProximityStaysUpWhileDocked(t *testing.T) {
 		"PROXIMITY  " + partner + "  docked",
 		"view: Proximity — docked with " + partner,
 		"hold:", "trim:", "throttle:", "rcs:", "monoprop:",
+		"axial 1:", // ADR 0074 Q7: the docked box lists each port with the vessel on it
 	} {
 		if !strings.Contains(after, want) {
 			t.Errorf("docked frame is missing %q\n%s", want, after)
@@ -1555,12 +1556,349 @@ func TestProximityStaysUpWhileDocked(t *testing.T) {
 	}
 }
 
+// Zoomed in on the port, your stack still draws once its bottom (the anchor)
+// is off frame (Jason 2026-12-04: below a 10 m scale the vessels vanished).
+func TestProximityHullDrawsWithItsBottomOffFrame(t *testing.T) {
+	v, w, _, _, _, _, _, _ := dockedProximityFlow(t, 140, 40)
+	v.panOffset = orbital.Vec3{}
+	st, _ := w.ProximityState()
+	for i := 0; i < 40; i++ {
+		v.ZoomIn()
+		v.Render(w, 0, 140, 40)
+		if _, _, on := v.canvasCell(st.CraftWorld); !on {
+			break
+		}
+	}
+	if _, _, on := v.canvasCell(st.CraftWorld); on {
+		t.Fatal("fixture: the stack's bottom never left the frame")
+	}
+	hull := 0
+	for col := 0; col < v.canvas.Cols(); col++ {
+		for row := 0; row < v.canvas.Rows(); row++ {
+			if v.canvas.HitAt(col, row).IsVessel {
+				hull++
+			}
+		}
+	}
+	if hull == 0 {
+		t.Errorf("no hull cells at %.3g px/m with the stack's bottom off frame", v.canvas.Scale())
+	}
+}
+
+// The other side of the reach test: zoomed in on a target 1 km off, your
+// vessel can't reach the frame, so the off-frame note shows.
+func TestProximityOffFrameNoteWhenOutOfReach(t *testing.T) {
+	w := proximityWorld(t, orbital.Vec3{X: 1000})
+	w.ViewMode = sim.ViewProximity
+	v := newProximityTestView(t, 140, 40)
+	v.Render(w, 0, 140, 40)
+	for i := 0; i < 20; i++ {
+		v.ZoomIn()
+	}
+	if out := v.Render(w, 0, 140, 40); !strings.Contains(out, "your vessel is off frame") {
+		t.Errorf("no off-frame note at %.3g px/m\n%s", v.canvas.Scale(), out)
+	}
+}
+
 // Compact Form keeps the header, range: and hold: while docked.
 func TestProximityDockedCompactForm(t *testing.T) {
 	_, _, partner, _, after, _, _, _ := dockedProximityFlow(t, 80, 24)
 	for _, want := range []string{"PROXIMITY  " + partner, "docked", "hold:"} {
 		if !strings.Contains(after, want) {
 			t.Errorf("80x24 docked frame is missing %q\n%s", want, after)
+		}
+	}
+}
+
+// ADR 0074 Q7: the docked box lists every port of the station, one row each,
+// with the vessel docked on it or `open`. A Gateway with a Dragon on it: PPE on
+// axial 1, the Dragon on axial 2 (the nearest free end), two radial ports open.
+// Redundant with: none.
+func TestProximityDockedBoxListsEachPortWithItsVessel(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "Dragon"} {
+		if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Crafts[1].State.R, w.Crafts[1].State.V = w.Crafts[0].State.R, w.Crafts[0].State.V
+	w.SetActiveCraftIdx(0)
+	w.DockCrafts(0, 1)
+	if len(w.Crafts) != 1 {
+		t.Fatal("setup: no dock")
+	}
+	w.SetTargetCraft(0)
+	v := newProximityTestView(t, 140, 40)
+	w.ViewMode = sim.ViewProximity
+	out := v.Render(w, 0, 140, 40)
+	for _, re := range []string{`axial 1:\s+PPE`, `axial 2:\s+Dragon-1`, `radial 1:\s+open`, `radial 2:\s+open`} {
+		if !regexp.MustCompile(re).MatchString(out) {
+			t.Errorf("docked box lacks %q\n%s", re, out)
+		}
+	}
+}
+
+// A Gateway docked on a Gateway: the second HALO's port names ("HALO radial 1:") are
+// longer than the box's value column, so the docked box keeps all its values in one
+// column, wide enough for the longest name (review L3 F3). Redundant with: none.
+func TestProximityDockedBoxAlignsLongPortNames(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for i := 0; i < 2; i++ {
+		if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Crafts[1].State = w.Crafts[0].State
+	w.SetActiveCraftIdx(0)
+	w.DockCrafts(0, 1)
+	if len(w.Crafts) != 1 {
+		t.Fatal("setup: no dock")
+	}
+	w.SetTargetCraft(0)
+	w.ViewMode = sim.ViewProximity
+	v := newProximityTestView(t, 140, 40)
+	out := ansi.Strip(v.Render(w, 0, 140, 40))
+	cols := map[int]bool{}
+	for _, ln := range strings.Split(out, "\n") {
+		for _, key := range []string{"axial 1:", "axial 2:", "radial 1:", "radial 2:"} {
+			if i := strings.Index(ln, key); i >= 0 {
+				rest := ln[i+len(key):]
+				cols[len([]rune(ln[:i]))+len([]rune(key))+len([]rune(rest))-len([]rune(strings.TrimLeft(rest, " ")))] = true
+			}
+		}
+	}
+	if !strings.Contains(out, "HALO radial 1:") {
+		t.Fatalf("setup: the docked box has no HALO radial 1 row\n%s", out)
+	}
+	if len(cols) != 1 {
+		t.Errorf("port values start in %d different columns, want one\n%s", len(cols), out)
+	}
+}
+
+// A dock seam is a line narrower than a cell at the default zoom, so the hull
+// dots beside it used to outvote it: the joint showed on one side of a station
+// and not the other, by where the cell grid fell. The Joint tag wins its cell,
+// so every joint (the HALO-PPE one and the two tug ones) shows at every zoom step in from the first view (zoomed out the line is hidden).
+// Redundant with: none.
+func TestProximityEveryDockSeamShowsFromTheFirstViewIn(t *testing.T) {
+	mk := func(aims ...string) *sim.World {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, aim := range aims {
+			v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			v2.State.R, v2.State.V = g.State.R, g.State.V
+			vi := len(w.Crafts) - 1
+			w.SetActiveCraftIdx(vi)
+			w.SetTargetCraft(0)
+			w.SetTargetPort(aim)
+			w.DockCrafts(vi, 0)
+			g = w.Crafts[0]
+		}
+		if len(g.DockedComponents) != 2+len(aims) {
+			t.Fatalf("setup: %d components, want %d", len(g.DockedComponents), 2+len(aims))
+		}
+		w.SetActiveCraftIdx(0)
+		w.ViewMode = sim.ViewProximity
+		return w
+	}
+	// A count of seam-coloured cells cannot say WHICH joints drew (the HALO-PPE
+	// joint alone is 3 cells), so each visitor's joint must add cells: the
+	// station with k visitors draws strictly more than with k-1 (review L3 F5).
+	worlds := []*sim.World{mk(), mk("1:side-a"), mk("1:side-a", "2:side-b")}
+	views := make([]*OrbitView, len(worlds))
+	for i := range views {
+		views[i] = newProximityTestView(t, 140, 40)
+	}
+	for z := 0; z < 4; z++ {
+		prev := 0
+		for i, w := range worlds {
+			views[i].Render(w, 0, 140, 40)
+			got := views[i].canvas.CountColor(dockSeamColor())
+			if got <= prev {
+				t.Errorf("zoom step %d, %d visitors: %d cells in the seam colour, want more than %d (one more joint)", z, i, got, prev)
+			}
+			prev = got
+		}
+		for _, v := range views {
+			v.ZoomIn()
+			v.ZoomIn()
+		}
+	}
+}
+
+// The joint line is drawn by how many canvas dots the 0.6 m gap covers
+// (jointMinGapDots), so it does not depend on the window: every joint of a
+// lone pair and of a station with one and two side visitors, straight or
+// turned, shows as a green line at the docked first view and closer, and none
+// shows one press of - out, where the gap is 1.28 dots. Redundant with: none.
+func TestProximityJointLineIsDrawnByGapSizeInDots(t *testing.T) {
+	mk := func(aims ...string) *sim.World {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, aim := range aims {
+			v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			v2.State.R, v2.State.V = g.State.R, g.State.V
+			vi := len(w.Crafts) - 1
+			w.SetActiveCraftIdx(vi)
+			w.SetTargetCraft(0)
+			w.SetTargetPort(aim)
+			w.DockCrafts(vi, 0)
+			g = w.Crafts[0]
+		}
+		w.SetActiveCraftIdx(0)
+		w.ViewMode = sim.ViewProximity
+		return w
+	}
+	turned := func(w *sim.World) *sim.World {
+		c := w.Crafts[0]
+		th := math.Pi / 3
+		c.CurrentAttitudeDir = c.State.V.Unit().Scale(math.Sin(th)).Add(c.State.R.Unit().Scale(math.Cos(th)))
+		c.HoldInertial()
+		return w
+	}
+	seen := map[string]int{}
+	for _, tc := range []struct {
+		name   string
+		w      *sim.World
+		joints int
+		fewer  string // the case with one joint fewer, same turn
+	}{
+		{"pair", mk(), 1, ""},
+		{"one visitor", mk("1:side-a"), 2, "pair"},
+		{"two visitors", mk("1:side-a", "2:side-b"), 3, "one visitor"},
+		{"pair turned 60 degrees", turned(mk()), 1, ""},
+		{"one visitor turned 60 degrees", turned(mk("1:side-a")), 2, "pair turned 60 degrees"},
+		{"two visitors turned 60 degrees", turned(mk("1:side-a", "2:side-b")), 3, "one visitor turned 60 degrees"},
+	} {
+		v := newProximityTestView(t, 140, 40)
+		v.Render(tc.w, 0, 140, 40)
+		got := v.canvas.CountColor(dockSeamColor())
+		// Each visitor's joint must add cells over the same station with one fewer
+		// (the pair alone is 3 cells, so a bare count cannot see a missing joint; L3 F5).
+		if tc.fewer == "" {
+			if got < 3 {
+				t.Errorf("%s at the first view: %d cells in the joint colour, want the joint drawn", tc.name, got)
+			}
+		} else if got <= seen[tc.fewer] {
+			t.Errorf("%s at the first view: %d cells in the joint colour, want more than the %d of %q", tc.name, got, seen[tc.fewer], tc.fewer)
+		}
+		seen[tc.name] = got
+		if gap := sim.DockSeamGapM * v.canvas.Scale(); gap < jointMinGapDots {
+			t.Fatalf("%s: the first view covers %.2f dots, under the cutoff %.2f", tc.name, gap, jointMinGapDots)
+		}
+		v.ZoomOut()
+		v.Render(tc.w, 0, 140, 40)
+		if got := v.canvas.CountColor(dockSeamColor()); got != 0 {
+			t.Errorf("%s one press out (%.2f dots): %d cells in the joint colour, want none", tc.name, sim.DockSeamGapM*v.canvas.Scale(), got)
+		}
+	}
+	// At the cutoff the line is drawn; the next scale down, it is not. (The
+	// product rounds, so the smallest scale reaching the cutoff is used.)
+	at := jointMinGapDots / sim.DockSeamGapM
+	for sim.DockSeamGapM*at < jointMinGapDots {
+		at = math.Nextafter(at, math.Inf(1))
+	}
+	for sim.DockSeamGapM*math.Nextafter(at, 0) >= jointMinGapDots {
+		at = math.Nextafter(at, 0)
+	}
+	if !jointShows(at) || jointShows(math.Nextafter(at, 0)) {
+		t.Errorf("cutoff: shows at %v px/m = %v, at the next scale down = %v; want true, false", at, jointShows(at), jointShows(math.Nextafter(at, 0)))
+	}
+}
+
+// The docked Proximity view is centred on the newest joint wherever it is, not on the
+// straight-chain seam: with a visitor on a side port it was 3.8 m to 13.2 m off (review L3 F2).
+func TestDockedViewIsCentredOnTheNewestSeam(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		aims []string
+	}{
+		{"axial 2 only (straight chain, control)", []string{"1:bottom"}},
+		{"one tug on radial 1", []string{"1:side-a"}},
+		{"radial 1, radial 2, axial 2", []string{"1:side-a", "1:side-b", "1:bottom"}},
+	} {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, aim := range tc.aims {
+			// The station is flown (the lead); a tug is brought onto the named port.
+			v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gg := sim.VesselPortGeometry(g)
+			gi := -1
+			for i, p := range gg.Ports {
+				if p.Key == aim {
+					gi = i
+				}
+			}
+			if gi < 0 {
+				t.Fatalf("%s: no free port %s on the station (free: %d)", tc.name, aim, len(gg.Ports))
+			}
+			v2.CurrentAttitudeDir = gg.PortDir(gi).Scale(-1)
+			v2.State = g.State
+			tg := sim.VesselPortGeometry(v2)
+			v2.State.R = gg.PortPoint(g.State.R, gi).Sub(tg.PortRel(0))
+			w.SetActiveCraftIdx(0)
+			w.DockCrafts(0, len(w.Crafts)-1)
+			g = w.Crafts[0]
+		}
+		w.SetActiveCraftIdx(0)
+		w.ViewMode = sim.ViewProximity
+		st, ok := w.ProximityState()
+		if !ok || !st.Docked {
+			t.Fatalf("%s: not docked in the proximity state (ok=%v)", tc.name, ok)
+		}
+		lay, ok := sim.DockLayout(g)
+		if !ok {
+			t.Fatalf("%s: no layout", tc.name)
+		}
+		seams := sim.DockSeamPlaces(g, lay)
+		k := g.NewestSeamStart()
+		s := seams[k-1] // the newest seam, as sim's own docked state names it
+		basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
+		sx, sy := stackDirScreen(st.Own.Axis, basis)
+		along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
+		across := basis.X.Scale(st.Own.Side.Dot(basis.X)).Add(basis.Y.Scale(st.Own.Side.Dot(basis.Y))).Unit()
+		joint := st.CraftWorld.Add(along.Scale(s.PointU)).Add(across.Scale(s.PointL))
+		d := proximityGateRingCentre(st).Sub(joint).Norm()
+		if d > 0.5 { // the straight chain (equal case) is 0.00 m
+			t.Errorf("%s: the docked view is centred %.2f m from the newest joint", tc.name, d)
 		}
 	}
 }

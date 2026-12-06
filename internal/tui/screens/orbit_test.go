@@ -952,3 +952,49 @@ func TestMapDrawsNoAtmosphereRingInAnyLook(t *testing.T) {
 		}
 	}
 }
+
+// A vessel you aren't flying, in practically your orbit (a spent upper stage
+// 0.4% higher), draws its dim orbit under yours: every cell your orbit fills
+// on its own stays your colour (Jason 2026-12-04: the orbit read grey, not
+// yellow).
+func TestOwnOrbitStaysYellowOverADimOrbitBesideIt(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.SpawnCraft(sim.SpawnSpec{AltitudeM: 400e3}); err != nil {
+		t.Fatal(err)
+	}
+	w.ActiveCraftIdx = 0
+	own, stage := w.Crafts[0], w.Crafts[1]
+	render1 := func() *OrbitView {
+		v := newProximityTestView(t, 140, 40)
+		v.Render(w, 0, 140, 40)
+		return v
+	}
+	w.Crafts = w.Crafts[:1] // your orbit alone
+	alone := render1()
+	w.Crafts = append(w.Crafts, stage)
+	stage.Primary = own.Primary
+	stage.State.R = own.State.R.Scale(1.004)
+	stage.State.V = own.State.V.Scale(math.Sqrt(1 / 1.004))
+	v := render1()
+	cells, lost := 0, 0
+	for col := 0; col < v.canvas.Cols(); col++ {
+		for row := 0; row < v.canvas.Rows(); row++ {
+			if alone.canvas.CountColorIn(render.ColorCurrentOrbit, col, row, col, row) == 0 || alone.canvas.HitAt(col, row).IsVessel || v.canvas.HitAt(col, row).IsVessel {
+				continue
+			}
+			cells++
+			if v.canvas.CountColorIn(render.ColorCurrentOrbit, col, row, col, row) == 0 {
+				lost++
+			}
+		}
+	}
+	if cells < 10 {
+		t.Fatalf("fixture: your orbit drew %d cells", cells)
+	}
+	if lost != 0 {
+		t.Errorf("%d of your orbit's %d cells lost your colour to the stage's dim orbit", lost, cells)
+	}
+}

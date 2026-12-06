@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"errors"
 	"math"
 	"strings"
 	"testing"
@@ -417,5 +418,54 @@ func TestDockingAfterThePartnerRecordsNoSwitch(t *testing.T) {
 	got := allEvents(t, dir)[before:]
 	if len(got) != 1 || !strings.HasPrefix(got[0], "dock: with Alpha") {
 		t.Errorf("dock wrote %q, want only the dock row", got)
+	}
+}
+
+// A visitor that docks to a spawned Gateway and leaves must not take its decouple plan
+// with it: `space` on the Gateway stays refused as before the visit (review L2 F6).
+func TestSpaceOnGatewayStaysRefusedAfterAVisit(t *testing.T) {
+	// control: a fresh Gateway refuses.
+	w0, _ := spawnGateway(t, "Gateway", false)
+	if _, _, err := w0.StageActive(w0.ActiveCraftIdx); !errors.Is(err, ErrStageOnlyOne) {
+		t.Fatalf("control: fresh Gateway space = %v, want ErrStageOnlyOne", err)
+	}
+
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		if _, err := w.SpawnCraft(SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Crafts[1].State = w.Crafts[0].State
+	w.SetActiveCraftIdx(1) // fly the tug
+	w.SetTargetCraft(0)
+	w.SetTargetPort("1:side-a")
+	w.DockCrafts(1, 0)
+	if len(w.Crafts) != 1 {
+		t.Fatalf("setup: %d vessels", len(w.Crafts))
+	}
+	released := false
+	for _, r := range w.ReleaseRows(0) {
+		if r.Name == "RCS Tug-1" {
+			released = w.ReleaseVessel(0, r.Comp)
+		}
+	}
+	if !released {
+		t.Fatal("setup: could not release the tug")
+	}
+	gi := -1
+	for i, c := range w.Crafts {
+		if len(c.Stages) == 2 && c.Stages[0].Name == "PPE" {
+			gi = i
+		}
+	}
+	if gi < 0 {
+		t.Fatal("setup: no PPE+HALO Gateway left on the slate")
+	}
+	n := len(w.Crafts)
+	_, _, err := w.StageActive(gi)
+	if !errors.Is(err, ErrStageOnlyOne) {
+		t.Errorf("space on the Gateway after a visit = %v (slate %d -> %d vessels), want ErrStageOnlyOne", err, n, len(w.Crafts))
 	}
 }

@@ -115,6 +115,20 @@ func (w *World) mirrorTargetToActiveCraft() {
 		}
 		c.Target = w.Target
 	}
+	w.syncPortAim()
+}
+
+// syncPortAim marks the one vessel the active target aims at a port of, and
+// clears the mark everywhere else.
+func (w *World) syncPortAim() {
+	for _, c := range w.Crafts {
+		if c != nil {
+			c.PortAim = ""
+			if w.Target.Kind == TargetCraft && c.ID == w.Target.CraftID {
+				c.PortAim = w.Target.Port
+			}
+		}
+	}
 }
 
 // CycleTarget advances Target through the nearest-first order
@@ -432,6 +446,9 @@ func (w *World) TargetRelState(owner string, craftID uint64, primary bodies.Cele
 func (w *World) ghostByRef(owner string, craftID uint64) (Ghost, bool) {
 	for _, g := range w.Ghosts {
 		if g.Owner == owner && g.CraftID == craftID {
+			if w.Target.Kind == TargetGhost && w.Target.GhostOwner == owner && w.Target.CraftID == craftID {
+				g.Aimed = w.Target.Port // the t card's port row: the port the dock closes on
+			}
 			return g, true
 		}
 	}
@@ -618,7 +635,45 @@ func (w *World) TargetPortAxis() (axis orbital.Vec3, ok bool) {
 	if !g.Known || !g.HasPort() {
 		return orbital.Vec3{}, false
 	}
-	return g.Axis, true
+	return g.PortDir(w.aimedPortIndex(g)), true
+}
+
+// portIndexByKey is the index of the free port named key (PortKey), or -1 when
+// that port is not free in g (full, absent, or the vessel left): a full or
+// vanished port reads as auto.
+func portIndexByKey(g PortGeometry, key string) int {
+	for i, p := range g.Ports {
+		if p.Key == key && key != "" {
+			return i
+		}
+	}
+	return -1
+}
+
+// SetTargetPort aims the target vessel at one of its ports (a PortKey; "" is
+// auto). Ignored unless the target is a vessel.
+func (w *World) SetTargetPort(key string) {
+	if w.Target.Kind != TargetCraft && w.Target.Kind != TargetGhost {
+		return
+	}
+	w.Target.Port = key
+	w.mirrorTargetToActiveCraft()
+}
+
+// aimedPortIndex is the target port the aim names in g: Target.Port when that
+// end is free, else (auto) the port PortPair pairs with the active vessel's nose.
+func (w *World) aimedPortIndex(g PortGeometry) int {
+	if i := portIndexByKey(g, w.Target.Port); i >= 0 {
+		return i
+	}
+	// Auto: the port the gate and chip pair with (PortPair), not the first.
+	if a := w.ActiveCraft(); a != nil {
+		if rT, _, ok := w.TargetStateRelativeToActivePrimary(); ok {
+			_, j := PortPair(VesselPortGeometry(a), a.State.R, g, rT, -1)
+			return j
+		}
+	}
+	return 0
 }
 
 // TargetHasPort reports whether the PORT frame is available: the target

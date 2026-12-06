@@ -70,7 +70,14 @@ import (
 // v7 (ADR 0068 decision 13): each SiteLink gains lz_count and lz_names, the
 // base as its owner laid it out. Additive: a v6 record reads one LZ, so there
 // is no transform and no migrate function.
-const MetaVersion = 7
+//
+// v8 (schema 26, ADR 0074 decision 8): the parked craft payloads are bare
+// save.Craft structs, and from schema 26 they carry each docked part's mate,
+// its flight-dock marks and the t card's port. A v7 record has none and reads
+// as the legacy chain, so there is no transform and no migrate function; the
+// bump makes a v7 host refuse the file instead of dropping a visitor's port.
+// (The ADR planned "MetaVersion 5"; the file was already at 7.)
+const MetaVersion = 8
 
 // Roster roles. Host is the session's root operator (ADR 0034): the
 // player whose machine runs the session, with invite/removal authority

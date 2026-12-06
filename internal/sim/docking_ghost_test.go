@@ -382,3 +382,38 @@ func TestBatchExemptionDoesNotSilenceAGhost(t *testing.T) {
 		t.Errorf("warp 30 m from a ghost inside a batch window = %v, want <= %v", got, burnWarpCap)
 	}
 }
+
+// ADR 0074 decision 7: a friend's report lists open ports with their end and
+// facing and docked ports with the visitor's name. The geometry keeps only the
+// open ones to dock to (a side port with its facing), the t card's aim picks
+// one by its key, a key that is no longer a free port reads as auto, and a
+// report without ends is still one open axial port. Redundant with: none.
+func TestGhostGeometryKeepsOpenPortsAimsByKeyAndSkipsDocked(t *testing.T) {
+	g := Ghost{Owner: ghostOwner, CraftID: 42, Attitude: orbital.Vec3{X: 1}, NoseM: 10, WidthM: 3,
+		RelPos: orbital.Vec3{X: 7e6}, Vel: orbital.Vec3{Y: 7500},
+		Ports: []GhostPort{
+			{OffsetM: 9, Name: "PPE", End: "top", FaceU: 1},
+			{OffsetM: 4, Name: "HALO", End: "side-a", LateralM: 2, FaceL: 1},
+			{OffsetM: 4, Name: "HALO", End: "side-b", LateralM: -2, FaceL: -1, Docked: "RCS Tug-1"},
+		}}
+	pg := GhostPortGeometry(g)
+	if len(pg.Ports) != 2 {
+		t.Fatalf("ports %+v: want the two open ones", pg.Ports)
+	}
+	side := GhostPortKey(g.Ports[1])
+	g.Aimed = side
+	pg = GhostPortGeometry(g)
+	if i := portIndexByKey(pg, side); i != 1 || pg.Ports[i].End != "side-a" || pg.Ports[i].DirL != 1 || pg.Ports[i].LateralM != 2 {
+		t.Errorf("aimed side port: index %d, %+v", i, pg.Ports)
+	}
+	if pg.Aimed != side || pg.Side.Norm() == 0 {
+		t.Errorf("aim %q side %v: the geometry must carry the aim and a side direction", pg.Aimed, pg.Side)
+	}
+	if portIndexByKey(pg, GhostPortKey(g.Ports[2])) != -1 {
+		t.Error("the docked port is a free port to dock to")
+	}
+	g.Ports = []GhostPort{{OffsetM: 3, Name: "PPE"}} // an older report: no end
+	if pg = GhostPortGeometry(g); len(pg.Ports) != 1 || pg.Ports[0].End != "top" || pg.Ports[0].DirU != 1 {
+		t.Errorf("an older report: %+v", pg.Ports)
+	}
+}

@@ -19,6 +19,7 @@ type TargetMenu struct {
 	expanded bool        // the SITES `… N more` row was opened
 	cursor   int         // index into items()
 	lz       map[int]int // chosen LZ per row index (0 = auto), ADR 0068 decision 6
+	unfolded map[int]bool // vessel rows whose ports show (folded by default), ADR 0074 Q2
 	// rename is the text field state; renaming is true while it is up.
 	renaming bool
 	renameID uint64
@@ -61,6 +62,14 @@ func (m *TargetMenu) Open(w *sim.World) {
 			m.lz[i] = w.Target.LZ
 		}
 	}
+	m.unfolded = map[int]bool{}
+	chosen := -1 // reopening shows the port already chosen
+	for i, r := range m.rows {
+		if r.IsPort && r.Docked == "" && r.Target.Port != "" && r.Target.Port == w.Target.Port && r.Target.SameAim(w.Target) {
+			chosen = i
+			m.unfolded[m.vesselOf(i)] = true
+		}
+	}
 	m.cursor = 0
 	if open >= 0 {
 		for i, it := range m.items() {
@@ -70,6 +79,35 @@ func (m *TargetMenu) Open(w *sim.World) {
 		}
 	}
 	m.reveal(open)
+	if chosen >= 0 {
+		for i, it := range m.items() {
+			if it.more == 0 && it.row == chosen {
+				m.cursor = i
+			}
+		}
+	}
+}
+
+// vesselOf is the vessel row a port row hangs under.
+func (m *TargetMenu) vesselOf(i int) int {
+	for i > 0 && m.rows[i].IsPort {
+		i--
+	}
+	return i
+}
+
+// selectable is false on a port that has a vessel docked on it: the cursor skips it.
+func selectable(r sim.TargetRow) bool { return !(r.IsPort && r.Docked != "") }
+
+// step moves the cursor one item, skipping the ports that are full.
+func (m *TargetMenu) step(d int) {
+	n := len(m.items())
+	for k := 0; k < n; k++ {
+		m.cursor = (m.cursor + d + n) % n
+		if it := m.items()[m.cursor]; it.more > 0 || selectable(m.rows[it.row]) {
+			return
+		}
+	}
 }
 
 // Refresh rebuilds the rows after a delete or rename, keeping the cursor in range.
@@ -114,6 +152,9 @@ func (m *TargetMenu) items() []targetItem {
 	var out []targetItem
 	sites := 0
 	for i, r := range m.rows {
+		if r.IsPort && !m.unfolded[m.vesselOf(i)] {
+			continue
+		}
 		if r.Group == sim.GroupSites && !m.expanded {
 			if sites == targetMenuSiteCap {
 				continue
@@ -200,14 +241,31 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		return TargetMenuClose
 	case "up":
 		if n > 0 {
-			m.cursor = (m.cursor - 1 + n) % n
+			m.step(-1)
 		}
 	case "down":
 		if n > 0 {
-			m.cursor = (m.cursor + 1) % n
+			m.step(1)
 		}
 	case "left", "right":
-		if r, ok := m.Row(); ok && pickable(r) {
+		if r, ok := m.Row(); ok && (r.Ports > 0 || r.IsPort) { // a vessel's ports open and fold
+			i := m.items()[m.cursor].row
+			v := m.vesselOf(i)
+			if m.unfolded == nil {
+				m.unfolded = map[int]bool{}
+			}
+			switch {
+			case s == "right" && r.Ports > 0:
+				m.unfolded[i] = true
+			case s == "left":
+				m.unfolded[v] = false
+				for k, it := range m.items() {
+					if it.more == 0 && it.row == v {
+						m.cursor = k
+					}
+				}
+			}
+		} else if r, ok := m.Row(); ok && pickable(r) {
 			i := m.items()[m.cursor].row
 			if m.lz == nil {
 				m.lz = map[int]int{}
@@ -295,6 +353,12 @@ func (m *TargetMenu) Render() string {
 	var lines []string // body lines
 	curLine := 0
 	var group sim.TargetGroup = -1
+	portNameCol := 12 // wide enough for the longest port name, "HALO radial 1" on a Gateway on a Gateway
+	for _, r := range m.rows {
+		if r.IsPort {
+			portNameCol = max(portNameCol, utf8.RuneCountInString("  "+r.Name))
+		}
+	}
 	for i, it := range m.items() {
 		if it.group != group {
 			group = it.group
@@ -314,7 +378,30 @@ func (m *TargetMenu) Render() string {
 			continue
 		}
 		r := m.rows[it.row]
+		if r.IsPort { // a port under its vessel: the name, then open or who is docked
+			state, st := "open", m.theme.Dim
+			if r.Docked != "" {
+				state = r.Docked
+			} else if i == m.cursor {
+				st = m.theme.Primary
+			}
+			label := padCells("  "+r.Name, portNameCol)
+			if i == m.cursor {
+				label = m.theme.Primary.Render(label)
+			} else if r.Docked != "" {
+				label = m.theme.Dim.Render(label)
+			}
+			lines = append(lines, "  "+cur+label+" "+st.Render(state))
+			continue
+		}
 		name := r.Name
+		if r.Ports > 0 { // the fold arrow: ▷ ports hidden, ▽ shown
+			if m.unfolded[it.row] {
+				name = "▽ " + name
+			} else {
+				name = "▷ " + name
+			}
+		}
 		if r.Count > 1 {
 			name = fmt.Sprintf("%s (x%d)", name, r.Count)
 		}
@@ -355,6 +442,8 @@ func (m *TargetMenu) Render() string {
 		footer = "[r] rename [d] delete [esc] close"
 	case ok && pickable(r):
 		footer = "[↑/↓] pick [←/→] LZ [enter] target"
+	case ok && (r.Ports > 0 || r.IsPort):
+		footer = "[→/←] ports  [enter] or [t] target"
 	}
 	body := append([]string{""}, lines...)
 	body = append(body, "", "  "+m.theme.Footer.Render(footer))

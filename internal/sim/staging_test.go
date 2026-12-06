@@ -557,7 +557,16 @@ func TestStagingStopsRaiseOrder(t *testing.T) {
 			}
 			w.Tick()
 			w.PendingRaiseEvents = nil
-			if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+			_, _, err := w.StageActive(w.ActiveCraftIdx)
+			if name == "gateway pair docked back by hand" {
+				// ADR 0074 settled 7 replaced the old row: space no longer parts a dock,
+				// so the press is refused and the order stays.
+				if !errors.Is(err, ErrStageAtDock) || c.Raise == nil {
+					t.Errorf("hand-docked pair: err %v, order kept %v, want ErrStageAtDock and the order kept", err, c.Raise != nil)
+				}
+				return
+			}
+			if err != nil {
 				t.Fatal(err)
 			}
 			if len(w.PendingRaiseEvents) != 1 || !strings.Contains(w.PendingRaiseEvents[0].Text, "raise stopped at ") {
@@ -584,5 +593,129 @@ func TestStagingStopsRaiseOrder(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// dockSpawned spawns two catalog vessels in one place and docks them by hand,
+// flying `flown` (0 or 1) as the lead, as the docking gate does.
+func dockSpawned(t *testing.T, ids [2]string, flown int) (*World, *spacecraft.Spacecraft) {
+	t.Helper()
+	w, a := spawnGateway(t, ids[0], false)
+	b, err := w.SpawnCraft(SpawnSpec{LoadoutID: ids[1], ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.State.R, b.State.V = a.State.R, a.State.V
+	ia, ib := 0, 1
+	if flown == 1 {
+		ia, ib = 1, 0
+	}
+	w.SetActiveCraftIdx(ia)
+	w.DockCrafts(ia, ib)
+	if len(w.Crafts) != 1 {
+		t.Fatalf("%d vessels after the dock, want 1", len(w.Crafts))
+	}
+	return w, w.ActiveCraft()
+}
+
+// ADR 0074 settled 7: space parts nothing at a docking joint, whichever side
+// is flown and however the vessels came together; a vessel's own stages (a
+// flown Dragon's trunk) still drop. Includes the equal case (a one-stage lead,
+// the drop is exactly its whole component) and multi-stage vessels both sides.
+// Redundant with: none.
+func TestSpaceDoesNothingAtADockingJoint(t *testing.T) {
+	cases := []struct {
+		ids   [2]string
+		flown int
+		okay  int // presses that must drop a stage of the flown vessel
+	}{
+		{[2]string{"Gateway", "Dragon"}, 0, 0},  // PPE+HALO group of 2 used to leave with the Dragon
+		{[2]string{"Gateway", "Dragon"}, 1, 1},  // the trunk goes, then the capsule would part the joint
+		{[2]string{"Dragon", "Dragon"}, 0, 1},   // multi-stage on both sides
+		{[2]string{"RCS-tug", "RCS-tug"}, 0, 0}, // one stage each: the exact-component case
+		{[2]string{"RCS-tug", "Dragon"}, 0, 0},
+		// both sides spawned as packs (no CraftID anywhere): the flight dock's mark decides
+		{[2]string{"Gateway", "Gateway"}, 0, 0},
+		{[2]string{"Gateway", "Comsat-Carrier-3"}, 0, 0},
+		{[2]string{"Comsat-Carrier-3", "Gateway"}, 0, 3}, // the carrier's own stages go, then the joint holds
+		{[2]string{"Survey-Pack", "Gateway"}, 0, 2},
+	}
+	for _, tc := range cases {
+		w, c := dockSpawned(t, tc.ids, tc.flown)
+		n, name, nvessels, ncomp := len(c.Stages), c.Name, len(w.Crafts), len(c.DockedComponents)
+		for i := 0; i < tc.okay; i++ {
+			if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+				t.Fatalf("%v flown %d press %d refused: %v", tc.ids, tc.flown, i+1, err)
+			}
+		}
+		n -= tc.okay
+		nvessels += tc.okay
+		name, ncomp = w.ActiveCraft().Name, len(w.ActiveCraft().DockedComponents) // own stages that went take their components and the lit name with them
+		for i := 0; i < 3; i++ {
+			_, _, err := w.StageActive(w.ActiveCraftIdx)
+			if !errors.Is(err, ErrStageAtDock) {
+				t.Fatalf("%v flown %d: press at the joint gave %v, want ErrStageAtDock", tc.ids, tc.flown, err)
+			}
+		}
+		c = w.ActiveCraft()
+		if len(c.Stages) != n || len(w.Crafts) != nvessels || len(c.DockedComponents) != ncomp {
+			t.Errorf("%v flown %d: %d stages %d vessels %d comps, want %d / %d / %d", tc.ids, tc.flown, len(c.Stages), len(w.Crafts), len(c.DockedComponents), n, nvessels, ncomp)
+		}
+		if c.Name != name {
+			t.Errorf("%v flown %d: renamed %q to %q", tc.ids, tc.flown, name, c.Name)
+		}
+	}
+}
+
+// Launch stacks and deployment packs record components with no vessel behind
+// them (CraftID 0): space keeps dropping their stages one at a time, a stack
+// whose first component holds four stages (Falcon-Heavy-Gateway's PPE core)
+// included. Redundant with: none.
+func TestSpaceStillDropsStagesOfSpawnedStacksAndPacks(t *testing.T) {
+	for _, tc := range []struct {
+		id    string
+		drops int
+	}{{"Comsat-Carrier-3", 1}, {"Falcon-Heavy-Gateway", 3}} {
+		w, c := spawnGateway(t, tc.id, false)
+		if len(c.DockedComponents) < 2 {
+			t.Fatalf("%s: %d components, the case needs a component record", tc.id, len(c.DockedComponents))
+		}
+		for i := 0; i < tc.drops; i++ {
+			if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+				t.Errorf("%s press %d: %v", tc.id, i+1, err)
+			}
+		}
+	}
+}
+
+// A visitor mated on the PPE end hangs on component 0: dropping component 0
+// would part that dock even though stage order puts it first.
+func TestDropPartsDockedVesselsReadsTheMateTree(t *testing.T) {
+	tug := func(n string) spacecraft.Stage { s := stageOf(t, "rcs-tug"); s.Name = n; return s }
+	mk := func(id uint64) *spacecraft.Spacecraft {
+		a, b, v := compOf("P", tug("p")), compOf("H", tug("h")), compOf("V", tug("v"))
+		v.CraftID = id
+		v.Mate = &spacecraft.DockMate{End: "top", Host: 0, HostEnd: "top"}
+		b.Mate = &spacecraft.DockMate{End: "top", Host: 0, HostEnd: "bottom"}
+		return composite(a, b, v)
+	}
+	if !dropPartsDockedVessels(mk(7), 1) {
+		t.Error("a visitor docked on the first component: dropping it should part the dock")
+	}
+	if dropPartsDockedVessels(mk(0), 1) {
+		t.Error("the same shape from a spawn (no vessel behind the visitor) is a stack")
+	}
+	// The flight-dock mark is what says "dock" for packs with no CraftID: on the
+	// seam's end it parts the dock, on an end the seam does not use it does not.
+	marked := func(end string) *spacecraft.Spacecraft {
+		c := mk(0)
+		c.DockedComponents[2].MarkDockedEnd(end)
+		return c
+	}
+	if !dropPartsDockedVessels(marked("top"), 1) {
+		t.Error("a marked seam (end top) must part the dock")
+	}
+	if dropPartsDockedVessels(marked("bottom"), 1) {
+		t.Error("a mark on an end the seam does not use must not count")
 	}
 }

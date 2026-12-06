@@ -42,9 +42,12 @@ func TestIdentityBumpsLoadUnchanged(t *testing.T) {
 	c.NewestSeam = 1                                                                                                                              // v20: where the block docked last begins
 	w.Sites = []sim.Site{{ID: 3, Body: "Moon", System: "Sol", LatDeg: 1.5, LonDeg: -2.5, Kind: sim.SiteWreck, Name: "Probe-1 wreck", CraftID: 1}} // v21
 	w.NextSiteID = 3
-	w.Sites[0].LZCount, w.Sites[0].LZNames = 3, []string{"", "", "Alpha"}              // v24: a site's LZs
-	c.Target.LZ, c.LZClaim = 2, spacecraft.LZClaim{Owner: "SHA256:x", SiteID: 3, N: 2} // v24: the card's LZ and the held claim
-	st := &c.Stages[0]                                                                 // v25: recovery, the held reserve, the half mark and a stage's own engine curve
+	w.Sites[0].LZCount, w.Sites[0].LZNames = 3, []string{"", "", "Alpha"}                     // v24: a site's LZs
+	c.Target.LZ, c.LZClaim = 2, spacecraft.LZClaim{Owner: "SHA256:x", SiteID: 3, N: 2}        // v24: the card's LZ and the held claim
+	c.DockedComponents[1].Mate = &spacecraft.DockMate{End: "top", Host: 0, HostEnd: "side-a"} // v26: where the part hangs, the ends docked in flight, the t card's port and the aim
+	c.DockedComponents[1].DockedEnds = []string{"top"}
+	c.Target.Port, c.PortAim = "1:side-a", "1:side-b"
+	st := &c.Stages[0] // v25: recovery, the held reserve, the half mark and a stage's own engine curve
 	st.RecoverMode, st.RecoverSiteID, st.HeldKg, st.BoosterHalf = spacecraft.RecoverShipAuto, 3, 1250, true
 	st.ThrustVac, st.IspSL, st.IspVac = st.Thrust*1.1, st.Isp*0.9, st.Isp*1.1
 
@@ -58,6 +61,7 @@ func TestIdentityBumpsLoadUnchanged(t *testing.T) {
 		want.Payload.Crafts[0].HeadingTrim == 0 || want.Payload.Crafts[0].Target == nil ||
 		want.Payload.Crafts[0].DockedComponents[1].AttitudeMode == nil || want.Payload.Crafts[0].NewestSeam == 0 || len(want.Payload.Sites) != 1 ||
 		want.Payload.Sites[0].LZCount != 3 || want.Payload.Crafts[0].Target.LZ != 2 || want.Payload.Crafts[0].LZClaim == nil ||
+		want.Payload.Crafts[0].DockedComponents[1].Mate == nil || want.Payload.Crafts[0].Target.Port == "" || want.Payload.Crafts[0].PortAim == "" ||
 		want.Payload.Crafts[0].Stages[0].RecoverMode == 0 || want.Payload.Crafts[0].Stages[0].HeldKg == 0 || want.Payload.Crafts[0].Stages[0].IspVac == 0 || !want.Payload.Crafts[0].Stages[0].BoosterHalf {
 		t.Fatalf("setup: a bump's key is missing: batch=%v counters=%v plan=%v booster=%v trim=%v target=%v", want.Payload.Crafts[0].BatchID, want.Payload.NameCounters, want.Payload.Crafts[0].RendezvousPlan, want.Payload.Crafts[0].BoosterThrottle, want.Payload.Crafts[0].HeadingTrim, want.Payload.Crafts[0].Target)
 	}
@@ -83,8 +87,12 @@ func TestIdentityBumpsLoadUnchanged(t *testing.T) {
 			// is TestStageEngineSurvivesTheWire)
 			s.RecoverMode, s.RecoverSiteID, s.HeldKg, s.BoosterHalf = 0, 0, 0, false
 		},
+		26: func(p *Payload) {
+			k := &p.Crafts[0].DockedComponents[1]
+			k.Mate, k.DockedEnds, p.Crafts[0].Target.Port, p.Crafts[0].PortAim = nil, nil, "", ""
+		},
 	}
-	for _, bump := range []int{10, 11, 14, 16, 17, 18, 19, 20, 21, 24, 25} {
+	for _, bump := range []int{10, 11, 14, 16, 17, 18, 19, 20, 21, 24, 25, 26} {
 		roundTrip(t, want, bump, "keys present")
 		absent := want
 		absent.Payload = Payload{}

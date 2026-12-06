@@ -78,11 +78,20 @@ type CellTag struct {
 	// wavy line (Jason 2026-10-10: "a strange light blue line that renders
 	// in a wavy shape"; it was the CommNet beam crossing the planet).
 	Sparse bool
+	// Joint marks the thin line a dock seam draws: its colour wins every cell
+	// it touches, so a joint narrower than a cell is not outvoted by the hull
+	// dots beside it (the joint showed on one side of a station and not the
+	// other, by where the cell grid fell).
+	Joint bool
 	// OwnLine marks the player's own current orbit (#1077). In the solid looks
 	// its near-side ink stays solid blocks where it leaves a body's disc,
 	// instead of turning into braille dots, and no ring or dotted ink takes a
 	// pixel from it. The dots look ignores it.
 	OwnLine bool
+	// Under marks a line drawn beneath your own orbit: another vessel's dim
+	// orbit never takes an OwnLine pixel, in any look, so a spent stage left
+	// in your orbit doesn't turn your line grey.
+	Under bool
 	// OwnerTied is a HitAt OUTPUT only — never set by a drawer, and
 	// ignored on any tag passed into a draw helper. It reports that two
 	// or more owners inked the same number of the cell's pixels, so the

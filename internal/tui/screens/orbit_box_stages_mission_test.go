@@ -186,3 +186,40 @@ func TestStagePipsStayWithinCap(t *testing.T) {
 		t.Errorf("STAGES row = %q, want pips truncated to %q", line, want)
 	}
 }
+
+// The STAGES box names [space] only when the press would drop something: not
+// on a stack whose bottom stage is a whole docked vessel (Gateway with a
+// Dragon), yes for the Dragon flown with its own trunk to drop. The box reads
+// the same sim answer StageActive does. Redundant with: none.
+func TestStagesBoxOffersSpaceOnlyWhereItDrops(t *testing.T) {
+	v := NewOrbitView(launchThemeForTest())
+	for _, c := range []struct {
+		name  string
+		lead  int
+		space bool
+	}{{"Gateway flown", 0, false}, {"Dragon flown", 1, true}} {
+		w, _ := sim.NewWorld()
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		for _, id := range []string{"Gateway", "Dragon"} {
+			cr, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(w.Crafts) == 2 {
+				cr.State.R, cr.State.V = w.Crafts[0].State.R, w.Crafts[0].State.V
+			}
+		}
+		w.SetActiveCraftIdx(c.lead)
+		w.DockCrafts(c.lead, 1-c.lead)
+		if len(w.Crafts) != 1 {
+			t.Fatalf("%s: no dock", c.name)
+		}
+		line := v.buildStagesBox(w)[0]
+		if got := strings.Contains(line, "[space]"); got != c.space {
+			t.Errorf("%s: row %q, [space] shown %v, want %v", c.name, line, got, c.space)
+		}
+		if _, _, err := w.StageActive(0); (err == nil) != c.space {
+			t.Errorf("%s: StageActive err %v, but the box said space=%v", c.name, err, c.space)
+		}
+	}
+}

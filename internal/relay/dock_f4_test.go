@@ -1,41 +1,75 @@
 package relay
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
-// stageThroughLead presses stage until the owner's own components are gone.
-func (r *rig) stageThroughLead() {
+// stageToTheJoint presses stage until the press at the guest's joint is
+// refused (Jason's rule, 2026-12-03: space never parts docked vessels, shared
+// stacks included), and checks the guest is still docked afterwards. It then
+// releases the guest from the owner's seat while the guest is away: the way a
+// staged-down stack hands the guest's Vessel back is now the release, not a
+// stage press through the lead.
+func (r *rig) stageToTheJoint() {
 	r.t.Helper()
 	c, idx, ok := r.wA.CraftByID(r.snap().CompositeID)
 	if !ok {
 		r.t.Fatal("test setup: no Composite in the owner World")
 	}
-	for n, i := len(c.DockedComponents[0].Stages), 0; i < n && !sim.StackIsGuestOnly(c); i++ {
+	for i := 0; i < 20; i++ {
 		ni, _, err := r.wA.StageActive(idx)
+		if errors.Is(err, sim.ErrStageAtDock) {
+			break
+		}
 		if err != nil {
 			r.t.Fatalf("StageActive: %v", err)
 		}
 		idx = ni
 		c, idx, _ = r.wA.CraftByID(r.snap().CompositeID)
 	}
-	if !sim.StackIsGuestOnly(c) {
-		r.t.Fatalf("test setup: staging left the owner's components in the stack")
+	if _, _, err := r.wA.StageActive(idx); !errors.Is(err, sim.ErrStageAtDock) {
+		r.t.Fatalf("test setup: the press at the guest's joint gave %v, want ErrStageAtDock", err)
 	}
-	r.xDry = c.DryMass // what the guest still has after staging took its share
+	if !sim.StackHasGuest(c) {
+		r.t.Fatalf("test setup: the guest left the stack by staging")
+	}
 }
 
-// F4: the owner stages through their whole lead while a guest is docked. What
-// is left of the stack is the guest's Vessel, so it goes back to the guest as a
-// Parcel (the release path), not DockLost, and the owner stops flying it.
-func TestOwnerStagingThroughLeadHandsTheGuestVesselBack(t *testing.T) {
+// releaseToTheAbsentGuest is the owner's U with the guest away: the Parcel path.
+func (r *rig) releaseToTheAbsentGuest() {
+	r.t.Helper()
+	if ok, why := r.l.RequestRelease(fpA, func(string) bool { return false }); !ok {
+		r.t.Fatalf("RequestRelease refused: %s", why)
+	}
+	c, _, _ := r.wA.CraftByID(r.snap().CompositeID)
+	r.xDry = 0
+	for _, dc := range c.DockedComponents {
+		if dc.Owner != "" {
+			r.xDry = dc.DryMass
+		}
+	}
+}
+
+// F4 (changed 2026-12-03, ADR 0074 settled 7): was "the owner stages through
+// their whole lead while a guest is docked; what is left of the stack is the
+// guest's Vessel, so it goes back to the guest as a Parcel (the release path),
+// not DockLost, and the owner stops flying it". Now space stops at the guest's
+// joint, the stack stays docked with no chip for either seat, and the owner's
+// release then hands the guest's Vessel back as a Parcel, not DockLost.
+func TestOwnerStagingAtTheGuestJointHoldsThenReleaseHandsTheVesselBack(t *testing.T) {
 	r := newRig(t, 407)
 	r.guestTick()
 	r.ownerTick()
 	r.ack()
-	r.stageThroughLead()
+	r.stageToTheJoint()
+	if held := append(r.ownerTick(), r.guestTick()...); hasKind(held, sim.SessionEventDockLost) || hasKind(held, sim.SessionEventParcelReturned) {
+		t.Errorf("F4: a refused press at the joint lost or returned the guest: %+v", held)
+	}
+	r.oneGuestVessel("while the stack holds at the joint")
+	r.releaseToTheAbsentGuest()
 	chips := append(r.ownerTick(), r.guestTick()...)
 	chips = append(chips, r.guestTick()...)
 	if hasKind(chips, sim.SessionEventDockLost) {
@@ -59,15 +93,18 @@ func TestOwnerStagingThroughLeadHandsTheGuestVesselBack(t *testing.T) {
 	}
 }
 
-// Crash after the hand-back: the owner's stale payload still holds the
-// pre-staging stack; repair must not resurrect a second copy of the Vessel.
+// Crash after the hand-back (changed 2026-12-03 as above: the hand-back now
+// follows the owner's release at the joint, not a press through the lead): the
+// owner's stale payload still holds the pre-staging stack; repair must not
+// resurrect a second copy of the Vessel.
 func TestRepairDoesNotResurrectGuestVesselHandedBackAfterStaging(t *testing.T) {
 	r := newRig(t, 408)
 	r.guestTick()
 	r.ownerTick()
 	r.ack()
 	ownerStale := viaDisk(t, r.wA) // written before the staging
-	r.stageThroughLead()
+	r.stageToTheJoint()
+	r.releaseToTheAbsentGuest()
 	r.ownerTick() // hand-back parked on the record
 	r.crash()
 	r.wA = ownerStale

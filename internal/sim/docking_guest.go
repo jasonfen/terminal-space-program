@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"math"
+
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -50,7 +52,9 @@ func (w *World) DockGuestCraft(dockerIdx int, guest *spacecraft.Spacecraft, gues
 	// ADR 0053 "Settled here" item 1: the docker, pulled onto the guest's
 	// port by the magnet, is the lead and its hull does not move; the guest
 	// stacks above the seam. No mass-centroid jump.
-	comp, idx, ok := w.fuseCompositeAt(dockerIdx, guestIdx, false)
+	// ADR 0074 decision 7: the ports that meet decide the mate here too, so a
+	// guest on a side port hangs where it docked (nil is the legacy chain).
+	comp, idx, ok := w.fuseCompositeWith(dockerIdx, guestIdx, false, guestPortChoice(w.Crafts[dockerIdx], guest))
 	if !ok {
 		return nil, -1, false
 	}
@@ -87,10 +91,8 @@ func (w *World) DockGuestCraft(dockerIdx int, guest *spacecraft.Spacecraft, gues
 // isn't a peelable top block — see guestTopBlock for what that means and why a
 // refusal beats a mis-slice (#307). The caller must SAY SO rather than drop a
 // refusal on the floor: silence here reads as a broken key from the guest's
-// seat. MVP limitation: a guest that docked a multi-component composite is
-// rebuilt as a single multi-stage craft from its first component's identity —
-// the sub-composite seams are not preserved (passive-station posture docks a
-// single craft; noted for playtest).
+// seat. A guest that docked as a multi-component vessel (a Gateway) comes home
+// with its parts and its own mate tree; it is named for its first part.
 func (w *World) UndockGuest(compositeIdx int, guestOwner string, guestCraftID uint64) (*spacecraft.Spacecraft, bool) {
 	if compositeIdx < 0 || compositeIdx >= len(w.Crafts) || guestOwner == "" {
 		return nil, false
@@ -112,6 +114,20 @@ func (w *World) UndockGuest(compositeIdx int, guestOwner string, guestCraftID ui
 	// backfills a command source + syncs the flat mirrors from Stages[0].
 	restored := w.restoreComponentCraft(c, guestComps[0], payloadStages, c.State.R, c.State.V)
 	restored.ID = guestCraftID // return home with the same stable identity
+	if len(guestComps) > 1 {
+		// A multi-part guest keeps its parts and its own mate tree: re-root at its first
+		// part, then shift the hosts down to the guest's own numbering.
+		start := len(keepComps)
+		tree := spacecraft.RerootMates(c.DockedComponents, start, start)[start:]
+		restored.DockedComponents = append([]spacecraft.DockedComponent(nil), tree...)
+		for i := range restored.DockedComponents {
+			k := &restored.DockedComponents[i]
+			k.Owner = ""
+			if k.Mate != nil {
+				k.Mate = &spacecraft.DockMate{End: k.Mate.End, Host: k.Mate.Host - start, HostEnd: k.Mate.HostEnd}
+			}
+		}
+	}
 
 	// Shrink the composite: drop the guest's stages + components. Own backing
 	// arrays so the departing craft never aliases the composite's slices.
@@ -188,7 +204,10 @@ func (w *World) ReleaseGuestOnlyStack(idx int, guestCraftID uint64) (*spacecraft
 // components on top, where they can be released.
 func guestTopBlock(c *spacecraft.Spacecraft, guestOwner string, guestCraftID uint64) (guest, keep []spacecraft.DockedComponent, stageCnt int, ok bool) {
 	isGuest := func(dc spacecraft.DockedComponent) bool {
-		return dc.Owner == guestOwner && (guestCraftID == 0 || dc.CraftID == guestCraftID)
+		// shortcut: owner alone picks the guest. A multi-part guest (a Gateway) has no
+		// part carrying the vessel's ID, so the ID cannot select it. Fine for the 2-party
+		// stack (one guest per owner); revisit if one owner can dock two vessels.
+		return dc.Owner == guestOwner
 	}
 	// The maximal guest-owned suffix — the block a tail slice would peel.
 	n := len(c.DockedComponents)
@@ -529,4 +548,30 @@ func (w *World) claimCraftID(c *spacecraft.Spacecraft) {
 		w.NextCraftID = c.ID + 1
 	}
 	w.stampCraftID(c)
+}
+
+// guestPortChoice picks the pair of ports a cross-player dock closes by which
+// two face each other, not by distance: the guest's State.R is its owner's
+// World at that World's clock, a tick or more off this one, which is hundreds of
+// metres along track and enough to point "nearest" at another port of a station
+// a few metres across. Facing is skew-free, and the magnet turned the two ports
+// nose to nose before the dock. Distance only breaks a tie between ports that
+// face the same way. nil when either has no free port (the legacy chain).
+func guestPortChoice(a, b *spacecraft.Spacecraft) *portChoice {
+	ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
+	if !ga.HasPort() || !gb.HasPort() {
+		return nil
+	}
+	const faceTol = 1e-3 // dot products closer than this face the same way
+	bi, bj, bestFace, bestDist := 0, 0, math.Inf(-1), math.Inf(1)
+	for i := range ga.Ports {
+		for j := range gb.Ports {
+			face := -ga.PortDir(i).Dot(gb.PortDir(j))
+			dist := gb.PortPoint(b.State.R, j).Sub(ga.PortPoint(a.State.R, i)).Norm()
+			if face > bestFace+faceTol || (face >= bestFace-faceTol && dist < bestDist) {
+				bi, bj, bestFace, bestDist = i, j, math.Max(face, bestFace), dist
+			}
+		}
+	}
+	return &portChoice{ga.Ports[bi].Comp, ga.Ports[bi].End, gb.Ports[bj].Comp, gb.Ports[bj].End}
 }

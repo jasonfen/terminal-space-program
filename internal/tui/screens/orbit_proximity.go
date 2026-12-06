@@ -230,9 +230,6 @@ func (v *OrbitView) renderProximity(w *sim.World, totalCols, totalRows int) stri
 	if n := len(w.Crafts); n > 1 {
 		craftChip = fmt.Sprintf(" · VESSEL %d/%d", w.ActiveCraftIdx+1, n)
 	}
-	if c := w.ActiveCraft(); c != nil {
-		craftChip += " · " + c.Name // same parts as the map's row (B11 review L6)
-	}
 	title := v.renderTitleBar(w.System().Name+craftChip, w, totalCols)
 	return title + "\n" + canvasPanel
 }
@@ -521,12 +518,20 @@ func proximityGateRingCentre(st sim.ProximityState) orbital.Vec3 {
 	if st.Docked {
 		// The newest seam as the own sprite draws it (the same screen-plane
 		// projection the port marks use), not the raw 3-D axis.
-		return proximityPortWorld(st.CraftWorld, st.Own.Axis, widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}, st.SeamOffsetM)
+		basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
+		c := proximityPortWorld(st.CraftWorld, st.Own.Axis, basis, st.SeamOffsetM)
+		if st.SeamSideM != 0 { // a side seam: the same projection of the hull's side
+			sx, sy := st.Own.Side.Dot(basis.X), st.Own.Side.Dot(basis.Y)
+			if m := math.Hypot(sx, sy); m > 1e-9 {
+				c = c.Add(basis.X.Scale(sx / m * st.SeamSideM)).Add(basis.Y.Scale(sy / m * st.SeamSideM))
+			}
+		}
+		return c
 	}
 	g := st.Target
 	switch {
 	case g.Known && g.HasPort():
-		return st.TargetWorld.Add(g.Axis.Scale(g.Ports[0].OffsetM))
+		return g.PortPoint(st.TargetWorld, st.TargetPort)
 	case g.Known && g.NoseM > 0:
 		return st.TargetWorld.Add(g.Axis.Scale(g.NoseM/2 - sim.DockStrideM/2))
 	}
@@ -691,6 +696,7 @@ func stageHullWidthM(s spacecraft.Stage) float64 {
 type hullRect struct {
 	tailM, headM, widthM, acrossM float64
 	color                         lipgloss.Color
+	joint                         bool // the dock seam's line
 }
 
 // proximityHullRects lays a stack out at true metres from launchStackLayout:
@@ -706,6 +712,7 @@ func proximityHullRects(stages []spacecraft.Stage, seams []int) []hullRect {
 		if r.kind == rectSeam { // the joint: a zero-length line, one dot thick at any zoom
 			h.tailM = r.seamLineRow() * vesselSubPixelM // a dot row, so no half-row edge inset
 			h.headM = h.tailM
+			h.joint = true
 		}
 		if r.kind == rectSide {
 			if st := stages[r.stage]; st.DiameterM <= 0 {
@@ -778,9 +785,13 @@ func (v *OrbitView) drawProximityHull(shown *bool, stages []spacecraft.Stage, at
 	// clickable across its whole silhouette. No bell, legs, flame or canopy:
 	// the bell and legs were sized off the 4-px lattice throat and left the
 	// view with it (ADR 0061 decision 3).
+	drawJoints := jointShows(v.canvas.Scale())
 	for _, r := range rects {
+		if r.joint && !drawJoints {
+			continue
+		}
 		v.fillHullRect(anchorWorld.Add(across.Scale(r.acrossM)), along, across, r.tailM, r.headM, r.widthM,
-			widgets.CellTag{Color: r.color, IsVessel: true})
+			widgets.CellTag{Color: r.color, IsVessel: true, Joint: r.joint})
 	}
 	return true
 }
@@ -811,7 +822,7 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		}
 		if drew {
 			if st.Target.HasPort() {
-				v.drawProximityPortMark(st.TargetWorld, g.Attitude, st.Frame, st.Target.Ports[0].OffsetM, render.ColorTarget)
+				v.drawProximityPortMarks(st.TargetWorld, st.Target, g.Attitude, st.Frame, st.TargetPort, render.ColorTarget)
 			}
 		} else {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
@@ -827,6 +838,8 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		drew := false
 		if proximityHullBoxed(st) {
 			drew = v.drawProximityHullBox(&v.proxTargetSpriteShown, proximitySpriteHeightCells(targetStages, v.canvas.Scale()), st.TargetWorld, targetAttitude, st.Frame, st.Target, render.ColorTarget)
+		} else if tc, _, ok := w.ResolveTargetCraft(); ok && sim.HasMates(tc) {
+			drew = v.drawProximityMated(&v.proxTargetSpriteShown, tc, st.Target.Side, st.TargetWorld, st.Frame)
 		} else {
 			drew = v.drawProximityHull(&v.proxTargetSpriteShown, targetStages, targetAttitude, st.TargetWorld, st.Frame, targetSeams...)
 		}
@@ -835,7 +848,7 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
 			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', render.ColorTarget)
 		} else if st.Target.HasPort() {
-			v.drawProximityPortMark(st.TargetWorld, targetAttitude, st.Frame, st.Target.Ports[0].OffsetM, render.ColorTarget)
+			v.drawProximityPortMarks(st.TargetWorld, st.Target, targetAttitude, st.Frame, st.TargetPort, render.ColorTarget)
 		}
 	}
 
@@ -857,28 +870,57 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 			glyph = g[0]
 		}
 	}
-	if _, _, onCanvas := v.canvasCell(st.CraftWorld); onCanvas {
+	_, _, onCanvas := v.canvasCell(st.CraftWorld)
+	if onCanvas || (active != nil && v.hullReachesFrame(st.CraftWorld, active.Stages)) {
 		var ownStages []spacecraft.Stage
 		var ownAttitude orbital.Vec3
 		if active != nil {
 			ownStages = active.Stages
 			ownAttitude = active.CurrentAttitudeDir
 		}
-		if !v.drawProximityHull(&v.proxOwnSpriteShown, ownStages, ownAttitude, st.CraftWorld, st.Frame, sim.DockSeams(active)...) {
+		drawn := false
+		if sim.HasMates(active) {
+			drawn = v.drawProximityMated(&v.proxOwnSpriteShown, active, st.Own.Side, st.CraftWorld, st.Frame)
+		} else {
+			drawn = v.drawProximityHull(&v.proxOwnSpriteShown, ownStages, ownAttitude, st.CraftWorld, st.Frame, sim.DockSeams(active)...)
+		}
+		if drawn {
+			if st.Own.HasPort() {
+				v.drawProximityPortMarks(st.CraftWorld, st.Own, ownAttitude, st.Frame, st.OwnPort, activeColor)
+			}
+			return
+		}
+		if onCanvas {
 			v.canvas.FillColoredDiskTagged(st.CraftWorld, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true})
 			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, activeColor)
-		} else if st.Own.HasPort() {
-			v.drawProximityPortMark(st.CraftWorld, ownAttitude, st.Frame, st.Own.Ports[0].OffsetM, activeColor)
+			return
 		}
-		return
 	}
 	// Zoomed past your own vessel. The entry fit can't produce this, but a
 	// manual zoom-in can, and an empty frame with a live readout is the
 	// kind of silent nothing that reads as broken — so say what happened
 	// and which key undoes it.
-	v.canvas.SetCellLabelColored(0, 0, "your vessel is off frame — [-] zooms out",
+	// Bottom left, above the view label: the top left sits under the box.
+	v.canvas.SetCellLabelColored(1, v.canvas.Rows()-3, "your vessel is off frame — [-] zooms out",
 		v.theme.Warning.GetForeground())
+}
+
+// hullReachesFrame reports whether a stack anchored (at its bottom) off frame
+// could still reach into it: zoomed in on the port, a long stack's bottom
+// leaves the frame while the rest of it fills the view. Its reach is every
+// stage end to end plus every width, an upper bound for any docked layout.
+func (v *OrbitView) hullReachesFrame(anchor orbital.Vec3, stages []spacecraft.Stage) bool {
+	scale := v.canvas.Scale()
+	if scale <= 0 {
+		return false
+	}
+	reach := float64(composedStackRows(stages)) * vesselSubPixelM
+	for _, s := range stages {
+		reach += stageHullWidthM(s)
+	}
+	halfDiag := math.Hypot(float64(v.canvas.Cols()*2), float64(v.canvas.Rows()*4)) / 2 / scale
+	return anchor.Sub(v.canvas.CenterWorld()).Norm() <= halfDiag+reach
 }
 
 // canvasCell projects a world point to its terminal CELL (not pixel)
@@ -961,15 +1003,16 @@ func (v *OrbitView) buildProximityChip(w *sim.World) []string {
 		return v.landingChipRows(w, st)
 	}
 	if st.Docked {
-		return []string{
+		return append(append([]string{
 			v.proximityChipHeader(st),
 			chipRow("range:", "docked"),
+		}, v.dockedPortRows(w)...), []string{
 			proximityHoldRow(w),
 			proximityTrimRow(w),
 			v.proximityEngineRow(w),
 			v.proximityRCSRow(w),
 			proximityMonopropRow(w),
-		}
+		}...)
 	}
 	// Three rows, not four: the target's name rides the header rather than
 	// a row of its own, because every row this chip spends is a row
@@ -1182,4 +1225,23 @@ func (v *OrbitView) buildProximityHintChip(w *sim.World) []string {
 	return []string{
 		v.theme.Primary.Render("CLOSE RANGE") + " — [o] proximity view",
 	}
+}
+
+// dockedPortRows is the docked box's port list (ADR 0074 Q7): one row per port,
+// its name and the vessel docked there, or open.
+func (v *OrbitView) dockedPortRows(w *sim.World) []string {
+	var out []string
+	rows := w.ActivePortRows()
+	col := chipValueCol // one column for every row, wide enough for "HALO radial 1:"
+	for _, p := range rows {
+		col = max(col, lipgloss.Width("  "+p.Label+":")+1)
+	}
+	for _, p := range rows {
+		val := v.theme.Dim.Render("open")
+		if p.Docked != "" {
+			val = p.Docked
+		}
+		out = append(out, chipRowAt(p.Label+":", val, col))
+	}
+	return out
 }

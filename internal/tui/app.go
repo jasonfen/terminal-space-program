@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -2082,6 +2083,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.flash(reason)
 					return a, nil
 				}
+				// ADR 0074 decision 4: the same list as any docked stack. The
+				// friend's vessel releases through the ledger as before; the
+				// owner's own rows keep the shipped refusal.
+				if rows := a.world.SharedRows(a.world.ActiveCraftIdx); len(rows) > 0 {
+					a.askUndockShared(rows)
+					return a, nil
+				}
 				a.flash("releasing your partner's vessel…")
 				return a, func() tea.Msg { return ReleaseGuestMsg{} }
 			}
@@ -2100,6 +2108,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				} else if name, n, note, ok := a.world.BatchReleaseCard(idx); ok {
 					a.askReleaseBatch(name, n, note)
 				}
+			} else if rows := a.world.ReleaseRows(a.world.ActiveCraftIdx); len(rows) > 0 {
+				a.askUndock(rows)
 			} else if idx := a.world.ActiveCraftIdx; a.world.Undock(idx) {
 				// ADR 0063 §4: one seam opens; the released vessel follows the flown one.
 				a.flash("undocked from " + a.world.Crafts[idx+1].Name)
@@ -2468,6 +2478,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				} else {
 					a.flash("stage: cannot drop the only remaining stage")
 				}
+			case errors.Is(err, sim.ErrStageAtDock):
+				// space at a docking joint does nothing and says nothing (Jason, ADR 0074 settled 7)
 			case errors.Is(err, sim.ErrStageSolidsLit):
 				a.flash(err.Error()) // ADR 0058: the bare refusal, "boosters still burning"
 			default:
@@ -2659,6 +2671,7 @@ const (
 	cardTranspose
 	cardDeploy
 	cardReleaseBatch
+	cardUndockList
 	cardRaise
 	cardStopRaise
 	cardSpread
@@ -2846,6 +2859,83 @@ func (a *App) askDeploy(name string) {
 				a.flash("deploy: no payload to release (carrier carries no docked payload)")
 			}
 			return a, nil
+		})
+	c.stamp, c.stamped = a.currentAskContext(), true
+}
+
+// askUndock raises the U list (ADR 0074 decision 4): every docked vessel but
+// the parent with the port it hangs on, the newest selected, enter undocks that
+// vessel with whatever hangs on it. One step: choosing a row is the question.
+func (a *App) askUndock(rows []sim.ReleaseRow) {
+	idx := a.world.ActiveCraftIdx
+	def, open := a.world.UndockDefaultRow(idx), 0
+	cr := make([]screens.CardRow, 0, len(rows)+1)
+	for i, r := range rows {
+		cr = append(cr, screens.CardRow{ID: strconv.Itoa(r.Comp), Label: r.Name + "  " + r.Port})
+		if r.Comp == def {
+			open = i
+		}
+	}
+	for _, r := range a.world.SIVBRows(idx) { // the S-IVB alone: "s" + the component
+		cr = append(cr, screens.CardRow{ID: "s" + strconv.Itoa(r.Comp), Label: r.Name + "  " + r.Port})
+	}
+	cr = append(cr, outRow("cancel"))
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+		func(a *App, id string) (tea.Model, tea.Cmd) {
+			stage := strings.HasPrefix(id, "s")
+			k, err := strconv.Atoi(strings.TrimPrefix(id, "s"))
+			if id == rowOut || err != nil {
+				return a, nil
+			}
+			if idx := a.world.ActiveCraftIdx; stage {
+				if a.world.ReleaseSIVB(idx, k) {
+					a.flash("S-IVB released")
+					a.world.RecordAction(missions.ActionUndock) // ADR 0025 §7
+				}
+			} else if a.world.ReleaseVessel(idx, k) {
+				a.flash("undocked from " + a.world.Crafts[idx+1].Name)
+				a.world.RecordAction(missions.ActionUndock) // ADR 0025 §7
+			}
+			return a, nil
+		})
+	c.stamp, c.stamped = a.currentAskContext(), true
+}
+
+// askUndockShared is the U list on a stack carrying a friend's vessel (ADR 0074
+// decision 4). Choosing the friend's row releases it through the dock ledger
+// (ReleaseGuestMsg, as the single U did before); choosing one of your own rows
+// says what U said for it before: the friend releases a shared stack from
+// their seat.
+func (a *App) askUndockShared(rows []sim.SharedRow) {
+	cr := make([]screens.CardRow, 0, len(rows)+1)
+	guest := map[string]bool{}
+	for _, r := range rows {
+		id := strconv.Itoa(r.Comp)
+		guest[id] = r.Guest
+		label := r.Name
+		if r.Port != "" {
+			label += "  " + r.Port
+		}
+		cr = append(cr, screens.CardRow{ID: id, Label: label})
+	}
+	open := 0
+	for i, r := range rows {
+		if r.Guest {
+			open = i
+		}
+	}
+	cr = append(cr, outRow("cancel"))
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+		func(a *App, id string) (tea.Model, tea.Cmd) {
+			if id == rowOut {
+				return a, nil
+			}
+			if !guest[id] {
+				a.flash(a.world.UndockRefusal(a.world.ActiveCraftIdx))
+				return a, nil
+			}
+			a.flash("releasing your partner's vessel…")
+			return a, func() tea.Msg { return ReleaseGuestMsg{} }
 		})
 	c.stamp, c.stamped = a.currentAskContext(), true
 }
@@ -5255,9 +5345,11 @@ func (a *App) commitTargetRow(r sim.TargetRow) {
 	case sim.TargetCraft:
 		if _, idx, ok := a.world.CraftByID(r.CraftID); ok {
 			a.world.SetTargetCraft(idx)
+			a.world.SetTargetPort(r.Target.Port) // "" is auto: the vessel row; a port row aims there
 		}
 	case sim.TargetGhost:
 		a.world.SetTargetGhost(r.GhostOwner, r.CraftID)
+		a.world.SetTargetPort(r.Target.Port) // "" is auto: the vessel row; a port row aims there
 	case sim.TargetSite:
 		if r.GhostOwner != "" { // a partner's site (PARTNERS group)
 			a.world.SetTargetPartnerSiteLZ(r.GhostOwner, r.SiteID, r.LZ)

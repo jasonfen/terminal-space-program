@@ -127,6 +127,8 @@ type ProximityState struct {
 	// Own / Target are the two hulls' derived geometry, for the screen to
 	// draw ports on.
 	Own, Target PortGeometry
+	// OwnPort / TargetPort index the ports that meet (PortPair).
+	OwnPort, TargetPort int
 
 	// Docked is the ADR 0063 section 2 scene: the active vessel is a
 	// composite and no target resolves, so the view anchors on the newest
@@ -135,6 +137,9 @@ type ProximityState struct {
 	// seam; TargetWorld is the seam point. Every gap field stays zero.
 	Docked      bool
 	SeamOffsetM float64
+	// SeamSideM is the seam's offset across the axis (along Own.Side): nonzero
+	// when the newest part hangs on a side port, zero on a straight chain.
+	SeamSideM float64
 
 	// Surface is the ADR 0067 decision 8 scene: the target is ground (a site,
 	// a landed vessel, a landed ghost) on the active vessel's primary. Frame is
@@ -211,10 +216,8 @@ func (w *World) ProximityState() (ProximityState, bool) {
 	st.HullGapM = rangeM
 	if st.Own.Known && st.Target.Known {
 		st.HullGapM = HullDistanceM(c.State.R, st.Own, rT, st.Target)
-		a0, a1, wa, okA := hullSegmentOf(c.State.R, st.Own)
-		b0, b1, wb, okB := hullSegmentOf(rT, st.Target)
-		if okA && okB {
-			_, _, overlap, n, parallel := hullRelation(a0, a1, wa, b0, b1, wb)
+		if x, y, _ := nearestHullPair(hullSegsOf(c.State.R, st.Own), hullSegsOf(rT, st.Target)); x.w > 0 && y.w > 0 {
+			_, _, overlap, n, parallel := hullRelation(x.p0, x.p1, x.w, y.p0, y.p1, y.w)
 			st.HullsAlongside = parallel && overlap
 			st.HullDepthM = math.Abs(n.Dot(frame.CrossTrack))
 		}
@@ -338,16 +341,26 @@ func (w *World) dockedProximityState(c *spacecraft.Spacecraft) (ProximityState, 
 	k := c.NewestSeamStart() // seams[k-1] is where component k begins
 	// The seam's gap centre: the lower block's top edge, half the gap on.
 	off := StackLengthM(c.Stages[:seams[k-1]], seams) - dockPortTipInsetM + DockSeamGapM/2
+	own := VesselPortGeometry(c)
+	// With mates the seam is where the layout puts it, not at the end of the
+	// stages laid end to end: a visitor on a side port sits beside the hull.
+	var side float64
+	if lay, ok := DockLayout(c); ok && HasMates(c) {
+		if places := DockSeamPlaces(c, lay); k-1 < len(places) {
+			off, side = places[k-1].PointU, places[k-1].PointL
+		}
+	}
 	primaryPos := w.BodyPosition(c.Primary)
 	craft := primaryPos.Add(c.State.R)
 	return ProximityState{
 		Frame:       frame,
-		TargetWorld: craft.Add(c.CurrentAttitudeDir.Unit().Scale(off)),
+		TargetWorld: craft.Add(c.CurrentAttitudeDir.Unit().Scale(off)).Add(own.Side.Scale(side)),
 		CraftWorld:  craft,
 		TargetName:  c.DockedComponents[k].Name,
-		Own:         VesselPortGeometry(c),
+		Own:         own,
 		Docked:      true,
 		SeamOffsetM: off,
+		SeamSideM:   side,
 	}, true
 }
 
@@ -399,23 +412,26 @@ func (w *World) resolveProximityPorts(st *ProximityState, own *spacecraft.Spacec
 		return
 	}
 	st.HasPort = true
-	pa := st.Own.PortPoint(own.State.R, 0)
-	pb := st.Target.PortPoint(rT, 0)
+	i, j := PortPair(st.Own, own.State.R, st.Target, rT, -1)
+	st.OwnPort, st.TargetPort = i, j
+	pa := st.Own.PortPoint(own.State.R, i)
+	pb := st.Target.PortPoint(rT, j)
 	delta := pb.Sub(pa)
+	ownDir, tgtDir := st.Own.PortDir(i), st.Target.PortDir(j)
 	st.PortRangeM = delta.Norm()
-	st.PortAxialM = delta.Dot(st.Own.Axis.Unit())
-	st.AlignDeg = PortAlignmentDeg(st.Own.Axis, st.Target.Axis)
-	if up, right, ok := PortFaceBasis(st.Target.Axis, st.Frame); ok {
+	st.PortAxialM = delta.Dot(ownDir)
+	st.AlignDeg = PortAlignmentDeg(ownDir, tgtDir)
+	if up, right, ok := PortFaceBasis(tgtDir, st.Frame); ok {
 		st.OffAxisUpM = delta.Dot(up)
 		st.OffAxisRightM = delta.Dot(right)
-		st.MisalignUpDeg = misalignDeg(st.Own.Axis.Unit().Dot(up))
-		st.MisalignRightDeg = misalignDeg(st.Own.Axis.Unit().Dot(right))
+		st.MisalignUpDeg = misalignDeg(ownDir.Dot(up))
+		st.MisalignRightDeg = misalignDeg(ownDir.Dot(right))
 	}
 	// ADR 0055 slice 0: rel speed: and closing: read the PORT POINTS' relative
 	// velocity, the rate of change of the separation port range and lateral:
 	// measure, through the one reader the dock gate uses (portRelVelocity).
 	// closing keeps its sign: positive while the port separation shrinks.
-	st.RelPortVel = portRelVelocity(own.State.V, own.AttitudeRate, st.Own, vT, tgtRate, st.Target)
+	st.RelPortVel = portRelVelocity(own.State.V, own.AttitudeRate, st.Own, i, vT, tgtRate, st.Target, j)
 	st.VRelMS = st.RelPortVel.Norm()
 	if st.PortRangeM > 0 {
 		st.ClosingMS = delta.Dot(st.RelPortVel) / st.PortRangeM

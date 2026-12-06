@@ -1091,3 +1091,109 @@ func TestStartingLookDefaultSavedLookAndGuests(t *testing.T) {
 		t.Errorf("saved dots lost to the terminal default: %q", d.Look())
 	}
 }
+
+// ADR 0074 settled 7 (Jason): `space` at a docking joint does nothing and
+// says nothing: no flash, nothing drops. Redundant with: none.
+func TestSpaceAtADockingJointDoesNothingAndSaysNothing(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.world.SpawnCraft(sim.SpawnSpec{AltitudeM: 400e3}); err != nil {
+		t.Fatal(err)
+	}
+	a.world.DockCrafts(0, 1)
+	n := len(a.world.ActiveCraft().Stages)
+	a.statusMsg = ""
+	pressMsg(a, tea.KeyMsg{Type: tea.KeySpace})
+	if a.statusMsg != "" {
+		t.Errorf("flash %q, want none", a.statusMsg)
+	}
+	if got := len(a.world.ActiveCraft().Stages); got != n {
+		t.Errorf("stages %d -> %d: the refused press dropped something", n, got)
+	}
+}
+
+// gatewayWithDragon is an App flying a Gateway with a Dragon docked.
+func gatewayWithDragon(t *testing.T) *App {
+	t.Helper()
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.world.Crafts, a.world.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "Dragon"} {
+		c, err := a.world.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(a.world.Crafts) == 2 {
+			c.State.R, c.State.V = a.world.Crafts[0].State.R, a.world.Crafts[0].State.V
+		}
+	}
+	a.world.SetActiveCraftIdx(0)
+	a.world.DockCrafts(0, 1)
+	if len(a.world.Crafts) != 1 {
+		t.Fatal("setup: no dock")
+	}
+	return a
+}
+
+// ADR 0074 decision 4: U opens a list of the docked vessels (not the parent),
+// the newest selected; enter undocks that one, ↑ then enter another, the way
+// out changes nothing. Redundant with: none.
+func TestUndockListPicksTheVesselToPart(t *testing.T) {
+	a := gatewayWithDragon(t)
+	a, _ = pressUndock(t, a)
+	if a.card == nil || a.card.kind != cardUndockList {
+		t.Fatal("U raised no list")
+	}
+	if r := a.card.Render(); !strings.Contains(r, "PPE  axial 1") || !strings.Contains(r, "Dragon-1  axial 2") {
+		t.Errorf("list lacks the rows:\n%s", r)
+	}
+	pressMsg(a, tea.KeyMsg{Type: tea.KeyEsc})
+	if len(a.world.Crafts) != 1 || a.card != nil {
+		t.Fatalf("esc: %d vessels, card up %v", len(a.world.Crafts), a.card != nil)
+	}
+	a, _ = pressUndock(t, a)
+	pressMsg(a, tea.KeyMsg{Type: tea.KeyUp})
+	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	// the flown component is the spawned Gateway's first block, PPE: it keeps the slot
+	if len(a.world.Crafts) != 2 || a.world.Crafts[0].Name != "PPE" || a.world.Crafts[1].Name != "Gateway-1" || len(a.world.Crafts[1].DockedComponents) != 2 {
+		t.Errorf("up, enter: %d vessels, want PPE out and Gateway-1 (HALO + Dragon) staying", len(a.world.Crafts))
+	}
+	if a.statusMsg != "undocked from Gateway-1" {
+		t.Errorf("flash %q", a.statusMsg)
+	}
+}
+
+// Committing a port row aims at that port; committing the vessel row aims at
+// auto and forgets a port chosen before. Redundant with: none.
+func TestCommitTargetRowAimsAtThePortOrAuto(t *testing.T) {
+	a := gatewayWithDragon(t)
+	a.world.Crafts, a.world.ActiveCraftIdx = nil, -1
+	for _, id := range []string{"Gateway", "RCS-tug"} {
+		if _, err := a.world.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.world.SetActiveCraftIdx(1)
+	rows, _ := a.world.TargetMenu()
+	var vessel, port sim.TargetRow
+	for _, r := range rows {
+		if r.Group == sim.GroupVessels && !r.IsPort && r.Ports > 0 {
+			vessel = r
+		}
+		if r.IsPort && r.Docked == "" && port.Name == "" {
+			port = r
+		}
+	}
+	a.commitTargetRow(port)
+	if a.world.Target.Port == "" || a.world.Target.Port != port.Target.Port {
+		t.Fatalf("port row: Target.Port %q, want %q", a.world.Target.Port, port.Target.Port)
+	}
+	a.commitTargetRow(vessel)
+	if a.world.Target.Port != "" || a.world.Target.Kind != sim.TargetCraft {
+		t.Errorf("vessel row: Target %+v, want the vessel at auto", a.world.Target)
+	}
+}

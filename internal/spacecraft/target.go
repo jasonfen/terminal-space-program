@@ -63,12 +63,20 @@ type Target struct {
 	// LZ is the LZ chosen on the t card for a TargetSite (ADR 0068
 	// decision 6): 0 is auto, n is LZ-n. Saved from schema 24.
 	LZ int `json:"-"`
+
+	// Port is the docking port chosen on the t card for a TargetCraft or
+	// TargetGhost (ADR 0074): "" is auto, else a PortEnd (top, bottom,
+	// side-a, side-b). It names a stable end, never a list position, so it
+	// cannot dangle when ports fill or free up; a port that is not free reads
+	// as auto. Not saved before schema 26.
+	Port string `json:"-"`
 }
 
-// SameAim reports whether t and o aim at the same thing. The LZ choice is
-// part of the site aim's detail, not its identity: the target cycle and the
+// SameAim reports whether t and o aim at the same thing. The LZ and port
+// choices are part of the aim's detail, not its identity: the target cycle and the
 // menu's open row must still find a site when an LZ is chosen on it.
 func (t Target) SameAim(o Target) bool {
 	t.LZ, o.LZ = 0, 0
+	t.Port, o.Port = "", ""
 	return t == o
 }
