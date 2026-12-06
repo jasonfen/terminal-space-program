@@ -1278,7 +1278,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			orbitVisible := el.A > 0 && !math.IsNaN(el.A) && !math.IsInf(el.A, 0) && el.Apoapsis()*scale >= minOrbitPixels
 			if orbitVisible {
 				gPrimaryPos := w.BodyPosition(gp)
-				gPxR := mapBodyPixelRadius(gp, false, scale, canvasReach)
+				gPxR := mapOcclusionPixelRadius(gp, false, scale, canvasReach)
 				// Real class (ADR 0041 §2): a ghost's orbit is solid dim
 				// like any other real craft's, promoted to TARGET green —
 				// same pattern, not a denser one — when targeted.
@@ -1344,7 +1344,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// already been drawn (line ~115), the gap reads as natural
 		// occlusion. Apo / peri markers + the craft chevron use the
 		// same check.
-		primaryPxR := mapBodyPixelRadius(c.Primary, false, scale, canvasReach)
+		primaryPxR := mapOcclusionPixelRadius(c.Primary, false, scale, canvasReach)
 		// Inspect (ADR 0041 §3): your own vessel is in the cycle — "which
 		// of these is me" is a real question on a crowded map — but it is
 		// not targetable, since a vessel cannot be its own Target.
@@ -1449,7 +1449,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				continue
 			}
 			otherPrimaryPos := w.BodyPosition(other.Primary)
-			otherPxR := mapBodyPixelRadius(other.Primary, false, scale, canvasReach)
+			otherPxR := mapOcclusionPixelRadius(other.Primary, false, scale, canvasReach)
 			otherInertial := otherPrimaryPos.Add(other.State.R)
 			if v.surfaceVesselHidden(w, i, other) {
 				continue
@@ -1489,8 +1489,10 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// a color change, not a denser pattern.
 				v.canvas.DrawEllipseClassCachedTagged(otherRef.OwnerKey(), otherEl, otherPrimaryPos, 180, widgets.ClassReal, otherPrimaryPos, otherPxR,
 					// A dim orbit goes under yours where they meet; the target's
-					// green and an inspected white line still draw over it.
-					widgets.CellTag{Color: otherColor, Owner: otherRef.OwnerKey(), Under: otherColor == render.ColorDim})
+					// green gives way only on the pixels yours holds, and an
+					// inspected white line still draws over it.
+					widgets.CellTag{Color: otherColor, Owner: otherRef.OwnerKey(), Under: otherColor == render.ColorDim,
+						Yield: otherColor == render.ColorTarget})
 				if isTarget {
 					// Target's Ap/Pe (ADR 0020 / #346): the targeted
 					// craft's own apsides, dimmed via MarkerCounterfactual
@@ -2922,6 +2924,17 @@ func mapBodyPixelRadius(b bodies.CelestialBody, isPrimary bool, scale float64, m
 		r = minBodyDrawnRadius
 	}
 	return r
+}
+
+// mapOcclusionPixelRadius is the radius that hides things behind a body. Past
+// the disk's cap the ground is filled at its true radius (the groundPx branch
+// in the body loop), so the cut must use that too: capped, it cut nothing
+// zoomed in and the far half of an orbit drew across the planet.
+func mapOcclusionPixelRadius(b bodies.CelestialBody, isPrimary bool, scale float64, canvasReach int) int {
+	if groundPx := b.RadiusMeters() * scale; groundPx > float64(canvasReach) {
+		return int(math.Round(groundPx))
+	}
+	return mapBodyPixelRadius(b, isPrimary, scale, canvasReach)
 }
 
 // minBodyDrawnRadius is the smallest disk any body draws on the map, in

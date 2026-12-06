@@ -998,3 +998,131 @@ func TestOwnOrbitStaysYellowOverADimOrbitBesideIt(t *testing.T) {
 		t.Errorf("%d of your orbit's %d cells lost your colour to the stage's dim orbit", lost, cells)
 	}
 }
+
+// Zoomed in close (past the disk cap), the far half of your own orbit is hidden
+// behind the planet in every look, not drawn across its disk.
+func TestFarSideOrbitIsHiddenBehindTheZoomedInPlanet(t *testing.T) {
+	for _, look := range []settings.Look{settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		for _, steps := range []int{12, 16} {
+			w, err := sim.NewWorld()
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.ViewMode = sim.ViewTop
+			v := newProximityTestView(t, 140, 40)
+			s := settings.Default()
+			s.LookName = string(look)
+			v.SetSettings(s)
+			v.Render(w, 0, 140, 40) // the framing event
+			for i := 0; i < steps; i++ {
+				v.ZoomIn()
+			}
+			v.Render(w, 0, 140, 40)
+
+			c := w.ActiveCraft()
+			el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+			body := w.BodyPosition(c.Primary)
+			cv := v.canvas
+			bx, by, _ := cv.Project(body)
+			truePx := c.Primary.RadiusMeters() * cv.Scale()
+			depth := cv.Basis().DepthAxis()
+			type cell struct{ c, r int }
+			near, far := map[cell]bool{}, map[cell]bool{}
+			for i := 0; i < 3600; i++ {
+				p := orbital.PositionAtTrueAnomaly(el, 2*math.Pi*float64(i)/3600)
+				px, py, ok := cv.Project(body.Add(p))
+				if !ok {
+					continue
+				}
+				if p.X*depth.X+p.Y*depth.Y+p.Z*depth.Z >= 0 {
+					for dc := -1; dc <= 1; dc++ {
+						for dr := -1; dr <= 1; dr++ {
+							near[cell{px/2 + dc, py/4 + dr}] = true
+						}
+					}
+					continue
+				}
+				if dx, dy := float64(px-bx), float64(py-by); dx*dx+dy*dy < (truePx-4)*(truePx-4) {
+					far[cell{px / 2, py / 4}] = true
+				}
+			}
+			total, shown := 0, 0
+			for k := range far {
+				if near[k] {
+					continue
+				}
+				total++
+				if cv.CountColorIn(render.ColorCurrentOrbit, k.c, k.r, k.c, k.r) > 0 {
+					shown++
+				}
+			}
+			t.Logf("%-12s %2d zoom steps: planet radius %.0f px, %d hidden-far-side cells inside the disk, %d show your orbit", look, steps, truePx, total, shown)
+			if total < 10 {
+				t.Fatalf("fixture: only %d far-side cells in the disk", total)
+			}
+			if shown*10 > total {
+				t.Errorf("%s at %d steps: %d of %d cells that should be hidden behind the planet show your orbit", look, steps, shown, total)
+			}
+		}
+	}
+}
+
+// Your own orbit keeps its colour beside a co-orbital vessel (a dropped stage,
+// or a partner you target): the ring stays your colour in the cells it fills
+// on its own.
+func TestOwnOrbitKeepsItsColourBesideACoOrbitalVessel(t *testing.T) {
+	for _, look := range []settings.Look{settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		for _, targeted := range []bool{false, true} {
+			w, err := sim.NewWorld()
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.ViewMode = sim.ViewTop
+			if _, err := w.SpawnCraft(sim.SpawnSpec{AltitudeM: 400e3}); err != nil {
+				t.Fatal(err)
+			}
+			w.ActiveCraftIdx = 0
+			own, other := w.Crafts[0], w.Crafts[1]
+			s := settings.Default()
+			s.LookName = string(look)
+			render1 := func() *OrbitView {
+				v := newProximityTestView(t, 140, 40)
+				v.SetSettings(s)
+				v.Render(w, 0, 140, 40)
+				for i := 0; i < 3; i++ {
+					v.ZoomIn()
+				}
+				v.Render(w, 0, 140, 40)
+				return v
+			}
+			w.Crafts = w.Crafts[:1]
+			alone := render1()
+			w.Crafts = append(w.Crafts, other)
+			other.Primary = own.Primary
+			other.State = own.State // a stage that has just left you: same orbit
+			if targeted {
+				w.SetTargetCraft(1)
+			}
+			v := render1()
+			cells, lost := 0, 0
+			for col := 0; col < v.canvas.Cols(); col++ {
+				for row := 0; row < v.canvas.Rows(); row++ {
+					if alone.canvas.CountColorIn(render.ColorCurrentOrbit, col, row, col, row) == 0 || alone.canvas.HitAt(col, row).IsVessel || v.canvas.HitAt(col, row).IsVessel {
+						continue
+					}
+					cells++
+					if v.canvas.CountColorIn(render.ColorCurrentOrbit, col, row, col, row) == 0 {
+						lost++
+					}
+				}
+			}
+			t.Logf("look %-11s targeted=%-5v: %d of %d cells of your orbit lost your colour", look, targeted, lost, cells)
+			if cells < 10 {
+				t.Fatalf("fixture: your orbit drew %d cells", cells)
+			}
+			if lost != 0 {
+				t.Errorf("%s targeted=%v: %d of your orbit's %d cells lost your colour to the other vessel's orbit", look, targeted, lost, cells)
+			}
+		}
+	}
+}

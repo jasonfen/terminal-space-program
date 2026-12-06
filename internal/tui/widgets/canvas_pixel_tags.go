@@ -150,7 +150,7 @@ func (g *pixelTagGrid) set(px, py int, tag CellTag) {
 	// Solid looks: ring and dotted ink never take a pixel from the player's own
 	// orbit line, so it stays unbroken where they share a cell (#1077). Under
 	// ink (another vessel's dim orbit) never does, in any look.
-	if g.tagIdx[idx] != 0 && g.tags[g.tagIdx[idx]-1].OwnLine && (tag.Under || g.under != nil && (tag.Backdrop || tag.Sparse)) {
+	if g.tagIdx[idx] != 0 && g.tags[g.tagIdx[idx]-1].OwnLine && (tag.Under || tag.Yield || g.under != nil && (tag.Backdrop || tag.Sparse)) {
 		return
 	}
 	oneBased := g.lastIdx
