@@ -485,3 +485,32 @@ func TestNavballMarkerSidesWhenTheNoseTurns(t *testing.T) {
 		}
 	}
 }
+
+// Review L4 F4: holding radial-out in ORBIT, the nose climbs the meridian of the
+// track heading; the displayed ball must not turn about the vertical in one
+// frame as the nose arrives at the pole.
+func TestNavballRadialOutHoldDoesNotSpinTheBall(t *testing.T) {
+	w, _ := navWorld(t, sim.NavOrbit)
+	w.ActiveCraft().AttitudeMode = spacecraft.BurnRadialOut
+	pro := w.ActiveCraft().BurnDirectionUntrimmedWithTargetAtt(spacecraft.BurnPrograde, orbital.Vec3{}, orbital.Vec3{}, orbital.Vec3{})
+	hdg, _ := hdgPitchOf(w, pro)
+	v := NewOrbitView(chipTestTheme())
+	v.SetBlinkClock(func() time.Time { return time.UnixMilli(0) })
+	prev, worst, worstAt := math.NaN(), 0.0, 0.0
+	for p := 0.0; p <= 90.0; p += 0.5 { // the nose climbing at half a degree a frame
+		noseAt(w, hdg, p)
+		v.composeNavballOverlay(w, blankCanvas(138, 37), 138, 37, false)
+		if !math.IsNaN(prev) {
+			if d := math.Abs(wrapDeg180(v.navSubLonDeg - prev)); d > worst {
+				worst, worstAt = d, p
+			}
+		}
+		prev = v.navSubLonDeg
+	}
+	if _, readHdg, _ := w.NavballNoseReading(); math.Abs(wrapDeg180(v.navSubLonDeg-readHdg)) > 1 {
+		t.Errorf("at the pole the ball is at %.1f but the strip and readout say hdg %.1f", v.navSubLonDeg, readHdg)
+	}
+	if worst > 5 {
+		t.Errorf("the ball turned %.1f degrees about the vertical in one 0.5 degree step of the nose (at nose pitch %.1f)", worst, worstAt)
+	}
+}

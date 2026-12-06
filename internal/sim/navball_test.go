@@ -717,6 +717,8 @@ func TestNavballIsLocalHorizonInEveryMode(t *testing.T) {
 		"30 up":    vUnit.Scale(math.Cos(math.Pi / 6)).Add(up.Scale(math.Sin(math.Pi / 6))),
 		"60 down":  vUnit.Scale(math.Cos(math.Pi / 3)).Sub(up.Scale(math.Sin(math.Pi / 3))),
 	}
+	a.CurrentAttitudeDir = vUnit
+	_, trackHdg, _ := w.NavballNoseReading()
 	for _, mode := range []NavMode{NavOrbit, NavTarget, NavPort, NavSurface} {
 		w.NavMode = mode
 		for name, nose := range noses {
@@ -740,10 +742,16 @@ func TestNavballIsLocalHorizonInEveryMode(t *testing.T) {
 				if math.Abs(lat-90) > 1e-6 {
 					t.Errorf("%v: radial-out reads pitch %g, want +90", mode, lat)
 				}
-				// the pad pole pin (rose held to the commanded heading) applies in every mode
-				pin := wrapLonDeg((spacecraft.HeadingTrimDueEastRad + a.HeadingTrim) * 180 / math.Pi)
-				if math.Abs(wrapLonDeg(lon-pin)) > 1e-6 {
-					t.Errorf("%v: radial-out lon %g, want the commanded-heading pin %g", mode, lon, pin)
+				// the pole pin: the commanded heading on the pad (SURF), the
+				// track heading elsewhere, so a radial-out climb along the
+				// track does not turn the ball (review L4 F4); the readout's
+				// heading agrees with the ball
+				pin := trackHdg
+				if mode == NavSurface {
+					pin = wrapLonDeg((spacecraft.HeadingTrimDueEastRad + a.HeadingTrim) * 180 / math.Pi)
+				}
+				if math.Abs(wrapLonDeg(lon-pin)) > 1e-6 || math.Abs(wrapLonDeg(hdg-pin)) > 1e-6 {
+					t.Errorf("%v: radial-out lon %g, readout hdg %g, want the pin %g", mode, lon, hdg, pin)
 				}
 			case "prograde", "normal":
 				// the spawn orbit is circular: prograde and normal are horizontal

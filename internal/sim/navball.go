@@ -135,8 +135,7 @@ func (w *World) NavballSubObserver() (latDeg, lonDeg float64, ok bool) {
 	// matches (the steer-to-heading trim keeps the nose on the commanded
 	// bearing), so there is no jump at pitch-over.
 	if lat >= NavballPolePinDeg {
-		beta := (spacecraft.HeadingTrimDueEastRad + active.HeadingTrim) * 180 / math.Pi
-		lon = wrapLonDeg(beta)
+		lon = wrapLonDeg(w.poleHeadingDeg(active, basis.EX, basis.EY.Scale(-1), basis.EZ))
 	}
 	return lat, lon, true
 }
@@ -422,7 +421,7 @@ func (w *World) NavballNoseReading() (pitchDeg, headingDeg float64, ok bool) {
 	pitchDeg = math.Asin(u) * 180 / math.Pi
 	e, n := dir.Dot(east), dir.Dot(north)
 	if math.Hypot(e, n) < math.Sin(navballHeadingFallbackDeg*math.Pi/180) {
-		headingDeg = (spacecraft.HeadingTrimDueEastRad + active.HeadingTrim) * 180 / math.Pi
+		headingDeg = w.poleHeadingDeg(active, north, east, up)
 	} else {
 		headingDeg = math.Atan2(e, n) * 180 / math.Pi
 	}
@@ -436,3 +435,20 @@ func (w *World) NavballNoseReading() (pitchDeg, headingDeg float64, ok bool) {
 // navballHeadingFallbackDeg is how close to vertical (degrees) the nose
 // must be before its own bearing is too ill-defined to report.
 const navballHeadingFallbackDeg = 1.0
+
+// poleHeadingDeg is the bearing reported while the nose is within a degree of
+// straight up, where its own bearing is undefined. On the pad (SURF) it is the
+// commanded launch heading, so the rose turns with the heading keys. Anywhere
+// else it is the heading of the horizontal velocity, the meridian a radial-out
+// hold climbs, so the ball does not turn as the nose arrives at the pole
+// (review L4 F4); with no horizontal velocity it falls back to the commanded one.
+func (w *World) poleHeadingDeg(active *spacecraft.Spacecraft, north, east, up orbital.Vec3) float64 {
+	if w.NavMode != NavSurface {
+		v := active.State.V
+		h := v.Sub(up.Scale(v.Dot(up)))
+		if h.Norm() > 1e-6*v.Norm() {
+			return math.Atan2(h.Dot(east), h.Dot(north)) * 180 / math.Pi
+		}
+	}
+	return (spacecraft.HeadingTrimDueEastRad + active.HeadingTrim) * 180 / math.Pi
+}
