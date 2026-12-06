@@ -58,7 +58,7 @@ func wrap180(d float64) float64 {
 // a degree of straight up the ball's rotation comes from the commanded
 // heading (HeadingTrimDueEastRad + HeadingTrim), not from the float noise
 // in atan2 of the near-zero horizontal components. Sub-observer longitude
-// is minus the bearing, so due east puts lon at -90 (E straight below the
+// is the bearing, so due east puts lon at +90 (E straight below the
 // centre). Perturbing the nose by 0.006 degrees in any direction must not
 // move it. Seam: World.NavballSubObserver, the call the orbit and launch
 // views both make.
@@ -71,7 +71,7 @@ func TestNavballPadRosePinnedToCommandedHeading(t *testing.T) {
 	}
 	for _, trimDeg := range []float64{0, 20, -35} {
 		c.HeadingTrim = trimDeg * math.Pi / 180
-		want := wrap180(-(90 + trimDeg))
+		want := wrap180(90 + trimDeg)
 		for _, theta := range []float64{0, 1.1, 2.3, 4.0, 5.5} {
 			const eps = 1e-4
 			c.CurrentAttitudeDir = basis.EZ.Add(basis.EX.Scale(eps * math.Cos(theta))).Add(basis.EY.Scale(eps * math.Sin(theta))).Unit()
@@ -107,8 +107,8 @@ func TestNavballPadRoseContinuousAtPitchOver(t *testing.T) {
 	if math.Abs(lat-85) > 0.01 {
 		t.Errorf("lat=%g, want 85", lat)
 	}
-	if d := math.Abs(wrap180(lon - (-90))); d > 1e-4 {
-		t.Errorf("lon=%g after pitch-over, want -90 (same as the pinned pad value)", lon)
+	if d := math.Abs(wrap180(lon - 90)); d > 1e-4 {
+		t.Errorf("lon=%g after pitch-over, want +90 (same as the pinned pad value)", lon)
 	}
 }
 

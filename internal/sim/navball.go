@@ -14,7 +14,7 @@ import (
 // painted in: the local-horizon sphere (KSP's navball), the same in every
 // NavMode. The ball's "lat = 0, lon = 0" point lies along EX (local
 // north); "lat = +90" (sky pole) along EZ (local up); "lon = +90, lat = 0"
-// along EY (= -local east).
+// is local east (SubObserver negates the EY component, EY = -local east).
 //
 // The nav mode does not move the ball. It only picks which velocity the
 // prograde / retrograde markers measure (surface, orbital, target-relative);
@@ -31,7 +31,8 @@ type NavballBasis struct {
 //
 //   - EZ (lat +90, sky pole): local up = r̂
 //   - EX (lon 0):             local north
-//   - EY = EZ × EX            (= −local east)
+//   - EY = EZ × EX            (= −local east; SubObserver negates its
+//     lon so the longitude is +bearing)
 //
 // ok=false only when the craft has zero r. North is undefined at a
 // geographic pole or on a non-rotating primary: the basis falls back to
@@ -84,7 +85,9 @@ func (b NavballBasis) SubObserver(dir orbital.Vec3) (latDeg, lonDeg float64) {
 		z = -1
 	}
 	latDeg = math.Asin(z) * 180.0 / math.Pi
-	lonDeg = math.Atan2(y, x) * 180.0 / math.Pi
+	// Negated: EY is west, and the ball must read like a compass tape,
+	// higher headings to the right, so lon = +bearing (east is lon +90).
+	lonDeg = -math.Atan2(y, x) * 180.0 / math.Pi
 	return latDeg, lonDeg
 }
 
@@ -127,14 +130,13 @@ func (w *World) NavballSubObserver() (latDeg, lonDeg float64, ok bool) {
 	// the longitude (the compass rose's rotation) is atan2 of near-zero
 	// components, i.e. float noise that also snaps at pitch-over. Within a
 	// degree of vertical, pin the rose to the COMMANDED heading instead:
-	// sub-observer longitude is minus the bearing (the basis' lon-0 is
-	// north and its lon-90 is west), so due east puts the E tick straight
-	// below the centre. Off the pole the real longitude takes over and
+	// sub-observer longitude is the bearing (lon 0 is north, lon +90 is
+	// east), so due east puts the E tick straight below the centre. Off the pole the real longitude takes over and
 	// matches (the steer-to-heading trim keeps the nose on the commanded
 	// bearing), so there is no jump at pitch-over.
 	if lat >= NavballPolePinDeg {
 		beta := (spacecraft.HeadingTrimDueEastRad + active.HeadingTrim) * 180 / math.Pi
-		lon = wrapLonDeg(-beta)
+		lon = wrapLonDeg(beta)
 	}
 	return lat, lon, true
 }

@@ -151,11 +151,11 @@ func TestNavballSubObserverNoseDirection(t *testing.T) {
 		t.Fatal("NavballSubObserver: ok=false")
 	}
 	// Prograde in a circular orbit is on the horizon, at the heading the
-	// readout gives (the ball's lon is minus the bearing: lon 0 is north,
-	// lon +90 is west).
+	// readout gives (the ball's lon is the bearing: lon 0 is north,
+	// lon +90 is east).
 	pitch, hdg, _ := w.NavballNoseReading()
-	if math.Abs(lat) > 1e-4 || math.Abs(lat-pitch) > 1e-4 || math.Abs(wrapLonDeg(lon+hdg)) > 1e-4 {
-		t.Errorf("nose pointing prograde: ball (%g, %g), readout pitch %g hdg %g; want pitch 0 and lon = -hdg", lat, lon, pitch, hdg)
+	if math.Abs(lat) > 1e-4 || math.Abs(lat-pitch) > 1e-4 || math.Abs(wrapLonDeg(lon-hdg)) > 1e-4 {
+		t.Errorf("nose pointing prograde: ball (%g, %g), readout pitch %g hdg %g; want pitch 0 and lon = +hdg", lat, lon, pitch, hdg)
 	}
 }
 
@@ -732,8 +732,8 @@ func TestNavballIsLocalHorizonInEveryMode(t *testing.T) {
 			if math.Abs(lat-pitch) > 1e-6 {
 				t.Errorf("%v %s: ball lat %g, readout pitch %g", mode, name, lat, pitch)
 			}
-			if lat < NavballPolePinDeg && math.Abs(wrapLonDeg(lon+hdg)) > 1e-6 {
-				t.Errorf("%v %s: ball lon %g, readout hdg %g (want lon = -hdg)", mode, name, lon, hdg)
+			if lat < NavballPolePinDeg && math.Abs(wrapLonDeg(lon-hdg)) > 1e-6 {
+				t.Errorf("%v %s: ball lon %g, readout hdg %g (want lon = +hdg)", mode, name, lon, hdg)
 			}
 			switch name {
 			case "radial":
@@ -741,7 +741,7 @@ func TestNavballIsLocalHorizonInEveryMode(t *testing.T) {
 					t.Errorf("%v: radial-out reads pitch %g, want +90", mode, lat)
 				}
 				// the pad pole pin (rose held to the commanded heading) applies in every mode
-				pin := wrapLonDeg(-(spacecraft.HeadingTrimDueEastRad + a.HeadingTrim) * 180 / math.Pi)
+				pin := wrapLonDeg((spacecraft.HeadingTrimDueEastRad + a.HeadingTrim) * 180 / math.Pi)
 				if math.Abs(wrapLonDeg(lon-pin)) > 1e-6 {
 					t.Errorf("%v: radial-out lon %g, want the commanded-heading pin %g", mode, lon, pin)
 				}

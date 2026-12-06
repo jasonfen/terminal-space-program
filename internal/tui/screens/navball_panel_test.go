@@ -1,7 +1,11 @@
 package screens
 
 import (
+	"math"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"regexp"
@@ -292,5 +296,192 @@ func TestNavballPanelBlinksOnlyWhenLocked(t *testing.T) {
 	w.ActiveCraft().AttitudeMode = spacecraft.BurnInertial
 	if at(w, 0) != at(w, 500) {
 		t.Error("no marker held: panels 500 ms apart differ, something blinks")
+	}
+}
+
+// horizonFrame is north / east / up at the active vessel, worked out from the
+// body's spin axis and the vessel position alone (not from the ball's basis).
+func horizonFrame(w *sim.World) (north, east, up orbital.Vec3) {
+	c := w.ActiveCraft()
+	up = c.State.R.Unit()
+	s := render.BodyRotationAxisWorld(c.Primary)
+	east = orbital.Vec3{X: s.X, Y: s.Y, Z: s.Z}.Cross(up).Unit()
+	north = up.Cross(east)
+	return
+}
+
+// noseAt points the physical nose at heading hdg (clockwise from north, degrees)
+// and pitch above the local horizon.
+func noseAt(w *sim.World, hdg, pitch float64) {
+	n, e, u := horizonFrame(w)
+	h, p := hdg*math.Pi/180, pitch*math.Pi/180
+	hor := n.Scale(math.Cos(h)).Add(e.Scale(math.Sin(h)))
+	w.ActiveCraft().CurrentAttitudeDir = hor.Scale(math.Cos(p)).Add(u.Scale(math.Sin(p))).Unit()
+}
+
+// hdgPitchOf is the heading and pitch of a world direction at the vessel.
+func hdgPitchOf(w *sim.World, d orbital.Vec3) (hdg, pitch float64) {
+	n, e, u := horizonFrame(w)
+	d = d.Unit()
+	hdg = math.Atan2(d.Dot(e), d.Dot(n)) * 180 / math.Pi
+	if hdg < 0 {
+		hdg += 360
+	}
+	return hdg, math.Asin(d.Dot(u)) * 180 / math.Pi
+}
+
+func navPanel(t *testing.T, w *sim.World) []string {
+	t.Helper()
+	v := NewOrbitView(chipTestTheme())
+	v.SetBlinkClock(func() time.Time { return time.UnixMilli(0) })
+	var rows []string
+	for _, l := range strings.Split(v.composeNavballOverlay(w, blankCanvas(138, 37), 138, 37, false), "\n") {
+		rows = append(rows, ansi.Strip(l))
+	}
+	return rows
+}
+
+// cellsOf is the display column of every r in row, from column from on.
+func cellsOf(row string, r rune, from int) []int {
+	var cols []int
+	col := 0
+	for _, c := range row {
+		if c == r && col >= from {
+			cols = append(cols, col)
+		}
+		col += ansi.StringWidth(string(c))
+	}
+	return cols
+}
+
+// ballGeom is the ball's centre (the reticle) and its rows: the column of the
+// heading strip's marker (it sits on the reticle's column) and the middle row of
+// the ball's disk.
+func ballGeom(rows []string) (left, centreRow, centreCol, top, bottom int, ok bool) {
+	left = -1
+	stripRow, pitchRow := -1, -1
+	for i, l := range rows {
+		if c := cellsOf(l, '│', 0); len(c) > 0 && left < 0 {
+			left = c[0]
+		}
+		if strings.Contains(l, "pitch") {
+			pitchRow = i
+		}
+		if c := cellsOf(l, '▼', 0); len(c) > 0 && i > pitchRow && pitchRow >= 0 && stripRow < 0 {
+			stripRow, centreCol = i, c[0]
+		}
+	}
+	if left < 0 || stripRow < 0 {
+		return
+	}
+	top = -1
+	for i := pitchRow + 1; i < stripRow && top < 0; i++ {
+		for _, r := range "⣿─⣠⣤⢀" {
+			if len(cellsOf(rows[i], r, left+10)) > 0 {
+				top = i
+			}
+		}
+	}
+	bottom = stripRow - 1
+	return left, (top + bottom) / 2, centreCol, top, bottom, top >= 0
+}
+
+// find is the (row, col) of the first r inside the ball's rows and right of the
+// label column.
+func find(rows []string, r rune) (row, col int, ok bool) {
+	left, _, _, top, bottom, gok := ballGeom(rows)
+	if !gok {
+		return
+	}
+	for i := top; i <= bottom; i++ {
+		if c := cellsOf(rows[i], r, left+10); len(c) > 0 {
+			return i, c[0], true
+		}
+	}
+	return 0, 0, false
+}
+
+func navWorld(t *testing.T, mode sim.NavMode) (*sim.World, spacecraft.BurnMode) {
+	t.Helper()
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.NavMode = mode
+	pro := spacecraft.BurnPrograde
+	if mode == sim.NavSurface {
+		pro = spacecraft.BurnSurfacePrograde
+	}
+	w.ActiveCraft().AttitudeMode = pro
+	return w, pro
+}
+
+// Ball and strip agree (review L4 F1): SURF, nose level at heading 045: the ball's N and E ticks against the
+// reticle, and the strip's N and E against its marker. Higher heading must be
+// to the right on both.
+func TestNavballBallAndStripAgreeOnWhichSideEastIs(t *testing.T) {
+	w, _ := navWorld(t, sim.NavSurface)
+	noseAt(w, 45, 0)
+	rows := navPanel(t, w)
+	_, _, ret, _, _, ok1 := ballGeom(rows)
+	_, ballN, ok2 := find(rows, 'N')
+	_, ballE, ok3 := find(rows, 'E')
+	if !ok1 || !ok2 || !ok3 {
+		t.Fatalf("ball glyphs not found: reticle %v N %v E %v", ok1, ok2, ok3)
+	}
+	// the strip: the row with the heading ticks (▼ in the row above its numbers)
+	_, _, tri, _, bot, _ := ballGeom(rows)
+	sr := bot + 1
+	if len(cellsOf(rows[sr], '▼', 0)) == 0 {
+		t.Fatalf("no strip marker on row %d", sr)
+	}
+	stripN := cellsOf(rows[sr+1], 'N', tri-20)
+	stripE := cellsOf(rows[sr+1], 'E', tri-20)
+	if len(stripN) == 0 || len(stripE) == 0 {
+		t.Fatalf("strip letters not found in %q", rows[sr+1])
+	}
+	if !(stripN[0] < tri && stripE[0] > tri) {
+		t.Fatalf("setup: the strip has N/E on %+d/%+d, expected left/right", stripN[0]-tri, stripE[0]-tri)
+	}
+	if !(ballE > ret && ballN < ret) {
+		t.Errorf("at hdg 045 the strip puts E right of the marker and N left of it; the ball puts E %+d and N %+d cells from the reticle", ballE-ret, ballN-ret)
+	}
+}
+
+// Marker sides (review L4 F1): a vessel whose nose is turned right of a marker has the marker
+// drawn on its left; nose pitched up from it has it drawn below the reticle.
+func TestNavballMarkerSidesWhenTheNoseTurns(t *testing.T) {
+	for _, mode := range []sim.NavMode{sim.NavOrbit, sim.NavSurface} {
+		for _, tc := range []struct {
+			name         string
+			dHdg, dPitch float64
+		}{
+			{"nose on the marker (control)", 0, 0},
+			{"nose turned RIGHT 20 deg", 20, 0},
+			{"nose turned LEFT 20 deg", -20, 0},
+			{"nose pitched UP 20 deg", 0, 20},
+			{"nose pitched DOWN 20 deg", 0, -20},
+		} {
+			w, pro := navWorld(t, mode)
+			dir := w.ActiveCraft().BurnDirectionUntrimmedWithTargetAtt(pro, orbital.Vec3{}, orbital.Vec3{}, orbital.Vec3{})
+			hdg, pit := hdgPitchOf(w, dir)
+			noseAt(w, hdg+tc.dHdg, pit+tc.dPitch)
+			rows := navPanel(t, w)
+			_, rr, rc, _, _, ok1 := ballGeom(rows)
+			mr, mc, ok2 := find(rows, '⊕')
+			if !ok1 || !ok2 {
+				t.Fatalf("%v %s: marker or reticle not drawn (reticle %v marker %v)", mode, tc.name, ok1, ok2)
+			}
+			switch {
+			case tc.dHdg > 0 && mc >= rc:
+				t.Errorf("%v %s: marker drawn %+d cells from the reticle; turned right, it should be LEFT", mode, tc.name, mc-rc)
+			case tc.dHdg < 0 && mc <= rc:
+				t.Errorf("%v %s: marker drawn %+d cells from the reticle; turned left, it should be RIGHT", mode, tc.name, mc-rc)
+			case tc.dPitch > 0 && mr <= rr:
+				t.Errorf("%v %s: marker drawn %+d rows from the reticle; nose up, it should be BELOW", mode, tc.name, mr-rr)
+			case tc.dPitch < 0 && mr >= rr:
+				t.Errorf("%v %s: marker drawn %+d rows from the reticle; nose down, it should be ABOVE", mode, tc.name, mr-rr)
+			}
+		}
 	}
 }
