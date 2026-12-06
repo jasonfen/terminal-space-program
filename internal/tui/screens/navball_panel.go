@@ -67,6 +67,10 @@ const (
 	// the disk round.
 	navballBaseDiskRows = 12
 	navballBaseDiskCols = 2 * navballBaseDiskRows
+	// navballMaxDiskRows: at 10 degrees a row the rim of an 18 row disk is
+	// 90 degrees from the nose; a bigger disk would show more than a
+	// hemisphere (ground ring on the pad, markers vanishing inside the rim).
+	navballMaxDiskRows  = 18
 	navballLabelW       = 3                     // label field, e.g. "PRO" / "T- "
 	navballBtnW         = 1 + 1 + navballLabelW // glyph + sep + label = 5
 	navballBtnRows      = 2                     // each SAS button is at least 2 rows tall
@@ -141,6 +145,9 @@ func navballGeometryCapped(canvasRows, maxPanelRows, maxPanelCols int) navballGe
 	// panelW = glyph column + disk + 2 (disk padding) + 2 (border).
 	if maxDisk := (maxPanelCols - navballGlyphColW - 4) / 2; rows > maxDisk {
 		rows = maxDisk
+	}
+	if rows > navballMaxDiskRows {
+		rows = navballMaxDiskRows
 	}
 	if rows < navballBaseDiskRows {
 		rows = navballBaseDiskRows // never below the Design Size disk

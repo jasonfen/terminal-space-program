@@ -26,7 +26,7 @@ func TestNavballGeometryPinnedSizes(t *testing.T) {
 		{138, designCanvasRows, 24, 12, 34, 19}, // 140x40: byte-for-byte today's panel
 		{138, 38, 24, 12, 34, 19},
 		{179, 46, 30, 15, 40, 22}, // 181x49
-		{179, 67, 44, 22, 54, 29}, // 181x70
+		{179, 67, 36, 18, 46, 25}, // 181x70: capped at 18 rows, the 90 degree rim (was 44x22, 54x29)
 	}
 	for _, c := range cases {
 		g := navballGeometry(c.canvasCols, c.canvasRows)
@@ -43,7 +43,7 @@ func TestNavballGeometryPinnedSizes(t *testing.T) {
 func TestNavballGeometryShape(t *testing.T) {
 	prev := navballGeometry(designCanvasCols, designCanvasRows)
 	for r := designCanvasRows; r <= 140; r++ {
-		g := navballGeometry(designCanvasCols, r)
+		g := navballGeometry(400, r)
 		if g.diskCols != 2*g.diskRows {
 			t.Fatalf("canvas %d rows: disk %dx%d is not 2:1", r, g.diskCols, g.diskRows)
 		}
@@ -52,6 +52,11 @@ func TestNavballGeometryShape(t *testing.T) {
 		}
 		if g.diskRows < navballBaseDiskRows {
 			t.Fatalf("canvas %d rows: disk shrank below the Design Size", r)
+		}
+		// 10 degrees a row: more than 18 rows would draw past a hemisphere
+		// (review L4 F3).
+		if g.diskRows > 18 {
+			t.Fatalf("canvas %d rows: disk %d rows, rim past 90 degrees", r, g.diskRows)
 		}
 		prev = g
 	}
