@@ -68,12 +68,12 @@ To go somewhere, say the Moon:
    `combined 4.12 / split 3.95 km/s → planted split`. Two burn markers appear:
    one to leave your orbit and one to capture at the Moon, each showing its Δv
    (the speed change it costs) and a countdown.
-3. Speed time up. From a fresh game the first burn is only a few hours out,
-   because a new game starts you shortly before the Moon lines up with your
-   orbital plane, the cheapest moment to leave. Deeper into a game, or after
-   loading a save, it can sit further out, since it always waits for that next
-   line-up. When the countdown hits zero the burn fires on its own; time warp
-   eases off around a burn so nothing gets skipped. Your path stretches out
+3. Speed time up. From a fresh game the first burn is about 12 days out: a
+   new game opens on a fixed date, and the planner waits for the next time the
+   Moon lines up with your orbital plane, the cheapest moment to leave. Deeper
+   into a game, or after loading a save, it can sit nearer or further out.
+   When the countdown hits zero the burn fires on its own; time warp eases off
+   around a burn so nothing gets skipped. Your path stretches out
    toward the Moon, still curving under Earth's gravity.
 4. The second burn fires near the Moon and drops you into a low orbit around
    it. (The porkchop plot, `P`, is for trips to other planets. For a moon of
@@ -527,7 +527,7 @@ Each marker on the map is one glyph; the colour says what kind it is. This is th
 
 | Marker | Meaning |
 |---|---|
-| `➤` | your vessel, in yellow (or your theme's craftmarker colour); other vessels and ghosts dim grey |
+| `➤` | your vessel, blinking white and a fixed yellow whatever the theme; other vessels and ghosts dim grey |
 | `green` | the vessel you have targeted, and its orbit (`t` picks a target) |
 | `Δ` | a planned burn, in the colour of the dashed orbit after it (blue, mint, amber, pink); click to edit |
 | `▲` | apoapsis: the highest point of the orbit |

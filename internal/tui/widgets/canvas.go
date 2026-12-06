@@ -92,6 +92,11 @@ type CellTag struct {
 	// orbit never takes an OwnLine pixel, in any look, so a spent stage left
 	// in your orbit doesn't turn your line grey.
 	Under bool
+	// Yield is the pixel half of Under: the line never takes a pixel your own
+	// orbit already holds, but a cell it shares with your orbit is still
+	// decided by the vote. A targeted vessel's green orbit uses it, so a
+	// nearby orbit of a different shape keeps its colour.
+	Yield bool
 	// OwnerTied is a HitAt OUTPUT only — never set by a drawer, and
 	// ignored on any tag passed into a draw helper. It reports that two
 	// or more owners inked the same number of the cell's pixels, so the
