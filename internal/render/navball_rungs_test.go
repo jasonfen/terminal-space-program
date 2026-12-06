@@ -52,16 +52,42 @@ func TestNavballRungsNumbered10(t *testing.T) {
 	}
 }
 
-// TestNavballRungYieldsToHorizon: a rung that would land on the horizon
-// line's row is dropped, so the line stays whole (sub-observer lat 30 puts
-// the -10 rung on the horizon row, row 9).
+// TestNavballRungYieldsToHorizon: a rung never paints over the horizon line,
+// and a rung whose digits would land on it is dropped whole. On the even ball
+// the rung rows are one row from the horizon's, so this needs a pitch where
+// the horizon line passes through a rung's dashes (24x12 at -46.5: the 10
+// rung's right dash cell is a horizon cell) and one where it passes through
+// its digits (13.75: the 10 rung is dropped, leaving no dashes without digits).
+// Review L4 F5: at pitch 30 (the old pitch) neither guard was ever reached.
 func TestNavballRungYieldsToHorizon(t *testing.T) {
 	forceTrueColor(t)
-	out := NavballString(24, 12, 30, -90, nil)
-	cells := navballCells(strings.Split(out, "\n")[9])
-	for _, c := range []int{10, 11, 12, 13} {
-		if !strings.Contains(cells[c].sgr, horizonSGR) {
-			t.Errorf("row 9 col %d (%q) should be the unbroken horizon line, sgr=%q", c, cells[c].glyph, cells[c].sgr)
+	rows := strings.Split(NavballString(24, 12, -46.5, -90, nil), "\n")
+	cells := navballCells(rows[2])
+	found := false
+	for c := 0; c+3 < len(cells); c++ {
+		if cells[c].glyph == "1" && cells[c+1].glyph == "0" {
+			found = true
+			if d := cells[c+3]; !strings.Contains(d.sgr, horizonSGR) || d.glyph == "─" {
+				t.Errorf("row 2 col %d (%q) is under the horizon line and should stay horizon, sgr=%q", c+3, d.glyph, d.sgr)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("setup: no 10 rung on row 2 at pitch -46.5")
+	}
+	for r, l := range strings.Split(NavballString(24, 12, 13.75, -90, nil), "\n") {
+		cs := navballCells(l)
+		dashes, digits := 0, 0
+		for _, c := range cs {
+			switch c.glyph {
+			case "─", "━":
+				dashes++
+			case "0", "1", "2", "3", "4", "5", "6", "7", "8", "9":
+				digits++
+			}
+		}
+		if dashes > 0 && digits < 2 {
+			t.Errorf("row %d has %d rung dashes but %d digits: a rung over the horizon must be dropped whole", r, dashes, digits)
 		}
 	}
 }
@@ -236,10 +262,10 @@ func TestNavballLadderIsEvenlySpaced(t *testing.T) {
 	for _, rows := range []int{12, 13, 18, 22} {
 		cols := 3 * rows
 		R := rows / 2
-		for _, p := range []float64{0, 15, -15, 30, 47, -47, 5, -5, 25, 35} { // 5, 25, 35: (L-pitch)/10 is x.5
+		for _, p := range []float64{0, 15, -15, 30, 47, -47, 5, -5, 25, 35, 4.5, -5.5, 24.2, 3.8, -16.1} { // 5, 25, 35: (L-pitch)/10 is x.5; 4.5, -5.5, 24.2, 3.8, -16.1 sit in the half-dot windows where rung rows and the dot field disagreed (review L4 F2)
 			out := NavballString(cols, rows, p, 0, nil)
 			rungs, hz := navLadder(t, out, cols)
-			zero := R - int(math.Ceil(-p/10-0.5))
+			zero := parallelRow(rows, cols, p, 0)
 			if hz != zero {
 				t.Errorf("%d rows pitch %g: horizon on row %d, ladder 0 slot is row %d", rows, p, hz, zero)
 			}
@@ -259,12 +285,10 @@ func TestNavballLadderIsEvenlySpaced(t *testing.T) {
 			}
 			for _, L := range []int{30, 60} {
 				for _, sgn := range []int{1, -1} {
-					k := (float64(sgn*L) - p) / 10
-					row := R - int(math.Ceil(k-0.5))
-					if lbl, ok := rungs[row]; ok && lbl == L {
-						if pr := parallelRow(rows, cols, p, float64(sgn*L)); pr != row {
-							t.Errorf("%d rows pitch %g: rung %d (sign %d) on row %d, ball's parallel on row %d", rows, p, L, sgn, row, pr)
-						}
+					pr := parallelRow(rows, cols, p, float64(sgn*L))
+					// within 40 degrees of the nose: the parallel is on the disk, not clamped to the rim
+					if lbl, ok := rungs[pr]; ok && lbl != L && math.Abs(float64(sgn*L)-p) <= 40 {
+						t.Errorf("%d rows pitch %g: ball's %d parallel (sign %d) on row %d carries rung %d", rows, p, L, sgn, pr, lbl)
 					}
 				}
 			}

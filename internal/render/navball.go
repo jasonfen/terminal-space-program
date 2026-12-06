@@ -487,10 +487,11 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// the ladder carries no reading (wave C review).
 			continue
 		}
-		// One row per navballDegPerRow degrees from the nose, rounded half
-		// down so the 0 slot is the drawn horizon's row.
-		k := (float64(lat) - subLatDeg) / navballDegPerRow
-		rungs = append(rungs, rungCand{lat, dotCx / 2, dotCy/4 - int(math.Ceil(k-0.5))})
+		// The cell row of the dot nearest this parallel, rounded the way the
+		// horizon picks its dot (ties to the upper one), so a rung and the
+		// horizon/grid never disagree by the half-dot rounding (review L4 F2).
+		m := int(math.Ceil(-4*(float64(lat)-subLatDeg)/navballDegPerRow - 0.5))
+		rungs = append(rungs, rungCand{lat, dotCx / 2, int(math.Floor(float64(dotCy+m) / 4))})
 	}
 	sort.SliceStable(rungs, func(i, j int) bool {
 		di, dj := absInt(rungs[i].row-dotCy/4), absInt(rungs[j].row-dotCy/4)
