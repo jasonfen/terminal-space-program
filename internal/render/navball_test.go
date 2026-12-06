@@ -329,7 +329,8 @@ func navTrueColour(t *testing.T) {
 }
 
 // Guard (ADR 0072 decision 4): the dots look is the solid-look work's baseline.
-// Re-pinned for the equidistant even ball (#1082); taken over five poses, three sizes,
+// Re-pinned for the equidistant even ball (#1082), then for the centre-row number
+// keeping its column (heavy white dashes, no +); taken over five poses, three sizes,
 // with and without markers.
 func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
 	navTrueColour(t)
@@ -341,7 +342,7 @@ func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
 			fmt.Fprintf(h, "%s|", NavballString(sz[0], sz[1], p[0], p[1], nil))
 		}
 	}
-	const want = "bc788bd8136fc9524979564486c2e862907fdbd3dae8dce6677dc8271e131e53"
+	const want = "be698337762c073560f35a9610a87b5706fca52ecf1f9be40e0415bd097960b1"
 	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
 		t.Errorf("dots navball hash %s, want %s", got, want)
 	}
@@ -453,7 +454,8 @@ func TestNavballSolidGridIsOnePixelWide(t *testing.T) {
 
 // Guard: a marker, the reticle and a rung digit sit on the ball's colour in
 // the solid look (a background of the sky or ground colour), and on no
-// background in the dots look.
+// background in the dots look. Pitch 2 shows the + (no number on the centre
+// row); pitch 7 puts the 10 there, with heavy dashes and no + (Jason 2026-12-06).
 func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 	navTrueColour(t)
 	ms := []NavballMarker{{LatDeg: 20, LonDeg: 0, Glyph: '△', Color: ColorNavballMarkerNormal}}
@@ -466,10 +468,10 @@ func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 			block = solidTestBlock
 		}
 		found := map[rune]int{}
-		for _, row := range navCells(NavballStringBlocks(24, 12, 7, 0, ms, block)) {
+		for _, row := range append(navCells(NavballStringBlocks(24, 12, 2, 0, ms, block)), navCells(NavballStringBlocks(24, 12, 7, 0, ms, block))...) {
 			for _, c := range row {
 				switch c.r {
-				case '△', '+', '─':
+				case '△', '+', '─', '━':
 					found[c.r]++
 					if solid && !onBall(c) {
 						t.Errorf("solid: %q is on background %q, want the ball's colour", c.r, c.bg)
@@ -480,7 +482,7 @@ func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 				}
 			}
 		}
-		for _, g := range []rune{'△', '+', '─'} {
+		for _, g := range []rune{'△', '+', '─', '━'} {
 			if found[g] == 0 {
 				t.Errorf("solid=%v: no %q drawn; the check is blind", solid, g)
 			}

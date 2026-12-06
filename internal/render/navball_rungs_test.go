@@ -299,3 +299,67 @@ func parallelRow(rows, cols int, subLat, lat float64) int {
 	}
 	return bestY / 4
 }
+
+// Guard: a number on the reticle's row keeps its column (no shift right for
+// the +), shows no +, and its dashes are heavy white (Jason 2026-12-06). With
+// no number on that row the + is there and no dash is heavy. Pitches 47 and
+// 45 put the 50 on the centre row (45 is the exact half-row tie); level puts
+// none there.
+func TestNavballCentreRowNumberStaysInItsColumn(t *testing.T) {
+	forceTrueColor(t)
+	const whiteSGR = "38;2;255;255;255"
+	for _, rows := range []int{12, 13, 18} {
+		cols := rows * 2
+		centreRow := rows * 2 / 4
+		if rows%2 == 0 {
+			centreRow = (rows*2 + 2) / 4
+		}
+		for _, pitch := range []float64{47, 45, 0} {
+			out := NavballString(cols, rows, pitch, 0, nil)
+			lines := strings.Split(out, "\n")
+			var digitCols []int
+			cells := navballCells(lines[centreRow])
+			plain := ""
+			for i, c := range cells {
+				plain += c.glyph
+				if c.glyph >= "0" && c.glyph <= "9" {
+					digitCols = append(digitCols, i)
+				}
+			}
+			wantNumber := pitch != 0
+			if !wantNumber {
+				if !strings.Contains(plain, "+") || strings.Contains(plain, "━") {
+					t.Errorf("%d rows, pitch %.0f: centre row %q, want the + and no heavy dash", rows, pitch, plain)
+				}
+				continue
+			}
+			// The column every other rung uses: the 10-up rung's digits.
+			ref := navballCells(lines[centreRow-1])
+			var refCols []int
+			for i, c := range ref {
+				if c.glyph >= "0" && c.glyph <= "9" {
+					refCols = append(refCols, i)
+				}
+			}
+			if len(digitCols) != 2 || len(refCols) != 2 || digitCols[0] != refCols[0] {
+				t.Errorf("%d rows, pitch %.0f: centre-row digits at %v, the rung above at %v (%q)", rows, pitch, digitCols, refCols, plain)
+				continue
+			}
+			if strings.Contains(plain, "+") {
+				t.Errorf("%d rows, pitch %.0f: + shows beside the number: %q", rows, pitch, plain)
+			}
+			heavy := 0
+			for _, c := range cells {
+				if c.glyph == "━" {
+					heavy++
+					if !strings.Contains(c.sgr, whiteSGR) {
+						t.Errorf("%d rows, pitch %.0f: heavy dash not white: %q", rows, pitch, c.sgr)
+					}
+				}
+			}
+			if heavy != 4 {
+				t.Errorf("%d rows, pitch %.0f: %d heavy dashes on the centre row, want 4: %q", rows, pitch, heavy, plain)
+			}
+		}
+	}
+}

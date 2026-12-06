@@ -18,6 +18,8 @@ const (
 	ColorNavballSky    = lipgloss.Color("#2E74C0") // upper-hemisphere sky (KSP blue)
 	ColorNavballGround = lipgloss.Color("#9C6B3F") // lower-hemisphere ground (KSP tan-brown)
 	ColorNavballGrid   = lipgloss.Color("#C8C8C8") // structural labels (compass ticks)
+	// ColorNavballCentreRung: the dashes of a pitch number on the reticle's row.
+	ColorNavballCentreRung = lipgloss.Color("#FFFFFF")
 
 	// Limb shading — darker hemisphere tints used on cells at the
 	// disk edge (few in-disk dots) so the ball reads as a sphere
@@ -511,14 +513,18 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		// centre sits between cols dotCx/2-1 and dotCx/2), dashes beyond.
 		// The row holding the reticle shifts its label one cell right so
 		// the reticle stays readable.
+		// The number keeps its column on the reticle's row too: it covers the
+		// +, and its dashes turn heavy white to mark the centre (Jason
+		// 2026-12-06: the reticle must not move a number).
 		l0 := rg.col - 1
+		dash, dashStyle := "─", rungStyle
 		if rg.row == dotCy/4 {
-			l0 = rg.col + 1
+			dash, dashStyle = "━", lipgloss.NewStyle().Foreground(ColorNavballCentreRung)
 		}
-		put := func(c int, g string) {
+		put := func(c int, g string, st lipgloss.Style) {
 			// Rungs never paint over the horizon line or the blank margin.
 			if c >= 0 && c < cols && cells[rg.row][c] != " " && !horizonCell[rg.row][c] {
-				cells[rg.row][c] = paint(rg.row, c, rungStyle, g)
+				cells[rg.row][c] = paint(rg.row, c, st, g)
 			}
 		}
 		if l0 < 0 || l0+1 >= cols || cells[rg.row][l0] == " " || cells[rg.row][l0+1] == " " ||
@@ -527,12 +533,12 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// draws nothing and does not claim the row.
 			continue
 		}
-		put(l0, label[0:1])
-		put(l0+1, label[1:2])
-		put(l0-2, "─")
-		put(l0-1, "─")
-		put(l0+2, "─")
-		put(l0+3, "─")
+		put(l0, label[0:1], rungStyle)
+		put(l0+1, label[1:2], rungStyle)
+		put(l0-2, dash, dashStyle)
+		put(l0-1, dash, dashStyle)
+		put(l0+2, dash, dashStyle)
+		put(l0+3, dash, dashStyle)
 		rungRowTaken[rg.row] = true
 		drawn = append(drawn, rungDigits{rg.row, l0, label})
 	}
@@ -545,7 +551,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// reference, not a competing overlay.
 	centerCol := dotCx / 2
 	centerRow := dotCy / 4
-	if centerCol >= 0 && centerCol < cols && centerRow >= 0 && centerRow < rows && cells[centerRow][centerCol] != " " {
+	if centerCol >= 0 && centerCol < cols && centerRow >= 0 && centerRow < rows && cells[centerRow][centerCol] != " " && !rungRowTaken[centerRow] {
 		cells[centerRow][centerCol] = paint(centerRow, centerCol, lipgloss.NewStyle().Foreground(ColorNavballGrid).Faint(true), "+")
 	}
 
