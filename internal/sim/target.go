@@ -661,10 +661,17 @@ func (w *World) SetTargetPort(key string) {
 }
 
 // aimedPortIndex is the target port the aim names in g: Target.Port when that
-// end is free, else the first free port (auto; the nearest-port auto rule lives in PortPair).
+// end is free, else (auto) the port PortPair pairs with the active vessel's nose.
 func (w *World) aimedPortIndex(g PortGeometry) int {
 	if i := portIndexByKey(g, w.Target.Port); i >= 0 {
 		return i
+	}
+	// Auto: the port the gate and chip pair with (PortPair), not the first.
+	if a := w.ActiveCraft(); a != nil {
+		if rT, _, ok := w.TargetStateRelativeToActivePrimary(); ok {
+			_, j := PortPair(VesselPortGeometry(a), a.State.R, g, rT, -1)
+			return j
+		}
 	}
 	return 0
 }

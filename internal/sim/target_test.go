@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"testing"
 )
 
@@ -369,5 +370,55 @@ func TestTargetNameKeepsDockedPartner(t *testing.T) {
 	w.Target.CraftID = 999999 // an ID the composite never held
 	if got := w.TargetName(); got != "" {
 		t.Errorf("unknown stranded ID named %q, want empty", got)
+	}
+}
+
+// On auto aim the PORT frame points at the port the chip and gate read, not port 0
+// (review L2 F5). 1:bottom is port 0, the equal case.
+func TestAutoAimPortFrameIsTheGatePort(t *testing.T) {
+	for _, flown := range []string{"1:bottom", "1:side-a", "1:side-b"} {
+		w := mustWorld(t)
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gw, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gw.State = tug.State
+		gw.State.R = gw.State.R.Add(tug.State.V.Unit().Scale(1000))
+		gg := VesselPortGeometry(gw)
+		gi := -1
+		for i, p := range gg.Ports {
+			if p.Key == flown {
+				gi = i
+			}
+		}
+		if gi < 0 {
+			t.Fatalf("no port %s", flown)
+		}
+		// Tug parked 3 m out from that port, nose toward it.
+		dir := gg.PortDir(gi)
+		tug.CurrentAttitudeDir = dir.Scale(-1)
+		tg := VesselPortGeometry(tug)
+		tug.State.R = gg.PortPoint(gw.State.R, gi).Add(dir.Scale(3)).Sub(tg.PortRel(0))
+		tug.State.V = gw.State.V
+		w.SetActiveCraftIdx(0)
+		w.SetTargetCraft(1) // enter on the vessel row: Port "" (auto)
+		st, ok := w.ProximityState()
+		if !ok || !st.HasPort {
+			t.Fatalf("%s: no proximity port (ok=%v)", flown, ok)
+		}
+		gateAxis := st.Target.PortDir(st.TargetPort)
+		frameAxis, ok := w.TargetPortAxis()
+		if !ok {
+			t.Fatalf("%s: no PORT frame", flown)
+		}
+		ang := math.Acos(math.Max(-1, math.Min(1, gateAxis.Dot(frameAxis)))) * 180 / math.Pi
+		if ang > 1 {
+			t.Errorf("flown to %s: PORT frame axis is %.1f deg off the port the chip and gate read", flown, ang)
+		}
 	}
 }
