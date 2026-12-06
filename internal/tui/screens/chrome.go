@@ -312,15 +312,37 @@ func dockedTitleName(head, name string, docked int, rest string) (full string, f
 		if lipgloss.Width(full) <= avail {
 			return full
 		}
-		for _, short := range []bool{false, true} {
-			lo := dockedNameMin
-			if short {
-				lo = 1
-			}
-			for k := lipgloss.Width(name); k >= lo; k-- {
-				if c := build(ansi.Truncate(name, k, "…"), short); lipgloss.Width(c) <= avail {
-					return c
+		// Cut in this order: the name, the long tail (both below), then the
+		// parts after the name (`focus:`), then the head after the system name
+		// (`VESSEL n/m`). The count is the last thing to go, never cut (ADR 0074).
+		for _, tailRest := range []string{rest, ""} {
+			b := func(n string, short bool) string { return head + n + tail(short) + tailRest }
+			for _, short := range []bool{false, true} {
+				lo := dockedNameMin
+				if short {
+					lo = 1
 				}
+				for k := lipgloss.Width(name); k >= lo; k-- {
+					if c := b(ansi.Truncate(name, k, "…"), short); lipgloss.Width(c) <= avail {
+						return c
+					}
+				}
+			}
+		}
+		if docked > 0 {
+			// Shed head segments from the right (`VESSEL n/m`), keeping the wordmark and the system, then a short name.
+			segs := strings.Split(strings.TrimRight(head, " ·"), titleSep)
+			for n := len(segs); n >= min(2, len(segs)); n-- {
+				for k := min(lipgloss.Width(name), dockedNameMin); k >= 1; k-- {
+					if c := strings.Join(segs[:n], titleSep) + titleSep + ansi.Truncate(name, k, "…") + tail(true); lipgloss.Width(c) <= avail {
+						return c
+					}
+				}
+			}
+			// Short of even that: cut the head itself, the count still whole.
+			n := ansi.Truncate(name, 1, "…")
+			if room := avail - lipgloss.Width(n+tail(true)) - lipgloss.Width(titleSep); room >= 1 {
+				return ansi.Truncate(strings.TrimRight(head, " ·"), room, "…") + titleSep + n + tail(true)
 			}
 		}
 		return ansi.Truncate(full, avail, "…")

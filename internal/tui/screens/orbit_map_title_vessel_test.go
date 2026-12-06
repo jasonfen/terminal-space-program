@@ -4,12 +4,16 @@
 package screens
 
 import (
-	"github.com/charmbracelet/lipgloss"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/version"
 )
 
 // TestMapTitleNamesActiveVesselOnceAndFocusOnlyOffIt pins every row of the
@@ -106,6 +110,74 @@ func TestDockedTitleNameCutsNameFirstThenTheTailNeverTheCount(t *testing.T) {
 	}
 	if _, f := dockedTitleName("Sol · ", "Kern-1", 0, ""); f(100) != "Sol · Kern-1" {
 		t.Errorf("a lone vessel gets a count: %q", f(100))
+	}
+	// With parts after the name (`focus:`) and a `VESSEL n/m` in the head, those
+	// go BEFORE the count does (review L3 F4): it was cut from the right, count first.
+	_, fit2 := dockedTitleName("Sol · VESSEL 1/2 · ", "Gateway-1", 3, " · focus: Earth")
+	for _, tc := range []struct {
+		avail int
+		want  string
+	}{
+		{53, "Sol · VESSEL 1/2 · Gateway-1 +3 docked · focus: Earth"}, // equal: nothing cut
+		{52, "Sol · VESSEL 1/2 · Gateway… +3 docked · focus: Earth"},
+		{46, "Sol · VESSEL 1/2 · Gateway-1 +3 · focus: Earth"}, // short tail beside the whole focus
+		{38, "Sol · VESSEL 1/2 · … +3 · focus: Earth"},
+		{37, "Sol · VESSEL 1/2 · Gateway… +3 docked"}, // the focus goes before the count shortens again
+		{31, "Sol · VESSEL 1/2 · Gateway-1 +3"},
+		{22, "Sol · VESSEL 1… · … +3"}, // the head gives way last; the count is whole
+	} {
+		if got := fit2(tc.avail); got != tc.want || lipgloss.Width(got) > tc.avail {
+			t.Errorf("avail %d: %q (%d cells), want %q", tc.avail, got, lipgloss.Width(got), tc.want)
+		}
+	}
+	// The whole title at 140 columns on a release build, a launched vessel with a
+	// second vessel in the list, F2 declutter on or the camera on Earth.
+	old := version.Version
+	t.Cleanup(func() { version.Version = old })
+	version.Version = "v0.73.0"
+	for _, tc := range []struct {
+		name               string
+		declutter, onEarth bool
+		proximity          bool
+	}{
+		{"plain", false, false, false},
+		{"declutter", true, false, false},
+		{"focus Earth", false, true, false},
+		{"declutter, Proximity", true, false, true},
+		{"focus Earth, Proximity", false, true, true},
+	} {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := w.ActiveCraft()
+		c.Name = "Gateway-1"
+		c.DockedComponents = make([]spacecraft.DockedComponent, 5) // two parts, three tugs docked on
+		for k := 2; k < 5; k++ {
+			c.DockedComponents[k].CraftID = uint64(k)
+		}
+		c.LiftoffSimTime = w.Clock.SimTime.Add(-time.Hour) // launched: the T+ clock takes room
+		if _, err := w.SpawnCraft(sim.SpawnSpec{AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+		w.ActiveCraftIdx = 0
+		if tc.onEarth {
+			for i, b := range w.System().Bodies {
+				if b.EnglishName == "Earth" {
+					w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: i}
+				}
+			}
+		}
+		if tc.proximity {
+			w.ViewMode = sim.ViewProximity
+		}
+		v := NewOrbitView(launchThemeForTest())
+		v.declutter = tc.declutter
+		v.Resize(DesignWidth, DesignHeight)
+		title := strings.TrimRight(ansi.Strip(strings.Split(v.Render(w, 0, DesignWidth, DesignHeight), "\n")[0]), " ")
+		if !strings.Contains(title, " +3") || !strings.Contains(title, "Sol") {
+			t.Errorf("%s: the count or the system name is gone: %q", tc.name, title)
+		}
 	}
 }
 
