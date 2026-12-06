@@ -359,12 +359,21 @@ func TestBodyProjectionIsByteIdenticalToMain(t *testing.T) {
 				for _, p := range [][4]float64{{0, 0, 0, 1}, {35, 20, 0.6, 0.8}, {-62, 170, 1, 0}, {90, 0, 0, 1}} {
 					lat, lon, ok := projectPixelToLatLon(dx, dy, r, p[0], p[1], p[2], p[3])
 					x, y, z := PixelBodyVec(float64(dx)+0.5, float64(dy), r, p[0], p[1], p[2], p[3])
-					fmt.Fprintf(h, "%v %v %v %v %v %v|", lat, lon, ok, x, y, z)
+					// 1e-9 grid: amd64 fuses multiply-adds (FMA) where arm64 does
+					// not, so the last bits of a float differ between runners;
+					// any real change to the projection moves a value far more.
+					q := func(v float64) int64 {
+						if math.IsNaN(v) || math.IsInf(v, 0) { // int64(NaN) differs by architecture
+							return -1 << 62
+						}
+						return int64(math.Round(v * 1e9))
+					}
+					fmt.Fprintf(h, "%d %d %v %d %d %d|", q(lat), q(lon), ok, q(x), q(y), q(z))
 				}
 			}
 		}
 	}
-	const want = "fbbb1ef0b90922eee4ec026ba69ebf29ac3a9216beac22cf501923c9d285ba17"
+	const want = "6deea787a0bac85b381a7085f7a5d2039f2e9257bc0cef8f0e0479eff61933f6"
 	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
 		t.Errorf("body projection hash %s, want main's %s", got, want)
 	}
