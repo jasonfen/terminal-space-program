@@ -452,8 +452,12 @@ func overlayStyledBlock(base []string, block string, atRow, atCol, baseCols int)
 // navballPanelMarkers is a thin pass-through kept here so the panel's
 // data dependency on sim is colocated with its rendering. It exists
 // to make the Render() call site read as panel-scoped.
-func navballPanelDisk(g navballGeom, w *sim.World, subLat, subLon float64, look widgets.Look) string {
-	return render.NavballStringBlocks(g.diskCols, g.diskRows, subLat, subLon, w.NavballMarkers(), widgets.SolidBlock(look))
+func navballPanelDisk(g navballGeom, w *sim.World, subLat, subLon float64, look widgets.Look, rungFrame bool) string {
+	markers := w.NavballMarkers()
+	for i := range markers {
+		markers[i].RungFrame = rungFrame // the held marker's blink phase
+	}
+	return render.NavballStringBlocks(g.diskCols, g.diskRows, subLat, subLon, markers, widgets.SolidBlock(look))
 }
 
 // navballReadoutLabel is the measured nose line shown beside "⊕ PRO"

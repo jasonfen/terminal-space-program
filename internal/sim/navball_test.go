@@ -658,3 +658,43 @@ func TestNavballMarkersGhostTargetResolvesKeepsTargetRelative(t *testing.T) {
 		t.Errorf("marker count = %d, want 6 (all six cardinals) once the target resolves: %+v", len(got), got)
 	}
 }
+
+// TestNavballMarkersFlagTheHeldOne: exactly the marker of the vessel's
+// attitude hold is Held (the one that blinks on a rung); a hold with no
+// marker (Inertial) holds none, and node markers never are. In NavTarget the
+// hold's marker is the target-relative one.
+func TestNavballMarkersFlagTheHeldOne(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.NavMode = NavOrbit
+	c := w.ActiveCraft()
+	c.Nodes = append(c.Nodes, spacecraft.ManeuverNode{Mode: spacecraft.BurnPrograde, DV: 100})
+	held := func() []rune {
+		var g []rune
+		for _, m := range w.NavballMarkers() {
+			if m.Held {
+				g = append(g, m.Glyph)
+			}
+		}
+		return g
+	}
+	for mode, want := range map[spacecraft.BurnMode]rune{
+		spacecraft.BurnPrograde:    NavballGlyphPrograde,
+		spacecraft.BurnRetrograde:  NavballGlyphRetrograde,
+		spacecraft.BurnNormalPlus:  NavballGlyphNormalPlus,
+		spacecraft.BurnNormalMinus: NavballGlyphNormalMinus,
+		spacecraft.BurnRadialOut:   NavballGlyphRadialOut,
+		spacecraft.BurnRadialIn:    NavballGlyphRadialIn,
+	} {
+		c.AttitudeMode = mode
+		if got := held(); len(got) != 1 || got[0] != want {
+			t.Errorf("hold %v: held markers %q, want only %q", mode, string(got), string(want))
+		}
+	}
+	c.AttitudeMode = spacecraft.BurnInertial
+	if got := held(); len(got) != 0 {
+		t.Errorf("Inertial hold has no marker, but %q is held", string(got))
+	}
+}

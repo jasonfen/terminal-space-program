@@ -400,6 +400,7 @@ func (w *World) NavballMarkers() []render.NavballMarker {
 			LonDeg: lon,
 			Glyph:  e.glyph,
 			Color:  e.color,
+			Held:   mode == active.AttitudeMode, // the hold's own marker blinks on a rung
 		})
 	}
 

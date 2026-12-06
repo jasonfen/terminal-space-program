@@ -363,3 +363,99 @@ func TestNavballCentreRowNumberStaysInItsColumn(t *testing.T) {
 		}
 	}
 }
+
+// lockedCol renders the marker steadily (not held) and returns its column,
+// so a test can steer a marker onto a chosen rung segment.
+func lockedCol(t *testing.T, lat, lon float64, row int) int {
+	t.Helper()
+	m := NavballMarker{LatDeg: lat, LonDeg: lon, Glyph: '⊕', Color: ColorNavballMarkerPrograde}
+	for c, cell := range navballCells(strings.Split(NavballString(24, 12, 30, -90, []NavballMarker{m}), "\n")[row]) {
+		if cell.glyph == "⊕" {
+			return c
+		}
+	}
+	return -1
+}
+
+// lonOnCol finds a longitude near the centre meridian whose marker at lat
+// lands on column col of row (the 60 rung's row 3 at pitch 30).
+func lonOnCol(t *testing.T, lat float64, row, col int) float64 {
+	t.Helper()
+	for lon := -150.0; lon <= -30; lon += 0.5 {
+		if lockedCol(t, lat, lon, row) == col {
+			return lon
+		}
+	}
+	t.Fatalf("no longitude puts a marker on row %d col %d", row, col)
+	return 0
+}
+
+// TestNavballLockedMarkerBlinksItsRungSegment: a held marker on a rung
+// segment (left dashes cols 9-10, number 11-12, right dashes 13-14 of the 60
+// rung, row 3) alternates with it: the rung frame is the ball with no marker
+// at all, the marker frame shows the glyph, and the only cells that differ
+// are the segment's own two. Sabotage: drop the Held test (every marker
+// blinks) or the rungCell test (a marker hides anywhere) and the later
+// subtests go red.
+func TestNavballLockedMarkerBlinksItsRungSegment(t *testing.T) {
+	forceTrueColor(t)
+	bare := NavballString(24, 12, 30, -90, nil)
+	for _, seg := range []struct {
+		name string
+		col  int
+		pair [2]int
+	}{{"left dashes", 9, [2]int{9, 10}}, {"number", 11, [2]int{11, 12}}, {"right dashes", 14, [2]int{13, 14}}} {
+		lon := lonOnCol(t, 60, 3, seg.col)
+		m := NavballMarker{LatDeg: 60, LonDeg: lon, Glyph: '⊕', Color: ColorNavballMarkerPrograde, Held: true}
+		on := NavballString(24, 12, 30, -90, []NavballMarker{m})
+		m.RungFrame = true
+		off := NavballString(24, 12, 30, -90, []NavballMarker{m})
+		if off != bare {
+			t.Errorf("%s: rung frame is not the bare ball", seg.name)
+		}
+		if !strings.Contains(on, "⊕") || strings.Contains(off, "⊕") {
+			t.Errorf("%s: marker frame must show the glyph and the rung frame must not", seg.name)
+		}
+		for r, l := range strings.Split(on, "\n") {
+			a, b := navballCells(l), navballCells(strings.Split(off, "\n")[r])
+			for c := range a {
+				differs := a[c] != b[c]
+				if differs && (r != 3 || (c != seg.pair[0] && c != seg.pair[1])) {
+					t.Errorf("%s: cell row %d col %d differs outside the segment", seg.name, r, c)
+				}
+			}
+		}
+	}
+}
+
+// TestNavballOnlyTheLockedMarkerBlinks: an unheld marker on a rung, and a held
+// marker off every rung, draw the same in both phases.
+func TestNavballOnlyTheLockedMarkerBlinks(t *testing.T) {
+	forceTrueColor(t)
+	for _, tc := range []struct {
+		name     string
+		lat, lon float64
+		held     bool
+	}{
+		{"unheld on the number", 60, lonOnCol(t, 60, 3, 11), false},
+		{"unheld on the centre", 30, -90, false},
+		{"held off every rung", 30, -90 + 60, true},
+	} {
+		m := NavballMarker{LatDeg: tc.lat, LonDeg: tc.lon, Glyph: '⊕', Color: ColorNavballMarkerPrograde, Held: tc.held}
+		a := NavballString(24, 12, 30, -90, []NavballMarker{m})
+		m.RungFrame = true
+		b := NavballString(24, 12, 30, -90, []NavballMarker{m})
+		if a != b || !strings.Contains(a, "⊕") {
+			t.Errorf("%s: phases differ or the marker is missing", tc.name)
+		}
+	}
+	// The off-rung case really is off: no rung cell holds the glyph.
+	m := NavballMarker{LatDeg: 30, LonDeg: -30, Glyph: '⊕', Color: ColorNavballMarkerPrograde}
+	for r, l := range strings.Split(NavballString(24, 12, 30, -90, []NavballMarker{m}), "\n") {
+		for c, cell := range navballCells(l) {
+			if cell.glyph == "⊕" && c <= 14 && c >= 9 {
+				t.Errorf("off-rung probe sits at row %d col %d, want it clear of the rung span (cols 9-14)", r, c)
+			}
+		}
+	}
+}

@@ -66,6 +66,11 @@ type NavballMarker struct {
 	LatDeg, LonDeg float64
 	Glyph          rune
 	Color          lipgloss.Color
+	// Held marks the direction the vessel's attitude hold points the nose at
+	// (set by sim). RungFrame is the TUI's half-second blink phase: when both
+	// are set and the glyph lands on a pitch rung segment, the glyph is
+	// hidden and the segment shows whole. Off a rung the glyph never blinks.
+	Held, RungFrame bool
 }
 
 // navballDegPerRow is the navball's scale: one cell row (4 dots) from the
@@ -503,6 +508,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		label   string
 	}
 	var drawn []rungDigits
+	rungCell := map[[2]int]bool{} // cells holding a rung segment, for the held marker's blink
 	rungRowTaken := map[int]bool{}
 	for _, rg := range rungs {
 		if rg.row < 0 || rg.row >= rows || rungRowTaken[rg.row] {
@@ -525,6 +531,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// Rungs never paint over the horizon line or the blank margin.
 			if c >= 0 && c < cols && cells[rg.row][c] != " " && !horizonCell[rg.row][c] {
 				cells[rg.row][c] = paint(rg.row, c, st, g)
+				rungCell[[2]int{rg.row, c}] = true
 			}
 		}
 		if l0 < 0 || l0+1 >= cols || cells[rg.row][l0] == " " || cells[rg.row][l0+1] == " " ||
@@ -626,6 +633,9 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	for _, p := range placed {
 		if !p.front {
 			continue
+		}
+		if p.m.Held && p.m.RungFrame && rungCell[[2]int{p.row, p.col}] {
+			continue // the locked marker's blink: the rung segment shows whole
 		}
 		glyph := string(p.m.Glyph)
 		if p.m.Glyph == 0 {
