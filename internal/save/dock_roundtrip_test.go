@@ -243,9 +243,24 @@ func TestV25SavesLoadAndLayOutAsBefore(t *testing.T) {
 		// one, next_craft_id follows), the same as on the v25 binary: what the
 		// bump must not touch is the docked parts, byte for byte, and a second
 		// round trip must be a fixed point.
+		// Re-pinned for the Gateway migration (review L2 F7): a Gateway stage's ports are
+		// backfilled from the catalog (TestV25GatewayLoadsWithHALOsFourPorts pins that),
+		// so they are set aside on both sides here.
+		unport := func(comps []save.DockedComponent) []save.DockedComponent {
+			out := append([]save.DockedComponent(nil), comps...)
+			for i := range out {
+				out[i].Stages = append([]save.Stage(nil), out[i].Stages...)
+				for j := range out[i].Stages {
+					if out[i].Stages[j].LoadoutID == "Gateway" {
+						out[i].Stages[j].Ports = nil
+					}
+				}
+			}
+			return out
+		}
 		for ci := range in.Payload.Crafts {
-			a, _ := json.Marshal(again.Payload.Crafts[ci].DockedComponents)
-			b, _ := json.Marshal(in.Payload.Crafts[ci].DockedComponents)
+			a, _ := json.Marshal(unport(again.Payload.Crafts[ci].DockedComponents))
+			b, _ := json.Marshal(unport(in.Payload.Crafts[ci].DockedComponents))
 			if string(a) != string(b) {
 				t.Errorf("%s: v25 -> v26 changed the docked parts of %s:\n got  %s\n want %s", p, in.Payload.Crafts[ci].Name, a, b)
 			}
@@ -336,5 +351,52 @@ func TestPickerListsOldAndNewSaves(t *testing.T) {
 	}
 	if _, err := save.LoadID(info.ID); err != nil {
 		t.Errorf("the new save does not load by ID: %v", err)
+	}
+}
+
+// A Gateway already in a v25 save is given HALO's four ports on load, the number a
+// newly spawned one has; the PPE and every other stage keep what they were saved
+// with (review L2 F7).
+func TestV25GatewayLoadsWithHALOsFourPorts(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	fresh, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{}
+	for _, s := range fresh.Stages {
+		want[s.Name] = len(s.Ports())
+	}
+	if want["HALO"] != 4 {
+		t.Fatalf("a new HALO has %d ports, test premise is 4", want["HALO"])
+	}
+	lw, err := save.Load("testdata/v25_main_c9904a7.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, c := range lw.Crafts {
+		for _, s := range c.Stages {
+			if s.LoadoutID == "Gateway" {
+				seen++
+				if got := len(s.Ports()); got != want[s.Name] {
+					t.Errorf("loaded %s has %d ports, a new one has %d", s.Name, got, want[s.Name])
+				}
+			}
+		}
+		for _, k := range c.DockedComponents {
+			for _, s := range k.Stages {
+				if s.LoadoutID == "Gateway" && len(s.Ports()) != want[s.Name] {
+					t.Errorf("docked record of %s has %d ports, a new one has %d", s.Name, len(s.Ports()), want[s.Name])
+				}
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("saw %d Gateway stages in the save, want PPE and HALO", seen)
 	}
 }

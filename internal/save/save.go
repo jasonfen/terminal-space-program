@@ -165,8 +165,9 @@ import (
 // the t card's port choice and the vessel's port aim. All additive and omitempty:
 // a v25 save reads every composite as the legacy chain with no marks (the
 // CraftID rule still decides what `space` may part), the t card on auto. No
-// transform and no migrate function; the bump makes a v25 binary refuse the
-// file instead of silently flattening a station's side visitors to a chain.
+// transform for those; the bump makes a v25 binary refuse the file instead of
+// silently flattening a station's side visitors to a chain. One transform:
+// migrateV25PayloadToV26 gives a Gateway already in a save HALO's new ports.
 const SchemaVersion = 26
 
 // LandingWire is spacecraft.LandingAutopilot on the wire (schema v22). Only
@@ -936,6 +937,11 @@ func Load(path string) (*sim.World, error) {
 	// active vessel.
 	if f.Version < 23 {
 		migrateV22PayloadToV23(&f.Payload)
+	}
+	// schema v26 (ADR 0074): a Gateway saved before HALO's three new ports
+	// gets them.
+	if f.Version < 26 {
+		migrateV25PayloadToV26(&f.Payload)
 	}
 	// Identity bumps (v10, v11, v14, v16, v17) have no transform: absent keys
 	// decode to the truth, and TestIdentityBumpsLoadUnchanged pins that.
