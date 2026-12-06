@@ -1024,10 +1024,13 @@ drops. Real term: Shuttle DAP `INRTL`. Not a planted-node mode.
 _Avoid_: Free drift, SAS off (TSP models no spin, so they would look the same).
 
 **NavMode**:
-The orientation the navball displays directions in. Five values:
-**NavOrbit** (frame of the active Vessel's current orbit), **NavSurface**
-(rotating frame of the Primary's surface — local up / horizon), **NavTarget**
-(target-relative frame, only meaningful when a TargetCraft Target is bound),
+What the navball's markers measure against. The ball itself is the local
+horizon in every NavMode (blue sky, brown ground, pitch above the horizon,
+compass heading), as in KSP; the mode only picks the velocity the prograde and
+retrograde markers use. Five values:
+**NavOrbit** (orbital velocity), **NavSurface**
+(velocity over the Primary's rotating surface), **NavTarget**
+(velocity relative to the target, only meaningful when a TargetCraft Target is bound),
 **NavPort** (the aimed **Docking Port**'s frame: in and out along its axis,
 up/down and left/right across its face; `;` offers it only when the Target
 has a port, the self-switch never enters it, and it drops to NavOrbit when

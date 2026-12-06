@@ -11,172 +11,60 @@ import (
 )
 
 // NavballBasis is the orthonormal world-frame basis the navball is
-// painted in. The ball's "lat = 0, lon = 0" point lies along EX;
-// "lat = +90" (north pole) along EZ; "lon = +90, lat = 0" along EY
-// (right-handed completion).
+// painted in: the local-horizon sphere (KSP's navball), the same in every
+// NavMode. The ball's "lat = 0, lon = 0" point lies along EX (local
+// north); "lat = +90" (sky pole) along EZ (local up); "lon = +90, lat = 0"
+// along EY (= -local east).
 //
-// EX is always the active NavMode's prograde direction so that when
-// the craft's nose points along prograde, the prograde marker sits
-// at the disk centre — matching KSP's "ball rotates so prograde stays
-// in front of you" behaviour.
-//
-// EZ is the orbital normal in all modes (KSP convention: even in
-// surface mode the navball's "north" stays orbital, since the local
-// "up" is already covered by the radial-out marker).
-//
-// v0.9.5+.
+// The nav mode does not move the ball. It only picks which velocity the
+// prograde / retrograde markers measure (surface, orbital, target-relative);
+// see NavballMarkers.
 type NavballBasis struct {
 	EX, EY, EZ orbital.Vec3
 }
 
-// NavballBasis returns the orthonormal basis for the active craft +
-// current NavMode. ok=false when the basis is degenerate — zero
-// velocity (NavOrbit), zero surface velocity (NavSurface, e.g.
-// stationary on the launchpad before liftoff), missing or coincident
-// target velocity (NavTarget), or a craft state with zero r / a
-// rectilinear orbit (no defined orbital plane).
-//
-// NavOrbit / NavTarget are velocity-framed (the sphere's pole is the
-// orbital normal):
-//
-//   - EX (lat 0, lon 0): +v̂ (orbit) or +(v_active − v_target)̂ (target)
-//   - EZ (lat +90):      orbital normal (r × v)̂, re-orthogonalised
-//     against EX (target-prograde isn't generally ⟂ the orbit plane)
-//   - EY = EZ × EX
-//
-// NavSurface is a **local-horizon** sphere (KSP surface navball): the
-// pole is the local vertical so the sky/ground hemispheres read true.
-// This is velocity-independent, so it is well-defined on the launchpad
-// (a craft sitting on the pad pointing radial-out reads at the sky
-// pole, not the horizon band):
+// NavballBasis returns the local-horizon basis for the active craft:
+// blue = sky (away from the body), brown = ground, the horizon is lat 0,
+// pitch = degrees above it. It is velocity-independent, so it is valid on
+// the launchpad (a nose pointing radial-out reads at the sky pole) and
+// for v = 0.
 //
 //   - EZ (lat +90, sky pole): local up = r̂
 //   - EX (lon 0):             local north
 //   - EY = EZ × EX            (= −local east)
 //
-// so radial-out → lat +90 (zenith / sky), the horizon → lat 0, and
-// the N/E/S/W compass ticks ring the lat-0 equator at their bearings.
+// ok=false only when the craft has zero r. North is undefined at a
+// geographic pole or on a non-rotating primary: the basis falls back to
+// any horizontal axis (world +Z projected off up, else +X) rather than
+// blanking the navball.
 func (w *World) NavballBasis() (NavballBasis, bool) {
 	active := w.ActiveCraft()
 	if active == nil {
 		return NavballBasis{}, false
 	}
 	r := active.State.R
-	v := active.State.V
-	if r.Norm() == 0 {
+	rN := r.Norm()
+	if rN == 0 {
 		return NavballBasis{}, false
 	}
-
-	nav := w.NavMode
-	if nav == NavTarget && !w.HasRelativeTarget() {
-		nav = NavOrbit
-	}
-	// NavSite (ADR 0067): the landing frame shows the local-horizon sphere.
-	if nav == NavSite {
-		nav = NavSurface
-	}
-	// NavPort (ADR 0053): the ball is framed on the target's relative
-	// velocity exactly as in NavTarget, so the sphere does not lurch when
-	// the pilot steps from TGT to PORT; a vanished port degrades to orbit.
-	if nav == NavPort {
-		if w.TargetHasPort() {
-			nav = NavTarget
-		} else {
-			nav = NavOrbit
+	up := r.Scale(1 / rN)
+	spinR := render.BodyRotationAxisWorld(active.Primary)
+	spinAxis := orbital.Vec3{X: spinR.X, Y: spinR.Y, Z: spinR.Z}
+	var north orbital.Vec3
+	east := spinAxis.Cross(up)
+	if spinAxis.Norm() > 0 && east.Norm() > 1e-12 {
+		east = east.Scale(1 / east.Norm())
+		north = up.Cross(east)
+	} else {
+		ref := orbital.Vec3{Z: 1}
+		horiz := ref.Sub(up.Scale(up.Dot(ref)))
+		if horiz.Norm() < 1e-9 {
+			ref = orbital.Vec3{X: 1}
+			horiz = ref.Sub(up.Scale(up.Dot(ref)))
 		}
+		north = horiz.Scale(1 / horiz.Norm())
 	}
-
-	// NavSurface: local-horizon sphere — pole = local up (r̂),
-	// lon-0 = local north. Velocity-independent so it is valid on
-	// the launchpad: the craft pointing radial-out reads at the sky
-	// pole (lat +90), not the horizon. North is undefined at a
-	// geographic pole or on a non-rotating primary — fall back to
-	// any horizontal axis (world +Z projected off up, else +X) so
-	// the basis stays defined rather than blanking the navball.
-	if nav == NavSurface {
-		rN := r.Norm()
-		up := r.Scale(1 / rN)
-		spinR := render.BodyRotationAxisWorld(active.Primary)
-		spinAxis := orbital.Vec3{X: spinR.X, Y: spinR.Y, Z: spinR.Z}
-		var north orbital.Vec3
-		east := spinAxis.Cross(up)
-		if spinAxis.Norm() > 0 && east.Norm() > 1e-12 {
-			east = east.Scale(1 / east.Norm())
-			north = up.Cross(east)
-		} else {
-			ref := orbital.Vec3{Z: 1}
-			horiz := ref.Sub(up.Scale(up.Dot(ref)))
-			if horiz.Norm() < 1e-9 {
-				ref = orbital.Vec3{X: 1}
-				horiz = ref.Sub(up.Scale(up.Dot(ref)))
-			}
-			north = horiz.Scale(1 / horiz.Norm())
-		}
-		eX := north
-		eZ := up
-		eY := eZ.Cross(eX)
-		return NavballBasis{EX: eX, EY: eY, EZ: eZ}, true
-	}
-
-	h := r.Cross(v)
-	hN := h.Norm()
-	if hN == 0 {
-		return NavballBasis{}, false
-	}
-	eZ := h.Scale(1 / hN)
-
-	var eX orbital.Vec3
-	switch nav {
-	case NavTarget:
-		if _, vT, ok := w.TargetStateRelativeToActivePrimary(); ok {
-			// KSP convention: target-prograde = unit(v_active − v_target),
-			// the direction of motion relative to the target. The navball
-			// re-centres on that axis so when SAS holds target-prograde
-			// the marker sits at the disk centre.
-			dv := v.Sub(vT)
-			if n := dv.Norm(); n != 0 {
-				eX = dv.Scale(1 / n)
-				break
-			}
-		}
-		// #294 review round 3 (finding H): a persisted NavTarget mode
-		// whose target-relative state doesn't resolve — most visibly a
-		// TargetGhost ref still mid re-latch after a reconnect, or one
-		// with no live session at all to re-latch it — used to blank the
-		// WHOLE navball (return ok=false here), not just the target-
-		// relative markers, for as long as the gap lasted: indefinitely,
-		// for a solo-loaded save. HasRelativeTarget() deliberately keeps
-		// NavMode at NavTarget through a resolve gap (see its doc), so
-		// this can't fall back to NavOrbit above — it has to fall back
-		// HERE, to the same orbit-frame prograde basis the default case
-		// below computes, so the ball is never simply blank. The
-		// degenerate dv.Norm()==0 case (target resolved, but with
-		// exactly matched velocity) falls through the same way.
-		fallthrough
-	default:
-		vN := v.Norm()
-		if vN == 0 {
-			return NavballBasis{}, false
-		}
-		eX = v.Scale(1 / vN)
-	}
-
-	// Orthogonalise eZ against eX. Required because surface-prograde
-	// and target-prograde aren't generally perpendicular to the orbital
-	// normal, so the raw (h, eX) pair isn't an orthogonal basis.
-	d := eZ.Dot(eX)
-	eZ = eZ.Sub(eX.Scale(d))
-	zN := eZ.Norm()
-	if zN < 1e-9 {
-		// eX is parallel to orbital normal — physically odd (would
-		// require the craft's surface or relative velocity to coincide
-		// with the orbit normal). Fall back to undefined basis; caller
-		// degrades gracefully.
-		return NavballBasis{}, false
-	}
-	eZ = eZ.Scale(1 / zN)
-	eY := eZ.Cross(eX)
-	return NavballBasis{EX: eX, EY: eY, EZ: eZ}, true
+	return NavballBasis{EX: north, EY: up.Cross(north), EZ: up}, true
 }
 
 // SubObserver projects a unit world-frame direction onto the basis
@@ -235,7 +123,7 @@ func (w *World) NavballSubObserver() (latDeg, lonDeg float64, ok bool) {
 		return 0, 0, false
 	}
 	lat, lon := basis.SubObserver(dir)
-	// G8 Q5: on the pad the nose sits on the surface ball's pole, where
+	// G8 Q5: on the pad the nose sits on the ball's sky pole, where
 	// the longitude (the compass rose's rotation) is atan2 of near-zero
 	// components, i.e. float noise that also snaps at pitch-over. Within a
 	// degree of vertical, pin the rose to the COMMANDED heading instead:
@@ -244,7 +132,7 @@ func (w *World) NavballSubObserver() (latDeg, lonDeg float64, ok bool) {
 	// below the centre. Off the pole the real longitude takes over and
 	// matches (the steer-to-heading trim keeps the nose on the commanded
 	// bearing), so there is no jump at pitch-over.
-	if w.NavMode == NavSurface && lat >= NavballPolePinDeg {
+	if lat >= NavballPolePinDeg {
 		beta := (spacecraft.HeadingTrimDueEastRad + active.HeadingTrim) * 180 / math.Pi
 		lon = wrapLonDeg(-beta)
 	}
@@ -284,7 +172,8 @@ const (
 
 // NavballMarkers returns the marker set the painter should overlay
 // for the active craft + current NavMode. Each marker is already
-// projected to (lat, lon) in the active basis — the painter only
+// projected to (lat, lon) in the local-horizon basis (the same in every
+// mode; the mode only picks the velocity the markers measure) — the painter only
 // needs to forward-project to (dx, dy) and skip back-hemisphere
 // hits.
 //
@@ -369,8 +258,8 @@ func (w *World) NavballMarkers() []render.NavballMarker {
 	out := make([]render.NavballMarker, 0, len(entries)+len(active.Nodes))
 	for _, e := range entries {
 		// Suppress the four target-relative cardinals when the target is
-		// bound but doesn't resolve — matching NavballBasis's own fallback
-		// to an orbit-prograde frame, and attitudeContext's resolve-ok
+		// bound but doesn't resolve — matching the orbit-prograde hold the SAS
+		// falls back to, and attitudeContext's resolve-ok
 		// guard (world.go). Without this, DirectionUnitTarget's BurnTarget
 		// case degrades (rT, vT)=(0, 0) to unit(0 − rA): a genuine unit
 		// vector pointing at the primary's centre, so the toward-target

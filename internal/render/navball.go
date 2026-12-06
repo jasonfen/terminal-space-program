@@ -46,7 +46,7 @@ const (
 	// Marker colors. Prograde / retrograde mirror KSP's yellow; normal
 	// vectors are pink (KSP magenta-ish); radial markers are cyan;
 	// target markers are pink-purple to read distinctly against the
-	// orbit-frame markers when both render in target mode.
+	// the orbit markers when both render in target mode.
 	ColorNavballMarkerPrograde  = lipgloss.Color("#E0D040") // prograde / retrograde yellow
 	ColorNavballMarkerNormal    = lipgloss.Color("#D08CC8") // normal+ / normal- pink
 	ColorNavballMarkerRadial    = lipgloss.Color("#5CC8D0") // radial+ / radial- cyan
@@ -148,10 +148,10 @@ func projectLatLonToPixel(latDeg, lonDeg float64, pxRadius int, subLatDeg, subLo
 	// Limb dead-zone. A marker sitting exactly on the limb has z≈0,
 	// so a bare `z > 0` test picks its front/back class from float
 	// noise and strobes it bold↔faint every frame. This is not a rare
-	// edge: in NavOrbit the orbit-normal markers ARE the basis pole
-	// (EZ = r×v), and while SAS holds prograde the sub-observer is at
-	// the equator, so the normal markers land precisely on the limb
-	// with z genuinely ≈0 — the persistent "normal marker flickers
+	// edge: while SAS holds prograde in a circular orbit the sub-observer
+	// sits on the horizon, so the normal markers (and any marker 90° from
+	// the nose) land precisely on the limb with z genuinely ≈0 — the
+	// persistent "normal marker flickers
 	// most" bug. Treat the whole |z| ≤ limbFrontEpsZ band as front:
 	// a rim marker reads solid (KSP-style) and, crucially, its class
 	// no longer flips on sub-noise. The band (~0.6° off the limb) is
@@ -466,8 +466,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	}
 
 	// Pitch rungs (G8 Q2, #507): a KSP-style ladder, one numbered rung per
-	// 10° of latitude (degrees above/below the horizon in SURF, degrees out
-	// of the orbit plane in ORBIT/TGT). A rung is a short dash run centred on
+	// 10° of latitude (degrees above/below the local horizon, in every nav mode). A rung is a short dash run centred on
 	// the vertical through the disk centre (the meridian of the sub-observer)
 	// carrying its two-digit number, drawn in the grid grey so it reads as
 	// structure, not as a marker. The horizon (0°) is the pale line, so it
@@ -621,7 +620,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// render Faint nearly as strong as Bold), so the antipode of an
 	// axis looked like it was sharing the disk with its partner —
 	// especially confusing for prograde/retrograde, which sit at
-	// opposite poles of the orbit-frame basis. Markers that genuinely
+	// opposite points of the ball. Markers that genuinely
 	// lie on the silhouette (|z| ≤ limbFrontEpsZ) are still classed
 	// front by projectLatLonToPixel so they render at the rim instead
 	// of strobing on float noise.
