@@ -66,8 +66,33 @@ type NavballMarker struct {
 	Color          lipgloss.Color
 }
 
-// projectLatLonToPixel is the forward orthographic projection
-// counterpart of projectPixelToLatLon. Given a sub-observer point at
+// navballDegPerRow is the navball's scale: one cell row (4 dots) from the
+// centre is this many degrees from the nose, so the 10 degree pitch ladder
+// is one row per rung at every ball size (#1082). The navball is
+// azimuthal-equidistant, not orthographic like the bodies.
+const navballDegPerRow = 10.0
+
+// navballPixelToLatLon is the navball's own dx,dy -> (lat, lon): the
+// equidistant inverse, with the same rotation as projectPixelToLatLon for
+// screen-up (0, 1). Bodies keep the orthographic projectPixelToLatLon.
+func navballPixelToLatLon(dx, dy, pxRadius int, subLatDeg, subLonDeg float64) (lat, absLon float64, ok bool) {
+	if pxRadius < 1 {
+		return 0, 0, false
+	}
+	nx, ny := float64(dx)/float64(pxRadius), -float64(dy)/float64(pxRadius)
+	r := math.Hypot(nx, ny)
+	z := 1.0
+	if r > 0 {
+		c := r * float64(pxRadius) / 4 * navballDegPerRow * math.Pi / 180
+		nx, ny, z = nx/r*math.Sin(c), ny/r*math.Sin(c), math.Cos(c)
+	}
+	phi0, lam0 := subLatDeg*math.Pi/180, subLonDeg*math.Pi/180
+	sP, cP, sL, cL := math.Sin(phi0), math.Cos(phi0), math.Sin(lam0), math.Cos(lam0)
+	return bodyVecToLatLon(cP*cL*z-sL*nx-sP*cL*ny, cP*sL*z+cL*nx-sP*sL*ny, sP*z+cP*ny)
+}
+
+// projectLatLonToPixel is the forward counterpart of
+// navballPixelToLatLon (equidistant, see navballDegPerRow). Given a sub-observer point at
 // (subLatDeg, subLonDeg) and a target (latDeg, lonDeg), it returns
 // the pixel offset (dx, dy) on the disk — same coordinate convention
 // as the inverse (dx east+, dy screen-down, i.e. ny = -dy/pxRadius).
@@ -101,6 +126,16 @@ func projectLatLonToPixel(latDeg, lonDeg float64, pxRadius int, subLatDeg, subLo
 	ny := -sP*cL*bodyX - sP*sL*bodyY + cP*bodyZ
 	z := cP*cL*bodyX + cP*sL*bodyY + sP*bodyZ
 
+	// Azimuthal-equidistant (#1082): the angle from the nose grows
+	// linearly with the distance from the centre, navballDegPerRow degrees
+	// per cell row (4 dots), at every ball size. Inverse of
+	// navballPixelToLatLon; the limb test below stays on the true z.
+	if h := math.Hypot(nx, ny); h > 1e-12 {
+		d := math.Acos(math.Max(-1, math.Min(1, z))) * 180 / math.Pi / navballDegPerRow * 4
+		nx, ny = nx/h*d/float64(pxRadius), ny/h*d/float64(pxRadius)
+	} else {
+		nx, ny = 0, 0
+	}
 	dx = int(math.Round(nx * float64(pxRadius)))
 	dy = int(math.Round(-ny * float64(pxRadius)))
 	// Limb dead-zone. A marker sitting exactly on the limb has z≈0,
@@ -243,6 +278,15 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	if pxR < 4 {
 		pxR = 4
 	}
+	// An even row count has no middle row: put the ball centre on the
+	// reticle row's third dot (as odd counts already do), so the ladder, the
+	// horizon and the grid all agree about where the centre is (#1082).
+	if rows%2 == 0 {
+		dotCy += 2
+		if pxR > dotsH/2-2 {
+			pxR = dotsH/2 - 2
+		}
+	}
 
 	skyStyle := lipgloss.NewStyle().Foreground(ColorNavballSky)
 	groundStyle := lipgloss.NewStyle().Foreground(ColorNavballGround)
@@ -270,7 +314,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// body. v0.11.2+ (ADR 0003): pass (0, 1) directly so
 			// the navball texture pipeline stays orientation-
 			// preserving and decoupled from any body's spin axis.
-			lat, lon, ok := projectPixelToLatLon(dx, dy, pxR, subLatDeg, subLonDeg, 0, 1)
+			lat, lon, ok := navballPixelToLatLon(dx, dy, pxR, subLatDeg, subLonDeg)
 			if !ok {
 				continue
 			}
@@ -420,9 +464,9 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// the vertical through the disk centre (the meridian of the sub-observer)
 	// carrying its two-digit number, drawn in the grid grey so it reads as
 	// structure, not as a marker. The horizon (0°) is the pale line, so it
-	// takes no rung; the poles take none either. Rungs are placed nearest
-	// the centre first and a row already holding a rung is skipped, so the
-	// foreshortened ladder near the limb thins out rather than smearing.
+	// takes no rung; the poles take none either. The ball is equidistant
+	// (#1082), so the rungs sit exactly one row apart. Rungs are placed nearest
+	// the centre first and a row already holding a rung is skipped.
 	// Markers and the reticle are painted after and win a contested cell.
 	rungStyle := lipgloss.NewStyle().Foreground(ColorNavballGrid)
 	type rungCand struct {
@@ -437,11 +481,10 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// the ladder carries no reading (wave C review).
 			continue
 		}
-		dx, dy, front := projectLatLonToPixel(float64(lat), subLonDeg, pxR, subLatDeg, subLonDeg)
-		if !front {
-			continue
-		}
-		rungs = append(rungs, rungCand{lat, (dotCx + dx) / 2, (dotCy + dy) / 4})
+		// One row per navballDegPerRow degrees from the nose, rounded half
+		// down so the 0 slot is the drawn horizon's row.
+		k := (float64(lat) - subLatDeg) / navballDegPerRow
+		rungs = append(rungs, rungCand{lat, dotCx / 2, dotCy/4 - int(math.Ceil(k-0.5))})
 	}
 	sort.SliceStable(rungs, func(i, j int) bool {
 		di, dj := absInt(rungs[i].row-dotCy/4), absInt(rungs[j].row-dotCy/4)

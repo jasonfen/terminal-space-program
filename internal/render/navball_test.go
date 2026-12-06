@@ -86,7 +86,7 @@ func TestProjectLatLonToPixelRoundTrip(t *testing.T) {
 			t.Errorf("(%g,%g) under sub-obs (%g,%g): expected front", tc.lat, tc.lon, tc.subLat, tc.subLon)
 			continue
 		}
-		gotLat, gotLon, ok := projectPixelToLatLon(dx, dy, pxR, tc.subLat, tc.subLon, 0, 1)
+		gotLat, gotLon, ok := navballPixelToLatLon(dx, dy, pxR, tc.subLat, tc.subLon)
 		if !ok {
 			t.Errorf("(%g,%g) → pixel (%d,%d) failed inverse", tc.lat, tc.lon, dx, dy)
 			continue
@@ -328,8 +328,8 @@ func navTrueColour(t *testing.T) {
 	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 }
 
-// Guard (ADR 0072 decision 4): the dots navball is byte-identical to main's.
-// The hash was taken from main's NavballString over five poses, three sizes,
+// Guard (ADR 0072 decision 4): the dots look is the solid-look work's baseline.
+// Re-pinned for the equidistant even ball (#1082); taken over five poses, three sizes,
 // with and without markers.
 func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
 	navTrueColour(t)
@@ -341,9 +341,31 @@ func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
 			fmt.Fprintf(h, "%s|", NavballString(sz[0], sz[1], p[0], p[1], nil))
 		}
 	}
-	const want = "4e5aafe6eb9cfdcc0e1eaaddd7b0487a55741c61519d59b3c028e50b36e424b5"
+	const want = "bc788bd8136fc9524979564486c2e862907fdbd3dae8dce6677dc8271e131e53"
 	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
-		t.Errorf("dots navball hash %s, want main's %s", got, want)
+		t.Errorf("dots navball hash %s, want %s", got, want)
+	}
+}
+
+// Guard (#1082): the navball's equidistant projection is its own; the shared
+// orthographic projection that renders bodies is unchanged. The hash was taken
+// from projectPixelToLatLon and PixelBodyVec before the navball got its own.
+func TestBodyProjectionIsByteIdenticalToMain(t *testing.T) {
+	h := sha256.New()
+	for _, r := range []int{4, 12, 24, 36} {
+		for dx := -r - 1; dx <= r+1; dx += 3 {
+			for dy := -r - 1; dy <= r+1; dy += 3 {
+				for _, p := range [][4]float64{{0, 0, 0, 1}, {35, 20, 0.6, 0.8}, {-62, 170, 1, 0}, {90, 0, 0, 1}} {
+					lat, lon, ok := projectPixelToLatLon(dx, dy, r, p[0], p[1], p[2], p[3])
+					x, y, z := PixelBodyVec(float64(dx)+0.5, float64(dy), r, p[0], p[1], p[2], p[3])
+					fmt.Fprintf(h, "%v %v %v %v %v %v|", lat, lon, ok, x, y, z)
+				}
+			}
+		}
+	}
+	const want = "fbbb1ef0b90922eee4ec026ba69ebf29ac3a9216beac22cf501923c9d285ba17"
+	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
+		t.Errorf("body projection hash %s, want main's %s", got, want)
 	}
 }
 

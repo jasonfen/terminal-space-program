@@ -259,8 +259,16 @@ func TestNavballScaledDiskMarkersAndLabels(t *testing.T) {
 		if got := []rune(diskRows[g.diskRows/2])[g.diskCols/2]; got != 'X' {
 			t.Errorf("%d rows: centre marker landed as %q, want X", canvasRows, got)
 		}
-		if !strings.ContainsRune(diskRows[0], 'U') {
-			t.Errorf("%d rows: 90 degree marker not on the top row: %q", canvasRows, diskRows[0])
+		// 90 degrees is past the rim (equidistant ball, #1082), so the marker
+		// rides the rim: the topmost row the ball occupies (row 0 on an
+		// odd-row disk, row 1 on an even one, whose top row is blank).
+		bare := strings.Split(stripANSI(render.NavballString(g.diskCols, g.diskRows, 0, 0, nil)), "\n")
+		top := 0
+		for strings.TrimSpace(bare[top]) == "" {
+			top++
+		}
+		if !strings.ContainsRune(diskRows[top], 'U') {
+			t.Errorf("%d rows: 90 degree marker not on the ball's top row %d: %q", canvasRows, top, diskRows[top])
 		}
 		panel, _ := v.buildNavballPanel(g, disk, sim.NavOrbit, false, false, "")
 		plain := stripANSI(panel)

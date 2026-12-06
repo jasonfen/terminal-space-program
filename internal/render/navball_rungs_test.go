@@ -1,6 +1,10 @@
 package render
 
 import (
+	"math"
+	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -199,4 +203,99 @@ func TestNavballRungsHiddenAtPole(t *testing.T) {
 	if out := NavballString(24, 12, 80, -90, nil); !strings.Contains(out, "─") {
 		t.Error("sub-observer lat 80 should still draw the ladder (instrument check)")
 	}
+}
+
+// navLadder reads a rendered ball's ladder: row -> label, plus the row of the
+// horizon line at the cell left of the centre column.
+func navLadder(t *testing.T, out string, cols int) (rungs map[int]int, horizon int) {
+	t.Helper()
+	rungs, horizon = map[int]int{}, -1
+	for r, line := range strings.Split(out, "\n") {
+		cells := navballCells(line)
+		if strings.Contains(cells[cols/2-1].sgr, horizonSGR) {
+			horizon = r
+		}
+		var s strings.Builder
+		for _, c := range cells {
+			s.WriteString(c.glyph)
+		}
+		if m := regexp.MustCompile(`\d\d`).FindString(s.String()); m != "" {
+			n, _ := strconv.Atoi(m)
+			rungs[r] = n
+		}
+	}
+	return rungs, horizon
+}
+
+// TestNavballLadderIsEvenlySpaced (#1082): at every ball size and pitch the
+// 10 degree rungs are one row apart (the horizon's 0 slot is the only
+// possible gap), the horizon is drawn on the ladder's 0 slot, the ladder
+// mirrors at level, and the 30/60 rungs sit on the ball's own 30/60 parallel.
+func TestNavballLadderIsEvenlySpaced(t *testing.T) {
+	forceTrueColor(t)
+	for _, rows := range []int{12, 13, 18, 22} {
+		cols := 3 * rows
+		R := rows / 2
+		for _, p := range []float64{0, 15, -15, 30, 47, -47, 5, -5, 25, 35} { // 5, 25, 35: (L-pitch)/10 is x.5
+			out := NavballString(cols, rows, p, 0, nil)
+			rungs, hz := navLadder(t, out, cols)
+			zero := R - int(math.Ceil(-p/10-0.5))
+			if hz != zero {
+				t.Errorf("%d rows pitch %g: horizon on row %d, ladder 0 slot is row %d", rows, p, hz, zero)
+			}
+			if len(rungs) < 4 {
+				t.Errorf("%d rows pitch %g: only %d rungs drawn: %v", rows, p, len(rungs), rungs)
+			}
+			var rs []int
+			for r := range rungs {
+				rs = append(rs, r)
+			}
+			sort.Ints(rs)
+			for i := 1; i < len(rs); i++ {
+				gap := rs[i] - rs[i-1]
+				if gap != 1 && !(gap == 2 && rs[i-1]+1 == zero) {
+					t.Errorf("%d rows pitch %g: rungs on rows %d and %d (%d, %d) are not one row apart", rows, p, rs[i-1], rs[i], rungs[rs[i-1]], rungs[rs[i]])
+				}
+			}
+			for _, L := range []int{30, 60} {
+				for _, sgn := range []int{1, -1} {
+					k := (float64(sgn*L) - p) / 10
+					row := R - int(math.Ceil(k-0.5))
+					if lbl, ok := rungs[row]; ok && lbl == L {
+						if pr := parallelRow(rows, cols, p, float64(sgn*L)); pr != row {
+							t.Errorf("%d rows pitch %g: rung %d (sign %d) on row %d, ball's parallel on row %d", rows, p, L, sgn, row, pr)
+						}
+					}
+				}
+			}
+			if p == 0 {
+				for r, l := range rungs {
+					if m, ok := rungs[2*R-r]; ok != (r != R) && r != R || ok && m != l {
+						t.Errorf("%d rows level: row %d rung %d has mirror %d (%v)", rows, r, l, m, ok)
+					}
+				}
+			}
+		}
+	}
+}
+
+// parallelRow is the cell row of the ball's dot nearest latitude lat on the
+// centre column: where the 30 degree grid draws that parallel.
+func parallelRow(rows, cols int, subLat, lat float64) int {
+	dotCy, pxR := rows*2, cols
+	if rows%2 == 0 {
+		dotCy += 2
+	}
+	if h := rows*4/2 - 2*(1-rows%2); h < pxR {
+		pxR = h
+	}
+	best, bestY := 1e9, -1
+	near := int(math.Abs(lat-subLat)/10*4) + 6 // the parallel on the near side, not past a pole
+	for dy := -min(pxR, near); dy <= min(pxR, near); dy++ {
+		la, _, ok := navballPixelToLatLon(0, dy, pxR, subLat, 0)
+		if ok && math.Abs(la-lat) < best {
+			best, bestY = math.Abs(la-lat), dotCy+dy
+		}
+	}
+	return bestY / 4
 }

@@ -1,6 +1,7 @@
 package render
 
 import (
+	"math/bits"
 	"regexp"
 	"strings"
 	"testing"
@@ -56,6 +57,13 @@ func TestNavballHorizonSanity(t *testing.T) {
 	}
 }
 
+// limbSliver: a one-dot braille cell, the rim's right-hand tip on an even-row
+// ball (#1082 recentre), whose dot has no in-disk neighbour to pair with.
+func limbSliver(glyph string) bool {
+	r := []rune(glyph)
+	return len(r) == 1 && r[0] >= 0x2800 && bits.OnesCount32(uint32(r[0]-0x2800)) == 1
+}
+
 // TestNavballHorizonIsContinuousRow: the horizon is one continuous pale
 // line, independent of where the equator falls inside a cell (G8 Q4). A
 // level nose (equator exactly on a cell boundary) and a 0.3 degree nose
@@ -80,7 +88,7 @@ func TestNavballHorizonIsContinuousRow(t *testing.T) {
 				for c, cell := range navballCells(line) {
 					isHorizon := strings.Contains(cell.sgr, horizonSGR)
 					switch {
-					case r == horizonRow && cell.glyph != " " && cell.glyph != "+" && !isHorizon: // the reticle may sit on the line
+					case r == horizonRow && cell.glyph != " " && cell.glyph != "+" && !limbSliver(cell.glyph) && !isHorizon: // the reticle may sit on the line
 						t.Errorf("row %d col %d (%q) is not horizon colour: sgr=%q", r, c, cell.glyph, cell.sgr)
 					case r != horizonRow && isHorizon:
 						t.Errorf("row %d col %d carries horizon colour; the line must be one row (%d)", r, c, horizonRow)
@@ -101,7 +109,7 @@ func TestNavballHorizonStableAcrossSubDegreeDrift(t *testing.T) {
 		lat := float64(i) / 10
 		lines := strings.Split(NavballString(24, 12, lat, 0, nil), "\n")
 		for c, cell := range navballCells(lines[6]) {
-			if cell.glyph == " " || cell.glyph == "+" {
+			if cell.glyph == " " || cell.glyph == "+" || limbSliver(cell.glyph) {
 				continue
 			}
 			if !strings.Contains(cell.sgr, horizonSGR) {

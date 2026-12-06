@@ -74,6 +74,12 @@ func projectPixelToLatLon(dx, dy, pxRadius int, subLatDeg, subLonDeg, screenUpX,
 		return 0, 0, false
 	}
 	bodyX, bodyY, bodyZ := PixelBodyVec(float64(dx), float64(dy), pxRadius, subLatDeg, subLonDeg, screenUpX, screenUpY)
+	return bodyVecToLatLon(bodyX, bodyY, bodyZ)
+}
+
+// bodyVecToLatLon turns a body-fixed unit vector into (lat, absLon); ok is
+// false at a pole, where longitude is degenerate.
+func bodyVecToLatLon(bodyX, bodyY, bodyZ float64) (lat, absLon float64, ok bool) {
 	if bodyZ > 1 {
 		bodyZ = 1
 	} else if bodyZ < -1 {
