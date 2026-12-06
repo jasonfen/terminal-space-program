@@ -594,6 +594,22 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			mdx = int(math.Round(float64(mdx) * scale))
 			mdy = int(math.Round(float64(mdy) * scale))
 		}
+		// A marker on the horizon must land on the horizon's dot: the one
+		// nearest lat 0 in its column (ties to the upper dot), the same
+		// rounding the line itself uses, not the rounded distance, which
+		// can be a dot (a cell row) away off the centre column.
+		if math.Abs(m.LatDeg) < 0.01 {
+			best := math.Inf(1)
+			for dy := mdy - 1; dy <= mdy+1; dy++ {
+				y, x := dotCy+dy, dotCx+mdx
+				if y < 0 || y >= dotsH || x < 0 || x >= dotsW || !field[y*dotsW+x].in {
+					continue
+				}
+				if a := math.Abs(field[y*dotsW+x].lat); a < best {
+					best, mdy = a, dy
+				}
+			}
+		}
 		// Marker positions are in dot units; map to the containing
 		// cell. (dotCx + mdx) ∈ [0, dotsW); divide by 2 dots/cell.
 		// Clamp the cell index (not the marker) so a rim marker at
