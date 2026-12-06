@@ -250,6 +250,7 @@ func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Surface → Orbit → Target → Port → Site",
+		"each nav mode keeps its own trim and heading; SURF and ORBIT share one pair",
 		"q (SITE) in SITE: guidance nose (Site+ brake), up in final; throttle stays yours; arrows trim; N flies it all",
 		"arrows (Site+ auto) under N: ←/→ aim short/long, ↑/↓ left/right; 1 km, 250 m inside 50 km, 25 m inside 5 km; alt ≤10 m; | clears",
 		"reset pitch trim and heading trim to 0 (in PORT, the port-face trims; Site+ auto: the aim)",
@@ -266,6 +267,7 @@ func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Surface → Orbit → Target → Port → Site",
+		"| trim per mode | Each nav mode keeps its own trim and heading; Surface and Orbit share one pair",
 		"| `q` in Site | The guidance nose hold (`hold: Site+ brake (SITE)`)",
 		"final: straight up, held, no lean",
 		"the arrows trim the nose as on `s`: `←` / `→` lean it 5° (`alt` 1°), the first `↑` / `↓` takes the cross axis from the guidance until `|`",

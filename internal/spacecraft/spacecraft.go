@@ -417,6 +417,12 @@ type Spacecraft struct {
 	PortPitchTrim float64
 	PortYawTrim   float64
 
+	// NavTrimStash holds the pitch trim + heading pair of each nav-mode slot
+	// that is not live (index = sim.navTrimSlot: SURF and ORBIT share 0, TGT
+	// 1, PORT 2, SITE 3). Session-only: not in the save envelope; the saved
+	// pair is the live PitchTrim/HeadingTrim of the saved nav mode.
+	NavTrimStash [4][2]float64 // {PitchTrim, HeadingTrim}
+
 	// Stages (v0.9.1+) is the source of truth for dry mass /
 	// propellant / engine numbers. Stages[0] is the BOTTOM stage
 	// (the currently-firing engine + the next to be jettisoned by

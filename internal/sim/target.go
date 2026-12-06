@@ -91,7 +91,7 @@ func (w *World) ClearTarget() {
 func (w *World) RestoreTarget(t Target, nav NavMode) {
 	w.Target = t
 	w.mirrorTargetToActiveCraft()
-	w.NavMode = nav
+	w.setNavMode(nav) // undoes the swap a refused switch made
 }
 
 // mirrorTargetToActiveCraft writes w.Target onto the active craft's
