@@ -2,6 +2,18 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.73.0
+
+HALO's four ports, a first launch view, and a navball that turns the right way (ADR 0074; PRs `#1078`, `#1083`, `#1084`, `#1085`, `#1086`; closes `#1052`, `#1082`; tag `v0.73.0`). **Save schema 26** (older saves load; Gateways in them get HALO's four ports).
+
+- **HALO has four ports.** Axial 1 (the PPE end), axial 2, radial 1 and radial 2. With PPE on, three visitors fit. `t` opens a vessel's ports with `→`, and `enter` aims at one. The docking gate, the magnet, the Proximity View corridor, port line, 50 m ring and port rings all follow the port you aim at. A friend's station rings every port, with the aimed one bright.
+- **`U` lists the docked vessels.** The newest is selected, and `enter` parts that one together with whatever hangs on it. A friend's vessel releases through the dock ledger, and a friend's Gateway docked to yours can leave from either seat and comes home whole.
+- **Docked stacks lay out by their ports.** Visitors on a side or below draw in the Proximity View with joint lines and names, and the view centres on the newest joint. `space` does nothing at a docking joint. The title counts docked vessels (`Gateway-1 +4 docked`) and never cuts the count.
+- **First launch view.** A new game opens in the Right view on 24 Feb 2000 with the Americas in daylight; the first Moon burn is about 12 days out. Your vessel's arrow blinks white and yellow. In the solid looks your own orbit is one solid line, and its far half hides behind the planet at every zoom. Your orbit keeps its colour beside a co-orbital vessel, targeted or not. New players start on solid fine in Ghostty, kitty, foot and Rex. The map's dotted atmosphere ring is gone; the air is the haze on the disc edge.
+- **Navball.** The ball was mirrored left and right (turning the nose right moved prograde right). It now agrees with the new heading strip under it: N left of E at heading 045. Pitch rungs are one row per 10 degrees, and a number on the reticle's row keeps its column. A locked hold's marker blinks with its rung. The ball is the local horizon (blue sky, brown ground) in every nav mode and never shows more than a hemisphere. A radial-out hold no longer spins it at the pole.
+- **Each nav mode keeps its own trim and heading.** SURF and ORBIT share one pair, so a launch heading survives the switch to ORBIT. TGT, PORT and SITE each start at zero, and switching back restores what you left. This lasts for the session only.
+- **Known issues.** Several friends docked to one station at once is still open (`#1079`). A friend's Gateway that undocks comes home named `PPE`. Rebuilding a lost dock record can pick the wrong port if the stack turned since docking. Far-side surface-site and ghost marks can draw over a zoomed-in planet.
+
 ### v0.72.0
 
 Three looks on F8, and the Gateway and Europa Clipper on a Falcon Heavy (ADR 0072, ADR 0073; PRs `#1047`, `#1048`, `#1049`, `#1053`, `#1054`, `#1055` to `#1066`, `#1074`; closes `#779`, `#849`, `#1040` to `#1044`; tag `v0.72.0`). Save schema unchanged (25).
