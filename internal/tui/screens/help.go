@@ -133,6 +133,7 @@ var helpSections = []helpSection{
 		{"p", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s (fine trim)"},
 		{"k", "SAS model: slew / instant"},
 		{";", "NavMode cycle: Surface → Orbit → Target → Port → Site (a frame with nothing to aim at is skipped)"},
+		{"trim per mode", "each nav mode keeps its own trim and heading; SURF and ORBIT share one pair"},
 		{"; (self-switch)", "Surface → Orbit climbing through the upper atmosphere (Earth 51 km); Orbit → Surface coming back down. ; overrides"},
 		{"; (to a target)", "Target, Port and Site are chosen by hand only; they never switch themselves"},
 		{"q (SITE)", "in SITE: guidance nose (Site+ brake), up in final; throttle stays yours; arrows trim; N flies it all"},

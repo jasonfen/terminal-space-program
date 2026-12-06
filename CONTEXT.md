@@ -1425,7 +1425,7 @@ The player's control over which way an ascent goes. A commanded launch
 heading, default 090° (due east), nudged ±5° per tap with `↑` / `↓`
 (toward north / south) on the pad or mid-ascent, the same idiom as
 **Pitch Trim** (`←` / `→`); both work in every flight view, and `|`
-resets both trims. Holding `alt` makes any trim fine: `alt+↑` / `alt+↓`
+resets both trims. Each nav mode keeps its own pair (SURF and ORBIT share one; session-only for the modes not live). Holding `alt` makes any trim fine: `alt+↑` / `alt+↓`
 are 1° heading steps, `alt+←` / `alt+→` 1° pitch (and `alt+z` / `alt+x`
 1% throttle), so the exact heading a **Launch Window** names can be
 commanded. Persisted on the Vessel. The hold is steered onto the commanded
