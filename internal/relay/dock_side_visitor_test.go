@@ -202,3 +202,72 @@ func stackPicture(w *sim.World) string {
 	}
 	return b.String()
 }
+
+// gatewayGuestRig: alice flies a tug (docker), bob's only vessel is a spawned
+// Gateway at the same spot (the guest). Claim, hand over, fuse.
+func gatewayGuestRig(t *testing.T, guestID uint64, loadout ...string) (*DockLedger, *sim.World, *sim.World, map[string]CraftReport) {
+	t.Helper()
+	lo := "Gateway"
+	if len(loadout) > 0 {
+		lo = loadout[0]
+	}
+	l := NewDockLedger()
+	wA, wB := newWorld(t), newWorld(t)
+	wB.Clock.SimTime = wA.Clock.SimTime
+	wB.Crafts, wB.ActiveCraftIdx = nil, -1
+	gw, err := wB.SpawnCraft(sim.SpawnSpec{LoadoutID: lo, ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw.ID = guestID
+	gw.State = wA.ActiveCraft().State
+	if _, ok := l.Claim(fpA, "alice", wA.ActiveCraft().ID, fpB, "bob", guestID); !ok {
+		t.Fatal("Claim refused")
+	}
+	reports := reportMap(NewStore(), wA, wB, time.Now())
+	l.Reconcile(wB, fpB, reports)
+	l.Reconcile(wA, fpA, reports)
+	if len(wA.Crafts) != 1 || !sim.StackHasGuest(wA.Crafts[0]) {
+		t.Fatalf("setup: no cross-player stack (crafts %d)", len(wA.Crafts))
+	}
+	return l, wA, wB, reports
+}
+
+// Docking to a friend's Gateway can be undone: the guest's U and the owner's release both
+// work for a multi-part guest, as for a lone tug (review L2 F4).
+func TestAGatewayGuestCanLeaveFromEitherSeat(t *testing.T) {
+	const guestID = 777
+	t.Run("guest U", func(t *testing.T) {
+		l, wA, wB, reports := gatewayGuestRig(t, guestID)
+		if !l.RequestUndock(fpB, guestID) {
+			t.Fatal("RequestUndock: no active dock")
+		}
+		l.Reconcile(wA, fpA, reports)
+		gchips := l.Reconcile(wB, fpB, reports)
+		if sim.StackHasGuest(wA.Crafts[0]) || hasChip(gchips, sim.SessionEventUndockRefused) {
+			t.Errorf("guest's U refused: still a cross-player stack, UndockRefused chip=%v", hasChip(gchips, sim.SessionEventUndockRefused))
+		}
+	})
+	t.Run("owner release", func(t *testing.T) {
+		l, wA, _, reports := gatewayGuestRig(t, guestID)
+		if ok, why := l.RequestRelease(fpA, func(string) bool { return true }); !ok {
+			t.Fatalf("RequestRelease: %s", why)
+		}
+		chips := l.Reconcile(wA, fpA, reports)
+		if sim.StackHasGuest(wA.Crafts[0]) || hasChip(chips, sim.SessionEventReleaseRefused) {
+			t.Errorf("owner's release refused: ReleaseRefused chip=%v", hasChip(chips, sim.SessionEventReleaseRefused))
+		}
+	})
+}
+
+// Control: the same undock with a lone tug as the guest works.
+func TestALoneTugGuestCanLeave(t *testing.T) {
+	l, wA, _, reports := gatewayGuestRig(t, 777, "RCS-tug")
+	if !l.RequestUndock(fpB, 777) {
+		t.Fatal("RequestUndock: no active dock")
+	}
+	l.Reconcile(wA, fpA, reports)
+	if sim.StackHasGuest(wA.Crafts[0]) {
+		t.Errorf("control: a lone tug guest could not leave")
+	}
+}

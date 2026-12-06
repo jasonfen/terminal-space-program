@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"testing"
@@ -604,5 +605,57 @@ func TestGuestDockPortIgnoresClockSkew(t *testing.T) {
 				t.Errorf("flown to %s with skew %+.2fs: dock recorded on %s", flown, skew, got)
 			}
 		}
+	}
+}
+
+// A Gateway that docked as a guest comes home whole: both parts, the PPE-to-HALO
+// mate, its three free ports, and `space` still refused, not as a part-less PPE
+// (review L2 F4). The docker is left a lone tug.
+func TestUndockGuestReturnsAWholeGateway(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw.ID = 777
+	gw.State = tug.State
+	gg := VesselPortGeometry(gw)
+	tug.CurrentAttitudeDir = gg.PortDir(0).Scale(-1)
+	tg := VesselPortGeometry(tug)
+	tug.State.R = gg.PortPoint(gw.State.R, 0).Sub(tg.PortRel(0))
+	want := freeKeys(gw)
+	guest, ok := w.RemoveCraftByID(gw.ID)
+	if !ok {
+		t.Fatal("remove guest")
+	}
+	if _, _, ok := w.DockGuestCraft(0, guest, guestFP); !ok {
+		t.Fatal("DockGuestCraft refused")
+	}
+	back, ok := w.UndockGuest(0, guestFP, 777)
+	if !ok {
+		t.Fatal("UndockGuest refused a multi-part guest")
+	}
+	if len(back.Stages) != 2 || len(back.DockedComponents) != 2 {
+		t.Fatalf("guest came home with %d stages, %d parts, want 2 and 2", len(back.Stages), len(back.DockedComponents))
+	}
+	for i, k := range back.DockedComponents {
+		if k.Owner != "" || (k.Mate != nil && (k.Mate.Host < 0 || k.Mate.Host >= len(back.DockedComponents))) {
+			t.Errorf("part %d: owner %q mate %+v", i, k.Owner, k.Mate)
+		}
+	}
+	if got := freeKeys(back); got != want {
+		t.Errorf("free ports %q, want %q", got, want)
+	}
+	w.Crafts = append(w.Crafts, back)
+	if _, _, err := w.StageActive(len(w.Crafts) - 1); !errors.Is(err, ErrStageOnlyOne) {
+		t.Errorf("space on the returned Gateway = %v, want ErrStageOnlyOne", err)
+	}
+	if len(w.Crafts[0].DockedComponents) != 0 {
+		t.Errorf("docker still a composite: %d parts", len(w.Crafts[0].DockedComponents))
 	}
 }
