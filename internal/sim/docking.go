@@ -401,7 +401,15 @@ func (w *World) deployablePayload(idx int) (*spacecraft.Spacecraft, spacecraft.D
 	// The top payload is the last component; its live stages are the top of
 	// the composite's Stages (newCustomCraft / DockCrafts / Transpose all build
 	// Stages as the in-order concatenation of the components, bottom-to-top).
-	top := c.DockedComponents[len(c.DockedComponents)-1]
+	last := len(c.DockedComponents) - 1
+	top := c.DockedComponents[last]
+	// A component another one hangs from cannot be peeled alone: its mate would
+	// point past the shrunken list. Release it with U instead.
+	for _, k := range c.DockedComponents {
+		if k.Mate != nil && k.Mate.Host == last {
+			return nil, spacecraft.DockedComponent{}, false
+		}
+	}
 	cnt := len(top.Stages)
 	if cnt <= 0 || cnt >= len(c.Stages) {
 		// Malformed component breakdown (no per-stage record, or it claims the

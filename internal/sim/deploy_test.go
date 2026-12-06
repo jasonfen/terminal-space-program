@@ -142,3 +142,36 @@ func containsAction(acts []missions.Action, want missions.Action) bool {
 	}
 	return false
 }
+
+// A stack whose last component hosts another (a tug that docked to a spawned
+// Gateway: [Tug, PPE->HALO, HALO->Tug]) must refuse Y: peeling HALO would leave
+// PPE's mate pointing past the list and panic the HUD next frame (review L2 F1).
+func TestDeployRefusesAComponentAnotherHangsFrom(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw.State = tug.State
+	w.SetActiveCraftIdx(0)
+	w.DockCrafts(0, 1)
+	c := w.ActiveCraft()
+	if _, ok := w.DeployPayloadName(0); ok {
+		t.Error("Y card offered for a component another hangs from")
+	}
+	if w.Deploy(0) {
+		t.Fatal("Deploy peeled HALO off the middle of the mate tree")
+	}
+	for i, k := range c.DockedComponents {
+		if k.Mate != nil && k.Mate.Host >= len(c.DockedComponents) {
+			t.Errorf("component %d mate host %d past the list", i, k.Mate.Host)
+		}
+	}
+	_ = StagePressRefused(c)
+	_ = spacecraft.DockedCount(c.DockedComponents)
+}
