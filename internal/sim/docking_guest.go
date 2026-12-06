@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"math"
+
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -52,7 +54,7 @@ func (w *World) DockGuestCraft(dockerIdx int, guest *spacecraft.Spacecraft, gues
 	// stacks above the seam. No mass-centroid jump.
 	// ADR 0074 decision 7: the ports that meet decide the mate here too, so a
 	// guest on a side port hangs where it docked (nil is the legacy chain).
-	comp, idx, ok := w.fuseCompositeWith(dockerIdx, guestIdx, false, portChoiceFor(w.Crafts[dockerIdx], guest))
+	comp, idx, ok := w.fuseCompositeWith(dockerIdx, guestIdx, false, guestPortChoice(w.Crafts[dockerIdx], guest))
 	if !ok {
 		return nil, -1, false
 	}
@@ -531,4 +533,30 @@ func (w *World) claimCraftID(c *spacecraft.Spacecraft) {
 		w.NextCraftID = c.ID + 1
 	}
 	w.stampCraftID(c)
+}
+
+// guestPortChoice picks the pair of ports a cross-player dock closes by which
+// two face each other, not by distance: the guest's State.R is its owner's
+// World at that World's clock, a tick or more off this one, which is hundreds of
+// metres along track and enough to point "nearest" at another port of a station
+// a few metres across. Facing is skew-free, and the magnet turned the two ports
+// nose to nose before the dock. Distance only breaks a tie between ports that
+// face the same way. nil when either has no free port (the legacy chain).
+func guestPortChoice(a, b *spacecraft.Spacecraft) *portChoice {
+	ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
+	if !ga.HasPort() || !gb.HasPort() {
+		return nil
+	}
+	const faceTol = 1e-3 // dot products closer than this face the same way
+	bi, bj, bestFace, bestDist := 0, 0, math.Inf(-1), math.Inf(1)
+	for i := range ga.Ports {
+		for j := range gb.Ports {
+			face := -ga.PortDir(i).Dot(gb.PortDir(j))
+			dist := gb.PortPoint(b.State.R, j).Sub(ga.PortPoint(a.State.R, i)).Norm()
+			if face > bestFace+faceTol || (face >= bestFace-faceTol && dist < bestDist) {
+				bi, bj, bestFace, bestDist = i, j, math.Max(face, bestFace), dist
+			}
+		}
+	}
+	return &portChoice{ga.Ports[bi].Comp, ga.Ports[bi].End, gb.Ports[bj].Comp, gb.Ports[bj].End}
 }

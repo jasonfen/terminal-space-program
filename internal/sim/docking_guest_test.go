@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -540,5 +541,68 @@ func TestDockGuestCraftHangsWhereItDockedAndMarksIt(t *testing.T) {
 	}
 	if !spacecraft.SeamIsDock(comp.DockedComponents, k) {
 		t.Error("the guest's seam is not a flight dock")
+	}
+}
+
+// The two Worlds of a cross-player dock are never on the same instant, so the port
+// recorded is the one the tug faces, not the one the skew points at; skew 0 is the
+// equal case (review L2 F3).
+func TestGuestDockPortIgnoresClockSkew(t *testing.T) {
+	const guestFPx = guestFP
+	for _, flown := range []string{"1:bottom", "1:side-a", "1:side-b"} {
+		for _, skew := range []float64{0, 0.05, -0.05} {
+			w := mustWorld(t)
+			w.Crafts, w.ActiveCraftIdx = nil, -1
+			tug, err := w.SpawnCraft(SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gw, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gw.State = tug.State
+			gw.State.R = gw.State.R.Add(tug.State.V.Unit().Scale(1000)) // station well clear
+			gg := VesselPortGeometry(gw)
+			var gi0 int
+			for i, p := range gg.Ports {
+				if p.Key == flown {
+					gi0 = i
+				}
+			}
+			tug.CurrentAttitudeDir = gg.PortDir(gi0).Scale(-1) // the magnet's turn: nose to nose
+			tg := VesselPortGeometry(tug)
+			gi := -1
+			for i, p := range gg.Ports {
+				if p.Key == flown {
+					gi = i
+				}
+			}
+			if gi < 0 || len(tg.Ports) == 0 {
+				t.Fatalf("setup: ports %q / tug %d", freeKeys(gw), len(tg.Ports))
+			}
+			// Tug flown onto the station's port: tug's port point == station's port point.
+			target := gg.PortPoint(gw.State.R, gi)
+			tug.State.R = target.Sub(tg.PortRel(0))
+			// The station's report is from the friend's clock: one tick off along track.
+			gw.State.R = gw.State.R.Add(gw.State.V.Scale(skew))
+			guest, ok := w.RemoveCraftByID(gw.ID)
+			if !ok {
+				t.Fatal("remove guest")
+			}
+			comp, _, ok := w.DockGuestCraft(0, guest, guestFPx)
+			if !ok {
+				t.Fatal("DockGuestCraft refused")
+			}
+			got := "?"
+			for i, k := range comp.DockedComponents {
+				if k.Owner == guestFPx && k.Mate != nil && k.Mate.Host == 0 && i > 0 {
+					got = fmt.Sprintf("%d:%s", i-1, k.Mate.End)
+				}
+			}
+			if got != flown {
+				t.Errorf("flown to %s with skew %+.2fs: dock recorded on %s", flown, skew, got)
+			}
+		}
 	}
 }
