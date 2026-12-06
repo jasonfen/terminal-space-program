@@ -1,6 +1,9 @@
 package screens
 
 import (
+	"time"
+
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"regexp"
 	"strings"
 	"testing"
@@ -245,5 +248,49 @@ func TestHitNavballControl(t *testing.T) {
 	}
 	if _, ok := v.HitNavballControl(-5, -5); ok {
 		t.Errorf("off-panel click should miss")
+	}
+}
+
+// blinkWorld is a vessel climbing at about 20 degrees above the local
+// horizon in NavSurface, holding surface prograde, so the held marker sits at
+// the disk centre on a pitch rung's number cells.
+func blinkWorld(t *testing.T) *sim.World {
+	t.Helper()
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	c := w.ActiveCraft()
+	up := c.State.R.Scale(1 / c.State.R.Norm())
+	c.State.V = c.State.V.Add(up.Scale(c.State.V.Norm() * 0.36))
+	w.NavMode = sim.NavSurface
+	c.AttitudeMode = spacecraft.BurnSurfacePrograde
+	return w
+}
+
+// TestNavballPanelBlinksOnlyWhenLocked: the navball panel the orbit screen
+// composes differs between two wall-clock instants 500 ms apart while a hold
+// is locked on a rung, repeats 1000 ms later, and is the same at both
+// instants when the hold has no marker (Inertial). Same blink clock as the
+// own vessel (SetBlinkClock); the panel is rebuilt every tick, with no cache
+// in the way. Instants 0 and 499 share a phase, 500 starts the next (the
+// equal case at the boundary).
+func TestNavballPanelBlinksOnlyWhenLocked(t *testing.T) {
+	v := NewOrbitView(chipTestTheme())
+	at := func(w *sim.World, ms int64) string {
+		v.SetBlinkClock(func() time.Time { return time.UnixMilli(ms) })
+		return v.composeNavballOverlay(w, blankCanvas(138, 37), 138, 37, false)
+	}
+	w := blinkWorld(t)
+	a, b, a2, a499 := at(w, 0), at(w, 500), at(w, 1000), at(w, 499)
+	if a == b {
+		t.Error("locked: panels 500 ms apart are identical, nothing blinks")
+	}
+	if a != a2 || a != a499 {
+		t.Error("locked: instants in the same 500 ms slice (0, 499, 1000) must render alike")
+	}
+	w.ActiveCraft().AttitudeMode = spacecraft.BurnInertial
+	if at(w, 0) != at(w, 500) {
+		t.Error("no marker held: panels 500 ms apart differ, something blinks")
 	}
 }
