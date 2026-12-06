@@ -2693,7 +2693,8 @@ func (v *OrbitView) composeNavballOverlay(w *sim.World, canvasStr string, cCols,
 	}
 	subLat, subLon := v.stickyNavballSubObserver(rawLat, rawLon)
 	disk := navballPanelDisk(g, w, subLat, subLon, canvasLook(v.settings), v.blinkSecondHalf())
-	panel, boxes := v.buildNavballPanel(g, disk, w.NavMode, w.InstantSAS, w.RCSActive(), v.navballNoseLine(w))
+	_, hdg, hdgOK := w.NavballNoseReading()
+	panel, boxes := v.buildNavballPanel(g, disk, w.NavMode, w.InstantSAS, w.RCSActive(), v.navballNoseLine(w), hdg, hdgOK)
 	atCol := cCols - g.panelW
 	atRow := cRows - g.panelH - 1
 	lines := strings.Split(canvasStr, "\n")

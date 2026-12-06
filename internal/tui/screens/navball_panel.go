@@ -222,7 +222,7 @@ func sasTagLabel(instantSAS bool) string {
 // Every assembled line is exactly g.innerW cells wide so the
 // caller's splitStyledCells / overlayStyledBlock splice stays
 // aligned (the historical right-border-drop invariant).
-func (v *OrbitView) buildNavballPanel(g navballGeom, disk string, mode sim.NavMode, instantSAS, rcsActive bool, noseLine string) (string, []navballControlBox) {
+func (v *OrbitView) buildNavballPanel(g navballGeom, disk string, mode sim.NavMode, instantSAS, rcsActive bool, noseLine string, hdg float64, hdgOK bool) (string, []navballControlBox) {
 	pad := func(s string, w int) string {
 		n := lipgloss.Width(s)
 		if n >= w {
@@ -317,6 +317,11 @@ func (v *OrbitView) buildNavballPanel(g navballGeom, disk string, mode sim.NavMo
 	// pair, the rest blank — but every row of the pair gets a hit
 	// box (same id) so the whole 2-row block is clickable.
 	diskLines := strings.Split(disk, "\n")
+	var strip []string
+	if hdgOK {
+		t, l := headingStrip(g.diskRegionW, hdg)
+		strip = []string{t, l}
+	}
 	for j := 0; j < g.bodyRows; j++ {
 		bi, first := g.buttonRow(j)
 		b := navballAxisRow[bi]
@@ -336,6 +341,12 @@ func (v *OrbitView) buildNavballPanel(g navballGeom, disk string, mode sim.NavMo
 		if di := j - g.diskTopPad; di >= 0 && di < g.diskRows && di < len(diskLines) {
 			region = center(diskLines[di], g.diskRegionW)
 		}
+		// The heading strip sits in the two blank rows under the disk.
+		if strip != nil {
+			if si := j - (g.diskTopPad + g.diskRows); si == 0 || si == 1 {
+				region = strip[si]
+			}
+		}
 		lines = append(lines, face+" "+region) // btnW + gutter + regionW = innerW
 		boxes = append(boxes, navballControlBox{
 			id:       b.id,
@@ -351,6 +362,45 @@ func (v *OrbitView) buildNavballPanel(g navballGeom, disk string, mode sim.NavMo
 		BorderForeground(v.theme.Primary.GetForeground()).
 		Render(content)
 	return panel, boxes
+}
+
+// headingStrip draws the two-row compass scale under the disk, w cells wide
+// with the nose heading hdg under the "▼" at column w/2 (the ball's centre
+// column). 5 degrees per cell (2 cells per 10 degrees, the ball's own scale
+// at its centre); ticks every 10 degrees, labels every 30, a label that
+// would be cut at an edge is dropped. Rounding: the scale shifts by
+// floor(hdg/5 + 0.5) whole cells, so a heading exactly between two cells
+// always lands on the higher one (stable, no flicker at 2.5 degrees).
+func headingStrip(w int, hdg float64) (ticks, labels string) {
+	const cells = 72 // 360 / 5
+	mod := func(a int) int { return ((a % cells) + cells) % cells }
+	shift := mod(int(math.Floor(hdg/5 + 0.5)))
+	c := w / 2
+	grid := lipgloss.NewStyle().Foreground(render.ColorNavballGrid)
+	tk := make([]string, w)
+	lb := make([]string, w)
+	for x := range tk {
+		tk[x], lb[x] = " ", " "
+		if mod(x-c+shift)%2 == 0 {
+			tk[x] = grid.Render("╵")
+		}
+	}
+	tk[c] = lipgloss.NewStyle().Foreground(render.ColorNavballCentreRung).Render("▼")
+	names := [12]string{"N", "030", "060", "E", "120", "150", "S", "210", "240", "W", "300", "330"}
+	for k, n := range names {
+		off := mod(6*k - shift)
+		if off >= cells/2 {
+			off -= cells
+		}
+		start := c + off - len(n)/2
+		if start < 0 || start+len(n) > w {
+			continue
+		}
+		for i, r := range n {
+			lb[start+i] = grid.Render(string(r))
+		}
+	}
+	return strings.Join(tk, ""), strings.Join(lb, "")
 }
 
 // splitStyledCells splits an ANSI-styled line into exactly one

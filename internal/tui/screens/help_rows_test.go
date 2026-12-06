@@ -160,7 +160,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "N engages Site+", token: "N", has: []string{"engage Site+ on [SITE]", "the clock stays yours"}},
 		{name: "gloss ORBIT READY", token: "● ORBIT READY [C]", hasFold: []string{"orbit floor"}},
 		// Wave C review: which heading figure is commanded and which measured.
-		{name: "gloss hdg", token: "heading: / hdg", has: []string{"commanded", "measured", "on the pad", "out of the orbit plane", "hold you have locked blinks with the rung"}},
+		{name: "gloss hdg", token: "heading: / hdg", has: []string{"commanded", "measured", "on the pad", "out of the orbit plane", "strip under the navball shows the same hdg", "hold you have locked blinks with the rung"}},
 		// #592 remainder: the navball's attitude tag and RCS toggle.
 		{name: "gloss MAN/AUT", token: "[MAN] / [AUT]", has: []string{"rate-limited", "instant"}},
 		{name: "gloss RCS", token: "RCS", has: []string{"thrusters"}},
