@@ -531,7 +531,7 @@ func proximityGateRingCentre(st sim.ProximityState) orbital.Vec3 {
 	g := st.Target
 	switch {
 	case g.Known && g.HasPort():
-		return st.TargetWorld.Add(g.Axis.Scale(g.Ports[0].OffsetM))
+		return g.PortPoint(st.TargetWorld, st.TargetPort)
 	case g.Known && g.NoseM > 0:
 		return st.TargetWorld.Add(g.Axis.Scale(g.NoseM/2 - sim.DockStrideM/2))
 	}
@@ -822,7 +822,7 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		}
 		if drew {
 			if st.Target.HasPort() {
-				v.drawProximityPortMark(st.TargetWorld, g.Attitude, st.Frame, st.Target.Ports[0].OffsetM, render.ColorTarget)
+				v.drawProximityPortMarks(st.TargetWorld, st.Target, g.Attitude, st.Frame, st.TargetPort, render.ColorTarget)
 			}
 		} else {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,

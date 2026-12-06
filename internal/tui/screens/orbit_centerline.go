@@ -233,7 +233,7 @@ func centerlineClampToWindow(g centerlineGeom, scale float64, centre, d orbital.
 }
 
 // corridorSegment is the dotted line out along the target's port axis, from
-// its port point to centerlineCorridorM: the line the approach is flown
+// the port the pair uses (st.TargetPort) to centerlineCorridorM: the line the approach is flown
 // onto, in the side view (ADR 0055 decision 1). ok is false without a port
 // with a known axis.
 func corridorSegment(st sim.ProximityState) (from, to orbital.Vec3, ok bool) {
@@ -241,8 +241,8 @@ func corridorSegment(st sim.ProximityState) (from, to orbital.Vec3, ok bool) {
 	if !st.HasPort || !g.Known || !g.HasPort() || g.Axis.Norm() == 0 {
 		return orbital.Vec3{}, orbital.Vec3{}, false
 	}
-	from = st.TargetWorld.Add(g.Axis.Scale(g.Ports[0].OffsetM))
-	return from, from.Add(g.Axis.Unit().Scale(centerlineCorridorM)), true
+	from = g.PortPoint(st.TargetWorld, st.TargetPort)
+	return from, from.Add(g.PortDir(st.TargetPort).Unit().Scale(centerlineCorridorM)), true
 }
 
 // drawProximityCorridor draws the corridor in the left pane, Scenery-class

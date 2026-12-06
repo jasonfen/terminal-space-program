@@ -188,6 +188,18 @@ func proximityPortWorld(anchor, attitude orbital.Vec3, basis widgets.Basis, offs
 	return anchor.Add(basis.X.Scale(sx * offsetM)).Add(basis.Y.Scale(sy * offsetM))
 }
 
+// proximityPortAt is port i of g as the hull is drawn: out along the stack
+// direction in the screen plane, and across it by the port's side offset.
+func proximityPortAt(anchor orbital.Vec3, g sim.PortGeometry, attitude orbital.Vec3, basis widgets.Basis, i int) orbital.Vec3 {
+	p := g.Ports[i]
+	at := proximityPortWorld(anchor, attitude, basis, p.OffsetM)
+	if p.LateralM == 0 {
+		return at
+	}
+	across := basis.X.Scale(g.Side.Dot(basis.X)).Add(basis.Y.Scale(g.Side.Dot(basis.Y))).Unit()
+	return at.Add(across.Scale(p.LateralM))
+}
+
 // drawProximityPortLine draws the dashed line joining the two drawn ports,
 // before the hulls so hull pixels win any overlap, and labels it with the
 // port-to-port range at its midpoint. Only while both hulls are drawn as
@@ -224,8 +236,8 @@ func (v *OrbitView) drawProximityPortLine(w *sim.World, st sim.ProximityState) {
 		return
 	}
 	basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
-	a := proximityPortWorld(st.CraftWorld, active.CurrentAttitudeDir, basis, st.Own.Ports[0].OffsetM)
-	b := proximityPortWorld(st.TargetWorld, tgtAttitude, basis, st.Target.Ports[0].OffsetM)
+	a := proximityPortAt(st.CraftWorld, st.Own, active.CurrentAttitudeDir, basis, st.OwnPort)
+	b := proximityPortAt(st.TargetWorld, st.Target, tgtAttitude, basis, st.TargetPort)
 	// Dashed while the gate is open; solid green the tick it holds (and
 	// through the magnet's pull): the same predicate the dock reads.
 	v.canvas.PlotPolylineClass([]orbital.Vec3{a, b}, render.ColorTarget, proximityPortLineClass(w, st))
@@ -277,13 +289,6 @@ func proximityPortLineClass(w *sim.World, st sim.ProximityState) widgets.LineCla
 	return widgets.ClassPlanned
 }
 
-// drawProximityPortMark stamps the `○` on one hull's drawn port, in that
-// hull's colour. Called only for a hull whose sprite is shown.
-func (v *OrbitView) drawProximityPortMark(anchor, attitude orbital.Vec3, frame orbital.LVLHFrame, offsetM float64, color lipgloss.TerminalColor) {
-	basis := widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut}
-	v.canvas.SetCellOverlayColored(proximityPortWorld(anchor, attitude, basis, offsetM), proximityPortMarkGlyph, color)
-}
-
 // drawProximityPortMarks rings every open port of a vessel at its true place
 // (along the axis, and out along the side direction for a radial port), the
 // aimed one in aimedColor and the rest dim, each with its name when the vessel
@@ -291,12 +296,9 @@ func (v *OrbitView) drawProximityPortMark(anchor, attitude orbital.Vec3, frame o
 // same axis and side vectors, so a ring sits on its hull's edge.
 func (v *OrbitView) drawProximityPortMarks(anchor orbital.Vec3, g sim.PortGeometry, attitude orbital.Vec3, frame orbital.LVLHFrame, aimed int, aimedColor lipgloss.TerminalColor) {
 	basis := widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut}
-	sx, sy := stackDirScreen(attitude, basis)
-	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
-	across := basis.X.Scale(g.Side.Dot(basis.X)).Add(basis.Y.Scale(g.Side.Dot(basis.Y))).Unit()
 	named := len(g.Ports) > 1 || (len(g.Ports) == 1 && (g.Ports[0].End != "top" || g.Ports[0].Comp != 0))
 	for i, p := range g.Ports {
-		at := anchor.Add(along.Scale(p.OffsetM)).Add(across.Scale(p.LateralM))
+		at := proximityPortAt(anchor, g, attitude, basis, i)
 		col := render.ColorDim
 		var colour lipgloss.TerminalColor = col
 		if i == aimed {
