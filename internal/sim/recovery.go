@@ -606,6 +606,7 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 		return
 	}
 	if site, ok := w.siteByID(st.RecoverSiteID); ok && w.freeLZs(site) < StageHalves(*st) {
+		w.noWayHomeFlash(c, w.recoveryRTFor(c), &NoFreeLZError{Site: site.Name}) // said on the climb, not first at the drop (#1088)
 		return // R2: the LZs filled since the pad; a held reserve would buy a refused drop
 	}
 	rt := w.recoveryRTFor(c)
