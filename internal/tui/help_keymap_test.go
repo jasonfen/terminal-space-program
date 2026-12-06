@@ -49,7 +49,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `DRY T-` | ENGINE's badge on a stage with a ship set while no landing works on the climb: time to an empty tank |",
 		"`DRY T-` to an empty tank while no landing works",
 		"(`DRY T-` instead while no landing works)",
-		"| `➤` | your vessel, in yellow (or your theme's craftmarker colour); other vessels and ghosts dim grey |",
+		"| `➤` | your vessel, blinking white and a fixed yellow whatever the theme; other vessels and ghosts dim grey |",
 		"| `recover:` ship auto | Falcon Heavy core's default: starts 250 km out, then stays under the core's fall until the cutoff; `Enter` types a km |",
 		"Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`; a docked vessel's own stages still drop |",
 		"has a second row, `S-IVB only`, that releases the S-IVB by itself",
