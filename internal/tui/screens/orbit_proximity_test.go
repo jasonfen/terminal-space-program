@@ -1642,6 +1642,47 @@ func TestProximityDockedBoxListsEachPortWithItsVessel(t *testing.T) {
 	}
 }
 
+// A Gateway docked on a Gateway: the second HALO's port names ("HALO radial 1:") are
+// longer than the box's value column, so the docked box keeps all its values in one
+// column, wide enough for the longest name (review L3 F3). Redundant with: none.
+func TestProximityDockedBoxAlignsLongPortNames(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	for i := 0; i < 2; i++ {
+		if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Crafts[1].State = w.Crafts[0].State
+	w.SetActiveCraftIdx(0)
+	w.DockCrafts(0, 1)
+	if len(w.Crafts) != 1 {
+		t.Fatal("setup: no dock")
+	}
+	w.SetTargetCraft(0)
+	w.ViewMode = sim.ViewProximity
+	v := newProximityTestView(t, 140, 40)
+	out := ansi.Strip(v.Render(w, 0, 140, 40))
+	cols := map[int]bool{}
+	for _, ln := range strings.Split(out, "\n") {
+		for _, key := range []string{"axial 1:", "axial 2:", "radial 1:", "radial 2:"} {
+			if i := strings.Index(ln, key); i >= 0 {
+				rest := ln[i+len(key):]
+				cols[len([]rune(ln[:i]))+len([]rune(key))+len([]rune(rest))-len([]rune(strings.TrimLeft(rest, " ")))] = true
+			}
+		}
+	}
+	if !strings.Contains(out, "HALO radial 1:") {
+		t.Fatalf("setup: the docked box has no HALO radial 1 row\n%s", out)
+	}
+	if len(cols) != 1 {
+		t.Errorf("port values start in %d different columns, want one\n%s", len(cols), out)
+	}
+}
+
 // A dock seam is a line narrower than a cell at the default zoom, so the hull
 // dots beside it used to outvote it: the joint showed on one side of a station
 // and not the other, by where the cell grid fell. The Joint tag wins its cell,

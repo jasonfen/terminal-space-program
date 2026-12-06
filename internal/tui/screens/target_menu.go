@@ -353,6 +353,12 @@ func (m *TargetMenu) Render() string {
 	var lines []string // body lines
 	curLine := 0
 	var group sim.TargetGroup = -1
+	portNameCol := 12 // wide enough for the longest port name, "HALO radial 1" on a Gateway on a Gateway
+	for _, r := range m.rows {
+		if r.IsPort {
+			portNameCol = max(portNameCol, utf8.RuneCountInString("  "+r.Name))
+		}
+	}
 	for i, it := range m.items() {
 		if it.group != group {
 			group = it.group
@@ -379,7 +385,7 @@ func (m *TargetMenu) Render() string {
 			} else if i == m.cursor {
 				st = m.theme.Primary
 			}
-			label := padCells("  "+r.Name, 12)
+			label := padCells("  "+r.Name, portNameCol)
 			if i == m.cursor {
 				label = m.theme.Primary.Render(label)
 			} else if r.Docked != "" {

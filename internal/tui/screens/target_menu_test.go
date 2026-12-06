@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -239,5 +240,70 @@ func TestTargetMenuReopensOnTheChosenPort(t *testing.T) {
 	m.Open(w)
 	if strings.Contains(m.Render(), "axial 2") {
 		t.Error("a full port was shown as chosen")
+	}
+}
+
+// The port rows of a second HALO (a Gateway docked on a Gateway) keep their whole
+// names: "HALO radial 1" and "HALO radial 2" were both cut to "HALO radi…", so
+// `enter` aimed at one of two rows that read alike (review L3 F3). The lone
+// Gateway is the control; every line stays card-wide. Redundant with: none.
+func TestTargetMenuPortRowsOfASecondHaloAreNotCut(t *testing.T) {
+	card := func(twoGateways bool) string {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		n := 1
+		if twoGateways {
+			n = 2
+		}
+		for i := 0; i < n; i++ {
+			c, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if i > 0 {
+				c.State = w.Crafts[0].State
+			}
+		}
+		if twoGateways {
+			w.SetActiveCraftIdx(0)
+			w.DockCrafts(0, 1)
+		}
+		tug, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tug.State.R = w.Crafts[0].State.R.Scale(1.0005)
+		w.SetActiveCraftIdx(len(w.Crafts) - 1)
+		w.SetTargetCraft(0)
+		m := NewTargetMenu(Theme{})
+		m.Open(w)
+		for i := 0; i < 20 && !strings.Contains(m.Render(), "▽"); i++ { // find the vessel row, unfold it
+			m.HandleKey("right")
+			if !strings.Contains(m.Render(), "▽") {
+				m.HandleKey("down")
+			}
+		}
+		return ansi.Strip(m.Render())
+	}
+	lone := card(false)
+	if !strings.Contains(lone, "radial 1") || !strings.Contains(lone, "radial 2") {
+		t.Fatalf("control: a lone Gateway card lacks radial 1 / radial 2:\n%s", lone)
+	}
+	two := card(true)
+	for _, want := range []string{"HALO axial 1", "HALO radial 1", "HALO radial 2"} {
+		if !strings.Contains(two, want) {
+			t.Errorf("the Gateway-on-Gateway card has no full %q row:\n%s", want, two)
+		}
+	}
+	if strings.Contains(two, "…") {
+		t.Errorf("the card cuts a port row with an ellipsis:\n%s", two)
+	}
+	for i, ln := range strings.Split(two, "\n") {
+		if w := lipgloss.Width(ln); w != CardW {
+			t.Errorf("line %d is %d cells, want %d: %q", i, w, CardW, ln)
+		}
 	}
 }

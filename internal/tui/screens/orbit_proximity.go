@@ -1231,12 +1231,17 @@ func (v *OrbitView) buildProximityHintChip(w *sim.World) []string {
 // its name and the vessel docked there, or open.
 func (v *OrbitView) dockedPortRows(w *sim.World) []string {
 	var out []string
-	for _, p := range w.ActivePortRows() {
+	rows := w.ActivePortRows()
+	col := chipValueCol // one column for every row, wide enough for "HALO radial 1:"
+	for _, p := range rows {
+		col = max(col, lipgloss.Width("  "+p.Label+":")+1)
+	}
+	for _, p := range rows {
 		val := v.theme.Dim.Render("open")
 		if p.Docked != "" {
 			val = p.Docked
 		}
-		out = append(out, chipRow(p.Label+":", val))
+		out = append(out, chipRowAt(p.Label+":", val, col))
 	}
 	return out
 }
