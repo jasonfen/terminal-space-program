@@ -517,14 +517,21 @@ func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
 // a second, then yellow for half a second. Always the same yellow, whatever
 // colour the vessel carries: a near-white vessel would hardly blink otherwise.
 func (v *OrbitView) blinkVesselColor() lipgloss.Color {
+	if !v.blinkSecondHalf() {
+		return lipgloss.Color("#FFFFFF")
+	}
+	return vesselBlinkYellow
+}
+
+// blinkSecondHalf is true in the odd 500 ms slices of the wall clock, the
+// yellow half of the vessel blink. The navball's locked marker blinks on the
+// same clock: the rung segment shows in this half, the marker in the other.
+func (v *OrbitView) blinkSecondHalf() bool {
 	now := time.Now
 	if v.blinkNow != nil {
 		now = v.blinkNow
 	}
-	if now().UnixMilli()/vesselBlinkMs%2 == 0 {
-		return lipgloss.Color("#FFFFFF")
-	}
-	return vesselBlinkYellow
+	return now().UnixMilli()/vesselBlinkMs%2 != 0
 }
 
 // vesselBlinkYellow is the yellow half of the blink.
@@ -2701,8 +2708,9 @@ func (v *OrbitView) composeNavballOverlay(w *sim.World, canvasStr string, cCols,
 		return canvasStr
 	}
 	subLat, subLon := v.stickyNavballSubObserver(rawLat, rawLon)
-	disk := navballPanelDisk(g, w, subLat, subLon, canvasLook(v.settings))
-	panel, boxes := v.buildNavballPanel(g, disk, w.NavMode, w.InstantSAS, w.RCSActive(), v.navballNoseLine(w))
+	disk := navballPanelDisk(g, w, subLat, subLon, canvasLook(v.settings), v.blinkSecondHalf())
+	_, hdg, hdgOK := w.NavballNoseReading()
+	panel, boxes := v.buildNavballPanel(g, disk, w.NavMode, w.InstantSAS, w.RCSActive(), v.navballNoseLine(w), hdg, hdgOK)
 	atCol := cCols - g.panelW
 	atRow := cRows - g.panelH - 1
 	lines := strings.Split(canvasStr, "\n")

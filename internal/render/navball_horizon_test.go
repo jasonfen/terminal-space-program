@@ -1,6 +1,8 @@
 package render
 
 import (
+	"math"
+	"math/bits"
 	"regexp"
 	"strings"
 	"testing"
@@ -56,6 +58,13 @@ func TestNavballHorizonSanity(t *testing.T) {
 	}
 }
 
+// limbSliver: a one-dot braille cell, the rim's right-hand tip on an even-row
+// ball (#1082 recentre), whose dot has no in-disk neighbour to pair with.
+func limbSliver(glyph string) bool {
+	r := []rune(glyph)
+	return len(r) == 1 && r[0] >= 0x2800 && bits.OnesCount32(uint32(r[0]-0x2800)) == 1
+}
+
 // TestNavballHorizonIsContinuousRow: the horizon is one continuous pale
 // line, independent of where the equator falls inside a cell (G8 Q4). A
 // level nose (equator exactly on a cell boundary) and a 0.3 degree nose
@@ -80,7 +89,7 @@ func TestNavballHorizonIsContinuousRow(t *testing.T) {
 				for c, cell := range navballCells(line) {
 					isHorizon := strings.Contains(cell.sgr, horizonSGR)
 					switch {
-					case r == horizonRow && cell.glyph != " " && cell.glyph != "+" && !isHorizon: // the reticle may sit on the line
+					case r == horizonRow && cell.glyph != " " && cell.glyph != "+" && !limbSliver(cell.glyph) && !isHorizon: // the reticle may sit on the line
 						t.Errorf("row %d col %d (%q) is not horizon colour: sgr=%q", r, c, cell.glyph, cell.sgr)
 					case r != horizonRow && isHorizon:
 						t.Errorf("row %d col %d carries horizon colour; the line must be one row (%d)", r, c, horizonRow)
@@ -101,11 +110,52 @@ func TestNavballHorizonStableAcrossSubDegreeDrift(t *testing.T) {
 		lat := float64(i) / 10
 		lines := strings.Split(NavballString(24, 12, lat, 0, nil), "\n")
 		for c, cell := range navballCells(lines[6]) {
-			if cell.glyph == " " || cell.glyph == "+" {
+			if cell.glyph == " " || cell.glyph == "+" || limbSliver(cell.glyph) {
 				continue
 			}
 			if !strings.Contains(cell.sgr, horizonSGR) {
 				t.Errorf("subLat %.1f: row 6 col %d not horizon (sgr=%q)", lat, c, cell.sgr)
+			}
+		}
+	}
+}
+
+// TestNavballLatZeroMarkersSitOnTheHorizonRow: a marker at latitude 0 (a
+// cardinal letter, prograde on the horizon, a compass tick) lands in the cell
+// row of the dot the ball itself draws as horizon in that column (the dot
+// nearest lat 0). The marker projection rounds the distance from the nose, the
+// field picks by latitude; off the centre column they differ by a dot, so a
+// marker used to sit a row below the line. Review follow-up to L4 F2.
+func TestNavballLatZeroMarkersSitOnTheHorizonRow(t *testing.T) {
+	for _, rows := range []int{12, 18} {
+		cols := 2 * rows
+		dotCy, pxR := rows*2, cols
+		if rows%2 == 0 {
+			dotCy += 2
+		}
+		if h := rows*4/2 - 2*(1-rows%2); h < pxR {
+			pxR = h
+		}
+		for tenth := -300; tenth <= 300; tenth++ {
+			p := float64(tenth) / 10
+			for lon := -45.0; lon <= 45; lon += 3 {
+				dx, dy, _ := projectLatLonToPixel(0, lon-90, pxR, p, -90) // the unrefined dot
+				best, bestDy := 1e9, 0
+				for d := dy - 1; d <= dy+1; d++ {
+					if la, _, ok := navballPixelToLatLon(dx, d, pxR, p, -90); ok && math.Abs(la) < best {
+						best, bestDy = math.Abs(la), d
+					}
+				}
+				m := NavballMarker{LatDeg: 0, LonDeg: lon - 90, Glyph: 'A', Color: "#ff0000"}
+				row := -1
+				for r, l := range strings.Split(NavballString(cols, rows, p, -90, []NavballMarker{m}), "\n") {
+					if strings.Contains(l, "A") {
+						row = r
+					}
+				}
+				if want := (dotCy + bestDy) / 4; row != want {
+					t.Fatalf("%d rows pitch %.1f lon %+g: lat-0 marker drawn on row %d, the ball's horizon dot in that column is on row %d", rows, p, lon, row, want)
+				}
 			}
 		}
 	}

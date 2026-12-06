@@ -55,8 +55,9 @@ func TestNavballBasisOrthonormal(t *testing.T) {
 	}
 }
 
-// TestNavballBasisOrbitMode checks NavOrbit produces EX = +v̂ and
-// EZ = (r × v)̂ on the spawn-state LEO craft.
+// TestNavballBasisOrbitMode checks NavOrbit is the local-horizon ball
+// (KSP): EZ = local up r̂, EX = a horizontal axis (local north), and the
+// basis does not depend on the velocity.
 func TestNavballBasisOrbitMode(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
@@ -68,25 +69,24 @@ func TestNavballBasisOrbitMode(t *testing.T) {
 	if !ok {
 		t.Fatal("NavballBasis: ok=false")
 	}
-	progradeUnit := c.State.V.Scale(1 / c.State.V.Norm())
-	if !vec3Eq(basis.EX, progradeUnit) {
-		t.Errorf("EX = %v, want prograde %v", basis.EX, progradeUnit)
+	up := c.State.R.Scale(1 / c.State.R.Norm())
+	if !vec3Eq(basis.EZ, up) {
+		t.Errorf("EZ = %v, want local up %v", basis.EZ, up)
 	}
-	hUnit := c.State.R.Cross(c.State.V)
-	hUnit = hUnit.Scale(1 / hUnit.Norm())
-	if !vec3Eq(basis.EZ, hUnit) {
-		t.Errorf("EZ = %v, want orbital normal %v", basis.EZ, hUnit)
+	if d := basis.EX.Dot(up); math.Abs(d) > navballEps {
+		t.Errorf("EX·up = %g, want 0 (EX is horizontal)", d)
+	}
+	c.State.V = c.State.V.Scale(-1)
+	if flipped, _ := w.NavballBasis(); !vec3Eq(flipped.EX, basis.EX) || !vec3Eq(flipped.EZ, basis.EZ) {
+		t.Errorf("basis moved when the velocity flipped: %v vs %v", flipped, basis)
 	}
 }
 
 // TestNavballSubObserverProjectsCardinals checks the cardinal-axis
-// projection table for an orbit-mode basis. With EX = prograde,
-// EZ = normal+, EY = EZ × EX:
-//   - prograde         → (0,    0)
-//   - retrograde       → (0,  ±180)
-//   - normal+          → (90,   _)
-//   - normal-          → (-90,  _)
-//   - radial-related   → (0, ±90)
+// projection on the local-horizon ball in NavOrbit, for the spawn-state
+// (circular) LEO orbit: radial+ at the sky pole, radial- at the nadir,
+// prograde / retrograde / normal± on the horizon (lat 0), retrograde
+// antipodal to prograde in lon, normal± 90 deg of lon from prograde.
 func TestNavballSubObserverProjectsCardinals(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
@@ -97,72 +97,48 @@ func TestNavballSubObserverProjectsCardinals(t *testing.T) {
 	if !ok {
 		t.Fatal("NavballBasis: ok=false")
 	}
-	progradeDir := spacecraft.DirectionUnit(spacecraft.BurnPrograde, c.State.R, c.State.V)
-	retrogradeDir := spacecraft.DirectionUnit(spacecraft.BurnRetrograde, c.State.R, c.State.V)
-	normalPlus := spacecraft.DirectionUnit(spacecraft.BurnNormalPlus, c.State.R, c.State.V)
-	normalMinus := spacecraft.DirectionUnit(spacecraft.BurnNormalMinus, c.State.R, c.State.V)
-	radialOut := spacecraft.DirectionUnit(spacecraft.BurnRadialOut, c.State.R, c.State.V)
-	radialIn := spacecraft.DirectionUnit(spacecraft.BurnRadialIn, c.State.R, c.State.V)
+	dir := func(m spacecraft.BurnMode) orbital.Vec3 {
+		return spacecraft.DirectionUnit(m, c.State.R, c.State.V)
+	}
+	_, progLon := basis.SubObserver(dir(spacecraft.BurnPrograde))
+	lonDiff := func(a, b float64) float64 { return math.Abs(wrapLonDeg(a - b)) }
 
 	checks := []struct {
-		name      string
-		dir       orbital.Vec3
-		wantLat   float64
-		wantLon   float64
-		ignoreLon bool // true for poles where lon is undefined
+		name    string
+		mode    spacecraft.BurnMode
+		wantLat float64
+		lonOff  float64 // |lon - prograde lon|; <0 = lon undefined (pole)
 	}{
-		{"prograde", progradeDir, 0, 0, false},
-		{"retrograde", retrogradeDir, 0, 180, true /* ±180 both valid */},
-		{"normal+", normalPlus, 90, 0, true},
-		{"normal-", normalMinus, -90, 0, true},
-		{"radial-related ±90 lon", radialOut, 0, 0, false},
-		{"radial-related ∓90 lon", radialIn, 0, 0, false},
+		{"prograde", spacecraft.BurnPrograde, 0, 0},
+		{"retrograde", spacecraft.BurnRetrograde, 0, 180},
+		{"normal+", spacecraft.BurnNormalPlus, 0, 90},
+		{"normal-", spacecraft.BurnNormalMinus, 0, 90},
+		{"radial+ (sky pole)", spacecraft.BurnRadialOut, 90, -1},
+		{"radial- (nadir)", spacecraft.BurnRadialIn, -90, -1},
 	}
 	for _, tc := range checks {
 		t.Run(tc.name, func(t *testing.T) {
-			lat, lon := basis.SubObserver(tc.dir)
-			if math.Abs(lat-tc.wantLat) > 1e-4 {
+			lat, lon := basis.SubObserver(dir(tc.mode))
+			if math.Abs(lat-tc.wantLat) > 1e-3 {
 				t.Errorf("lat = %g, want %g", lat, tc.wantLat)
 			}
-			switch tc.name {
-			case "retrograde":
-				absLon := math.Abs(lon)
-				if math.Abs(absLon-180) > 1e-4 {
-					t.Errorf("|lon| = %g, want 180", absLon)
-				}
-			case "radial-related ±90 lon", "radial-related ∓90 lon":
-				absLon := math.Abs(lon)
-				if math.Abs(absLon-90) > 1e-4 {
-					t.Errorf("|lon| = %g, want 90", absLon)
-				}
-			default:
-				if !tc.ignoreLon && math.Abs(lon-tc.wantLon) > 1e-4 {
-					t.Errorf("lon = %g, want %g", lon, tc.wantLon)
-				}
+			if tc.lonOff >= 0 && math.Abs(lonDiff(lon, progLon)-tc.lonOff) > 1e-3 {
+				t.Errorf("lon %g is %g from prograde %g, want %g", lon, lonDiff(lon, progLon), progLon, tc.lonOff)
 			}
 		})
 	}
-	// radialOut and radialIn must land on opposite longitudes.
-	latOut, lonOut := basis.SubObserver(radialOut)
-	latIn, lonIn := basis.SubObserver(radialIn)
-	if math.Abs(latOut) > 1e-4 || math.Abs(latIn) > 1e-4 {
-		t.Errorf("radial markers should sit on equator (lat≈0); got %g, %g", latOut, latIn)
-	}
-	wrap := lonOut + lonIn
-	for wrap > 180 {
-		wrap -= 360
-	}
-	for wrap < -180 {
-		wrap += 360
-	}
-	if math.Abs(wrap) > 1e-4 && math.Abs(math.Abs(wrap)-360) > 1e-4 {
-		t.Errorf("radial+ and radial- should be antipodal in lon; got %g + %g = %g", lonOut, lonIn, wrap)
+	// normal+ and normal- sit on opposite sides of the horizon (antipodal lon).
+	_, lonP := basis.SubObserver(dir(spacecraft.BurnNormalPlus))
+	_, lonM := basis.SubObserver(dir(spacecraft.BurnNormalMinus))
+	if math.Abs(lonDiff(lonP, lonM)-180) > 1e-3 {
+		t.Errorf("normal+ and normal- lons %g, %g: want 180 apart", lonP, lonM)
 	}
 }
 
 // TestNavballSubObserverNoseDirection: when the craft's AttitudeMode
-// is BurnPrograde in NavOrbit, NavballSubObserver returns (0, 0) — the
-// nose marker sits at the disk centre.
+// is BurnPrograde in NavOrbit, NavballSubObserver returns the horizon
+// (lat 0) at the nose's own heading; the ball is the local horizon, not
+// re-centred on prograde.
 func TestNavballSubObserverNoseDirection(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
@@ -174,13 +150,17 @@ func TestNavballSubObserverNoseDirection(t *testing.T) {
 	if !ok {
 		t.Fatal("NavballSubObserver: ok=false")
 	}
-	if math.Abs(lat) > 1e-4 || math.Abs(lon) > 1e-4 {
-		t.Errorf("nose pointing prograde should map to (0, 0); got (%g, %g)", lat, lon)
+	// Prograde in a circular orbit is on the horizon, at the heading the
+	// readout gives (the ball's lon is the bearing: lon 0 is north,
+	// lon +90 is east).
+	pitch, hdg, _ := w.NavballNoseReading()
+	if math.Abs(lat) > 1e-4 || math.Abs(lat-pitch) > 1e-4 || math.Abs(wrapLonDeg(lon-hdg)) > 1e-4 {
+		t.Errorf("nose pointing prograde: ball (%g, %g), readout pitch %g hdg %g; want pitch 0 and lon = +hdg", lat, lon, pitch, hdg)
 	}
 }
 
 // TestNavballSubObserverNoseRetrograde: when the craft holds
-// retrograde, the nose maps to (0, ±180).
+// retrograde, the nose maps to the horizon, 180 deg of lon from prograde.
 func TestNavballSubObserverNoseRetrograde(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
@@ -195,21 +175,28 @@ func TestNavballSubObserverNoseRetrograde(t *testing.T) {
 	if math.Abs(lat) > 1e-4 {
 		t.Errorf("retrograde lat = %g, want 0", lat)
 	}
-	if math.Abs(math.Abs(lon)-180) > 1e-4 {
-		t.Errorf("retrograde |lon| = %g, want 180", math.Abs(lon))
+	w.ActiveCraft().AttitudeMode = spacecraft.BurnPrograde
+	_, progLon, _ := w.NavballSubObserver()
+	if d := math.Abs(wrapLonDeg(lon - progLon)); math.Abs(d-180) > 1e-4 {
+		t.Errorf("retrograde lon %g is %g from prograde %g, want 180", lon, d, progLon)
 	}
 }
 
-// TestNavballBasisDegenerate: zero-velocity craft (e.g. fresh
-// launchpad spawn before liftoff) returns ok=false.
+// TestNavballBasisDegenerateZeroV: the local-horizon basis needs no
+// velocity, so a zero-velocity craft (launchpad spawn, a hover) still has
+// one; only r = 0 has none.
 func TestNavballBasisDegenerateZeroV(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
 	w.ActiveCraft().State.V = orbital.Vec3{}
+	if _, ok := w.NavballBasis(); !ok {
+		t.Error("NavballBasis: want ok=true for a zero-velocity craft (horizon basis)")
+	}
+	w.ActiveCraft().State.R = orbital.Vec3{}
 	if _, ok := w.NavballBasis(); ok {
-		t.Error("NavballBasis: want ok=false for zero-velocity craft")
+		t.Error("NavballBasis: want ok=false for r = 0")
 	}
 }
 
@@ -230,18 +217,18 @@ func TestNavballMarkersOrbitMode(t *testing.T) {
 	for i, m := range got {
 		byGlyph[m.Glyph] = i
 	}
+	// Local-horizon ball: radial+ at the sky pole, radial- at the nadir,
+	// the other four on the horizon (circular spawn orbit).
 	checks := []struct {
-		glyph     rune
-		wantLat   float64
-		wantLon   float64
-		ignoreLon bool
+		glyph   rune
+		wantLat float64
 	}{
-		{NavballGlyphPrograde, 0, 0, false},
-		{NavballGlyphRetrograde, 0, 180, true},
-		{NavballGlyphNormalPlus, 90, 0, true},
-		{NavballGlyphNormalMinus, -90, 0, true},
-		{NavballGlyphRadialOut, 0, 0, true}, // ±90 lon
-		{NavballGlyphRadialIn, 0, 0, true},
+		{NavballGlyphPrograde, 0},
+		{NavballGlyphRetrograde, 0},
+		{NavballGlyphNormalPlus, 0},
+		{NavballGlyphNormalMinus, 0},
+		{NavballGlyphRadialOut, 90},
+		{NavballGlyphRadialIn, -90},
 	}
 	for _, c := range checks {
 		idx, ok := byGlyph[c.glyph]
@@ -249,26 +236,14 @@ func TestNavballMarkersOrbitMode(t *testing.T) {
 			t.Errorf("missing marker glyph %c", c.glyph)
 			continue
 		}
-		m := got[idx]
-		if math.Abs(m.LatDeg-c.wantLat) > 1e-4 {
+		if m := got[idx]; math.Abs(m.LatDeg-c.wantLat) > 1e-3 {
 			t.Errorf("%c lat = %g, want %g", c.glyph, m.LatDeg, c.wantLat)
 		}
-		if !c.ignoreLon && math.Abs(m.LonDeg-c.wantLon) > 1e-4 {
-			t.Errorf("%c lon = %g, want %g", c.glyph, m.LonDeg, c.wantLon)
-		}
 	}
-	// retrograde lon must be ±180 exactly.
-	if m := got[byGlyph[NavballGlyphRetrograde]]; math.Abs(math.Abs(m.LonDeg)-180) > 1e-4 {
-		t.Errorf("retrograde |lon| = %g, want 180", math.Abs(m.LonDeg))
-	}
-	// radial markers sit on the equator with antipodal lons.
-	rOut := got[byGlyph[NavballGlyphRadialOut]]
-	rIn := got[byGlyph[NavballGlyphRadialIn]]
-	if math.Abs(rOut.LatDeg) > 1e-4 || math.Abs(rIn.LatDeg) > 1e-4 {
-		t.Errorf("radial markers should be on equator, got %g and %g", rOut.LatDeg, rIn.LatDeg)
-	}
-	if math.Abs(math.Abs(rOut.LonDeg)-90) > 1e-4 {
-		t.Errorf("radialOut |lon| = %g, want 90", math.Abs(rOut.LonDeg))
+	// retrograde is antipodal to prograde in lon.
+	prog, retro := got[byGlyph[NavballGlyphPrograde]], got[byGlyph[NavballGlyphRetrograde]]
+	if d := math.Abs(wrapLonDeg(retro.LonDeg - prog.LonDeg)); math.Abs(d-180) > 1e-3 {
+		t.Errorf("retrograde lon %g is %g from prograde %g, want 180", retro.LonDeg, d, prog.LonDeg)
 	}
 }
 
@@ -321,9 +296,9 @@ func TestNavballMarkersTargetModeRadialSwapsToTarget(t *testing.T) {
 }
 
 // TestNavballMarkersTargetModeProgradeMatchesTargetVelocity: in
-// NavTarget mode, EX is the target-relative-velocity direction, and
-// the prograde marker direction is the same — so the marker projects
-// to (lat≈0, lon≈0), the disk centre.
+// NavTarget mode the prograde marker is the target-relative velocity
+// direction, placed on the local-horizon ball: its latitude is that
+// direction's elevation above the horizon.
 func TestNavballMarkersTargetModeProgradeIsTargetRelative(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
@@ -345,8 +320,11 @@ func TestNavballMarkersTargetModeProgradeIsTargetRelative(t *testing.T) {
 		if m.Glyph != NavballGlyphPrograde {
 			continue
 		}
-		if math.Abs(m.LatDeg) > 1e-4 || math.Abs(m.LonDeg) > 1e-4 {
-			t.Errorf("target-mode prograde lands at (%g, %g), want (0, 0)", m.LatDeg, m.LonDeg)
+		// target V - active V = (0,1,0), so prograde = unit(v_active - v_target) = -Y.
+		up := active.State.R.Scale(1 / active.State.R.Norm())
+		want := math.Asin(-up.Y) * 180 / math.Pi
+		if math.Abs(m.LatDeg-want) > 1e-4 {
+			t.Errorf("target-mode prograde lat %g, want %g (elevation of -Y over the horizon)", m.LatDeg, want)
 		}
 		return
 	}
@@ -396,8 +374,8 @@ func TestNavballMarkersSurfaceModeLocalHorizon(t *testing.T) {
 }
 
 // TestNavballMarkersIncludeNode: a planted BurnPrograde node adds
-// one extra marker (◎) to the cardinal set, projected to (0, 0)
-// since the burn direction matches the orbit-frame prograde basis EX.
+// one extra marker (◎) to the cardinal set, projected to the same
+// (lat, lon) as the prograde marker (same burn direction).
 func TestNavballMarkersIncludeNode(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
@@ -420,8 +398,11 @@ func TestNavballMarkersIncludeNode(t *testing.T) {
 	if node == nil {
 		t.Fatalf("expected node marker %c in output", NavballGlyphNode)
 	}
-	if math.Abs(node.LatDeg) > 1e-4 || math.Abs(node.LonDeg) > 1e-4 {
-		t.Errorf("BurnPrograde node should project to (0, 0); got (%g, %g)", node.LatDeg, node.LonDeg)
+	for _, m := range got {
+		if m.Glyph == NavballGlyphPrograde &&
+			(math.Abs(node.LatDeg-m.LatDeg) > 1e-4 || math.Abs(wrapLonDeg(node.LonDeg-m.LonDeg)) > 1e-4) {
+			t.Errorf("BurnPrograde node (%g, %g) should sit on the prograde marker (%g, %g)", node.LatDeg, node.LonDeg, m.LatDeg, m.LonDeg)
+		}
 	}
 }
 
@@ -480,21 +461,21 @@ func TestNavballMarkersStaleTargetNodeSkips(t *testing.T) {
 	}
 }
 
-// TestNavballMarkersDegenerateReturnsNil: zero-V craft → no basis →
+// TestNavballMarkersDegenerateReturnsNil: r = 0 craft → no basis →
 // nil markers (callers degrade to a static / blank navball).
 func TestNavballMarkersDegenerateReturnsNil(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	w.ActiveCraft().State.V = orbital.Vec3{}
+	w.ActiveCraft().State.R = orbital.Vec3{}
 	if got := w.NavballMarkers(); got != nil {
 		t.Errorf("degenerate basis should produce nil markers, got %d", len(got))
 	}
 }
 
 // TestNavballBasisTargetMissingFallsBackToOrbit: NavTarget without a
-// craft target should silently fall back to the NavOrbit basis (per
+// craft target has the same basis as NavOrbit (the ball is the local horizon in every mode) (per
 // the same self-healing contract as ResolveAttitudeIntent + the SAS
 // hold path).
 func TestNavballBasisTargetMissingFallsBackToOrbit(t *testing.T) {
@@ -512,9 +493,10 @@ func TestNavballBasisTargetMissingFallsBackToOrbit(t *testing.T) {
 		t.Fatal("NavballBasis: ok=false despite NavOrbit fallback")
 	}
 	c := w.ActiveCraft()
-	progradeUnit := c.State.V.Scale(1 / c.State.V.Norm())
-	if !vec3Eq(basis.EX, progradeUnit) {
-		t.Errorf("EX = %v, want orbit-mode prograde %v", basis.EX, progradeUnit)
+	_ = c
+	w.NavMode = NavOrbit
+	if orbitBasis, _ := w.NavballBasis(); !vec3Eq(basis.EX, orbitBasis.EX) || !vec3Eq(basis.EZ, orbitBasis.EZ) {
+		t.Errorf("basis %v, want the NavOrbit basis %v (the ball is the same in every mode)", basis, orbitBasis)
 	}
 }
 
@@ -525,8 +507,8 @@ func TestNavballBasisTargetMissingFallsBackToOrbit(t *testing.T) {
 // stays "relative" through a resolve gap; see HasRelativeTarget's own
 // doc), so nav never demotes to NavOrbit above. But
 // TargetStateRelativeToActivePrimary itself has nothing to show. The
-// basis must fall back to ordinary orbit-frame prograde here instead of
-// returning ok=false and blanking the WHOLE navball — not just the
+// basis (the local horizon, the same in every mode) must stay defined here
+// instead of returning ok=false and blanking the WHOLE navball — not just the
 // target-relative markers — for as long as the gap lasts (indefinitely,
 // for a solo-loaded save).
 func TestNavballBasisGhostTargetUnresolvedFallsBackToOrbit(t *testing.T) {
@@ -540,12 +522,13 @@ func TestNavballBasisGhostTargetUnresolvedFallsBackToOrbit(t *testing.T) {
 
 	basis, ok := w.NavballBasis()
 	if !ok {
-		t.Fatal("NavballBasis: ok=false for an unresolved ghost target — want the orbit-frame fallback")
+		t.Fatal("NavballBasis: ok=false for an unresolved ghost target — want the horizon basis")
 	}
 	c := w.ActiveCraft()
-	progradeUnit := c.State.V.Scale(1 / c.State.V.Norm())
-	if !vec3Eq(basis.EX, progradeUnit) {
-		t.Errorf("EX = %v, want orbit-mode prograde %v", basis.EX, progradeUnit)
+	_ = c
+	w.NavMode = NavOrbit
+	if orbitBasis, _ := w.NavballBasis(); !vec3Eq(basis.EX, orbitBasis.EX) || !vec3Eq(basis.EZ, orbitBasis.EZ) {
+		t.Errorf("basis %v, want the NavOrbit basis %v (the ball is the same in every mode)", basis, orbitBasis)
 	}
 }
 
@@ -575,11 +558,24 @@ func TestNavballBasisGhostTargetResolvesUsesTargetRelative(t *testing.T) {
 	if !ok {
 		t.Fatal("NavballBasis: ok=false for a resolved ghost target")
 	}
-	progradeUnit := c.State.V.Scale(1 / c.State.V.Norm())
-	retrogradeUnit := progradeUnit.Scale(-1)
-	if !vec3Eq(basis.EX, retrogradeUnit) {
-		t.Errorf("EX = %v, want target-relative retrograde %v (not plain orbit prograde %v)", basis.EX, retrogradeUnit, progradeUnit)
+	// The ball is the local horizon in every mode: same basis as ORBIT. The
+	// target-relative prograde marker (dv = -v) sits antipodal to the orbit one.
+	w.NavMode = NavOrbit
+	orbitBasis, _ := w.NavballBasis()
+	if !vec3Eq(basis.EX, orbitBasis.EX) || !vec3Eq(basis.EZ, orbitBasis.EZ) {
+		t.Errorf("basis %v, want the NavOrbit basis %v", basis, orbitBasis)
 	}
+	pLat, pLon := basis.SubObserver(c.State.V.Scale(1 / c.State.V.Norm()))
+	w.NavMode = NavTarget
+	for _, m := range w.NavballMarkers() {
+		if m.Glyph == NavballGlyphPrograde {
+			if math.Abs(m.LatDeg+pLat) > 1e-4 || math.Abs(math.Abs(wrapLonDeg(m.LonDeg-pLon))-180) > 1e-4 {
+				t.Errorf("target prograde (%g, %g), want the antipode of orbit prograde (%g, %g)", m.LatDeg, m.LonDeg, pLat, pLon)
+			}
+			return
+		}
+	}
+	t.Error("no prograde marker once the ghost resolves")
 }
 
 // TestNavballMarkersUnresolvedGhostTargetSuppressesTargetRelative —
@@ -656,5 +652,115 @@ func TestNavballMarkersGhostTargetResolvesKeepsTargetRelative(t *testing.T) {
 	}
 	if len(got) != 6 {
 		t.Errorf("marker count = %d, want 6 (all six cardinals) once the target resolves: %+v", len(got), got)
+	}
+}
+
+// TestNavballMarkersFlagTheHeldOne: exactly the marker of the vessel's
+// attitude hold is Held (the one that blinks on a rung); a hold with no
+// marker (Inertial) holds none, and node markers never are. In NavTarget the
+// hold's marker is the target-relative one.
+func TestNavballMarkersFlagTheHeldOne(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.NavMode = NavOrbit
+	c := w.ActiveCraft()
+	c.Nodes = append(c.Nodes, spacecraft.ManeuverNode{Mode: spacecraft.BurnPrograde, DV: 100})
+	held := func() []rune {
+		var g []rune
+		for _, m := range w.NavballMarkers() {
+			if m.Held {
+				g = append(g, m.Glyph)
+			}
+		}
+		return g
+	}
+	for mode, want := range map[spacecraft.BurnMode]rune{
+		spacecraft.BurnPrograde:    NavballGlyphPrograde,
+		spacecraft.BurnRetrograde:  NavballGlyphRetrograde,
+		spacecraft.BurnNormalPlus:  NavballGlyphNormalPlus,
+		spacecraft.BurnNormalMinus: NavballGlyphNormalMinus,
+		spacecraft.BurnRadialOut:   NavballGlyphRadialOut,
+		spacecraft.BurnRadialIn:    NavballGlyphRadialIn,
+	} {
+		c.AttitudeMode = mode
+		if got := held(); len(got) != 1 || got[0] != want {
+			t.Errorf("hold %v: held markers %q, want only %q", mode, string(got), string(want))
+		}
+	}
+	c.AttitudeMode = spacecraft.BurnInertial
+	if got := held(); len(got) != 0 {
+		t.Errorf("Inertial hold has no marker, but %q is held", string(got))
+	}
+}
+
+// TestNavballIsLocalHorizonInEveryMode (KSP model, #1082): the ball is the
+// local horizon in ORBIT, TGT, PORT and SURF. The same nose gives the same
+// (pitch, heading) sub-observer as NavballNoseReading, whatever the mode;
+// radial-out reads pitch +90; in a circular orbit prograde and the orbit
+// normal sit on the horizon (pitch 0).
+func TestNavballIsLocalHorizonInEveryMode(t *testing.T) {
+	w := portPairWorld(t)
+	a := w.ActiveCraft()
+	w.InstantSAS = false // the nose is CurrentAttitudeDir, not the hold
+	up := a.State.R.Scale(1 / a.State.R.Norm())
+	vUnit := a.State.V.Scale(1 / a.State.V.Norm())
+	h := a.State.R.Cross(a.State.V)
+	hUnit := h.Scale(1 / h.Norm())
+
+	// pitch 0 and pitch 90 are the boundary cases; 30 and 60 are off them.
+	noses := map[string]orbital.Vec3{
+		"prograde": vUnit,
+		"normal":   hUnit,
+		"radial":   up,
+		"30 up":    vUnit.Scale(math.Cos(math.Pi / 6)).Add(up.Scale(math.Sin(math.Pi / 6))),
+		"60 down":  vUnit.Scale(math.Cos(math.Pi / 3)).Sub(up.Scale(math.Sin(math.Pi / 3))),
+	}
+	a.CurrentAttitudeDir = vUnit
+	_, trackHdg, _ := w.NavballNoseReading()
+	for _, mode := range []NavMode{NavOrbit, NavTarget, NavPort, NavSurface} {
+		w.NavMode = mode
+		for name, nose := range noses {
+			a.CurrentAttitudeDir = nose
+			lat, lon, ok := w.NavballSubObserver()
+			if !ok {
+				t.Fatalf("%v %s: no sub-observer", mode, name)
+			}
+			pitch, hdg, ok := w.NavballNoseReading()
+			if !ok {
+				t.Fatalf("%v %s: no reading", mode, name)
+			}
+			// 1e-4: at the pole asin turns amd64 FMA noise into 1e-6 degrees
+			if math.Abs(lat-pitch) > 1e-4 {
+				t.Errorf("%v %s: ball lat %g, readout pitch %g", mode, name, lat, pitch)
+			}
+			if lat < NavballPolePinDeg && math.Abs(wrapLonDeg(lon-hdg)) > 1e-6 {
+				t.Errorf("%v %s: ball lon %g, readout hdg %g (want lon = +hdg)", mode, name, lon, hdg)
+			}
+			switch name {
+			case "radial":
+				// asin at the pole turns a 1e-12 float difference (amd64 FMA) into 1e-6 degrees
+				if math.Abs(lat-90) > 1e-4 {
+					t.Errorf("%v: radial-out reads pitch %g, want +90", mode, lat)
+				}
+				// the pole pin: the commanded heading on the pad (SURF), the
+				// track heading elsewhere, so a radial-out climb along the
+				// track does not turn the ball (review L4 F4); the readout's
+				// heading agrees with the ball
+				pin := trackHdg
+				if mode == NavSurface {
+					pin = wrapLonDeg((spacecraft.HeadingTrimDueEastRad + a.HeadingTrim) * 180 / math.Pi)
+				}
+				if math.Abs(wrapLonDeg(lon-pin)) > 1e-6 || math.Abs(wrapLonDeg(hdg-pin)) > 1e-6 {
+					t.Errorf("%v: radial-out lon %g, readout hdg %g, want the pin %g", mode, lon, hdg, pin)
+				}
+			case "prograde", "normal":
+				// the spawn orbit is circular: prograde and normal are horizontal
+				if math.Abs(lat) > 1e-3 {
+					t.Errorf("%v %s: pitch %g, want 0 on the horizon", mode, name, lat)
+				}
+			}
+		}
 	}
 }

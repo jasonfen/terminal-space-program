@@ -86,7 +86,7 @@ func TestProjectLatLonToPixelRoundTrip(t *testing.T) {
 			t.Errorf("(%g,%g) under sub-obs (%g,%g): expected front", tc.lat, tc.lon, tc.subLat, tc.subLon)
 			continue
 		}
-		gotLat, gotLon, ok := projectPixelToLatLon(dx, dy, pxR, tc.subLat, tc.subLon, 0, 1)
+		gotLat, gotLon, ok := navballPixelToLatLon(dx, dy, pxR, tc.subLat, tc.subLon)
 		if !ok {
 			t.Errorf("(%g,%g) → pixel (%d,%d) failed inverse", tc.lat, tc.lon, dx, dy)
 			continue
@@ -328,8 +328,9 @@ func navTrueColour(t *testing.T) {
 	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 }
 
-// Guard (ADR 0072 decision 4): the dots navball is byte-identical to main's.
-// The hash was taken from main's NavballString over five poses, three sizes,
+// Guard (ADR 0072 decision 4): the dots look is the solid-look work's baseline.
+// Re-pinned for the equidistant even ball (#1082), then for the centre-row number
+// keeping its column (heavy white dashes, no +); taken over five poses, three sizes,
 // with and without markers.
 func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
 	navTrueColour(t)
@@ -341,9 +342,40 @@ func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
 			fmt.Fprintf(h, "%s|", NavballString(sz[0], sz[1], p[0], p[1], nil))
 		}
 	}
-	const want = "4e5aafe6eb9cfdcc0e1eaaddd7b0487a55741c61519d59b3c028e50b36e424b5"
+	const want = "be698337762c073560f35a9610a87b5706fca52ecf1f9be40e0415bd097960b1"
 	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
-		t.Errorf("dots navball hash %s, want main's %s", got, want)
+		t.Errorf("dots navball hash %s, want %s", got, want)
+	}
+}
+
+// Guard (#1082): the navball's equidistant projection is its own; the shared
+// orthographic projection that renders bodies is unchanged. The hash was taken
+// from projectPixelToLatLon and PixelBodyVec before the navball got its own.
+func TestBodyProjectionIsByteIdenticalToMain(t *testing.T) {
+	h := sha256.New()
+	for _, r := range []int{4, 12, 24, 36} {
+		for dx := -r - 1; dx <= r+1; dx += 3 {
+			for dy := -r - 1; dy <= r+1; dy += 3 {
+				for _, p := range [][4]float64{{0, 0, 0, 1}, {35, 20, 0.6, 0.8}, {-62, 170, 1, 0}, {90, 0, 0, 1}} {
+					lat, lon, ok := projectPixelToLatLon(dx, dy, r, p[0], p[1], p[2], p[3])
+					x, y, z := PixelBodyVec(float64(dx)+0.5, float64(dy), r, p[0], p[1], p[2], p[3])
+					// 1e-9 grid: amd64 fuses multiply-adds (FMA) where arm64 does
+					// not, so the last bits of a float differ between runners;
+					// any real change to the projection moves a value far more.
+					q := func(v float64) int64 {
+						if math.IsNaN(v) || math.IsInf(v, 0) { // int64(NaN) differs by architecture
+							return -1 << 62
+						}
+						return int64(math.Round(v * 1e9))
+					}
+					fmt.Fprintf(h, "%d %d %v %d %d %d|", q(lat), q(lon), ok, q(x), q(y), q(z))
+				}
+			}
+		}
+	}
+	const want = "6deea787a0bac85b381a7085f7a5d2039f2e9257bc0cef8f0e0479eff61933f6"
+	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
+		t.Errorf("body projection hash %s, want main's %s", got, want)
 	}
 }
 
@@ -431,7 +463,8 @@ func TestNavballSolidGridIsOnePixelWide(t *testing.T) {
 
 // Guard: a marker, the reticle and a rung digit sit on the ball's colour in
 // the solid look (a background of the sky or ground colour), and on no
-// background in the dots look.
+// background in the dots look. Pitch 2 shows the + (no number on the centre
+// row); pitch 7 puts the 10 there, with heavy dashes and no + (Jason 2026-12-06).
 func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 	navTrueColour(t)
 	ms := []NavballMarker{{LatDeg: 20, LonDeg: 0, Glyph: '△', Color: ColorNavballMarkerNormal}}
@@ -444,10 +477,10 @@ func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 			block = solidTestBlock
 		}
 		found := map[rune]int{}
-		for _, row := range navCells(NavballStringBlocks(24, 12, 7, 0, ms, block)) {
+		for _, row := range append(navCells(NavballStringBlocks(24, 12, 2, 0, ms, block)), navCells(NavballStringBlocks(24, 12, 7, 0, ms, block))...) {
 			for _, c := range row {
 				switch c.r {
-				case '△', '+', '─':
+				case '△', '+', '─', '━':
 					found[c.r]++
 					if solid && !onBall(c) {
 						t.Errorf("solid: %q is on background %q, want the ball's colour", c.r, c.bg)
@@ -458,7 +491,7 @@ func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 				}
 			}
 		}
-		for _, g := range []rune{'△', '+', '─'} {
+		for _, g := range []rune{'△', '+', '─', '━'} {
 			if found[g] == 0 {
 				t.Errorf("solid=%v: no %q drawn; the check is blind", solid, g)
 			}

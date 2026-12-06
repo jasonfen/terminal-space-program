@@ -18,6 +18,8 @@ const (
 	ColorNavballSky    = lipgloss.Color("#2E74C0") // upper-hemisphere sky (KSP blue)
 	ColorNavballGround = lipgloss.Color("#9C6B3F") // lower-hemisphere ground (KSP tan-brown)
 	ColorNavballGrid   = lipgloss.Color("#C8C8C8") // structural labels (compass ticks)
+	// ColorNavballCentreRung: the dashes of a pitch number on the reticle's row.
+	ColorNavballCentreRung = lipgloss.Color("#FFFFFF")
 
 	// Limb shading — darker hemisphere tints used on cells at the
 	// disk edge (few in-disk dots) so the ball reads as a sphere
@@ -44,7 +46,7 @@ const (
 	// Marker colors. Prograde / retrograde mirror KSP's yellow; normal
 	// vectors are pink (KSP magenta-ish); radial markers are cyan;
 	// target markers are pink-purple to read distinctly against the
-	// orbit-frame markers when both render in target mode.
+	// the orbit markers when both render in target mode.
 	ColorNavballMarkerPrograde  = lipgloss.Color("#E0D040") // prograde / retrograde yellow
 	ColorNavballMarkerNormal    = lipgloss.Color("#D08CC8") // normal+ / normal- pink
 	ColorNavballMarkerRadial    = lipgloss.Color("#5CC8D0") // radial+ / radial- cyan
@@ -64,10 +66,40 @@ type NavballMarker struct {
 	LatDeg, LonDeg float64
 	Glyph          rune
 	Color          lipgloss.Color
+	// Held marks the direction the vessel's attitude hold points the nose at
+	// (set by sim). RungFrame is the TUI's half-second blink phase: when both
+	// are set and the glyph lands on a pitch rung segment, the glyph is
+	// hidden and the segment shows whole. Off a rung the glyph never blinks.
+	Held, RungFrame bool
 }
 
-// projectLatLonToPixel is the forward orthographic projection
-// counterpart of projectPixelToLatLon. Given a sub-observer point at
+// navballDegPerRow is the navball's scale: one cell row (4 dots) from the
+// centre is this many degrees from the nose, so the 10 degree pitch ladder
+// is one row per rung at every ball size (#1082). The navball is
+// azimuthal-equidistant, not orthographic like the bodies.
+const navballDegPerRow = 10.0
+
+// navballPixelToLatLon is the navball's own dx,dy -> (lat, lon): the
+// equidistant inverse, with the same rotation as projectPixelToLatLon for
+// screen-up (0, 1). Bodies keep the orthographic projectPixelToLatLon.
+func navballPixelToLatLon(dx, dy, pxRadius int, subLatDeg, subLonDeg float64) (lat, absLon float64, ok bool) {
+	if pxRadius < 1 {
+		return 0, 0, false
+	}
+	nx, ny := float64(dx)/float64(pxRadius), -float64(dy)/float64(pxRadius)
+	r := math.Hypot(nx, ny)
+	z := 1.0
+	if r > 0 {
+		c := r * float64(pxRadius) / 4 * navballDegPerRow * math.Pi / 180
+		nx, ny, z = nx/r*math.Sin(c), ny/r*math.Sin(c), math.Cos(c)
+	}
+	phi0, lam0 := subLatDeg*math.Pi/180, subLonDeg*math.Pi/180
+	sP, cP, sL, cL := math.Sin(phi0), math.Cos(phi0), math.Sin(lam0), math.Cos(lam0)
+	return bodyVecToLatLon(cP*cL*z-sL*nx-sP*cL*ny, cP*sL*z+cL*nx-sP*sL*ny, sP*z+cP*ny)
+}
+
+// projectLatLonToPixel is the forward counterpart of
+// navballPixelToLatLon (equidistant, see navballDegPerRow). Given a sub-observer point at
 // (subLatDeg, subLonDeg) and a target (latDeg, lonDeg), it returns
 // the pixel offset (dx, dy) on the disk — same coordinate convention
 // as the inverse (dx east+, dy screen-down, i.e. ny = -dy/pxRadius).
@@ -101,15 +133,25 @@ func projectLatLonToPixel(latDeg, lonDeg float64, pxRadius int, subLatDeg, subLo
 	ny := -sP*cL*bodyX - sP*sL*bodyY + cP*bodyZ
 	z := cP*cL*bodyX + cP*sL*bodyY + sP*bodyZ
 
+	// Azimuthal-equidistant (#1082): the angle from the nose grows
+	// linearly with the distance from the centre, navballDegPerRow degrees
+	// per cell row (4 dots), at every ball size. Inverse of
+	// navballPixelToLatLon; the limb test below stays on the true z.
+	if h := math.Hypot(nx, ny); h > 1e-12 {
+		d := math.Acos(math.Max(-1, math.Min(1, z))) * 180 / math.Pi / navballDegPerRow * 4
+		nx, ny = nx/h*d/float64(pxRadius), ny/h*d/float64(pxRadius)
+	} else {
+		nx, ny = 0, 0
+	}
 	dx = int(math.Round(nx * float64(pxRadius)))
 	dy = int(math.Round(-ny * float64(pxRadius)))
 	// Limb dead-zone. A marker sitting exactly on the limb has z≈0,
 	// so a bare `z > 0` test picks its front/back class from float
 	// noise and strobes it bold↔faint every frame. This is not a rare
-	// edge: in NavOrbit the orbit-normal markers ARE the basis pole
-	// (EZ = r×v), and while SAS holds prograde the sub-observer is at
-	// the equator, so the normal markers land precisely on the limb
-	// with z genuinely ≈0 — the persistent "normal marker flickers
+	// edge: while SAS holds prograde in a circular orbit the sub-observer
+	// sits on the horizon, so the normal markers (and any marker 90° from
+	// the nose) land precisely on the limb with z genuinely ≈0 — the
+	// persistent "normal marker flickers
 	// most" bug. Treat the whole |z| ≤ limbFrontEpsZ band as front:
 	// a rim marker reads solid (KSP-style) and, crucially, its class
 	// no longer flips on sub-noise. The band (~0.6° off the limb) is
@@ -243,6 +285,15 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	if pxR < 4 {
 		pxR = 4
 	}
+	// An even row count has no middle row: put the ball centre on the
+	// reticle row's third dot (as odd counts already do), so the ladder, the
+	// horizon and the grid all agree about where the centre is (#1082).
+	if rows%2 == 0 {
+		dotCy += 2
+		if pxR > dotsH/2-2 {
+			pxR = dotsH/2 - 2
+		}
+	}
 
 	skyStyle := lipgloss.NewStyle().Foreground(ColorNavballSky)
 	groundStyle := lipgloss.NewStyle().Foreground(ColorNavballGround)
@@ -270,7 +321,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// body. v0.11.2+ (ADR 0003): pass (0, 1) directly so
 			// the navball texture pipeline stays orientation-
 			// preserving and decoupled from any body's spin axis.
-			lat, lon, ok := projectPixelToLatLon(dx, dy, pxR, subLatDeg, subLonDeg, 0, 1)
+			lat, lon, ok := navballPixelToLatLon(dx, dy, pxR, subLatDeg, subLonDeg)
 			if !ok {
 				continue
 			}
@@ -415,14 +466,13 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	}
 
 	// Pitch rungs (G8 Q2, #507): a KSP-style ladder, one numbered rung per
-	// 10° of latitude (degrees above/below the horizon in SURF, degrees out
-	// of the orbit plane in ORBIT/TGT). A rung is a short dash run centred on
+	// 10° of latitude (degrees above/below the local horizon, in every nav mode). A rung is a short dash run centred on
 	// the vertical through the disk centre (the meridian of the sub-observer)
 	// carrying its two-digit number, drawn in the grid grey so it reads as
 	// structure, not as a marker. The horizon (0°) is the pale line, so it
-	// takes no rung; the poles take none either. Rungs are placed nearest
-	// the centre first and a row already holding a rung is skipped, so the
-	// foreshortened ladder near the limb thins out rather than smearing.
+	// takes no rung; the poles take none either. The ball is equidistant
+	// (#1082), so the rungs sit exactly one row apart. Rungs are placed nearest
+	// the centre first and a row already holding a rung is skipped.
 	// Markers and the reticle are painted after and win a contested cell.
 	rungStyle := lipgloss.NewStyle().Foreground(ColorNavballGrid)
 	type rungCand struct {
@@ -437,11 +487,11 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// the ladder carries no reading (wave C review).
 			continue
 		}
-		dx, dy, front := projectLatLonToPixel(float64(lat), subLonDeg, pxR, subLatDeg, subLonDeg)
-		if !front {
-			continue
-		}
-		rungs = append(rungs, rungCand{lat, (dotCx + dx) / 2, (dotCy + dy) / 4})
+		// The cell row of the dot nearest this parallel, rounded the way the
+		// horizon picks its dot (ties to the upper one), so a rung and the
+		// horizon/grid never disagree by the half-dot rounding (review L4 F2).
+		m := int(math.Ceil(-4*(float64(lat)-subLatDeg)/navballDegPerRow - 0.5))
+		rungs = append(rungs, rungCand{lat, dotCx / 2, int(math.Floor(float64(dotCy+m) / 4))})
 	}
 	sort.SliceStable(rungs, func(i, j int) bool {
 		di, dj := absInt(rungs[i].row-dotCy/4), absInt(rungs[j].row-dotCy/4)
@@ -458,6 +508,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		label   string
 	}
 	var drawn []rungDigits
+	rungCell := map[[2]int]bool{} // cells holding a rung segment, for the held marker's blink
 	rungRowTaken := map[int]bool{}
 	for _, rg := range rungs {
 		if rg.row < 0 || rg.row >= rows || rungRowTaken[rg.row] {
@@ -468,14 +519,19 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		// centre sits between cols dotCx/2-1 and dotCx/2), dashes beyond.
 		// The row holding the reticle shifts its label one cell right so
 		// the reticle stays readable.
+		// The number keeps its column on the reticle's row too: it covers the
+		// +, and its dashes turn heavy white to mark the centre (Jason
+		// 2026-12-06: the reticle must not move a number).
 		l0 := rg.col - 1
+		dash, dashStyle := "─", rungStyle
 		if rg.row == dotCy/4 {
-			l0 = rg.col + 1
+			dash, dashStyle = "━", lipgloss.NewStyle().Foreground(ColorNavballCentreRung)
 		}
-		put := func(c int, g string) {
+		put := func(c int, g string, st lipgloss.Style) {
 			// Rungs never paint over the horizon line or the blank margin.
 			if c >= 0 && c < cols && cells[rg.row][c] != " " && !horizonCell[rg.row][c] {
-				cells[rg.row][c] = paint(rg.row, c, rungStyle, g)
+				cells[rg.row][c] = paint(rg.row, c, st, g)
+				rungCell[[2]int{rg.row, c}] = true
 			}
 		}
 		if l0 < 0 || l0+1 >= cols || cells[rg.row][l0] == " " || cells[rg.row][l0+1] == " " ||
@@ -484,12 +540,12 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			// draws nothing and does not claim the row.
 			continue
 		}
-		put(l0, label[0:1])
-		put(l0+1, label[1:2])
-		put(l0-2, "─")
-		put(l0-1, "─")
-		put(l0+2, "─")
-		put(l0+3, "─")
+		put(l0, label[0:1], rungStyle)
+		put(l0+1, label[1:2], rungStyle)
+		put(l0-2, dash, dashStyle)
+		put(l0-1, dash, dashStyle)
+		put(l0+2, dash, dashStyle)
+		put(l0+3, dash, dashStyle)
 		rungRowTaken[rg.row] = true
 		drawn = append(drawn, rungDigits{rg.row, l0, label})
 	}
@@ -502,7 +558,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// reference, not a competing overlay.
 	centerCol := dotCx / 2
 	centerRow := dotCy / 4
-	if centerCol >= 0 && centerCol < cols && centerRow >= 0 && centerRow < rows && cells[centerRow][centerCol] != " " {
+	if centerCol >= 0 && centerCol < cols && centerRow >= 0 && centerRow < rows && cells[centerRow][centerCol] != " " && !rungRowTaken[centerRow] {
 		cells[centerRow][centerCol] = paint(centerRow, centerCol, lipgloss.NewStyle().Foreground(ColorNavballGrid).Faint(true), "+")
 	}
 
@@ -538,6 +594,22 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 			mdx = int(math.Round(float64(mdx) * scale))
 			mdy = int(math.Round(float64(mdy) * scale))
 		}
+		// A marker on the horizon must land on the horizon's dot: the one
+		// nearest lat 0 in its column (ties to the upper dot), the same
+		// rounding the line itself uses, not the rounded distance, which
+		// can be a dot (a cell row) away off the centre column.
+		if math.Abs(m.LatDeg) < 0.01 {
+			best := math.Inf(1)
+			for dy := mdy - 1; dy <= mdy+1; dy++ {
+				y, x := dotCy+dy, dotCx+mdx
+				if y < 0 || y >= dotsH || x < 0 || x >= dotsW || !field[y*dotsW+x].in {
+					continue
+				}
+				if a := math.Abs(field[y*dotsW+x].lat); a < best {
+					best, mdy = a, dy
+				}
+			}
+		}
 		// Marker positions are in dot units; map to the containing
 		// cell. (dotCx + mdx) ∈ [0, dotsW); divide by 2 dots/cell.
 		// Clamp the cell index (not the marker) so a rim marker at
@@ -565,7 +637,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// render Faint nearly as strong as Bold), so the antipode of an
 	// axis looked like it was sharing the disk with its partner —
 	// especially confusing for prograde/retrograde, which sit at
-	// opposite poles of the orbit-frame basis. Markers that genuinely
+	// opposite points of the ball. Markers that genuinely
 	// lie on the silhouette (|z| ≤ limbFrontEpsZ) are still classed
 	// front by projectLatLonToPixel so they render at the rim instead
 	// of strobing on float noise.
@@ -577,6 +649,9 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	for _, p := range placed {
 		if !p.front {
 			continue
+		}
+		if p.m.Held && p.m.RungFrame && rungCell[[2]int{p.row, p.col}] {
+			continue // the locked marker's blink: the rung segment shows whole
 		}
 		glyph := string(p.m.Glyph)
 		if p.m.Glyph == 0 {

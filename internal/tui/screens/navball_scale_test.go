@@ -26,7 +26,7 @@ func TestNavballGeometryPinnedSizes(t *testing.T) {
 		{138, designCanvasRows, 24, 12, 34, 19}, // 140x40: byte-for-byte today's panel
 		{138, 38, 24, 12, 34, 19},
 		{179, 46, 30, 15, 40, 22}, // 181x49
-		{179, 67, 44, 22, 54, 29}, // 181x70
+		{179, 67, 36, 18, 46, 25}, // 181x70: capped at 18 rows, the 90 degree rim (was 44x22, 54x29)
 	}
 	for _, c := range cases {
 		g := navballGeometry(c.canvasCols, c.canvasRows)
@@ -43,7 +43,7 @@ func TestNavballGeometryPinnedSizes(t *testing.T) {
 func TestNavballGeometryShape(t *testing.T) {
 	prev := navballGeometry(designCanvasCols, designCanvasRows)
 	for r := designCanvasRows; r <= 140; r++ {
-		g := navballGeometry(designCanvasCols, r)
+		g := navballGeometry(400, r)
 		if g.diskCols != 2*g.diskRows {
 			t.Fatalf("canvas %d rows: disk %dx%d is not 2:1", r, g.diskCols, g.diskRows)
 		}
@@ -52,6 +52,11 @@ func TestNavballGeometryShape(t *testing.T) {
 		}
 		if g.diskRows < navballBaseDiskRows {
 			t.Fatalf("canvas %d rows: disk shrank below the Design Size", r)
+		}
+		// 10 degrees a row: more than 18 rows would draw past a hemisphere
+		// (review L4 F3).
+		if g.diskRows > 18 {
+			t.Fatalf("canvas %d rows: disk %d rows, rim past 90 degrees", r, g.diskRows)
 		}
 		prev = g
 	}
@@ -259,10 +264,18 @@ func TestNavballScaledDiskMarkersAndLabels(t *testing.T) {
 		if got := []rune(diskRows[g.diskRows/2])[g.diskCols/2]; got != 'X' {
 			t.Errorf("%d rows: centre marker landed as %q, want X", canvasRows, got)
 		}
-		if !strings.ContainsRune(diskRows[0], 'U') {
-			t.Errorf("%d rows: 90 degree marker not on the top row: %q", canvasRows, diskRows[0])
+		// 90 degrees is past the rim (equidistant ball, #1082), so the marker
+		// rides the rim: the topmost row the ball occupies (row 0 on an
+		// odd-row disk, row 1 on an even one, whose top row is blank).
+		bare := strings.Split(stripANSI(render.NavballString(g.diskCols, g.diskRows, 0, 0, nil)), "\n")
+		top := 0
+		for strings.TrimSpace(bare[top]) == "" {
+			top++
 		}
-		panel, _ := v.buildNavballPanel(g, disk, sim.NavOrbit, false, false, "")
+		if !strings.ContainsRune(diskRows[top], 'U') {
+			t.Errorf("%d rows: 90 degree marker not on the ball's top row %d: %q", canvasRows, top, diskRows[top])
+		}
+		panel, _ := v.buildNavballPanel(g, disk, sim.NavOrbit, false, false, "", 0, false)
 		plain := stripANSI(panel)
 		for _, ax := range navballAxisRow {
 			if !strings.ContainsRune(plain, ax.glyph) || !strings.Contains(plain, ax.label) {
@@ -332,6 +345,100 @@ func TestLaunchAirScaleClearOfTallNavball(t *testing.T) {
 		top := cRows - g.panelH - 1
 		if top <= airScaleRows {
 			t.Errorf("%dx%d: navball top row %d overlaps the air scale rows 1..%d", sz[0], sz[1], top, airScaleRows)
+		}
+	}
+}
+
+// stripRows builds the real panel at geometry g and returns the two body rows
+// under the disk (region only, so column i is region column i).
+func stripRows(t *testing.T, g navballGeom, hdg float64, ok bool) (tick, label []rune) {
+	t.Helper()
+	v := NewOrbitView(Theme{Primary: lipgloss.NewStyle(), Dim: lipgloss.NewStyle(), Warning: lipgloss.NewStyle()})
+	disk := render.NavballString(g.diskCols, g.diskRows, 0, 0, nil)
+	panel, _ := v.buildNavballPanel(g, disk, sim.NavOrbit, false, false, "", hdg, ok)
+	lines := strings.Split(stripANSI(panel), "\n")
+	if len(lines) != g.panelH {
+		t.Fatalf("panel %d rows, want %d", len(lines), g.panelH)
+	}
+	row := func(j int) []rune {
+		r := []rune(lines[2+g.diskTopPad+g.diskRows+j])
+		return r[1+navballGlyphColW : 1+navballGlyphColW+g.diskRegionW]
+	}
+	return row(0), row(1)
+}
+
+// labelStart finds a label's first column in the label row, -1 if absent.
+func labelStart(label []rune, s string) int {
+	if i := strings.Index(string(label), s); i >= 0 {
+		return len([]rune(string(label)[:i]))
+	}
+	return -1
+}
+
+// Heading strip (#1082): the nose heading sits under the "▼" at the panel's
+// centre column, 2 cells per 10 degrees, at every disk size.
+func TestNavballHeadingStrip(t *testing.T) {
+	for _, canvasRows := range []int{designCanvasRows, 67} {
+		g := navballGeometry(designCanvasCols, canvasRows)
+		c := g.diskRegionW / 2
+		tick0, lab0 := stripRows(t, g, 0, true)
+		if tick0[c] != '▼' || lab0[c] != 'N' {
+			t.Errorf("%d rows: heading 000: want ▼ over N at col %d, got %q %q", canvasRows, c, string(tick0), string(lab0))
+		}
+		if _, lab := stripRows(t, g, 90, true); lab[c] != 'E' {
+			t.Errorf("%d rows: heading 090 not under ▼: %q", canvasRows, string(lab))
+		}
+		// 10 degrees: every label slides exactly 2 cells left.
+		_, lab10 := stripRows(t, g, 10, true)
+		for _, n := range []string{"N", "030", "330"} {
+			if a, b := labelStart(lab0, n), labelStart(lab10, n); a < 0 || b < 0 || a-b != 2 {
+				t.Errorf("%d rows: label %s at %d then %d for 10 degrees, want 2 cells left", canvasRows, n, a, b)
+			}
+		}
+		// 355 and 005 straddle north: N is 1 cell either side of the centre
+		// pair (5 degrees = 1 cell), wrapping across 360.
+		_, l355 := stripRows(t, g, 355, true)
+		_, l5 := stripRows(t, g, 5, true)
+		if labelStart(l355, "N") != c+1 || labelStart(l5, "N") != c-1 {
+			t.Errorf("%d rows: N at %d (355) and %d (005), want %d and %d", canvasRows, labelStart(l355, "N"), labelStart(l5, "N"), c+1, c-1)
+		}
+		// 2.5 degrees is exactly between two cells: it rounds up (to 5), and
+		// holds there for every call.
+		_, l25 := stripRows(t, g, 2.5, true)
+		if labelStart(l25, "N") != c-1 {
+			t.Errorf("%d rows: 2.5 degrees put N at %d, want %d (ties round up)", canvasRows, labelStart(l25, "N"), c-1)
+		}
+		if _, l := stripRows(t, g, 2.4999, true); labelStart(l, "N") != c {
+			t.Errorf("%d rows: 2.4999 degrees put N at %d, want %d", canvasRows, labelStart(l, "N"), c)
+		}
+		// Not ok: both rows blank, panel size unchanged.
+		tk, lb := stripRows(t, g, 0, false)
+		if strings.TrimSpace(string(tk)+string(lb)) != "" {
+			t.Errorf("%d rows: strip drawn with no reading: %q %q", canvasRows, string(tk), string(lb))
+		}
+		// Ticks every 10 degrees: one per 2 cells, ▼ on the centre.
+		if tick0[c-2] != '╵' || tick0[c+2] != '╵' || tick0[c+1] != ' ' {
+			t.Errorf("%d rows: tick spacing wrong: %q", canvasRows, string(tick0))
+		}
+	}
+	// 18-row ball (the largest the geometry allows) keeps 2 blank rows.
+	if g := navballGeometry(designCanvasCols, 67); g.bodyRows-g.diskTopPad-g.diskRows != 2 {
+		t.Errorf("rows under the disk = %d, want 2", g.bodyRows-g.diskTopPad-g.diskRows)
+	}
+	// A label that would be cut at an edge is dropped, not cut: at 000 the
+	// 060 label would end one cell past the right edge (300 just fits the
+	// left), and at every heading each word is a whole label.
+	g := navballGeometry(designCanvasCols, designCanvasRows)
+	if _, lab := stripRows(t, g, 0, true); strings.Contains(string(lab), "06") || !strings.Contains(string(lab), "300") {
+		t.Errorf("edge label not dropped whole: %q", string(lab))
+	}
+	whole := map[string]bool{"N": true, "030": true, "060": true, "E": true, "120": true, "150": true, "S": true, "210": true, "240": true, "W": true, "300": true, "330": true}
+	for hdg := 0.0; hdg < 360; hdg += 1.3 {
+		_, lab := stripRows(t, g, hdg, true)
+		for _, f := range strings.Fields(string(lab)) {
+			if !whole[f] {
+				t.Errorf("hdg %.1f: cut label %q in %q", hdg, f, string(lab))
+			}
 		}
 	}
 }
