@@ -739,7 +739,8 @@ func TestNavballIsLocalHorizonInEveryMode(t *testing.T) {
 			}
 			switch name {
 			case "radial":
-				if math.Abs(lat-90) > 1e-6 {
+				// asin at the pole turns a 1e-12 float difference (amd64 FMA) into 1e-6 degrees
+				if math.Abs(lat-90) > 1e-4 {
 					t.Errorf("%v: radial-out reads pitch %g, want +90", mode, lat)
 				}
 				// the pole pin: the commanded heading on the pad (SURF), the
