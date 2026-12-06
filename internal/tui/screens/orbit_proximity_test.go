@@ -1648,42 +1648,58 @@ func TestProximityDockedBoxListsEachPortWithItsVessel(t *testing.T) {
 // so every joint (the HALO-PPE one and the two tug ones) shows at every zoom step in from the first view (zoomed out the line is hidden).
 // Redundant with: none.
 func TestProximityEveryDockSeamShowsFromTheFirstViewIn(t *testing.T) {
-	w, err := sim.NewWorld()
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Crafts, w.ActiveCraftIdx = nil, -1
-	g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, aim := range []string{"1:side-a", "2:side-b"} {
-		v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+	mk := func(aims ...string) *sim.World {
+		w, err := sim.NewWorld()
 		if err != nil {
 			t.Fatal(err)
 		}
-		v2.State.R, v2.State.V = g.State.R, g.State.V
-		vi := len(w.Crafts) - 1
-		w.SetActiveCraftIdx(vi)
-		w.SetTargetCraft(0)
-		w.SetTargetPort(aim)
-		w.DockCrafts(vi, 0)
-		g = w.Crafts[0]
-	}
-	if len(g.DockedComponents) != 4 {
-		t.Fatalf("setup: %d components, want 4", len(g.DockedComponents))
-	}
-	w.SetActiveCraftIdx(0)
-	w.ViewMode = sim.ViewProximity
-	v := newProximityTestView(t, 140, 40)
-	for z := 0; z < 4; z++ {
-		v.Render(w, 0, 140, 40)
-		got := v.canvas.CountColor(dockSeamColor())
-		if got < 3 {
-			t.Errorf("zoom step %d: %d cells in the seam colour, want one per joint (3)", z, got)
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		g, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
 		}
-		v.ZoomIn()
-		v.ZoomIn()
+		for _, aim := range aims {
+			v2, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: "RCS-tug", ParentBodyID: "earth", AltitudeM: 400e3})
+			if err != nil {
+				t.Fatal(err)
+			}
+			v2.State.R, v2.State.V = g.State.R, g.State.V
+			vi := len(w.Crafts) - 1
+			w.SetActiveCraftIdx(vi)
+			w.SetTargetCraft(0)
+			w.SetTargetPort(aim)
+			w.DockCrafts(vi, 0)
+			g = w.Crafts[0]
+		}
+		if len(g.DockedComponents) != 2+len(aims) {
+			t.Fatalf("setup: %d components, want %d", len(g.DockedComponents), 2+len(aims))
+		}
+		w.SetActiveCraftIdx(0)
+		w.ViewMode = sim.ViewProximity
+		return w
+	}
+	// A count of seam-coloured cells cannot say WHICH joints drew (the HALO-PPE
+	// joint alone is 3 cells), so each visitor's joint must add cells: the
+	// station with k visitors draws strictly more than with k-1 (review L3 F5).
+	worlds := []*sim.World{mk(), mk("1:side-a"), mk("1:side-a", "2:side-b")}
+	views := make([]*OrbitView, len(worlds))
+	for i := range views {
+		views[i] = newProximityTestView(t, 140, 40)
+	}
+	for z := 0; z < 4; z++ {
+		prev := 0
+		for i, w := range worlds {
+			views[i].Render(w, 0, 140, 40)
+			got := views[i].canvas.CountColor(dockSeamColor())
+			if got <= prev {
+				t.Errorf("zoom step %d, %d visitors: %d cells in the seam colour, want more than %d (one more joint)", z, i, got, prev)
+			}
+			prev = got
+		}
+		for _, v := range views {
+			v.ZoomIn()
+			v.ZoomIn()
+		}
 	}
 }
 
@@ -1727,21 +1743,33 @@ func TestProximityJointLineIsDrawnByGapSizeInDots(t *testing.T) {
 		c.HoldInertial()
 		return w
 	}
+	seen := map[string]int{}
 	for _, tc := range []struct {
 		name   string
 		w      *sim.World
 		joints int
+		fewer  string // the case with one joint fewer, same turn
 	}{
-		{"pair", mk(), 1},
-		{"one visitor", mk("1:side-a"), 2},
-		{"two visitors", mk("1:side-a", "2:side-b"), 3},
-		{"two visitors turned 60 degrees", turned(mk("1:side-a", "2:side-b")), 3},
+		{"pair", mk(), 1, ""},
+		{"one visitor", mk("1:side-a"), 2, "pair"},
+		{"two visitors", mk("1:side-a", "2:side-b"), 3, "one visitor"},
+		{"pair turned 60 degrees", turned(mk()), 1, ""},
+		{"one visitor turned 60 degrees", turned(mk("1:side-a")), 2, "pair turned 60 degrees"},
+		{"two visitors turned 60 degrees", turned(mk("1:side-a", "2:side-b")), 3, "one visitor turned 60 degrees"},
 	} {
 		v := newProximityTestView(t, 140, 40)
 		v.Render(tc.w, 0, 140, 40)
-		if got := v.canvas.CountColor(dockSeamColor()); got < tc.joints {
-			t.Errorf("%s at the first view: %d cells in the joint colour, want at least one per joint (%d)", tc.name, got, tc.joints)
+		got := v.canvas.CountColor(dockSeamColor())
+		// Each visitor's joint must add cells over the same station with one fewer
+		// (the pair alone is 3 cells, so a bare count cannot see a missing joint; L3 F5).
+		if tc.fewer == "" {
+			if got < 3 {
+				t.Errorf("%s at the first view: %d cells in the joint colour, want the joint drawn", tc.name, got)
+			}
+		} else if got <= seen[tc.fewer] {
+			t.Errorf("%s at the first view: %d cells in the joint colour, want more than the %d of %q", tc.name, got, seen[tc.fewer], tc.fewer)
 		}
+		seen[tc.name] = got
 		if gap := sim.DockSeamGapM * v.canvas.Scale(); gap < jointMinGapDots {
 			t.Fatalf("%s: the first view covers %.2f dots, under the cutoff %.2f", tc.name, gap, jointMinGapDots)
 		}
