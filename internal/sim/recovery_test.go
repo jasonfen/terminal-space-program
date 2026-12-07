@@ -469,6 +469,44 @@ func TestRecoveryFullLZSiteIsNotChosenAndNotReserved(t *testing.T) {
 	if st := c2.Stages[0]; st.HeldKg != 0 || st.FuelMass != 0 {
 		t.Errorf("site filled on the climb: held %.0f fuel %.0f, want burned to dry with no reserve held", st.HeldKg, st.FuelMass)
 	}
+	// #1088: the climb says so once, in N's words, before the drop does
+	if ev := w2.PendingRecoveryEvents; len(ev) != 1 || ev[0].Refusal != "LC-13: no free LZ" {
+		t.Errorf("site filled on the climb: flashes %+v, want one \"LC-13: no free LZ\"", ev)
+	}
+}
+
+// #1088: every launch has its own drone ship. A stage of an older launch standing
+// on the new ship's spot (the ship follows the heading, so a repeat heading puts it
+// there) or a partner's landed ghost does not fill it; this launch's own landed
+// stage does.
+func TestDroneShipCountsOnlyItsOwnLaunch(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Falcon-9-Dragon", ParentBodyID: "earth", Launchpad: true,
+		Latitude: DefaultLaunchpadLatitude, LongitudeOffset: DefaultLaunchpadLongitudeEast,
+		Recover: []RecoverPick{{Mode: spacecraft.RecoverShip, ShipKm: 250}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := c.Stages[0].RecoverSiteID
+	s, ok := w.siteByID(id)
+	if !ok || s.Kind != SitePoint {
+		t.Fatalf("ship site %+v (%v)", s, ok)
+	}
+	standOnLZ(t, w, id, 1) // an older launch's booster, its own ship elsewhere
+	old := w.Crafts[len(w.Crafts)-1]
+	old.Stages[0].RecoverSiteID = id + 100
+	if n := w.freeLZs(s); n != 1 {
+		t.Errorf("older launch's stage on the spot: %d free, want 1", n)
+	}
+	w.Ghosts = []Ghost{{Owner: "ansi", CraftID: 9, PrimaryID: "earth", Landed: true, LatDeg: s.LatDeg, LonDeg: s.LonDeg}}
+	if n := w.freeLZs(s); n != 1 {
+		t.Errorf("partner's landed ghost on the spot: %d free, want 1", n)
+	}
+	old.Stages[0].RecoverSiteID = id // the same stage, this launch's
+	if n := w.freeLZs(s); n != 0 {
+		t.Errorf("this launch's own stage on the ship: %d free, want 0", n)
+	}
 }
 
 // R1: Falcon Heavy's boosters to a drone ship: the ship stationed for a pair has

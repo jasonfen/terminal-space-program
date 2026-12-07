@@ -174,12 +174,16 @@ func claimMatches(v *spacecraft.Spacecraft, s Site) bool {
 func (w *World) lzTaken(s Site, n int, self *spacecraft.Spacecraft) bool {
 	r := w.siteRadiusM(s)
 	lat, lon := s.lzLatLon(n, r)
+	ship := s.Kind == SitePoint // every launch has its own drone ship: only that launch's stages fill it (#1088)
 	for _, v := range w.Crafts {
 		if v == nil || v == self || !w.onSiteBody(v, s) {
 			continue
 		}
 		if claimMatches(v, s) && v.LZClaim.N == n {
 			return true
+		}
+		if ship && (s.Owner != "" || len(v.Stages) == 0 || v.Stages[0].RecoverSiteID != s.ID) {
+			continue
 		}
 		if v.Landed || v.Crashed {
 			vl, vo := v.SurfaceLatLon()
@@ -191,7 +195,7 @@ func (w *World) lzTaken(s Site, n int, self *spacecraft.Spacecraft) bool {
 	// A partner's parked lander occupies (decision 11); one still flying does
 	// not. Landed is the gate, so a ghost at exactly 0N 0E is a real position.
 	for _, g := range w.Ghosts {
-		if !g.Landed {
+		if !g.Landed || ship {
 			continue
 		}
 		if b, ok := w.bodyInSystemByID(g.PrimaryID); ok && b.EnglishName == s.Body && w.System().Name == s.System &&
