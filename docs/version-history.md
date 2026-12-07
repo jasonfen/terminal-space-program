@@ -2,6 +2,14 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.73.1
+
+Every launch has its own drone ship (PR `#1089`; closes `#1088`; tag `v0.73.1`). Save schema 26, unchanged.
+
+- **A booster from an older flight no longer fills a new drone ship.** The ship follows your heading, so a launch flown the same way as an earlier one put its ship on the same spot, and the old booster still standing there made the new ship full: no cutoff, and the drop was refused `no free LZ`. A ship now counts only its own launch's stages. Ships and the boosters on them stay where they are.
+- **A full recovery site says so on the climb.** The cutoff used to give up silently and the stage burned dry. It now flashes `<site>: no free LZ` once, in the climb.
+- **Known issue.** A booster landing on a ship that sits over an older one may be announced with the older ship's name.
+
 ### v0.73.0
 
 HALO's four ports, a first launch view, and a navball that turns the right way (ADR 0074; PRs `#1078`, `#1083`, `#1084`, `#1085`, `#1086`; closes `#1052`, `#1082`; tag `v0.73.0`). **Save schema 26** (older saves load; Gateways in them get HALO's four ports).
