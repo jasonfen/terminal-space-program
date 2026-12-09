@@ -616,6 +616,33 @@ func TestManeuverPlannerLeavesTheLastRowForTheFlash(t *testing.T) {
 	}
 }
 
+// TestManeuverThrustRowNewtonsBelowKilonewton pins #1070: the planner's
+// thrust row prints newtons under 999.5 N (ADR 0073 decision 8), kN above.
+func TestManeuverThrustRowNewtonsBelowKilonewton(t *testing.T) {
+	cases := []struct {
+		name   string
+		thrust float64
+		want   string
+	}{
+		{"PPE", 2.33, "thrust: 2.33 N "},
+		{"Starlink", 0.2, "thrust: 0.2 N "},
+		{"below boundary", 999.4, "thrust: 999 N "},
+		{"boundary 999.5", 999.5, "thrust: 1.000 kN "},
+		{"kN engine", 934000, "thrust: 934.0 kN "},
+	}
+	for _, tc := range cases {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatalf("NewWorld: %v", err)
+		}
+		w.ActiveCraft().Thrust = tc.thrust
+		out := NewManeuver(Theme{}).Render(w, 140, 40, 0)
+		if !strings.Contains(out, tc.want) {
+			t.Errorf("%s (%.1f N): want %q in:\n%s", tc.name, tc.thrust, tc.want, out)
+		}
+	}
+}
+
 // TestManeuverPlannerFollowsLook pins #1072: the planner's picture takes the
 // player's Look: dots stay braille, solid looks draw block glyphs (140x40).
 func TestManeuverPlannerFollowsLook(t *testing.T) {

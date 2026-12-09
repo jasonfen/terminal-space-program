@@ -1161,3 +1161,114 @@ func TestUnderLineNeverTakesOwnLineCells(t *testing.T) {
 		}
 	}
 }
+
+// #1071 guards. Each is red under the mutation named in its comment.
+
+// accentHex survives the colour round trip exactly (tintHex does not).
+const accentHex = "#C04040"
+
+// Guard (#1071): the vessel mark is clipped to its own cell in solid looks
+// only. In the dots look a radius-3 mark reaches into neighbour cells, as it
+// did before ADR 0072. Red when `inCell` drops its `c.look != LookDots`.
+func TestDotsLookVesselMarkIsNotClippedToItsCell(t *testing.T) {
+	for _, l := range []Look{LookDots, LookSolidFine} {
+		c := NewCanvas(40, 12)
+		c.SetLook(l)
+		c.SetScale(1)
+		c.Clear()
+		at := orbital.Vec3{X: 5, Y: 0}
+		cx, cy, _ := c.Project(at)
+		c.FillColoredDiskTagged(at, 3, CellTag{Color: lineHex, IsVessel: true})
+		outside := 0
+		for py := cy - 3; py <= cy+3; py++ {
+			for px := cx - 3; px <= cx+3; px++ {
+				if (px/2 != cx/2 || py/4 != cy/4) && c.pixelTags.tagIdx[py*c.pixelTags.w+px] != 0 {
+					outside++
+				}
+			}
+		}
+		if (l == LookDots) != (outside > 0) {
+			t.Errorf("look %d: %d mark pixels outside the centre cell; dots must draw them, solid looks must not", l, outside)
+		}
+	}
+}
+
+// Guard (#1071): an all-body cell shows two texture colours, one as the
+// glyph and one as the background (decision 3 rule 3). Red when the second
+// colour is dropped in the all-body branch.
+func TestSolidLookAllBodyCellShowsTwoTextureColours(t *testing.T) {
+	trueColour(t)
+	for _, l := range solidLooks {
+		c := NewCanvas(40, 12)
+		c.SetLook(l)
+		c.SetScale(1)
+		c.Clear()
+		c.FillColoredDiskTagged(orbital.Vec3{X: -10}, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+		c.FillColoredDiskTagged(orbital.Vec3{X: -10}, 4, CellTag{Color: accentHex, BodyID: "x", Backdrop: true})
+		two := 0
+		for _, row := range parseCells(c.String()) {
+			for _, cell := range row {
+				if (cell.fg == rgb(bodyHex) && cell.bg == rgb(accentHex)) || (cell.fg == rgb(accentHex) && cell.bg == rgb(bodyHex)) {
+					two++
+				}
+			}
+		}
+		if two == 0 {
+			t.Errorf("look %d: no cell shows both texture colours (glyph and background)", l)
+		}
+	}
+}
+
+// Guard (#1071): a ring or atmosphere line over an all-body cell draws its
+// pixels over the body (decision 3 rule 2). Red when the `lineMask` branch of
+// solidCell is deleted.
+func TestSolidLookRingLineOverAllBodyCellKeepsBodyBehind(t *testing.T) {
+	trueColour(t)
+	for _, l := range solidLooks {
+		c := NewCanvas(40, 12)
+		c.SetLook(l)
+		c.SetScale(1)
+		c.Clear()
+		c.FillColoredDiskTagged(orbital.Vec3{X: -10}, 9, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+		c.RingColoredOutlineTagged(orbital.Vec3{X: -10}, 4, CellTag{Color: accentHex, Backdrop: true})
+		n := 0
+		for _, row := range parseCells(c.String()) {
+			for _, cell := range row {
+				if cell.fg == rgb(accentHex) && cell.bg == rgb(bodyHex) {
+					n++
+				}
+			}
+		}
+		if n == 0 {
+			t.Errorf("look %d: no cell has the ring over the body as background", l)
+		}
+	}
+}
+
+// Guard (#1071): an overlay glyph takes the body's colour as background when
+// the cell holds at least four body pixels: 3 no, 4 yes (the equal case), 5
+// yes. Red on `> 4` (4 fails) and on `>= 3` (3 fails).
+func TestSolidLookOverlayBackgroundThresholdIsFourPixels(t *testing.T) {
+	trueColour(t)
+	for _, tc := range []struct {
+		pixels int
+		wantBG bool
+	}{{3, false}, {4, true}, {5, true}} {
+		c := NewCanvas(40, 12)
+		c.SetLook(LookSolidFine)
+		c.Clear()
+		for i := 0; i < tc.pixels; i++ {
+			px, py := 10+i%2, 20+i/2
+			c.dc.Set(px, py)
+			c.pixelTags.setArea(px, py, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+		}
+		c.SetCellLabelColored(5, 5, "@", lipgloss.Color(tintHex))
+		cell := parseCells(c.String())[5][5]
+		if cell.r != '@' {
+			t.Fatalf("%d pixels: glyph missing, got %q", tc.pixels, cell.r)
+		}
+		if got := cell.bg == rgb(bodyHex); got != tc.wantBG {
+			t.Errorf("%d body pixels: background %q, want body colour = %v", tc.pixels, cell.bg, tc.wantBG)
+		}
+	}
+}

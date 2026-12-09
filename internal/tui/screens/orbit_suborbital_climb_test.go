@@ -78,6 +78,20 @@ func TestIsSubOrbitalClimb(t *testing.T) {
 			func(b *bodies.CelestialBody) (orbital.Vec3, orbital.Vec3) {
 				return orbital.Vec3{X: b.RadiusMeters() + 8_000}, orbital.Vec3{X: 200, Y: 400}
 			}, true},
+		// #1067: ORBIT READY is for a launch. At 10 Orbit Floors (Earth 1,750 km)
+		// and beyond, a climbing vessel with periapsis in the air is not one.
+		{"Earth, climbing just under 10 floors", spacecraft.LoadoutLanderID, "Earth", false,
+			func(b *bodies.CelestialBody) (orbital.Vec3, orbital.Vec3) {
+				return orbital.Vec3{X: b.RadiusMeters() + 1_749_999}, orbital.Vec3{X: 100, Y: 70}
+			}, true},
+		{"Earth, climbing at exactly 10 floors", spacecraft.LoadoutLanderID, "Earth", false,
+			func(b *bodies.CelestialBody) (orbital.Vec3, orbital.Vec3) {
+				return orbital.Vec3{X: b.RadiusMeters() + 1_750_000}, orbital.Vec3{X: 100, Y: 70}
+			}, false},
+		{"Earth, burning at the Moon's distance", spacecraft.LoadoutLanderID, "Earth", false,
+			func(b *bodies.CelestialBody) (orbital.Vec3, orbital.Vec3) {
+				return orbital.Vec3{X: b.RadiusMeters() + 374_000_000}, orbital.Vec3{X: 100, Y: 70}
+			}, false},
 		// A Landed vessel is never ascending, whatever its stale/co-rotation
 		// state vector would otherwise say.
 		{"landed vessel", spacecraft.LoadoutApolloStackID, "Moon", true,
