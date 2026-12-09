@@ -2,6 +2,17 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.73.2
+
+Fixes from the post-review triage (PRs `#1090` to `#1093`, `#1095` to `#1097`; closes `#1067` to `#1072`, `#1075`; tag `v0.73.2`). Save schema 26, unchanged.
+
+- **A dropped stage you fly by hand keeps its fuel.** Switching to a dropped booster with `N` off and pressing `b` used to lock the whole tank away as the recovery reserve after one tick. The cutoff now applies only on the climb.
+- **Launch cues stay off far from the pad.** A plane-change burn at the Moon's distance could swing periapsis into Earth's air and bring back the ascent path, the air scale and `ORBIT READY`. Above ten times the Orbit Floor (1,750 km at Earth) the ascent is over, whatever periapsis says.
+- **CAPTURE PREVIEW no longer reads a 0.00 m/s capture.** When the predicted path ends on the Moon's surface mid-burn, the preview hides instead.
+- **The maneuver planner** prints engines under 1 kN in newtons (`2.33 N`, not `0.002 kN`), and its picture follows `F8` like every other view.
+- **New guard tests** for the two rendezvous periapsis checks and eight solid-look behaviours.
+- **Known issue.** The solid looks cost about 12% more per idle frame than dots, against ADR 0072's 3% budget (`#1073`).
+
 ### v0.73.1
 
 Every launch has its own drone ship (PR `#1089`; closes `#1088`; tag `v0.73.1`). Save schema 26, unchanged.
