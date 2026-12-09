@@ -336,6 +336,27 @@ func TestRecoveryDropAfterCutoffStillLands(t *testing.T) {
 	_ = c
 }
 
+// #1069: the cutoff is for the climb. A dropped stage the pilot flies by hand
+// (autopilot off, burn on) keeps its tank: nothing is moved into the reserve.
+func TestRecoveryCutoffSkipsADroppedStageFlownByHand(t *testing.T) {
+	w, _ := padClimb(t, "Falcon-9-Dragon", []RecoverPick{{Mode: spacecraft.RecoverLZ}}, 1)
+	n := len(w.Crafts)
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+	b := w.Crafts[n]
+	w.DisengageLandingAutopilot(b)
+	b.ManualBurn = &spacecraft.ManualBurn{StartTime: w.Clock.SimTime}
+	if b.Stages[0].RecoverMode == spacecraft.RecoverNone || b.Stages[0].FuelMass <= 0 {
+		t.Fatalf("setup: mode %v fuel %.0f", b.Stages[0].RecoverMode, b.Stages[0].FuelMass)
+	}
+	w.recoveryCutoff(b, w.Clock.BaseStep)
+	w.recoveryCutoff(b, w.Clock.BaseStep)
+	if st := b.Stages[0]; st.HeldKg != 0 || st.FuelMass <= 0 {
+		t.Errorf("dropped stage lost its tank to the cutoff: held %.0f kg, fuel %.0f kg", st.HeldKg, st.FuelMass)
+	}
+}
+
 // RecoveryCutIn counts the climb down to the cutoff once the window is found.
 func TestRecoveryCutInCountsDown(t *testing.T) {
 	w := mustWorld(t)
