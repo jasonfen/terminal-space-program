@@ -321,6 +321,35 @@ func TestOrbitSafetyGate_DirectRejection(t *testing.T) {
 	}
 }
 
+// TestOrbitSafetyGate_PeriDropLimit (#1075) pins the 100 km periapsis-drop
+// rule alone: every burn here stays well above the surface floor, so only
+// periDropLimit can refuse it. Equal case: a drop of exactly 100 km passes,
+// a metre more is refused.
+func TestOrbitSafetyGate_PeriDropLimit(t *testing.T) {
+	primary := bodies.CelestialBody{MeanRadius: 6378} // km, airless
+	mu := muEarth
+	r := rendezvousCalibrationRadius
+	pre := circularStateAtRadius(r, 0, mu)
+	prePeri := orbital.ElementsFromState(pre.R, pre.V, mu).Periapsis()
+	// Burn at the circular point so r is the new apoapsis and the new
+	// periapsis lands dropM below the old one.
+	burn := func(dropM float64) bool {
+		rp := prePeri - dropM
+		v := math.Sqrt(2 * mu * rp / (r * (r + rp)))
+		post := circularStateAtRadius(r, 0, mu)
+		post.V = post.V.Scale(v / post.V.Norm())
+		return orbitSafetyGate(pre.R, pre.V, post.R, post.V, primary, mu)
+	}
+	for _, c := range []struct {
+		dropM float64
+		want  bool
+	}{{99_000, true}, {100_000, true}, {100_001, false}, {150_000, false}} {
+		if got := burn(c.dropM); got != c.want {
+			t.Errorf("periapsis drop %.0f m: gate = %v, want %v", c.dropM, got, c.want)
+		}
+	}
+}
+
 // TestPeriapsisClearFloorByBody (2026-11-03): the 50 km floor refused every
 // rendezvous row at Apollo altitudes (CSM 46.7 x 50 km, LM 9.7 x 49.9 km).
 // An airless body keeps 5 km over the surface; a world with an atmosphere
