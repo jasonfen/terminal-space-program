@@ -464,6 +464,42 @@ func TestArrivalCapturePreviewExactForHohmann(t *testing.T) {
 	}
 }
 
+// #1068: flying a normal burn on a Moon transfer swings the planted path onto
+// the lunar surface for a while. The chained predictor then ends the leg at the
+// body radius with zero velocity, and the chip read that as a 0.00 m/s prograde
+// capture. A path that ends on the surface has no capture to preview.
+// State and node are the playtest autosave (Falcon Heavy upper stage 374,000 km
+// out, Moon arrival node planted 20 h ahead), burning normal+.
+func TestArrivalCapturePreviewHidesWhenThePathEndsOnTheSurface(t *testing.T) {
+	w := mustWorld(t)
+	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Comsat-Carrier-3", ParentBodyID: "earth", AltitudeM: 500e3, Inclination: spacecraft.SeedInclinationDeg})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	for i, cc := range w.Crafts {
+		if cc == c {
+			w.ActiveCraftIdx = i
+		}
+	}
+	w.Clock.SimTime = time.Unix(0, 948133317866876893)
+	c.Primary, _ = bodies.LookupByID(w.Systems, "earth")
+	c.State.R = orbital.Vec3{X: -362548805.59, Y: -112540172.26, Z: 27117397.15}
+	c.State.V = orbital.Vec3{X: -170.92, Y: -250.89, Z: 22.18}
+	c.Nodes = []spacecraft.ManeuverNode{{TriggerTime: time.Unix(0, 948205716231799843), Mode: spacecraft.BurnPrograde, DV: 759.4, Duration: 19 * time.Second, PrimaryID: "moon"}}
+	w.SetAttitudeMode(spacecraft.BurnNormalPlus)
+	w.StartManualBurn()
+	if c.ManualBurn == nil {
+		t.Fatal("setup: manual burn did not start")
+	}
+	for i := 0; i < 400; i++ {
+		w.Tick()
+		cp, ok := w.ArrivalCapturePreview()
+		if ok && cp.Approximate && cp.ApproachSpeed == 0 {
+			t.Fatalf("tick %d: preview ok with a %.2f m/s approach, want it hidden", i, cp.ApproachSpeed)
+		}
+	}
+}
+
 // TestPredictedFinalOrbitMatchesPreviewForResolvedNode: planting a
 // NextApo node, running the resolver, and querying PredictedFinalOrbit
 // must agree with PreviewBurnState within float-noise. If these
