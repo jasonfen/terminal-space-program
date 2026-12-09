@@ -1225,3 +1225,33 @@ func TestSettingsLookRowClickCyclesTheLook(t *testing.T) {
 		t.Errorf("click on the Look row: look %q -> %q, want %q", before, after, settings.NextLook(before))
 	}
 }
+
+// #1072: F8 on the maneuver planner changes its picture (block glyphs in a
+// solid look) through the App's own View, not just the screen's setter.
+func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	a.active = screenManeuver
+	count := func() (braille, block int) {
+		for _, r := range a.View() {
+			switch {
+			case r >= 0x2801 && r <= 0x28FF:
+				braille++
+			case r == '█' || r == '▀' || r == '▄' || (r >= 0x1FB00 && r <= 0x1FBFF):
+				block++
+			}
+		}
+		return
+	}
+	if _, block := count(); block != 0 {
+		t.Errorf("dots look: %d block cells in the planner, want 0", block)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if braille, block := count(); block <= braille {
+		t.Errorf("solid look: braille=%d block=%d in the planner, want blocks to dominate", braille, block)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -638,6 +639,34 @@ func TestManeuverThrustRowNewtonsBelowKilonewton(t *testing.T) {
 		out := NewManeuver(Theme{}).Render(w, 140, 40, 0)
 		if !strings.Contains(out, tc.want) {
 			t.Errorf("%s (%.1f N): want %q in:\n%s", tc.name, tc.thrust, tc.want, out)
+		}
+	}
+}
+
+// TestManeuverPlannerFollowsLook pins #1072: the planner's picture takes the
+// player's Look: dots stay braille, solid looks draw block glyphs (140x40).
+func TestManeuverPlannerFollowsLook(t *testing.T) {
+	for _, tc := range []settings.Look{settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatalf("NewWorld: %v", err)
+		}
+		m := NewManeuver(Theme{})
+		s := settings.Default()
+		s.SetLook(tc)
+		m.SetSettings(s)
+		out := m.Render(w, 140, 40, 0)
+		braille, block := 0, 0
+		for _, r := range out {
+			switch {
+			case r >= 0x2801 && r <= 0x28FF:
+				braille++
+			case r == '█' || r == '▀' || r == '▄' || (r >= 0x1FB00 && r <= 0x1FBFF) || (r >= 0x1CD00 && r <= 0x1CDFF):
+				block++
+			}
+		}
+		if (tc == settings.LookDots) != (block == 0) || braille == 0 && tc == settings.LookDots || block <= braille && tc != settings.LookDots {
+			t.Errorf("%s: braille=%d block=%d, want dots braille-only and solid mostly blocks", tc, braille, block)
 		}
 	}
 }
