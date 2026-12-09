@@ -1329,6 +1329,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.closeManeuverToOrbit()
 				return a, nil
 			}
+			// F8 cycles the Look on the planner's picture too (#1072).
+			if key.Matches(m, a.keys.Look) {
+				a.cycleLook()
+				return a, nil
+			}
 			// ADR 0047 §3 / #428: clear-all moved off plain letters
 			// entirely. `c` is a flight key on the map (the throttle target,
 			// ADR 0058), so inside the planner it just points at the real
@@ -4658,6 +4663,7 @@ func (a *App) View() string {
 		// under it (#599), so the legend stays.
 		base = a.formScreen("Body info", a.bodyInfoName(), a.bodyInfo.Render(a.world, a.selectedBody, a.width, flashH))
 	case screenManeuver:
+		a.maneuver.SetSettings(a.orbitView.Settings())
 		base = a.formTitled("Maneuver planner", a.maneuver.TitleContext(a.world), a.maneuver.Render(a.world, a.width, bodyH, a.selectedBody))
 	case screenPorkchop:
 		base = a.formScreen("Porkchop plot", a.porkchop.TitleContext(), a.porkchop.Render(a.world, a.width, flashH))

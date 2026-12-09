@@ -17,6 +17,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/render"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
@@ -273,6 +274,12 @@ func NewManeuver(th Theme) *Maneuver {
 	}
 	m.applyFocus()
 	return m
+}
+
+// SetSettings gives the planner's picture the player's Look, so F8 changes it
+// like every other picture (#1072).
+func (m *Maneuver) SetSettings(s settings.Settings) {
+	m.canvas.SetLook(canvasLook(s))
 }
 
 // ResetEditing clears the click-to-edit state so the next commit
