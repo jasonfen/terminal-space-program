@@ -258,3 +258,21 @@ func (g *pixelTagGrid) each(fn func(px, py int, tag CellTag)) {
 		fn(i%g.w, i/g.w, g.tags[oneBased-1])
 	}
 }
+
+// #1071: clear() also empties the under layer, or last frame's filled areas
+// carry into the next. Red when `g.under[idx] = 0` is removed from clear().
+func TestPixelTagGridClearZeroesTheUnderLayer(t *testing.T) {
+	var g pixelTagGrid
+	g.ensureSize(10, 10)
+	g.trackUnder(true)
+	g.setArea(3, 3, CellTag{Color: "#111111", Backdrop: true})
+	if g.under[3*10+3] == 0 {
+		t.Fatal("setup: the area was not recorded in the under layer")
+	}
+	g.clear()
+	for i, u := range g.under {
+		if u != 0 {
+			t.Fatalf("under[%d] = %d after clear(), want 0", i, u)
+		}
+	}
+}
