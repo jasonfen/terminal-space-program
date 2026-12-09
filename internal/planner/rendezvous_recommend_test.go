@@ -158,6 +158,9 @@ func TestRecommendRendezvousNudge_Refusals(t *testing.T) {
 		// wantDVAbove, when set, requires the refused burn to exceed it so the
 		// row really exercises the ceiling.
 		wantDVAbove float64
+		// wantDVBelow, when set, requires the refused burn to stay under it,
+		// so a row cannot be refused for size before its own gate runs.
+		wantDVBelow float64
 		zeroMu      bool
 	}{
 		// Identical states: currentCA == 0, no possible improvement (the
@@ -192,6 +195,11 @@ func TestRecommendRendezvousNudge_Refusals(t *testing.T) {
 		{name: "periapsis gate", chaser: circularStateAtRadius(r, 30*math.Pi/180, muEarth), target: circularStateAtRadius(r, 0, muEarth),
 			primary: bodies.CelestialBody{MeanRadius: 6378}, horizon: 10000, currentCA: -1,
 			wantReasons: []string{"burn drops periapsis unsafely", "burn too large — use H/I/m"}},
+		// #1075: same geometry, chaser 20 deg ahead: the burn is ~233 m/s, under
+		// the 300 m/s ceiling, so only the orbit-safety gate can refuse it.
+		{name: "periapsis gate under the size limit", chaser: circularStateAtRadius(r, 20*math.Pi/180, muEarth), target: circularStateAtRadius(r, 0, muEarth),
+			primary: bodies.CelestialBody{MeanRadius: 6378}, horizon: 10000, currentCA: -1,
+			wantReasons: []string{"burn drops periapsis unsafely"}, wantDVBelow: maxNudgeDV},
 		// ADR 0039 S1 / #290: a sharply eccentric chaser (e≈0.69) against a
 		// circular target at the same periapsis radius is the shape iterated
 		// K-nudges drifted into live: CA *worsened* after the burn because a
@@ -230,6 +238,9 @@ func TestRecommendRendezvousNudge_Refusals(t *testing.T) {
 					t.Errorf("Reason = %q, want one of %q (DV=%.0f, axis=%s, achCA=%.0f, currentCA=%.0f)",
 						adv.Reason, c.wantReasons, adv.DV, adv.Axis, adv.AchievableCA, currentCA)
 				}
+			}
+			if c.wantDVBelow > 0 && adv.DV >= c.wantDVBelow {
+				t.Errorf("setup: expected DV < %.0f m/s so the size ceiling cannot refuse first; got %.1f", c.wantDVBelow, adv.DV)
 			}
 			if c.wantDVAbove > 0 && adv.DV <= c.wantDVAbove {
 				t.Errorf("setup: expected DV > %.0f m/s to exercise the ceiling; got %.1f", c.wantDVAbove, adv.DV)
