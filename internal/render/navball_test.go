@@ -526,3 +526,47 @@ func TestNavballSolidRungsNeverPaintOverTheHorizon(t *testing.T) {
 		t.Fatal("positive control: the dots navball never showed a horizon cell")
 	}
 }
+
+// #1071: the solid grid's meridians stop at 70 degrees latitude, and 70 itself
+// still draws (the equal case). Two dots a pixel apart across the 30 degree
+// meridian carry a grid pixel at 60 and 70, none at 70.5, 80 or -80. Red when
+// the `> 70` early return in navballGridDots is removed.
+func TestNavballSolidMeridiansStopAtSeventyDegrees(t *testing.T) {
+	for _, tc := range []struct {
+		lat  float64
+		want bool
+	}{{60, true}, {70, true}, {70.5, false}, {80, false}, {-80, false}} {
+		field := []navDot{{lat: tc.lat, lon: 29, in: true}, {lat: tc.lat, lon: 31, in: true}}
+		grid := navballGridDots(field, 2, 1)
+		if got := grid[0] || grid[1]; got != tc.want {
+			t.Errorf("lat %v: meridian pixel = %v, want %v", tc.lat, got, tc.want)
+		}
+	}
+}
+
+// #1071: a limb cell (not wholly inside the disk) is the exact outline in one
+// hemisphere colour; a grid line through it is dropped. Red when a grid pixel
+// may turn a limb cell into the grid tint (`case inMask != 0xFF` loosened).
+func TestNavballSolidLimbCellDropsTheGrid(t *testing.T) {
+	// One 2x4 cell, the right-hand column of dots outside the disk, every
+	// dot in the sky hemisphere, one left-column dot on a grid line.
+	field := make([]navDot, 8)
+	grid := make([]bool, 8)
+	for y := 0; y < 4; y++ {
+		field[y*2] = navDot{lat: 10, lon: 5, in: true}
+	}
+	grid[1*2] = true
+	var gotMask uint8
+	var gotFg, gotBg lipgloss.Color
+	block := func(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+		gotMask, gotFg, gotBg = mask, fg, bg
+		return 'x', fg, bg
+	}
+	navballSolidCell(block, field, grid, 2, 0, 0)
+	if gotMask == 0 || gotFg != ColorNavballSky || gotBg != "" {
+		t.Errorf("limb cell with a grid pixel: mask %08b fg %q bg %q, want the outline in %q with no background", gotMask, gotFg, gotBg, ColorNavballSky)
+	}
+	if bits := gotMask; bits != 0x01|0x02|0x04|0x40 {
+		t.Errorf("limb outline mask %08b, want the four in-disk pixels (left column)", bits)
+	}
+}

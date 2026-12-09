@@ -135,6 +135,34 @@ func TestGuestLookLivesOnTheRosterRow(t *testing.T) {
 	}
 }
 
+// #1071: a first-time joiner (no roster row yet) is still a guest seat: it
+// starts on dots, not the host's look, and its F8 never reaches the host's
+// settings.json. Red when serve calls SetGuestLook only for an enrolled row.
+func TestFirstTimeJoinerGetsAGuestLook(t *testing.T) {
+	srv := serverOver(t, t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	hostSet := settings.Settings{}
+	hostSet.SetLook(settings.LookSolidFine)
+	if err := settings.Save(hostSet); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(settings.Path())
+	app, err := srv.newGuestApp("SHA256:newcomer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.Look() != settings.LookDots {
+		t.Fatalf("first-time joiner inherited the host's look: %q", app.Look())
+	}
+	app.Update(tea.KeyMsg{Type: tea.KeyF8})
+	if app.Look() != settings.LookSolidCoarse {
+		t.Errorf("joiner's F8: look %q, want solid-coarse", app.Look())
+	}
+	if after, _ := os.ReadFile(settings.Path()); string(after) != string(before) {
+		t.Error("a first-time joiner's F8 changed the host's settings.json")
+	}
+}
+
 // A guest's in-session toggles (F3 marks card, Missions 1) and a guest's F8
 // followed by them must not rewrite the host's settings.json (review A1/P1).
 func TestGuestToggleNeverWritesHostSettings(t *testing.T) {
