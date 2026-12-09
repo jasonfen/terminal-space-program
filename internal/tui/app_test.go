@@ -1197,3 +1197,31 @@ func TestCommitTargetRowAimsAtThePortOrAuto(t *testing.T) {
 		t.Errorf("vessel row: Target %+v, want the vessel at auto", a.world.Target)
 	}
 }
+
+// #1071: a mouse click on the Settings Look row cycles the look (the key path
+// is covered by F8 and the row's own key tests). Red when the click handler's
+// SettingsActionCycleLook case is unwired.
+func TestSettingsLookRowClickCyclesTheLook(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	a.active = screenSettings
+	x, y := -1, -1
+	for row, line := range strings.Split(a.View(), "\n") {
+		if i := strings.Index(line, "Look (F8)"); i >= 0 {
+			x, y = len([]rune(line[:i])), row
+			break
+		}
+	}
+	if y < 0 {
+		t.Fatal("no Look row on the Settings screen at 140x40")
+	}
+	before := a.orbitView.Settings().LookMode()
+	a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if after := a.orbitView.Settings().LookMode(); after == before || after != settings.NextLook(before) {
+		t.Errorf("click on the Look row: look %q -> %q, want %q", before, after, settings.NextLook(before))
+	}
+}
