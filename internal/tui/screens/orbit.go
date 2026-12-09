@@ -2814,7 +2814,7 @@ func isSubOrbitalClimb(c *spacecraft.Spacecraft) bool {
 	if r := c.State.R; r.Norm() > 0 {
 		vUp = c.State.V.Dot(r.Unit())
 	}
-	if vUp < 0 {
+	if vUp < 0 || c.Altitude() >= sim.AscentAltitudeBoundM(c) { // far from the pad is no ascent (#1067)
 		return false
 	}
 	mu := c.Primary.GravitationalParameter()
