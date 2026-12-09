@@ -1001,7 +1001,7 @@ func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, 
 		// not reach it. Do not "fix" this to readout.Duration on a later
 		// sweep.
 		burnDescr = fmt.Sprintf("finite burn — %s at %s, Isp %.0f s",
-			readout.Duration(dur), readout.Thrust(c.Thrust), c.Isp)
+			readout.Duration(dur), plannerThrust(c.Thrust), c.Isp)
 	}
 
 	// Plan Cursor (ADR 0047 / #428): the header names the node under the
@@ -1062,12 +1062,12 @@ func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, 
 		// Isp is deliberately left as a bare "%.0f s": specific impulse
 		// is measured in seconds as its unit, not a duration readout, so
 		// the contract does not reach it (same reasoning as burnDescr's
-		// Isp above). Thrust routes through readout.Thrust (decision 3:
+		// Isp above). Thrust routes through plannerThrust (decision 3:
 		// "kN everywhere") — this row used to print raw Newtons
 		// ("1023000 N") a few lines below burnDescr's own correctly-
 		// converted "at 1023 kN", two dialects for the same c.Thrust
 		// value on one screen.
-		fmt.Sprintf("  thrust: %s  Isp: %.0f s", readout.Thrust(c.Thrust), c.Isp),
+		fmt.Sprintf("  thrust: %s  Isp: %.0f s", plannerThrust(c.Thrust), c.Isp),
 	}
 
 	// PLANNED NODES (v0.10.1+; Plan Cursor since ADR 0047 / #428): list
@@ -1393,4 +1393,14 @@ func orbitalPeriodOrFallback(s physics.StateVector, mu float64) float64 {
 		return 3600 // 1 hour for hyperbolic — enough to see the trajectory shape
 	}
 	return orbital.PeriodFromA(a, mu)
+}
+
+// plannerThrust is the planner's thrust readout: kN from 999.5 N up,
+// newtons below (ADR 0073 decision 8, the same sub-kN rule as ThrustCell),
+// so a 2.33 N engine never prints as "0.002 kN" (#1070).
+func plannerThrust(n float64) string {
+	if n >= 999.5 {
+		return readout.Thrust(n)
+	}
+	return strings.TrimSuffix(readout.ThrustCell(n), "N") + " N"
 }
