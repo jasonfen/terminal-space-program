@@ -348,6 +348,42 @@ func TestAscentQBandForHyperbolicDepartureStandsDownByAltitude(t *testing.T) {
 	}
 }
 
+// #1067: a burn at the Moon's distance can swing periapsis into Earth's air
+// while the vessel climbs. Far from the pad that is no ascent: the air scale and
+// the ascent path stand down. The bound is 10 Orbit Floors, inclusive.
+func TestAscentCuesStandDownFarFromThePad(t *testing.T) {
+	w, c := ascendTestCraft(t, "earth", 400_000, 50)
+	mu := c.Primary.GravitationalParameter()
+	bound := AscentAltitudeBoundM(c)
+	if bound != 1_750_000 {
+		t.Fatalf("bound = %.0f m, want 10 x Earth's 175 km floor", bound)
+	}
+	at := func(altM float64) {
+		r := c.Primary.RadiusMeters() + altM
+		c.State.R = orbital.Vec3{X: r}
+		c.State.V = orbital.Vec3{X: 100, Y: 0.01 * math.Sqrt(mu/r)} // climbing, periapsis inside the air
+		el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+		if el.E >= 1 || el.Periapsis()-c.Primary.RadiusMeters() >= c.Primary.Atmosphere.CutoffAltitude {
+			t.Fatalf("setup at %.0f m: e=%.3f peri alt %.0f m, want a closed orbit with periapsis in the air", altM, el.E, el.Periapsis()-c.Primary.RadiusMeters())
+		}
+	}
+	for _, tc := range []struct {
+		name    string
+		altM    float64
+		cueLive bool
+	}{
+		{"just under the bound", bound - 1, true},
+		{"at the bound", bound, false},
+		{"at the Moon's distance", 374_000_000, false},
+	} {
+		at(tc.altM)
+		_, ok := AscentQBandFor(w, c)
+		if ok != tc.cueLive {
+			t.Errorf("%s: AscentQBandFor ok=%v, want %v", tc.name, ok, tc.cueLive)
+		}
+	}
+}
+
 // TestAscentCueForStandsDownOncePeriapsisClearsAtmosphere (#451,
 // follow-up to #449): the ascent arc and nose/prograde attitude stubs
 // share AscentQBandFor's exact bug — AscentCueFor's own gate was raw

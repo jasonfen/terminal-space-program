@@ -212,6 +212,9 @@ func ascentFinishedForGood(c *spacecraft.Spacecraft) bool {
 	if mu <= 0 {
 		return false
 	}
+	if c.Altitude() >= AscentAltitudeBoundM(c) {
+		return true // far from the pad: a plane-change burn can swing periapsis into the air, that is no ascent (#1067)
+	}
 	// The altitude past which the hazard can never recur: the
 	// atmosphere's own cutoff when there is one, the bare surface
 	// otherwise (#454's airless branch).
@@ -321,4 +324,16 @@ func AscentCueFor(w *World, c *spacecraft.Spacecraft, horizon time.Duration) (As
 		QBand:        qband,
 		HasQBand:     hasQBand,
 	}, true
+}
+
+// ascentBoundFloors is how many Orbit Floors up an ascent cue can still mean
+// anything. A launch reaches its Orbit Floor still climbing, so the bound sits
+// well past it (Earth 1,750 km, the Moon 250 km).
+const ascentBoundFloors = 10
+
+// AscentAltitudeBoundM is the altitude at and above which c is not on an
+// ascent whatever its periapsis says (#1067). The launch cues (ascent path,
+// air scale, ORBIT READY) all stand down there.
+func AscentAltitudeBoundM(c *spacecraft.Spacecraft) float64 {
+	return ascentBoundFloors * OrbitFloorForCraft(c)
 }
