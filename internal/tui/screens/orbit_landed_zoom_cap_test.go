@@ -122,7 +122,7 @@ func TestMaxZoomReachesLZCircleScale(t *testing.T) {
 // draw about their LZs, and the ground fills the canvas under them (a full
 // block in every edge cell). Old landed cap: LC-13 stopped at 30 km a cell.
 func TestLandedVesselZoomsToLZCircles(t *testing.T) {
-	for _, tc := range []struct{ zone, body string }{{"LC-13", "earth"}, {"Tranquility Base", "mercury"}} {
+	for _, tc := range []struct{ zone, body string }{{"LC-13", "earth"}, {"Tranquility Base", "moon"}} {
 		w, err := sim.NewWorld()
 		if err != nil {
 			t.Fatal(err)
