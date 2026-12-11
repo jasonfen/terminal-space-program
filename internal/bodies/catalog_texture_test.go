@@ -80,17 +80,19 @@ func TestEveryShippedAtmosphereBodyHasALimbTint(t *testing.T) {
 	}
 }
 
-// ADR 0076: a texture is cosmetic and stays out of the hash, but a map is the
-// body's whole surface, so a changed map is a changed catalog.
-func TestHashViewCoversMapBytes(t *testing.T) {
-	sys := func(sum string) []System {
-		return []System{{Name: "T", Bodies: []CelestialBody{{ID: "a", Texture: &Texture{Map: "a.png", Base: "#123456", MapSum: sum}}}}}
+// ADR 0076 wanted the catalog hash to cover map bytes. It does not: Earth, the
+// Moon and Mars would then hash differently from every committed save fixture and
+// every player's save, rejecting them all (ErrCatalogMismatch). A map is cosmetic
+// like the shapes it replaced, so the hash must ignore it, same as any texture.
+func TestHashViewIgnoresMapBytes(t *testing.T) {
+	sys := func(tex *Texture) []System {
+		return []System{{Name: "T", Bodies: []CelestialBody{{ID: "a", Texture: tex}}}}
 	}
 	enc := func(s []System) string { b, _ := json.Marshal(hashView(s)); return string(b) }
-	if enc(sys("aa")) == enc(sys("bb")) {
-		t.Error("hash view is the same for two different map byte sums")
-	}
-	if enc(sys("aa")) != enc(sys("aa")) {
-		t.Error("hash view differs for identical maps")
+	plain := enc(sys(nil))
+	for _, tex := range []*Texture{{Map: "a.png", MapSum: "aa"}, {Map: "a.png", MapSum: "bb"}} {
+		if enc(sys(tex)) != plain {
+			t.Errorf("hash view changes with map %+v", tex)
+		}
 	}
 }
