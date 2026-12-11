@@ -30,6 +30,10 @@ const (
 	// nothing on a black terminal and the far half of an orbit seemed
 	// to stop in empty space instead of going behind something.
 	nightFloor = 0.40
+	// NightFloorSolid is the floor in the solid looks (ADR 0075): a solid
+	// cell is about four times brighter than a braille dot for the same
+	// colour, so 0.40 reads as dusk there.
+	NightFloorSolid = 0.20
 	// terminatorSoft is the half-width of the terminator band in
 	// cosΘ units. ~0.15 gives a band a few px wide on a 32px disk —
 	// visibly soft without washing the day/night line out.
@@ -48,6 +52,8 @@ const (
 type SolarLight struct {
 	SubSolarLatDeg, SubSolarLonDeg float64
 	EclipseFactor                  float64
+	// NightFloor is the anti-solar illumination; 0 means the dots floor.
+	NightFloor float64
 }
 
 // FactorAt returns the illumination factor for the pixel at (dx,dy)
@@ -89,7 +95,11 @@ func (s *SolarLight) FactorAt(dx, dy, r int, subLatDeg, subLonDeg, screenUpX, sc
 	// [nightFloor, 1].
 	t := clampF((cosTheta+terminatorSoft)/(2*terminatorSoft), 0, 1)
 	smooth := t * t * (3 - 2*t)
-	f := nightFloor + (1-nightFloor)*smooth
+	floor := s.NightFloor
+	if floor <= 0 {
+		floor = nightFloor
+	}
+	f := floor + (1-floor)*smooth
 
 	return clampF(f*s.eclipse(), umbraFloor, 1)
 }

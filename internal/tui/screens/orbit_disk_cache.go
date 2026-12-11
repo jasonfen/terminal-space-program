@@ -65,6 +65,7 @@ type diskRasterKey struct {
 	lightLatQ int64
 	lightLonQ int64
 	eclipseQ  int64
+	nightFlr  float64
 }
 
 // diskRasterEntry holds the last rasterized grid for one body and the
@@ -111,6 +112,7 @@ func (v *OrbitView) texturedDiskRaster(systemIdx int, b bodies.CelestialBody, r 
 		key.lightLatQ = quantize(light.SubSolarLatDeg, diskRasterQuantDeg)
 		key.lightLonQ = quantize(light.SubSolarLonDeg, diskRasterQuantDeg)
 		key.eclipseQ = quantize(light.EclipseFactor, diskRasterQuantEclipse)
+		key.nightFlr = light.NightFloor
 	}
 
 	if v.diskRasterCache == nil {

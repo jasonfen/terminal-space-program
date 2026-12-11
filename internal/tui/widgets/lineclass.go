@@ -99,7 +99,22 @@ func (c *Canvas) DrawEllipseClass(el orbital.Elements, offset orbital.Vec3, minS
 func (c *Canvas) DrawEllipseClassTagged(el orbital.Elements, offset orbital.Vec3, minSpans int, class LineClass, bodyPos orbital.Vec3, bodyPxR int, tag CellTag) {
 	tag = classTag(tag, class)
 	near, far := c.tagEllipseSpacings(class, tag)
-	c.drawEllipseAdaptiveTagged(el, offset, minSpans, near, far, bodyPos, bodyPxR, tag)
+	c.drawEllipseAdaptiveTagged(el, offset, minSpans, near, far, bodyPos, c.farCutRadius(tag, bodyPxR), tag)
+}
+
+// farCutRadius is the radius the far half of an ellipse is hidden inside. In a
+// solid look the player's own orbit (tag.OwnLine) is solid on its far side, so
+// where a low orbit's far arc skims just outside the limb it drew a square hook
+// beside the near arc (#1105); the cut widens by an eighth of the radius (2 px
+// at least) so the far arc stops at the limb. Another vessel's orbit (Under) and
+// a target's (Yield) take the same cut, or their hook sits in the cells of your
+// own tip and wins them by vote. The dots look keeps the disk's own radius: its
+// far side is stippled and reads as a faint tip.
+func (c *Canvas) farCutRadius(tag CellTag, bodyPxR int) int {
+	if (tag.OwnLine || tag.Under || tag.Yield) && c.look != LookDots && bodyPxR > 0 {
+		return bodyPxR + max(2, bodyPxR/8)
+	}
+	return bodyPxR
 }
 
 // classEllipseSpacings maps a LineClass to the near/far dot-spacing pair an

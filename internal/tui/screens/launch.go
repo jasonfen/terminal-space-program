@@ -684,7 +684,11 @@ func (v *LaunchView) drawComposedRocket(craft *spacecraft.Spacecraft, anchorWorl
 	if vesselSpriteBelowCellFloor(craft.Stages, scaleMPerPx) {
 		return false
 	}
-	sprite := ComposeLaunchSprite(craft.Stages, craft.CurrentAttitudeDir, basis, vesselSubPixelM, sim.DockSeams(craft)...)
+	compose := ComposeLaunchSprite
+	if v.canvas.Look() != widgets.LookDots {
+		compose = ComposeLaunchSpriteBanded // #1103: stage bands in the solid looks only
+	}
+	sprite := compose(craft.Stages, craft.CurrentAttitudeDir, basis, vesselSubPixelM, sim.DockSeams(craft)...)
 	if sprite == nil {
 		return false
 	}

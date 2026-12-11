@@ -5,6 +5,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
 // BenchmarkOrbitViewRenderIdle exercises the whole per-tick OrbitView.Render
@@ -21,13 +22,12 @@ import (
 //	  -benchtime=3s -cpuprofile=/tmp/cpu.prof
 //	go tool pprof -top /tmp/cpu.prof
 func BenchmarkOrbitViewRenderIdle(b *testing.B) {
+	// Per look (#1073 budget: solid within 15% of dots).
 	for _, look := range settings.LookSteps {
 		b.Run(string(look), func(b *testing.B) {
 			v := NewOrbitView(plainTheme())
+			v.SetSettings(settings.Settings{LookName: string(look)})
 			v.Resize(120, 40)
-			st := settings.Default()
-			st.SetLook(look)
-			v.SetSettings(st)
 			w, err := sim.NewWorld()
 			if err != nil {
 				b.Fatalf("NewWorld: %v", err)
@@ -36,6 +36,34 @@ func BenchmarkOrbitViewRenderIdle(b *testing.B) {
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
 				v.Render(w, 0, 120, 40)
+			}
+		})
+	}
+}
+
+// BenchmarkOrbitViewRenderCloseZoom is the idle frame zoomed onto an Earth
+// launchpad past the textured disc's cap: the ground-fill path (#1102).
+func BenchmarkOrbitViewRenderCloseZoom(b *testing.B) {
+	for _, look := range settings.LookSteps {
+		b.Run(string(look), func(b *testing.B) {
+			v := NewOrbitView(plainTheme())
+			v.SetSettings(settings.Settings{LookName: string(look)})
+			v.Resize(140, 40)
+			w, err := sim.NewWorld()
+			if err != nil {
+				b.Fatalf("NewWorld: %v", err)
+			}
+			if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: spacecraft.LoadoutSaturnVID, ParentBodyID: "earth", Launchpad: true, Latitude: 28}); err != nil {
+				b.Fatalf("SpawnCraft: %v", err)
+			}
+			v.Render(w, 0, 140, 40)
+			for i := 0; i < 60; i++ {
+				v.ZoomIn()
+			}
+			v.Render(w, 0, 140, 40)
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				v.Render(w, 0, 140, 40)
 			}
 		})
 	}
