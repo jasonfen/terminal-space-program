@@ -297,6 +297,11 @@ The visual foundation was lifted (with MIT attribution) from
 [furan917/go-solar-system](https://github.com/furan917/go-solar-system). See
 [NOTICE.md](NOTICE.md) for the full acknowledgments list.
 
+The surface maps of Earth, the Moon and Mars are redrawn in the game's own colours
+from public-domain imagery: Earth from NASA Earth Observatory's Blue Marble, the
+Moon from NASA SVS / LRO (CGI Moon Kit), Mars from the USGS Astrogeology Viking
+MDIM 2.1 colour mosaic. `go run ./tools/genmaps` regenerates them.
+
 ## Star history
 
 [![Star History Chart](https://api.star-history.com/chart?repos=jasonfen/terminal-space-program&type=date&legend=bottom-right&sealed_token=dbwjcj7yk5KnzsyrH6GvpkZ9uYMbo-cqySjIk2qjHWcbz8FWAE3joeX41ruigOvYcuim7wL57pKOb3OLyvdIobXwjsULwza07zkUdQ13jeYLAF6M2qGxXykxRAoJcewhjzYYDGSDd3VaIzW8CKc2iv9Grg1Rz0-h3vkXpUPxhNfzGLar0_VyF4BnQfvj)](https://www.star-history.com/?repos=jasonfen%2Fterminal-space-program&type=date&legend=bottom-right)

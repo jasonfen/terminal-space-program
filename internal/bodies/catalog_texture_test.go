@@ -79,3 +79,20 @@ func TestEveryShippedAtmosphereBodyHasALimbTint(t *testing.T) {
 		t.Fatalf("only %d bodies with air found, want the 7 shipped ones: the check is not looking", seen)
 	}
 }
+
+// ADR 0076 wanted the catalog hash to cover map bytes. It does not: Earth, the
+// Moon and Mars would then hash differently from every committed save fixture and
+// every player's save, rejecting them all (ErrCatalogMismatch). A map is cosmetic
+// like the shapes it replaced, so the hash must ignore it, same as any texture.
+func TestHashViewIgnoresMapBytes(t *testing.T) {
+	sys := func(tex *Texture) []System {
+		return []System{{Name: "T", Bodies: []CelestialBody{{ID: "a", Texture: tex}}}}
+	}
+	enc := func(s []System) string { b, _ := json.Marshal(hashView(s)); return string(b) }
+	plain := enc(sys(nil))
+	for _, tex := range []*Texture{{Map: "a.png", MapSum: "aa"}, {Map: "a.png", MapSum: "bb"}} {
+		if enc(sys(tex)) != plain {
+			t.Errorf("hash view changes with map %+v", tex)
+		}
+	}
+}

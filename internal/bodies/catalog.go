@@ -19,8 +19,9 @@ import (
 //
 // The body Texture spec (ADR 0024) and OrbitStandOffKm (ADR 0044) are
 // cosmetic, not semantic, so both are zeroed in a hash-specific view
-// before hashing — adding or editing a texture, or authoring/tuning a
-// star's Orbit Floor stand-off, must never reject an existing save.
+// before hashing — adding or editing a texture (a body's surface map, ADR
+// 0076, included), or authoring/tuning a star's Orbit Floor stand-off, must
+// never reject an existing save.
 // `json:"-"` can't be used on the fields themselves because that would
 // also block *loading* them; the exclusion lives here, at the hash
 // boundary.

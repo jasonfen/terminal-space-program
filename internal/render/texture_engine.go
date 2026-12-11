@@ -1,6 +1,8 @@
 package render
 
 import (
+	"fmt"
+	"image"
 	"math"
 
 	"github.com/charmbracelet/lipgloss"
@@ -67,6 +69,8 @@ type compiledTexture struct {
 	limbTint    lipgloss.Color
 	hasLimbTint bool
 	star        *compiledStar
+	mapImg      *image.Paletted  // equirectangular surface map (ADR 0076), nil for the shape kinds
+	mapColors   []lipgloss.Color // mapImg's palette as hex colours
 }
 
 // compileTexture turns a JSON texture spec into a per-pixel-ready form.
@@ -77,6 +81,13 @@ type compiledTexture struct {
 // shouldn't be able to divide by zero).
 func compileTexture(t *bodies.Texture, fallbackBase string) *compiledTexture {
 	ct := &compiledTexture{base: parseColor(t.Base, parseColor(fallbackBase, ColorMoonHighland))}
+	if t.MapImg != nil {
+		ct.mapImg = t.MapImg
+		for _, c := range t.MapImg.Palette {
+			r, g, b, _ := c.RGBA()
+			ct.mapColors = append(ct.mapColors, lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", r>>8, g>>8, b>>8)))
+		}
+	}
 	for _, b := range t.Bands {
 		ct.bands = append(ct.bands, compiledBand{
 			latMin: b.LatMin, latMax: b.LatMax,
@@ -190,11 +201,17 @@ func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, s
 		}
 	}
 	if !ok {
+		if ct.mapImg != nil { // a pole: latitude is exact, longitude is whatever
+			color = ct.mapAt(lat, 0)
+		}
 		// A boundary pixel the projection cannot place keeps its haze (#1077).
 		if ct.hasLimbTint && inLimbRing(dx, dy, pxRadius) {
 			return ct.limbTint
 		}
 		return color
+	}
+	if ct.mapImg != nil {
+		color = ct.mapAt(lat, lon)
 	}
 	for _, region := range ct.mask {
 		if pointInLatLonPolygon(lat, lon, region.verts) {
@@ -298,4 +315,19 @@ func ellipseNorm(lat, lon float64, c continentEllipse) float64 {
 		dlon += 360
 	}
 	return (dlat/c.aLat)*(dlat/c.aLat) + (dlon/c.aLon)*(dlon/c.aLon)
+}
+
+// mapAt is the map kind's sampler (ADR 0076): the palette colour of the texel
+// holding (lat, lon). Longitude wraps at the date line; latitude clamps at the
+// poles. A texel owns its west and north edge, so -180 and 180 are both column
+// 0 and 90 is row 0.
+func (ct *compiledTexture) mapAt(lat, lon float64) lipgloss.Color {
+	b := ct.mapImg.Bounds()
+	w, h := b.Dx(), b.Dy()
+	x := int(math.Floor((lon+180)/360*float64(w))) % w
+	if x < 0 {
+		x += w
+	}
+	y := min(max(int(math.Floor((90-lat)/180*float64(h))), 0), h-1)
+	return ct.mapColors[ct.mapImg.ColorIndexAt(b.Min.X+x, b.Min.Y+y)]
 }
