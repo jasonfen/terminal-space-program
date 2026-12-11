@@ -1,11 +1,18 @@
 package screens
 
 import (
+	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
+
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/bodies"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -115,7 +122,7 @@ func TestMaxZoomReachesLZCircleScale(t *testing.T) {
 // draw about their LZs, and the ground fills the canvas under them (a full
 // block in every edge cell). Old landed cap: LC-13 stopped at 30 km a cell.
 func TestLandedVesselZoomsToLZCircles(t *testing.T) {
-	for _, tc := range []struct{ zone, body string }{{"LC-13", "earth"}, {"Tranquility Base", "moon"}} {
+	for _, tc := range []struct{ zone, body string }{{"LC-13", "earth"}, {"Tranquility Base", "mercury"}} {
 		w, err := sim.NewWorld()
 		if err != nil {
 			t.Fatal(err)
@@ -151,6 +158,89 @@ func TestLandedVesselZoomsToLZCircles(t *testing.T) {
 			if got := []rune(rows[p[1]])[p[0]]; got != '\u28ff' {
 				t.Errorf("%s: edge cell (%d,%d) is %q, want the ground's full block", tc.zone, p[0], p[1], got)
 			}
+		}
+	}
+}
+
+// closeZoomEarth renders the map zoomed onto a Mercury launchpad past the
+// textured disc's cap (the flat-ground path, #1102) in the given look and
+// (Mercury has no texture, so only the light varies) and returns how often each 24-bit colour appears in the frame. lipgloss is
+// colourless under go test, so the profile is forced to TrueColor.
+func closeZoomEarth(t *testing.T, look settings.Look, view sim.ViewMode) map[string]int {
+	t.Helper()
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
+	v := NewOrbitView(plainTheme())
+	v.SetSettings(settings.Settings{LookName: string(look)})
+	v.Resize(140, 40)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.ViewMode = view
+	if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: spacecraft.LoadoutSaturnVID, ParentBodyID: "mercury", Launchpad: true, Latitude: 10}); err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	v.Render(w, 0, 140, 40)
+	for i := 0; i < 60; i++ {
+		v.ZoomIn()
+	}
+	out := v.Render(w, 0, 140, 40)
+	got := map[string]int{}
+	for _, m := range closeZoomSGR.FindAllStringSubmatch(out, -1) {
+		got[m[1]]++
+	}
+	return got
+}
+
+var closeZoomSGR = regexp.MustCompile(`[34]8;2;(\d+;\d+;\d+)`)
+
+func rgbKey(c lipgloss.Color) string {
+	var r, g, b int
+	fmt.Sscanf(string(c), "#%02x%02x%02x", &r, &g, &b)
+	return fmt.Sprintf("%d;%d;%d", r, g, b)
+}
+
+// #1102: past the disc cap the solid looks fill with the lit surface under
+// each pixel (the Sun side differs from the far side); dots keeps the flat map colour.
+func TestCloseZoomGroundLitInSolidLooks(t *testing.T) {
+	sys, _ := bodies.LoadAll()
+	var flat string
+	for _, s := range sys {
+		for _, b := range s.Bodies {
+			if b.ID == "mercury" {
+				flat = rgbKey(render.ColorFor(b))
+			}
+		}
+	}
+	if flat == "" || flat == "0;0;0" {
+		t.Fatal("setup: no luna map colour")
+	}
+	dominant := func(m map[string]int) string {
+		var best string
+		for c, n := range m {
+			if n > m[best] {
+				best = c
+			}
+		}
+		return best
+	}
+	dots := closeZoomEarth(t, settings.LookDots, sim.ViewLeft)
+	if dominant(dots) != flat {
+		t.Fatalf("dots close zoom: dominant colour %s (%v), want the flat map colour %s", dominant(dots), dots, flat)
+	}
+	for _, look := range []settings.Look{settings.LookSolidCoarse, settings.LookSolidFine} {
+		day := closeZoomEarth(t, look, sim.ViewLeft)
+		night := closeZoomEarth(t, look, sim.ViewRight)
+		if len(day) == 0 || len(night) == 0 {
+			t.Fatalf("%s: no Earth cells at close zoom (day %v, night %v)", look, day, night)
+		}
+		if dominant(day) == flat {
+			t.Errorf("%s: day close zoom is still the flat map colour %s: %v", look, flat, day)
+		}
+		if dominant(day) == dominant(night) {
+			t.Errorf("%s: day and night fill the same colour %s", look, dominant(day))
 		}
 	}
 }

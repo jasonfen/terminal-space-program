@@ -579,6 +579,28 @@ func (c *Canvas) FillGroundTagged(center orbital.Vec3, pxRadius float64, tag Cel
 	}
 }
 
+// FillGroundTexturedTagged is FillGroundTagged with a colour per pixel: texture
+// gets the pixel's offset from the disk centre. The solid looks use it (#1102);
+// dots keeps the flat FillGroundTagged.
+func (c *Canvas) FillGroundTexturedTagged(center orbital.Vec3, pxRadius float64, tag CellTag, texture func(dx, dy int) lipgloss.Color) {
+	cx, cy, _ := c.Project(center)
+	for py := 0; py < c.pxH; py++ {
+		dy := float64(py - cy)
+		if dy > pxRadius || dy < -pxRadius {
+			continue
+		}
+		half := math.Sqrt(pxRadius*pxRadius - dy*dy)
+		x0 := math.Max(0, math.Ceil(float64(cx)-half))
+		x1 := math.Min(float64(c.pxW-1), math.Floor(float64(cx)+half))
+		for px := int(x0); px <= int(x1); px++ {
+			c.dc.Set(px, py)
+			t := tag
+			t.Color = texture(px-cx, py-cy)
+			c.pixelTags.setArea(px, py, t)
+		}
+	}
+}
+
 // FillTexturedDiskTagged fills a disk like FillColoredDiskTagged but
 // asks `texture` for the per-pixel color instead of using a single
 // uniform value from the supplied tag. The tag's BodyID / NodeIdx /

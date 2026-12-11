@@ -1111,7 +1111,20 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// row by row, so the surface stays under the craft and the LZ
 		// circles at any zoom.
 		if groundPx := b.RadiusMeters() * scale; groundPx > float64(canvasReach) {
-			v.canvas.FillGroundTagged(pos, groundPx, bodyTag)
+			// Solid looks (ADR 0075): the lit surface under each pixel, from
+			// the same shader as the disc; dots keeps the flat fill.
+			var gtex render.BodyTexture
+			if v.canvas.Look() != widgets.LookDots {
+				gtex = render.DiskShader(b, int(groundPx), subLat, subLon, upX, upY, light, true) // the ground is always true size
+			}
+			if gtex != nil {
+				gr := int(groundPx)
+				v.canvas.FillGroundTexturedTagged(pos, groundPx, bodyTag, func(dx, dy int) lipgloss.Color {
+					return gtex(dx, dy, gr)
+				})
+			} else {
+				v.canvas.FillGroundTagged(pos, groundPx, bodyTag)
+			}
 		} else if v.canvas.DiskIntersectsCanvas(pos, r) {
 			if tex := render.DiskShader(b, r, subLat, subLon, upX, upY, light, trueSizeDisk); tex != nil {
 				pxR := r
