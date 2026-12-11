@@ -1272,3 +1272,62 @@ func TestSolidLookOverlayBackgroundThresholdIsFourPixels(t *testing.T) {
 		}
 	}
 }
+
+// Guard (#1105): a low orbit whose far arc skims just outside the limb leaves
+// no far-side own pixel within the cut band of the disk in a solid look (it
+// drew a square hook beside the near arc), the pixel exactly on the band's edge
+// included, while the near arc and the dots look are exactly as before. Red
+// when farCutRadius returns bodyPxR unchanged.
+func TestOwnLineFarArcStopsAtTheLimb(t *testing.T) {
+	const R = 14
+	scene := func(l Look, cached bool) *Canvas {
+		c := NewCanvas(60, 20)
+		c.SetLook(l)
+		c.SetScale(1)
+		c.Clear()
+		c.FillColoredDiskTagged(orbital.Vec3{}, R, CellTag{Color: bodyHex, BodyID: "x", Backdrop: true})
+		id := ""
+		if cached {
+			id = "own"
+		}
+		c.DrawEllipseClassCachedTagged(id, orbital.Elements{A: 15, I: 1.4}, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, R,
+			CellTag{Color: ownHex, Owner: "own", OwnLine: true})
+		return c
+	}
+	cx, cy := 60, 40
+	dist2 := func(p [2]int) int { return (p[0]-cx)*(p[0]-cx) + (p[1]-cy)*(p[1]-cy) }
+	band := (R + 2) * (R + 2)
+	// The far side is the side of the centre line without own pixels over the disk.
+	for _, cached := range []bool{false, true} {
+		var farIn int
+		for _, l := range []Look{LookDots, LookSolidFine, LookSolidCoarse} {
+			pts, _ := ownPixels(scene(l, cached))
+			side := 0
+			for _, p := range pts {
+				if dist2(p) < R*R && p[1] != cy {
+					side = 1
+					if p[1] > cy {
+						side = -1
+					}
+				}
+			}
+			if side == 0 {
+				t.Fatalf("look %d: no own pixel over the disk, the near side is hidden", l)
+			}
+			farIn = 0
+			for _, p := range pts {
+				if (p[1]-cy)*side > 0 && dist2(p) > R*R {
+					if dist2(p) <= band {
+						farIn++
+					}
+				}
+			}
+			if l == LookDots && farIn == 0 {
+				t.Fatalf("positive control: the dots look should show far pixels inside the band, got none (cached=%v)", cached)
+			}
+			if l != LookDots && farIn != 0 {
+				t.Errorf("look %d cached=%v: %d far-arc pixels inside the limb band", l, cached, farIn)
+			}
+		}
+	}
+}
