@@ -420,7 +420,9 @@ func textureFingerprint(b bodies.CelestialBody) string {
 	return fmt.Sprintf("%016x", h.Sum64())
 }
 
-// Every body except Earth, the Moon and Mars paints exactly as it did before maps.
+// Every body except Earth, the Moon and Mars paints exactly as it did before maps,
+// except Io, Europa, Ganymede and Callisto, redrawn on purpose (#1104, ADR 0075
+// decision 3): their fingerprints are the redraw's.
 func TestBodiesWithoutAMapPaintAsBefore(t *testing.T) {
 	want := map[string]string{
 		"Sol/sun": "8ae750da5bf99a7e",
@@ -428,10 +430,10 @@ func TestBodiesWithoutAMapPaintAsBefore(t *testing.T) {
 		"Sol/saturn": "cb0717bfa8b4e89d",
 		"Sol/uranus": "883ea9a915fd3546",
 		"Sol/neptune": "31cd4d2176f15f9d",
-		"Sol/io": "8cb984ecedb0cda8",
-		"Sol/europa": "9f9cb7258e37b721",
-		"Sol/ganymede": "e0ef714cb3b8454e",
-		"Sol/callisto": "4f7b9e42527a1465",
+		"Sol/io": "443f71bcca65f910",
+		"Sol/europa": "38e9cc26edb4d0f4",
+		"Sol/ganymede": "f9c696bbae7e722a",
+		"Sol/callisto": "7677a0a344cb9457",
 		"Lumen/lumen": "25e3ba16f3392cea",
 		"Lumen/bit": "28d161957e86a37f",
 		"Lumen/ember": "56760ad8eded84bb",
