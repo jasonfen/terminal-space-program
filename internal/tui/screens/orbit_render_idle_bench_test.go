@@ -3,6 +3,7 @@ package screens
 import (
 	"testing"
 
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
@@ -30,5 +31,27 @@ func BenchmarkOrbitViewRenderIdle(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		v.Render(w, 0, 120, 40)
+	}
+}
+
+// BenchmarkOrbitViewRenderIdleLooks is the idle frame in each look, for the
+// solid-within-15%-of-dots budget (#1073).
+func BenchmarkOrbitViewRenderIdleLooks(b *testing.B) {
+	for _, l := range []settings.Look{settings.LookDots, settings.LookSolidCoarse, settings.LookSolidFine} {
+		b.Run(string(l), func(b *testing.B) {
+			v := NewOrbitView(plainTheme())
+			v.Resize(120, 40)
+			s := settings.Settings{LookName: string(l)}
+			v.SetSettings(s)
+			w, err := sim.NewWorld()
+			if err != nil {
+				b.Fatalf("NewWorld: %v", err)
+			}
+			v.Render(w, 0, 120, 40)
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				v.Render(w, 0, 120, 40)
+			}
+		})
 	}
 }

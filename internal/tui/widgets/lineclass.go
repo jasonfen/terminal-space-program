@@ -106,10 +106,12 @@ func (c *Canvas) DrawEllipseClassTagged(el orbital.Elements, offset orbital.Vec3
 // solid look the player's own orbit (tag.OwnLine) is solid on its far side, so
 // where a low orbit's far arc skims just outside the limb it drew a square hook
 // beside the near arc (#1105); the cut widens by an eighth of the radius (2 px
-// at least) so the far arc stops at the limb. The dots look keeps the disk's own
-// radius: its far side is stippled and reads as a faint tip.
+// at least) so the far arc stops at the limb. Another vessel's orbit (Under) and
+// a target's (Yield) take the same cut, or their hook sits in the cells of your
+// own tip and wins them by vote. The dots look keeps the disk's own radius: its
+// far side is stippled and reads as a faint tip.
 func (c *Canvas) farCutRadius(tag CellTag, bodyPxR int) int {
-	if tag.OwnLine && c.look != LookDots && bodyPxR > 0 {
+	if (tag.OwnLine || tag.Under || tag.Yield) && c.look != LookDots && bodyPxR > 0 {
 		return bodyPxR + max(2, bodyPxR/8)
 	}
 	return bodyPxR
