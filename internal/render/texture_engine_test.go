@@ -2,6 +2,9 @@ package render
 
 import (
 	"fmt"
+	"hash/fnv"
+	"image"
+	"image/color"
 	"math"
 	"testing"
 
@@ -395,4 +398,136 @@ func rgbOf(t *testing.T, hex string) [3]int {
 		t.Fatalf("not a hex colour %q", hex)
 	}
 	return [3]int{r, g, b}
+}
+
+// ADR 0076 guards.
+
+// textureFingerprint hashes the unlit colours of a body's disk over a fixed grid
+// of pixels and four sub-observer views, so any change in how a body paints shows.
+func textureFingerprint(b bodies.CelestialBody) string {
+	h := fnv.New64a()
+	const r = 20
+	for _, v := range [][3]float64{{0, 0, 1}, {40, 100, 0.6}, {-60, -150, 0}, {85, 10, -1}} {
+		tex := TextureFor(b, r, v[0], v[1], v[2], math.Sqrt(math.Max(0, 1-v[2]*v[2])), nil)
+		for dy := -r; dy <= r; dy++ {
+			for dx := -r; dx <= r; dx++ {
+				if dx*dx+dy*dy <= r*r {
+					fmt.Fprint(h, string(tex(dx, dy, r)), ";")
+				}
+			}
+		}
+	}
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// Every body except Earth, the Moon and Mars paints exactly as it did before maps.
+func TestBodiesWithoutAMapPaintAsBefore(t *testing.T) {
+	want := map[string]string{
+		"Sol/sun": "8ae750da5bf99a7e",
+		"Sol/jupiter": "17adaf9945e3907f",
+		"Sol/saturn": "cb0717bfa8b4e89d",
+		"Sol/uranus": "883ea9a915fd3546",
+		"Sol/neptune": "31cd4d2176f15f9d",
+		"Sol/io": "8cb984ecedb0cda8",
+		"Sol/europa": "9f9cb7258e37b721",
+		"Sol/ganymede": "e0ef714cb3b8454e",
+		"Sol/callisto": "4f7b9e42527a1465",
+		"Lumen/lumen": "25e3ba16f3392cea",
+		"Lumen/bit": "28d161957e86a37f",
+		"Lumen/ember": "56760ad8eded84bb",
+		"Lumen/kern": "ee535803156ae4f8",
+		"Lumen/rust": "4c8ee6be393c6ad9",
+		"Lumen/dash": "f32be647ab664133",
+		"Lumen/daemon": "decaaf490b0a4fe6",
+		"Lumen/cache": "d7a6301023d6aab3",
+		"Lumen/cursor": "60b67ef0f69ad73e",
+		"Lumen/glyph": "269a7316e00fc577",
+		"Lumen/mote": "660e16d44298dbe1",
+		"Lumen/flag": "22e84958e16828b6",
+		"Lumen/shell": "2ae5352b55c4c635",
+		"Lumen/pipe": "462b6af02ada7c47",
+		"Lumen/fork": "3f8e7f64327c2ca8",
+		"Lumen/byte": "36b962f57bf6c2f0",
+		"Lumen/nib": "15bba7b1608bf8fa",
+	}
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, s := range systems {
+		for _, b := range s.Bodies {
+			if b.Texture == nil || b.Texture.Map != "" {
+				continue
+			}
+			w, ok := want[s.Name+"/"+b.ID]
+			if !ok {
+				t.Errorf("%s/%s: textured body with no golden fingerprint", s.Name, b.ID)
+				continue
+			}
+			seen++
+			if got := textureFingerprint(b); got != w {
+				t.Errorf("%s/%s: paints differently from before maps: fingerprint %s, want %s", s.Name, b.ID, got, w)
+			}
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("checked %d bodies, golden table has %d", seen, len(want))
+	}
+}
+
+// A body with a map paints the map's colour at a known place: the disk centre is
+// the sub-observer point, so (lat, lon) is chosen by the view.
+func TestMapBodiesPaintTheMapAtKnownPlaces(t *testing.T) {
+	const (
+		ocean, land, desert, ice = "#1F5F94", "#5C8C4A", "#C8A06A", "#E5EEF6"
+		mare, highland           = "#4A4A55", "#BFB8AA"
+	)
+	for _, c := range []struct {
+		body     string
+		lat, lon float64
+		want     string
+		what     string
+	}{
+		{"earth", 0, -150, ocean, "mid Pacific"},
+		{"earth", 0, 20, land, "Congo basin"},
+		{"earth", 25, 15, desert, "Sahara"},
+		{"earth", 40, -100, land, "US plains"},
+		{"earth", -85, 0, ice, "Antarctica"},
+		{"earth", 75, -40, ice, "Greenland"},
+		{"moon", 8, 31, mare, "Mare Tranquillitatis"},
+		{"moon", 0, 180, highland, "far side"},
+		{"mars", 0, -150, "#B7553A", "Mars mid tone"},
+	} {
+		b := solCatalogBody(t, c.body)
+		ct := compileTexture(b.Texture, b.Color)
+		got := ct.colorAt(0, 0, 30, c.lat, c.lon, 0, 1)
+		if got != lipgloss.Color(c.want) {
+			t.Errorf("%s at %g,%g (%s): got %v, want %s", c.body, c.lat, c.lon, c.what, got, c.want)
+		}
+	}
+}
+
+// mapAt edges: longitude wraps at the date line, latitude clamps at the poles,
+// and a texel boundary belongs to the texel on its east and south side.
+func TestMapAtEdges(t *testing.T) {
+	pal := color.Palette{color.RGBA{1, 0, 0, 255}, color.RGBA{2, 0, 0, 255}, color.RGBA{3, 0, 0, 255}, color.RGBA{4, 0, 0, 255}}
+	img := image.NewPaletted(image.Rect(0, 0, 4, 2), pal)
+	for i := range img.Pix { // row 0: 0 1 2 3, row 1: 3 2 1 0
+		img.Pix[i] = uint8(i%4) ^ uint8(3*(i/4))
+	}
+	ct := compileTexture(&bodies.Texture{Map: "t.png", MapImg: img}, "")
+	for _, c := range []struct {
+		lat, lon float64
+		want     uint8
+	}{
+		{90, -180, 1}, {90, 180, 1}, {-90, -180, 4}, {-90, 180, 4},
+		{45, -90, 2}, {45, -90.001, 1}, {45, 179.999, 4}, {0, 0, 2}, {0.001, 0, 3}, {-0.001, 0, 2},
+	} {
+		got := ct.mapAt(c.lat, c.lon)
+		want := lipgloss.Color(fmt.Sprintf("#%02X0000", c.want))
+		if got != want {
+			t.Errorf("mapAt(%g, %g) = %v, want %v", c.lat, c.lon, got, want)
+		}
+	}
 }

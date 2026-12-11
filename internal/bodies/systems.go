@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-//go:embed systems/*.json
+//go:embed systems/*.json systems/maps/*.png
 var systemsFS embed.FS
 
 // System is a named collection of celestial bodies orbiting a common primary.
@@ -142,6 +142,9 @@ func loadEmbedded() ([]System, error) {
 		}
 		s.Source = "embedded"
 		out = append(out, s)
+	}
+	if err := attachMaps(systemsFS, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

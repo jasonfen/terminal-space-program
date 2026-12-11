@@ -79,3 +79,18 @@ func TestEveryShippedAtmosphereBodyHasALimbTint(t *testing.T) {
 		t.Fatalf("only %d bodies with air found, want the 7 shipped ones: the check is not looking", seen)
 	}
 }
+
+// ADR 0076: a texture is cosmetic and stays out of the hash, but a map is the
+// body's whole surface, so a changed map is a changed catalog.
+func TestHashViewCoversMapBytes(t *testing.T) {
+	sys := func(sum string) []System {
+		return []System{{Name: "T", Bodies: []CelestialBody{{ID: "a", Texture: &Texture{Map: "a.png", Base: "#123456", MapSum: sum}}}}}
+	}
+	enc := func(s []System) string { b, _ := json.Marshal(hashView(s)); return string(b) }
+	if enc(sys("aa")) == enc(sys("bb")) {
+		t.Error("hash view is the same for two different map byte sums")
+	}
+	if enc(sys("aa")) != enc(sys("aa")) {
+		t.Error("hash view differs for identical maps")
+	}
+}

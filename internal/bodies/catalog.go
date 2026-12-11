@@ -19,7 +19,8 @@ import (
 //
 // The body Texture spec (ADR 0024) and OrbitStandOffKm (ADR 0044) are
 // cosmetic, not semantic, so both are zeroed in a hash-specific view
-// before hashing — adding or editing a texture, or authoring/tuning a
+// before hashing (a body's map, ADR 0076, is kept as name plus byte sum:
+// a changed map is a changed catalog) — adding or editing a texture, or authoring/tuning a
 // star's Orbit Floor stand-off, must never reject an existing save.
 // `json:"-"` can't be used on the fields themselves because that would
 // also block *loading* them; the exclusion lives here, at the hash
@@ -48,7 +49,12 @@ func hashView(systems []System) []System {
 		bodies := make([]CelestialBody, len(s.Bodies))
 		copy(bodies, s.Bodies)
 		for j := range bodies {
-			bodies[j].Texture = nil
+			if t := bodies[j].Texture; t != nil && t.Map != "" {
+				// A map is the body's whole surface: its bytes are semantic.
+				bodies[j].Texture = &Texture{Map: t.Map + "@" + t.MapSum}
+			} else {
+				bodies[j].Texture = nil
+			}
 			bodies[j].OrbitStandOffKm = 0
 		}
 		s.Bodies = bodies
