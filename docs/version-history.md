@@ -2,6 +2,12 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.73.3
+
+The Flight Recording logs the right inclination (PR `#1100`; closes `#949`; tag `v0.73.3`). Save schema 26, unchanged.
+
+- **Recorded inclination is against the primary's equator.** It was measured against the ecliptic, so a Cape launch logged about 26° or 36° instead of 28.5°. Heliocentric orbits still log against the ecliptic, as the HUD reads them.
+
 ### v0.73.2
 
 Fixes from the post-review triage (PRs `#1090` to `#1093`, `#1095` to `#1097`; closes `#1067` to `#1072`, `#1075`; tag `v0.73.2`). Save schema 26, unchanged.
