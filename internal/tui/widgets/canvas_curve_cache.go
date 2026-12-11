@@ -223,6 +223,7 @@ func (c *Canvas) DrawEllipseClassCachedTagged(curveID string, el orbital.Element
 	}
 	tag = classTag(tag, class)
 	near, far := c.tagEllipseSpacings(class, tag)
+	bodyPxR = c.farCutRadius(tag, bodyPxR)
 	key := c.curveCacheKeyFor(el, offset, minSpans, near, far, bodyPos, bodyPxR)
 	if c.curveCache == nil {
 		c.curveCache = make(map[string]*curveCacheEntry)
