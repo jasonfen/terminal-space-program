@@ -92,7 +92,7 @@ func TestComposeLaunchSpriteBandedKeepsEveryPixelInPlace(t *testing.T) {
 	}
 }
 
-func fhOnPad(t *testing.T, look settings.Look, throttle float64, burn bool) (*sim.World, *LaunchView) {
+func fhOnPad(t testing.TB, look settings.Look, throttle float64, burn bool) (*sim.World, *LaunchView) {
 	t.Helper()
 	w, err := sim.NewWorld()
 	if err != nil {
