@@ -1434,3 +1434,40 @@ func TestLandingBurnRowAbsentOnAnUnmarkedLander(t *testing.T) {
 		}
 	}
 }
+
+// #949: the recorded incl is against the primary's equator, not the ecliptic.
+func TestRecordedInclinationIsEquatorial(t *testing.T) {
+	w := mustWorld(t)
+	c := w.ActiveCraft()
+	mu := c.Primary.GravitationalParameter()
+	r := c.Primary.RadiusMeters() + 250e3
+	v := math.Sqrt(mu / r)
+	frame := orbital.ReferenceFrameForPrimary(c.Primary)
+	for _, deg := range []float64{28.5, 90} { // 90: the boundary, a polar orbit
+		i := deg * math.Pi / 180
+		// Circular orbit of inclination i in the body-equatorial frame.
+		c.State.R = frame.ToWorld(orbital.Vec3{X: r})
+		c.State.V = frame.ToWorld(orbital.Vec3{Y: v * math.Cos(i), Z: v * math.Sin(i)})
+		_, _, inc, ok := recApsides(c)
+		if !ok || math.Abs(inc-deg) > 0.01 {
+			t.Errorf("incl = %.2f ok=%v, want %.2f (equatorial)", inc, ok, deg)
+		}
+	}
+	// The Sun stays ecliptic-relative: identity frame, no tilt applied.
+	for _, b := range w.System().Bodies {
+		if b.ID == "sun" {
+			c.Primary = b
+		}
+	}
+	if c.Primary.ID != "sun" {
+		t.Fatal("setup: no sun in the system")
+	}
+	r = 1e10
+	v = math.Sqrt(c.Primary.GravitationalParameter() / r)
+	i := 10 * math.Pi / 180
+	c.State.R = orbital.Vec3{X: r}
+	c.State.V = orbital.Vec3{Y: v * math.Cos(i), Z: v * math.Sin(i)}
+	if _, _, inc, ok := recApsides(c); !ok || math.Abs(inc-10) > 0.01 {
+		t.Errorf("heliocentric incl = %.2f ok=%v, want 10 (ecliptic)", inc, ok)
+	}
+}
