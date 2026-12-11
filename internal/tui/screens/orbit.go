@@ -1114,7 +1114,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// Solid looks (ADR 0075): the lit surface under each pixel, from
 			// the same shader as the disc; dots keeps the flat fill.
 			var gtex render.BodyTexture
-			if v.canvas.Look() != widgets.LookDots {
+			if v.canvas.Look() != widgets.LookDots && v.canvas.DiskIntersectsCanvas(pos, int(groundPx)) {
 				gtex = render.DiskShader(b, int(groundPx), subLat, subLon, upX, upY, light, true) // the ground is always true size
 			}
 			if gtex != nil {

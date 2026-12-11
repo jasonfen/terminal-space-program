@@ -579,25 +579,75 @@ func (c *Canvas) FillGroundTagged(center orbital.Vec3, pxRadius float64, tag Cel
 	}
 }
 
+// groundBlock is the lattice step, in pixels, of FillGroundTexturedTagged.
+const groundBlock = 16
+
 // FillGroundTexturedTagged is FillGroundTagged with a colour per pixel: texture
 // gets the pixel's offset from the disk centre. The solid looks use it (#1102);
 // dots keeps the flat FillGroundTagged.
+//
+// Evaluating the texture per pixel cost ~10x the flat fill (coastline polygon
+// tests), so the canvas is cut into groundBlock-pixel blocks: a block whose four
+// corners lie inside the disk and agree on a colour is filled with it, any other
+// block is evaluated per pixel.
+// shortcut: a feature smaller than a block that touches no corner is missed;
+// the ground at this zoom is metres to kilometres wide, so none exist yet
+// (#1107 is the detail issue), and the check goes per-pixel if one ever does.
 func (c *Canvas) FillGroundTexturedTagged(center orbital.Vec3, pxRadius float64, tag CellTag, texture func(dx, dy int) lipgloss.Color) {
 	cx, cy, _ := c.Project(center)
-	for py := 0; py < c.pxH; py++ {
-		dy := float64(py - cy)
-		if dy > pxRadius || dy < -pxRadius {
-			continue
+	r2 := pxRadius * pxRadius
+	nx := c.pxW/groundBlock + 2
+	corner := func(i, j int) (lipgloss.Color, bool) {
+		dx, dy := i*groundBlock-cx, j*groundBlock-cy
+		if float64(dx)*float64(dx)+float64(dy)*float64(dy) > r2 {
+			return "", false
 		}
-		half := math.Sqrt(pxRadius*pxRadius - dy*dy)
-		x0 := math.Max(0, math.Ceil(float64(cx)-half))
-		x1 := math.Min(float64(c.pxW-1), math.Floor(float64(cx)+half))
-		for px := int(x0); px <= int(x1); px++ {
-			c.dc.Set(px, py)
-			t := tag
-			t.Color = texture(px-cx, py-cy)
-			c.pixelTags.setArea(px, py, t)
+		return texture(dx, dy), true
+	}
+	// Two lattice rows of corners, reused as the blocks walk down the canvas.
+	top := make([]lipgloss.Color, nx)
+	bot := make([]lipgloss.Color, nx)
+	topOK := make([]bool, nx)
+	botOK := make([]bool, nx)
+	for j := 0; j*groundBlock < c.pxH; j++ {
+		for i := 0; i < nx; i++ {
+			if j == 0 {
+				top[i], topOK[i] = corner(i, 0)
+			}
+			bot[i], botOK[i] = corner(i, j+1)
 		}
+		py0, py1 := j*groundBlock, min((j+1)*groundBlock, c.pxH)
+		for i := 0; i*groundBlock < c.pxW; i++ {
+			px0, px1 := i*groundBlock, min((i+1)*groundBlock, c.pxW)
+			uniform := topOK[i] && topOK[i+1] && botOK[i] && botOK[i+1] &&
+				top[i] == top[i+1] && top[i] == bot[i] && top[i] == bot[i+1]
+			if uniform { // the disk is convex: four corners inside means the block is
+				t := tag
+				t.Color = top[i]
+				for py := py0; py < py1; py++ {
+					for px := px0; px < px1; px++ {
+						c.dc.Set(px, py)
+						c.pixelTags.setArea(px, py, t)
+					}
+				}
+				continue
+			}
+			for py := py0; py < py1; py++ {
+				dy := py - cy
+				for px := px0; px < px1; px++ {
+					dx := px - cx
+					if float64(dx)*float64(dx)+float64(dy)*float64(dy) > r2 {
+						continue
+					}
+					t := tag
+					t.Color = texture(dx, dy)
+					c.dc.Set(px, py)
+					c.pixelTags.setArea(px, py, t)
+				}
+			}
+		}
+		top, bot = bot, top
+		topOK, botOK = botOK, topOK
 	}
 }
 
