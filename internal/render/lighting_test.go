@@ -67,6 +67,24 @@ func TestSolarLightAntiSolarFloor(t *testing.T) {
 	}
 }
 
+// ADR 0075: the solid looks carry their own, darker floor; the zero value is
+// the dots floor. Both ends of the same geometry in one test.
+func TestSolarLightNightFloorPerLook(t *testing.T) {
+	dots := &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: 180}
+	solid := &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: 180, NightFloor: NightFloorSolid}
+	if got := dots.FactorAt(0, 0, 32, 0, 0, 0, 1); math.Abs(got-0.40) > 1e-6 {
+		t.Errorf("dots night factor = %v, want 0.40", got)
+	}
+	if got := solid.FactorAt(0, 0, 32, 0, 0, 0, 1); math.Abs(got-0.20) > 1e-6 {
+		t.Errorf("solid night factor = %v, want 0.20", got)
+	}
+	// Sub-solar pixel is full light under either floor (equal case).
+	day := &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: 0, NightFloor: NightFloorSolid}
+	if got := day.FactorAt(0, 0, 32, 0, 0, 0, 1); math.Abs(got-1) > 1e-6 {
+		t.Errorf("solid sub-solar factor = %v, want 1", got)
+	}
+}
+
 func TestSolarLightTerminatorMonotonic(t *testing.T) {
 	// Sub-solar at the +x limb (lon 90°). Sweeping dx from −r..+r at
 	// dy=0 walks lon −90°..+90°, i.e. night → day. Factor must be

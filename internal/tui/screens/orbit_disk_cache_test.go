@@ -2,6 +2,7 @@ package screens
 
 import (
 	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -128,6 +129,7 @@ func TestTexturedDiskRasterBustsOnChange(t *testing.T) {
 		{"screen-up rotated (camera move)", 20, 10, 20, 1, 0, baseLight},
 		{"light direction changed", 20, 10, 20, 0, 1, &render.SolarLight{SubSolarLatDeg: 40, SubSolarLonDeg: 40, EclipseFactor: 1}},
 		{"eclipse factor changed", 20, 10, 20, 0, 1, &render.SolarLight{SubSolarLatDeg: 5, SubSolarLonDeg: 15, EclipseFactor: 0.3}},
+		{"night floor changed (look flip)", 20, 10, 20, 0, 1, &render.SolarLight{SubSolarLatDeg: 5, SubSolarLonDeg: 15, EclipseFactor: 1, NightFloor: render.NightFloorSolid}},
 		{"light removed", 20, 10, 20, 0, 1, nil},
 	}
 
@@ -199,6 +201,54 @@ func TestOrbitRenderDiskCacheHitsAcrossIdleFrames(t *testing.T) {
 	}
 	if v.diskRasterCacheHits == 0 {
 		t.Error("idle re-render recorded no cache hits")
+	}
+}
+
+// TestOrbitRenderNightFloorFollowsLook: flipping the look must re-raster the
+// disc (stale dots colours would otherwise serve under a solid look) and the
+// solid night pixels must be darker than dots'. Colours are "#RRGGBB" strings,
+// so no lipgloss profile is involved.
+func TestOrbitRenderNightFloorFollowsLook(t *testing.T) {
+	v := NewOrbitView(plainTheme())
+	v.Resize(120, 40)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	darkest := func() int {
+		min := 1 << 30
+		for _, e := range v.diskRasterCache {
+			for _, c := range e.grid {
+				if len(c) != 7 {
+					continue
+				}
+				sum := 0
+				for _, h := range []string{string(c[1:3]), string(c[3:5]), string(c[5:7])} {
+					n, _ := strconv.ParseInt(h, 16, 32)
+					sum += int(n)
+				}
+				// Ignore black (limb/space) so only lit-or-night texture counts.
+				if sum > 0 && sum < min {
+					min = sum
+				}
+			}
+		}
+		return min
+	}
+	v.SetSettings(settings.Settings{LookName: string(settings.LookDots)})
+	v.Render(w, 0, 120, 40)
+	if v.diskRasterCacheComputes == 0 {
+		t.Fatal("no textured body rastered at default zoom; test would prove nothing")
+	}
+	dotsMin := darkest()
+	before := v.diskRasterCacheComputes
+	v.SetSettings(settings.Settings{LookName: string(settings.LookSolidFine)})
+	v.Render(w, 0, 120, 40)
+	if v.diskRasterCacheComputes == before {
+		t.Fatal("look flip served the dots raster (cache did not re-key)")
+	}
+	if solidMin := darkest(); solidMin >= dotsMin {
+		t.Errorf("darkest disc pixel: solid %d, dots %d; want solid darker", solidMin, dotsMin)
 	}
 }
 

@@ -1046,6 +1046,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			if sunDir.X != 0 || sunDir.Y != 0 || sunDir.Z != 0 {
 				ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, sunDir, primMer)
 				light = &render.SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1.0}
+				if v.canvas.Look() != widgets.LookDots {
+					light.NightFloor = render.NightFloorSolid
+				}
 				// Phase B: a body inside its parent's umbra/penumbra
 				// (lunar-eclipse geometry) dims globally on top of
 				// the per-pixel terminator.
