@@ -310,6 +310,16 @@ func ComposeEngineBell(stages []spacecraft.Stage, cmdWorld orbital.Vec3, basis w
 // shortened by what each seam's gap gives up (joinSeamGaps), which is what
 // sim.StackLengthM says, so the nose, and the port on it, stay where sim puts them.
 func ComposeLaunchSprite(stages []spacecraft.Stage, cmdWorld orbital.Vec3, basis widgets.Basis, scaleMPerPx float64, seams ...int) []SpritePixel {
+	return composeLaunchSprite(stages, cmdWorld, basis, scaleMPerPx, false, seams)
+}
+
+// ComposeLaunchSpriteBanded is ComposeLaunchSprite for the solid looks (#1103):
+// every engined stage gets a dark interstage and engine section (bandedRects).
+func ComposeLaunchSpriteBanded(stages []spacecraft.Stage, cmdWorld orbital.Vec3, basis widgets.Basis, scaleMPerPx float64, seams ...int) []SpritePixel {
+	return composeLaunchSprite(stages, cmdWorld, basis, scaleMPerPx, true, seams)
+}
+
+func composeLaunchSprite(stages []spacecraft.Stage, cmdWorld orbital.Vec3, basis widgets.Basis, scaleMPerPx float64, banded bool, seams []int) []SpritePixel {
 	pxSize := scaleMPerPx // one braille sub-pixel = scaleMPerPx world metres
 	stackX, stackY := stackDirScreen(cmdWorld, basis)
 	// Width axis: perpendicular to stack in screen, rotated −90° so
@@ -318,7 +328,11 @@ func ComposeLaunchSprite(stages []spacecraft.Stage, cmdWorld orbital.Vec3, basis
 	widthX, widthY := stackY, -stackX
 
 	var pixels []SpritePixel
-	for _, r := range flipDockedBlocks(launchStackLayout(stages), seams) {
+	rects := launchStackLayout(stages)
+	if banded {
+		rects = bandedRects(rects, stages)
+	}
+	for _, r := range flipDockedBlocks(rects, seams) {
 		first, last := 0, r.rows
 		if r.kind == rectSeam {
 			first, last = 0, 1
@@ -550,6 +564,39 @@ func launchStackLayout(stages []spacecraft.Stage) []stackRect {
 			out = append(out, stackRect{stage: i, kind: rectSeparator, rowBase: rowOffset, rows: 1, width: sepWidth, color: stageSeparatorColor()})
 			rowOffset++
 		}
+	}
+	return out
+}
+
+// Stage bands (#1103, ADR 0075 decision 4). A stage with an engine and at least
+// bandMinRows rows paints a dark interstage at its top (a tenth of its rows,
+// at least 1) and a darker-still engine section at its bottom (a fifth, at
+// least 1), in shades of the stage's own colour. Both come from the stage's
+// own LaunchSpriteRowsPx, so a taller stage gets taller bands.
+const (
+	bandMinRows        = 8
+	interstageShade    = 0.85
+	engineSectionShade = 0.7
+)
+
+// bandedRects splits each engined body or booster-column rect into engine
+// section (bottom), plain hull and interstage (top), keeping the stage index
+// and rowBase arithmetic so flipDockedBlocks mirrors the pieces as it does the
+// whole. Stages without an engine, and short ones, pass through unchanged.
+func bandedRects(rects []stackRect, stages []spacecraft.Stage) []stackRect {
+	out := make([]stackRect, 0, len(rects)+4)
+	for _, r := range rects {
+		if (r.kind != rectBody && r.kind != rectSide) || r.rows < bandMinRows || stages[r.stage].Thrust <= 0 {
+			out = append(out, r)
+			continue
+		}
+		top := max(1, r.rows/10)
+		bot := max(1, r.rows/5)
+		eng, mid, inter := r, r, r
+		eng.rows, eng.color = bot, shadeHex(r.color, engineSectionShade)
+		mid.rowBase, mid.rows = r.rowBase+bot, r.rows-bot-top
+		inter.rowBase, inter.rows, inter.color = r.rowBase+r.rows-top, top, shadeHex(r.color, interstageShade)
+		out = append(out, eng, mid, inter)
 	}
 	return out
 }
