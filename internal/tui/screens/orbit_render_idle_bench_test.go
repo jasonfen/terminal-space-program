@@ -3,6 +3,7 @@ package screens
 import (
 	"testing"
 
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
@@ -20,15 +21,22 @@ import (
 //	  -benchtime=3s -cpuprofile=/tmp/cpu.prof
 //	go tool pprof -top /tmp/cpu.prof
 func BenchmarkOrbitViewRenderIdle(b *testing.B) {
-	v := NewOrbitView(plainTheme())
-	v.Resize(120, 40)
-	w, err := sim.NewWorld()
-	if err != nil {
-		b.Fatalf("NewWorld: %v", err)
-	}
-	v.Render(w, 0, 120, 40) // warm the Framing Event / zoom fit
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		v.Render(w, 0, 120, 40)
+	for _, look := range settings.LookSteps {
+		b.Run(string(look), func(b *testing.B) {
+			v := NewOrbitView(plainTheme())
+			v.Resize(120, 40)
+			st := settings.Default()
+			st.SetLook(look)
+			v.SetSettings(st)
+			w, err := sim.NewWorld()
+			if err != nil {
+				b.Fatalf("NewWorld: %v", err)
+			}
+			v.Render(w, 0, 120, 40) // warm the Framing Event / zoom fit
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				v.Render(w, 0, 120, 40)
+			}
+		})
 	}
 }
