@@ -2,6 +2,17 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.74.0
+
+Real maps and a retuned solid look (PRs `#1111` to `#1114`, `#1116`, `#1117`; closes `#1094`, `#1101` to `#1104`, `#1108`; tag `v0.74.0`). Save schema 26, unchanged.
+
+- **Earth, the Moon and Mars use real surface maps**, drawn in the game's own colours: coastlines and islands on Earth, maria and craters on the Moon, Hellas and Valles Marineris on Mars. Maps from NASA and USGS; credits in `NOTICE.md`.
+- **Io, Europa, Ganymede and Callisto are redrawn**: curved cracks on Europa, volcanic spots on Io, grooved terrain on Ganymede, rayed craters on Callisto. The change shows in every look.
+- **Solid looks: the night side is darker** (dots is unchanged).
+- **Solid looks: zoomed onto a planet you see lit ground** under you instead of a flat light-blue wall.
+- **Solid looks: rockets show their stage bands**, so the cores of a Falcon Heavy read apart.
+- **Known issue.** Zoomed all the way onto a planet, the solid looks cost about 27% more per frame than dots, against the 15% budget (`#1073`).
+
 ### v0.73.3
 
 The Flight Recording logs the right inclination (PR `#1100`; closes `#949`; tag `v0.73.3`). Save schema 26, unchanged.
