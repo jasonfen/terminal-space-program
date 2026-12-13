@@ -377,14 +377,14 @@ var helpSections = []helpSection{
 		{"✕", "closest approach: one mark on your path, one on the target's, where you pass nearest"},
 		{"▷", "entry: your path crosses into a body's sphere of influence"},
 		{"◁", "exit: your path crosses back out of it"},
-		{"⊗", "impact: where your trajectory meets the ground (surface view)"},
+		{"⊗", "impact: where a path meets the ground, on the map and in the surface view; the path stops there"},
 		{"⊙", "the landing view: where the powered stop ends, on the ground"},
 		{"⌖", "the landing view: where the computer is flying to; when it differs from the flag the ⚑ shows only inside 10 km"},
 		{"⚑", "a flag: where a vessel touched down, in that vessel's colour; a partner's is dim ([F3] hides them)"},
 		{"▬", "a drone ship, coloured like a flag ([F3] hides them)"},
 		{"⚐", "a point: shipped, or yours from p in the target menu ([F3] hides them)"},
 		{"☠", "a wreck: where a vessel crashed, dim ([F3] hides them)"},
-		{"dim / red", "a dimmed marker is on the path without your burn; a red one is below the surface"},
+		{"dim / red", "a dimmed marker is on the path without your burn; a red ⊗ (surface view) is a fall the stop burn cannot arrest"},
 	}},
 }
 
