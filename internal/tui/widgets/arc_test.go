@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"math"
+	"math/rand"
 	"sort"
 	"testing"
 
@@ -279,5 +280,86 @@ func TestVisibleAngleWindowBoundsTheSweep(t *testing.T) {
 	// Centre inside the canvas: every direction can matter.
 	if _, span, ok := visibleAngleWindow(80, 48, 40, 160, 96); !ok || math.Abs(span-2*math.Pi) > 1e-9 {
 		t.Errorf("centre inside canvas: span=%.4f ok=%v, want 2π", span, ok)
+	}
+}
+
+// flattenEllipseRef is flattenEllipse as it was before the affine form: one
+// PositionAtTrueAnomaly (trig plus a frame rotation) per coarse point. The
+// affine version must give the same chords up to float rounding.
+func (c *Canvas) flattenEllipseRef(el orbital.Elements, offset orbital.Vec3, minSpans int, ea0, ea1 float64, emit func(arcChord)) {
+	spans := arcCoarseSpans
+	if minSpans > spans {
+		spans = minSpans
+	}
+	if spans > arcMaxSpans {
+		spans = arcMaxSpans
+	}
+	at := func(ea float64) orbital.Vec3 {
+		return offset.Add(orbital.PositionAtTrueAnomaly(el, orbital.TrueAnomaly(ea, el.E)))
+	}
+	width := ea1 - ea0
+	p0 := at(ea0)
+	x0, y0 := c.projectPx(p0)
+	for i := 0; i < spans; i++ {
+		u1 := ea0 + width*float64(i+1)/float64(spans)
+		p1 := at(u1)
+		x1, y1 := c.projectPx(p1)
+		u0 := ea0 + width*float64(i)/float64(spans)
+		c.flattenSpan(at, u0, u1, p0, x0, y0, p1, x1, y1, 0, emit)
+		p0, x0, y0 = p1, x1, y1
+	}
+}
+
+func TestFlattenEllipseMatchesReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	var worst float64
+	runs, countDiff, chords := 0, 0, 0
+	for n := 0; n < 4000; n++ {
+		el := orbital.Elements{
+			A: 1e6 * math.Pow(10, 3*rng.Float64()), E: 0.99 * rng.Float64() * rng.Float64(),
+			I: math.Pi * rng.Float64(), Omega: 2 * math.Pi * rng.Float64(), Arg: 2 * math.Pi * rng.Float64(),
+		}
+		if n%7 == 0 {
+			el.E = 0
+		}
+		c := NewCanvas(70, 20) // 140x40 terminal's canvas is about this
+		th, ph := math.Pi*rng.Float64(), 2*math.Pi*rng.Float64()
+		c.SetBasis(Basis{
+			X: orbital.Vec3{X: math.Cos(ph), Y: math.Sin(ph)},
+			Y: orbital.Vec3{X: -math.Sin(ph) * math.Cos(th), Y: math.Cos(ph) * math.Cos(th), Z: math.Sin(th)},
+		})
+		off := orbital.Vec3{X: el.A * (rng.Float64() - 0.5), Y: el.A * (rng.Float64() - 0.5)}
+		c.Center(orbital.Vec3{X: el.A * (rng.Float64() - 0.5), Y: el.A * (rng.Float64() - 0.5)})
+		c.FitTo(el.A)
+		c.ZoomBy(math.Pow(10, 3*rng.Float64()))
+		ea0, ea1 := 0.0, 2*math.Pi
+		if n%3 == 0 {
+			ea0 = 2 * math.Pi * rng.Float64()
+			ea1 = ea0 + 0.1 + 3*rng.Float64()
+		}
+		var got, want []arcChord
+		c.flattenEllipse(el, off, 360, ea0, ea1, func(ch arcChord) { got = append(got, ch) })
+		c.flattenEllipseRef(el, off, 360, ea0, ea1, func(ch arcChord) { want = append(want, ch) })
+		runs++
+		chords += len(got)
+		if len(got) != len(want) {
+			countDiff++
+			continue
+		}
+		for i := range got {
+			for _, d := range []float64{got[i].ax - want[i].ax, got[i].ay - want[i].ay, got[i].bx - want[i].bx, got[i].by - want[i].by} {
+				worst = math.Max(worst, math.Abs(d))
+			}
+		}
+	}
+	t.Logf("%d ellipses, %d chords: %d with a different chord count, worst endpoint delta %.3g px", runs, chords, countDiff, worst)
+	if chords < 20*runs {
+		t.Errorf("only %d chords over %d ellipses: most curves are off-canvas, the check is not exercising the flattener", chords, runs)
+	}
+	if worst > 1e-3 {
+		t.Errorf("worst chord endpoint moved %.3g px, want under 1e-3 (float rounding only)", worst)
+	}
+	if countDiff > runs/200 {
+		t.Errorf("%d of %d ellipses split differently, want under 0.5%%", countDiff, runs)
 	}
 }
