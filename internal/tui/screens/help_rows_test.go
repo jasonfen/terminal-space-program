@@ -74,6 +74,9 @@ func helpPhraseRows() []helpPhrase {
 		// #1020: other vessels draw dim grey (ADR 0041 d1).
 		{name: "➤ marker says other vessels dim", section: "MAP MARKERS", token: "➤", has: []string{"other vessels and ghosts dim grey"}},
 		{name: "flag and wreck markers", section: "MAP MARKERS", token: "⚑", has: []string{"where a vessel touched down", "[F3] hides"}},
+		// ADR 0078 decision 3: the path stops at the ground in a ⊗ on the map; red narrows to the surface view.
+		{name: "impact marker is on the map and ends the path", section: "MAP MARKERS", token: "⊗", has: []string{"on the map", "path stops there"}, not: []string{"(surface view)"}},
+		{name: "red marker narrowed to the stop burn", section: "MAP MARKERS", token: "dim / red", has: []string{"red ⊗", "surface view", "stop burn"}, not: []string{"below the surface"}},
 		{name: "landing stop marker", section: "MAP MARKERS", token: "⊙", has: []string{"landing view", "powered stop ends"}},
 		{name: "o opens the landing view on ground", section: "CAMERA & VIEW", token: "o (on ground)", has: []string{"landing view", "⊙", "LANDING chip", "cross: / lat vel:"}},
 		{name: "glossary names the landing rates", section: "READOUT GLOSSARY", token: "alt rate", has: []string{"LANDING", "- falling"}},

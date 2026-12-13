@@ -89,6 +89,7 @@ type curveCacheKey struct {
 	relOffsetXQ, relOffsetYQ, relOffsetZQ int64
 	relBodyXQ, relBodyYQ, relBodyZQ       int64
 	minSpans                              int
+	ea0Q, ea1Q                            int64 // the drawn eccentric-anomaly window, 0..2π unless clipped at the ground
 	nearPx, farPx                         int
 	bodyPxR                               int
 	// View state (CRITICAL — #363's review finding: a render cache keyed
@@ -217,13 +218,23 @@ func (c *Canvas) curveCacheKeyFor(el orbital.Elements, offset orbital.Vec3, minS
 // genuine MISS (a new key) always recomputes exactly, which is why the
 // widgets-package tests assert byte-identical output there specifically.
 func (c *Canvas) DrawEllipseClassCachedTagged(curveID string, el orbital.Elements, offset orbital.Vec3, minSpans int, class LineClass, bodyPos orbital.Vec3, bodyPxR int, tag CellTag) {
+	c.DrawEllipseArcClassCachedTagged(curveID, el, 0, 2*math.Pi, offset, minSpans, class, bodyPos, bodyPxR, tag)
+}
+
+// DrawEllipseArcClassCachedTagged is DrawEllipseClassCachedTagged for the
+// part of the ellipse between eccentric anomalies ea0 and ea1 (ea0 < ea1):
+// an orbit that meets the ground draws only its above-ground arc (ADR 0078
+// decision 3). 0..2π is the whole ellipse, drawn exactly as before.
+func (c *Canvas) DrawEllipseArcClassCachedTagged(curveID string, el orbital.Elements, ea0, ea1 float64, offset orbital.Vec3, minSpans int, class LineClass, bodyPos orbital.Vec3, bodyPxR int, tag CellTag) {
 	if curveID == "" {
-		c.DrawEllipseClassTagged(el, offset, minSpans, class, bodyPos, bodyPxR, tag)
+		near, far := c.tagEllipseSpacings(class, classTag(tag, class))
+		c.drawEllipseAdaptiveTaggedRecording(el, offset, minSpans, ea0, ea1, near, far, bodyPos, bodyPxR, classTag(tag, class), nil)
 		return
 	}
 	tag = classTag(tag, class)
 	near, far := c.tagEllipseSpacings(class, tag)
 	key := c.curveCacheKeyFor(el, offset, minSpans, near, far, bodyPos, bodyPxR)
+	key.ea0Q, key.ea1Q = quantize(ea0, curveShapeQuantum(c.scale, el.Apoapsis())), quantize(ea1, curveShapeQuantum(c.scale, el.Apoapsis()))
 	if c.curveCache == nil {
 		c.curveCache = make(map[string]*curveCacheEntry)
 	}
@@ -234,7 +245,7 @@ func (c *Canvas) DrawEllipseClassCachedTagged(curveID string, el orbital.Element
 		return
 	}
 	var points []canvasPoint
-	c.drawEllipseAdaptiveTaggedRecording(el, offset, minSpans, near, far, bodyPos, bodyPxR, tag, func(px, py int, sparse bool) {
+	c.drawEllipseAdaptiveTaggedRecording(el, offset, minSpans, ea0, ea1, near, far, bodyPos, bodyPxR, tag, func(px, py int, sparse bool) {
 		points = append(points, canvasPoint{int32(px), int32(py), sparse})
 	})
 	c.curveCache[curveID] = &curveCacheEntry{key: key, points: points}

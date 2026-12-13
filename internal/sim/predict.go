@@ -614,3 +614,55 @@ predict:
 	}
 	return segments, entries
 }
+
+// ClipSegmentsAtGround cuts a predicted path where it first meets the ground
+// (ADR 0078 decision 3): the first sample inside its owning primary's radius
+// ends the path, the last kept point is the chord's crossing put exactly on
+// the surface, and later segments are dropped. hit is false (segs returned
+// as given) when the path stays at or above the ground, or a segment's first
+// sample is already below it (a path that starts on the ground is not a fall).
+// Operates on the body-relative samples, so the cut is where the Local-to-Body
+// draw (SegmentDrawPoints) puts the last point too.
+func (w *World) ClipSegmentsAtGround(segs []SOISegment) (out []SOISegment, hit bool) {
+	for si, seg := range segs {
+		if len(seg.RelPoints) != len(seg.Points) || len(seg.RelPoints) < 2 {
+			continue
+		}
+		var radius float64
+		for _, b := range w.System().Bodies {
+			if b.ID == seg.PrimaryID {
+				radius = b.RadiusMeters()
+				break
+			}
+		}
+		if !(radius > 0) {
+			continue
+		}
+		for i, r := range seg.RelPoints {
+			if !(r.Norm() < radius) {
+				continue
+			}
+			if i == 0 {
+				return segs, false
+			}
+			a, b := seg.RelPoints[i-1], r
+			na, nb := a.Norm(), b.Norm()
+			t := (na - radius) / (na - nb)
+			rel := a.Add(b.Sub(a).Scale(t))
+			rel = rel.Scale(radius / rel.Norm())
+			pa, pb := seg.Points[i-1], seg.Points[i]
+			cut := seg.truncated(i, pa.Add(pb.Sub(pa).Scale(t)), rel)
+			return append(segs[:si:si], cut), true
+		}
+	}
+	return segs, false
+}
+
+// truncated is the segment's first n samples plus one closing sample (the
+// ground crossing).
+func (s SOISegment) truncated(n int, point, rel orbital.Vec3) SOISegment {
+	c := s
+	c.Points = append(append(make([]orbital.Vec3, 0, n+1), s.Points[:n]...), point)
+	c.RelPoints = append(append(make([]orbital.Vec3, 0, n+1), s.RelPoints[:n]...), rel)
+	return c
+}
