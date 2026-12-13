@@ -2533,15 +2533,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// item-3 UX batch: same fix as the tilt keys above — refuse
 			// out loud outside ViewTilted instead of the old silent
 			// no-op. (Keys moved to { } by ADR 0052.)
-			if a.world.ViewMode != sim.ViewTilted {
-				a.refuse("yaw", "only in the tilted view, [v] cycles")
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("yaw", "only in the follow or tilted view, [v] cycles")
 				return a, nil
 			}
 			delta := sim.ViewTiltPhiStep
 			if key.Matches(m, a.keys.YawLeft) {
 				delta = -sim.ViewTiltPhiStep
 			}
-			phi := a.world.NudgeViewTiltPhi(delta)
+			var phi float64
+			if a.world.ViewMode == sim.ViewFollow {
+				phi = a.world.NudgeFollowYaw(delta) // ADR 0079: its own offset
+			} else {
+				phi = a.world.NudgeViewTiltPhi(delta)
+			}
 			a.flash(fmt.Sprintf("view: yaw %g°", phi))
 			return a, nil
 		}

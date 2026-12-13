@@ -45,6 +45,7 @@ func targetMarkerWorld(t *testing.T) *sim.World {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	w.ViewMode = sim.ViewTilted // draws the orbit as an ellipse; Follow looks straight down it (ADR 0079)
 	active := w.ActiveCraft()
 	active.Landed = false
 	mu := active.Primary.GravitationalParameter()
@@ -360,6 +361,7 @@ func TestVesselWinsItsCellOverNodeMarker(t *testing.T) {
 	v.Resize(200, 60)
 	v.blinkNow = func() time.Time { return time.UnixMilli(500) } // own-colour half of the blink
 	w := inclinedCircularEarthOrbitCraft(t, 45, 500e3)
+	w.ViewMode = sim.ViewTilted // draws the orbit as an ellipse; Follow looks straight down it (ADR 0079)
 	for i, b := range w.System().Bodies {
 		if b.ID == "moon" {
 			w.SetTargetBody(i)

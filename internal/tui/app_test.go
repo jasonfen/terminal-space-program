@@ -448,8 +448,31 @@ func TestYawKeysNudgePhi(t *testing.T) {
 	if a.world.ViewTilt.Phi != 355 {
 		t.Errorf("} in ViewTop mutated Phi to %v, want 355 (no-op)", a.world.ViewTilt.Phi)
 	}
-	if a.statusMsg != "yaw: only in the tilted view, [v] cycles" {
+	if a.statusMsg != "yaw: only in the follow or tilted view, [v] cycles" {
 		t.Errorf("statusMsg = %q, want the refusal", a.statusMsg)
+	}
+}
+
+// TestYawKeysTurnFollowView (ADR 0079): in the follow view { } turn it in 5
+// degree steps on World.FollowYaw, wrapping, flashing the yaw like Tilted, and
+// leave Tilted's own ViewTilt.Phi alone.
+func TestYawKeysTurnFollowView(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.world.ViewMode = sim.ViewFollow
+	pressRune(a, '}')
+	if a.world.FollowYaw != 5 || a.world.ViewTilt.Phi != 0 {
+		t.Errorf("after }: FollowYaw = %v, Phi = %v, want 5 and 0", a.world.FollowYaw, a.world.ViewTilt.Phi)
+	}
+	if a.statusMsg != "view: yaw 5°" {
+		t.Errorf("statusMsg = %q, want %q", a.statusMsg, "view: yaw 5°")
+	}
+	pressRune(a, '{')
+	pressRune(a, '{')
+	if a.world.FollowYaw != 355 {
+		t.Errorf("after { {: FollowYaw = %v, want 355 (wrap below zero)", a.world.FollowYaw)
 	}
 }
 

@@ -384,8 +384,8 @@ func TestTiltAndYawRefuseOutsideTiltedView(t *testing.T) {
 	}{
 		{"TiltUp", '>', "tilt: only in the tilted view, [v] cycles"},
 		{"TiltDown", '<', "tilt: only in the tilted view, [v] cycles"},
-		{"YawLeft", '{', "yaw: only in the tilted view, [v] cycles"},
-		{"YawRight", '}', "yaw: only in the tilted view, [v] cycles"},
+		{"YawLeft", '{', "yaw: only in the follow or tilted view, [v] cycles"},
+		{"YawRight", '}', "yaw: only in the follow or tilted view, [v] cycles"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

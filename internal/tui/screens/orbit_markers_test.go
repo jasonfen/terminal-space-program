@@ -70,6 +70,7 @@ func TestManeuverMarkerRendersGlyphAndKeepsClickTag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	w.ViewMode = sim.ViewTilted // draws the orbit as an ellipse; Follow looks straight down it (ADR 0079)
 	c := w.ActiveCraft()
 	if c == nil {
 		t.Fatal("expected an active craft from NewWorld")
