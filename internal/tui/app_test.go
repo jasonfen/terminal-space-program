@@ -1286,3 +1286,31 @@ func TestTargetMenuSlashFindsAndKeepsWarp(t *testing.T) {
 		t.Error("second esc did not close the card")
 	}
 }
+
+// ADR 0078 decision 4: the point field takes `.` as a decimal point, so
+// `-89.5 0` types as written and the clock's warp does not move.
+func TestTargetMenuPointFieldTakesDecimalPoint(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	a.world.Clock.WarpIdx = 4
+	for _, r := range "p-89.5 0" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if a.world.Clock.WarpIdx != 4 {
+		t.Errorf("a `.` in the point field moved warp to %d", a.world.Clock.WarpIdx)
+	}
+	if lat, lon, ok := a.targetMenu.PointLatLon(); !ok || lat != -89.5 || lon != 0 {
+		t.Errorf("field read %v %v ok=%v, want -89.5 0", lat, lon, ok)
+	}
+	n := len(a.world.Sites)
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if len(a.world.Sites) != n+1 || a.world.Sites[n].Name != "point -89.5 0" {
+		t.Errorf("enter did not make the point: %d sites, last %+v", len(a.world.Sites), a.world.Sites[len(a.world.Sites)-1])
+	}
+	if r, ok := a.targetMenu.Row(); !ok || r.Name != "point -89.5 0" {
+		t.Errorf("cursor not on the new point: %+v", r)
+	}
+}

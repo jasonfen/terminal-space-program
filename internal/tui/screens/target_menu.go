@@ -222,6 +222,10 @@ func (m *TargetMenu) firstSelectable() {
 	}
 }
 
+// TypingField is true while a name or point field is up: `.` and `,` type there
+// (a decimal point), they do not warp. The find line leaves them warping (ADR 0077).
+func (m *TargetMenu) TypingField() bool { return m.renaming || m.pointing }
+
 // CapturingText is true while the rename field or the find line is up.
 func (m *TargetMenu) CapturingText() bool { return m.renaming || m.finding || m.pointing }
 
