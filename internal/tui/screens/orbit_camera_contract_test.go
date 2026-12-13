@@ -276,3 +276,129 @@ func TestFocusChangeMidBurnFitsOnceThenRefreezes(t *testing.T) {
 		t.Errorf("center drifted %.0f km after the mid-burn Framing Event — burn freeze did not re-engage", d/1e3)
 	}
 }
+
+// moonFaceView renders the Moon focused in the given view and returns the
+// view, world, and the Moon (ADR 0079 decision 1: a locked body is drawn
+// from the side the view looks at).
+func moonFaceView(t *testing.T, mode sim.ViewMode) (*OrbitView, *sim.World, int) {
+	return bodyFaceView(t, mode, "Moon")
+}
+
+func bodyFaceView(t *testing.T, mode sim.ViewMode, name string) (*OrbitView, *sim.World, int) {
+	t.Helper()
+	v := NewOrbitView(Theme{})
+	v.Resize(140, 40)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	i := -1
+	for k, b := range w.System().Bodies {
+		if b.EnglishName == name {
+			i = k
+		}
+	}
+	if i < 0 {
+		t.Skip(name + " not in loaded Sol system")
+	}
+	w.ViewMode = mode
+	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: i}
+	v.Render(w, 0, 140, 40)
+	for k := 0; k < 7; k++ { // a bigger disk: finer pixel-to-ground mapping
+		v.ZoomIn()
+	}
+	v.Render(w, 0, 140, 40)
+	return v, w, i
+}
+
+// ADR 0079 / #1134: the Moon's disk centre follows the view. Top looks down
+// the spin axis (lat ~90, was 1.5); Right and Left look from opposite sides.
+func TestLockedMoonFaceFollowsView(t *testing.T) {
+	face := func(mode sim.ViewMode) (lat, lon float64) {
+		v, w, i := moonFaceView(t, mode)
+		sys := w.System()
+		lat, lon, _, _, _ = v.bodyFace(w, &sys, sys.Bodies[i], w.BodyPosition(sys.Bodies[i]))
+		return
+	}
+	if lat, _ := face(sim.ViewTop); lat < 80 {
+		t.Errorf("Top: Moon disk centre lat %.1f, want about 90", lat)
+	}
+	_, rLon := face(sim.ViewRight)
+	_, lLon := face(sim.ViewLeft)
+	if d := math.Abs(math.Mod(rLon-lLon-180+540, 360) - 180); d > 20 {
+		t.Errorf("Right lon %.1f vs Left lon %.1f: want opposite sides (180 apart), off by %.1f", rLon, lLon, d)
+	}
+}
+
+// Marks line up with the ground (#1134): a site's projected canvas position, mapped
+// back through the disk's pixel to lat/lon, lands on the site's own lat/lon.
+// Earth runs the same check as the positive control for the instrument.
+func TestMarksMatchGround(t *testing.T) {
+	for _, name := range []string{"Earth", "Moon"} {
+		for _, mode := range []sim.ViewMode{sim.ViewTop, sim.ViewTilted, sim.ViewRight} {
+			marksMatchGround(t, name, mode)
+		}
+	}
+}
+
+func marksMatchGround(t *testing.T, name string, mode sim.ViewMode) {
+	t.Helper()
+	{
+		v, w, i := bodyFaceView(t, mode, name)
+		sys := w.System()
+		moon := sys.Bodies[i]
+		pos := w.BodyPosition(moon)
+		r := int(math.Round(moon.RadiusMeters() * v.canvas.Scale()))
+		face := func() (float64, float64, float64, float64) {
+			a, b, c, d, _ := v.bodyFace(w, &sys, moon, pos)
+			return a, b, c, d
+		}
+		subLat, subLon, upX, upY := face()
+		cx, cy, _ := v.canvas.Project(pos)
+		checked := 0
+		sites := []sim.Site{{Body: name, System: sys.Name, LatDeg: 0.67, LonDeg: 23.47}} // Tranquility Base
+		for la := -60.0; la <= 60; la += 30 {
+			for lo := -180.0; lo < 180; lo += 45 {
+				sites = append(sites, sim.Site{Body: name, System: sys.Name, LatDeg: la, LonDeg: lo})
+			}
+		}
+		for _, s := range sites {
+			sp, _, _ := w.SiteWorldPos(s)
+			if c, n := v.cameraDirForView(mode), sp.Sub(pos); (n.X*c.X+n.Y*c.Y+n.Z*c.Z)/n.Norm() < 0.4 {
+				continue // far side or near the limb: the inverse is ill-conditioned
+			}
+			px, py, _ := v.canvas.Project(sp)
+			dx, dy := float64(px-cx), float64(py-cy)
+			x, y, z := render.PixelBodyVec(dx, dy, r, subLat, subLon, upX, upY)
+			lat := math.Asin(z) * 180 / math.Pi
+			lon := math.Atan2(y, x) * 180 / math.Pi
+			dLon := math.Abs(math.Mod(lon-s.LonDeg+540, 360) - 180)
+			if math.Abs(lat-s.LatDeg) > 4 || dLon > 4 {
+				t.Errorf("%s view %v site (%.1f,%.1f) drawn over ground (%.1f,%.1f)", name, mode, s.LatDeg, s.LonDeg, lat, lon)
+			}
+			checked++
+		}
+		if checked == 0 {
+			t.Errorf("%s view %v: no site faced the camera, the check never ran (r=%d)", name, mode, r)
+		}
+	}
+}
+
+// The equal case: an unlocked body's face is the view's sub-observer point
+// with no parent override.
+func TestUnlockedBodyFaceUnchanged(t *testing.T) {
+	v, w, _ := moonFaceView(t, sim.ViewTop)
+	sys := w.System()
+	for _, b := range sys.Bodies {
+		if b.EnglishName != "Earth" {
+			continue
+		}
+		lat, lon, _, _, pm := v.bodyFace(w, &sys, b, w.BodyPosition(b))
+		wl, wo := render.SubObserverPointDeg(b, w.Clock.RotationTime, render.CameraDirTop, render.Vec3{})
+		if pm != (render.Vec3{}) || lat != wl || lon != wo {
+			t.Errorf("Earth face (%.3f,%.3f) primMer %v, want (%.3f,%.3f) none", lat, lon, pm, wl, wo)
+		}
+		return
+	}
+	t.Skip("no Earth")
+}

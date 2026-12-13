@@ -41,6 +41,10 @@ var bodyEpochOffsetDeg = map[string]float64{
 	"neptune": 30.0,  // Great Dark Spot near visible center at epoch
 	"uranus":  0.0,   // featureless banding; offset doesn't matter much
 	"sun":     0.0,   // sunspot layout doesn't pick a special "iconic" face
+	// The Moon's phase model starts ~143 deg from its parent direction; this
+	// puts lon 0 on the near side (within libration, +-3 deg) so marks and the
+	// primMer-drawn disk agree (#1134).
+	"moon": -143.4,
 }
 
 // Vec3 is the render package's local 3-element inertial-frame
@@ -118,7 +122,8 @@ func SubObserverPointDeg(b bodies.CelestialBody, simTime time.Time, camDir Vec3,
 	//      inertial-frame-fixed) for tidally-locked bodies without
 	//      parent info.
 	var xt Vec3
-	if primMerDirNonzero(primMerDir) {
+	locked := primMerDirNonzero(primMerDir)
+	if locked {
 		dirN := normalize(primMerDir)
 		proj := add(dirN, scale(n, -dot(dirN, n)))
 		if dot(proj, proj) < 1e-12 {
@@ -168,7 +173,10 @@ func SubObserverPointDeg(b bodies.CelestialBody, simTime time.Time, camDir Vec3,
 
 	// Apply per-body epoch offset (post-rotation) so iconic features
 	// land at the visible centre for the canonical reference view.
-	subLonDeg = wrapDeg180(subLonDeg + bodyEpochOffsetDeg[b.ID])
+	// A caller-supplied prime meridian already is lon 0: no epoch offset.
+	if !locked {
+		subLonDeg = wrapDeg180(subLonDeg + bodyEpochOffsetDeg[b.ID])
+	}
 	return subLatDeg, subLonDeg
 }
 
