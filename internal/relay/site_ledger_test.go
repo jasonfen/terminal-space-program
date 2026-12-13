@@ -219,3 +219,34 @@ func TestLedgerCarriesLZCountAndNamesAndNeverAZone(t *testing.T) {
 		t.Fatal("setup: no shipped zones to leave out")
 	}
 }
+
+// ADR 0078 decision 4: a typed point goes through the site ledger like a flag:
+// the record carries Kind 4, a partner sees it as a point (not a flag), a
+// rename reaches them, and the shipped points never enter the ledger.
+func TestLedgerCarriesAPointKind(t *testing.T) {
+	w := ledgerWorld(t)
+	l := NewSiteLedger()
+	known := map[uint64]int64{}
+	id, ok := w.AddPoint(-89.5, 0)
+	if !ok {
+		t.Fatal("AddPoint refused")
+	}
+	if !l.SyncSites(w, "A", "ann", known, false) {
+		t.Fatal("the point did not reach the ledger")
+	}
+	ps := l.PartnerSitesFor(w, "B", nil)
+	if len(ps) != 1 || ps[0].Kind != sim.SiteFix || ps[0].Name != "point -89.5 0" || ps[0].LatDeg != -89.5 || ps[0].LZs() != 1 {
+		t.Fatalf("partner sees %+v, want one SiteFix named point -89.5 0", ps)
+	}
+	w.RenameSite(id, "pole watch")
+	w.Sites[0].UpdatedAtNano += 5
+	l.SyncSites(w, "A", "ann", known, false)
+	if ps = l.PartnerSitesFor(w, "B", nil); len(ps) != 1 || ps[0].Name != "pole watch" {
+		t.Errorf("rename did not reach the partner: %+v", ps)
+	}
+	for _, r := range l.Snapshot() {
+		if r.ID >= 1<<62 {
+			t.Errorf("a shipped point is in the ledger: %+v", r)
+		}
+	}
+}

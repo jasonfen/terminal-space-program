@@ -2,6 +2,8 @@ package screens
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -16,9 +18,9 @@ type TargetMenu struct {
 	theme    Theme
 	body     string
 	rows     []sim.TargetRow
-	expanded bool        // the SITES `… N more` row was opened
-	cursor   int         // index into items()
-	lz       map[int]int // chosen LZ per row index (0 = auto), ADR 0068 decision 6
+	expanded bool         // the SITES `… N more` row was opened
+	cursor   int          // index into items()
+	lz       map[int]int  // chosen LZ per row index (0 = auto), ADR 0068 decision 6
 	unfolded map[int]bool // vessel rows whose ports show (folded by default), ADR 0074 Q2
 	// rename is the text field state; renaming is true while it is up.
 	renaming bool
@@ -27,6 +29,9 @@ type TargetMenu struct {
 	// finding is true while the `/` find line is up; find is its text (ADR 0077).
 	finding bool
 	find    []rune
+	// pointing is true while the `p` point field is up; point is its text (ADR 0078).
+	pointing bool
+	point    []rune
 }
 
 // TargetMenuAction is what a key asks the App to do.
@@ -35,11 +40,12 @@ type TargetMenuAction int
 const (
 	TargetMenuNone TargetMenuAction = iota
 	TargetMenuClose
-	TargetMenuCommit // aim at Row()
-	TargetMenuDelete // ask to delete Row() (an own site)
-	TargetMenuRename // rename Row()'s site to RenameText()
-	TargetMenuAddLZ  // add an LZ to Row()'s site (an own flag)
-	TargetMenuDropLZ // take Row()'s last LZ away
+	TargetMenuCommit   // aim at Row()
+	TargetMenuDelete   // ask to delete Row() (an own site)
+	TargetMenuRename   // rename Row()'s site to RenameText()
+	TargetMenuAddLZ    // add an LZ to Row()'s site (an own flag)
+	TargetMenuDropLZ   // take Row()'s last LZ away
+	TargetMenuAddPoint // add a point at PointLatLon()
 )
 
 const (
@@ -60,6 +66,7 @@ func (m *TargetMenu) Open(w *sim.World) {
 	}
 	m.expanded, m.renaming, m.input = false, false, nil
 	m.finding, m.find = false, nil
+	m.pointing, m.point = false, nil
 	m.lz = map[int]int{}
 	for i, r := range m.rows { // reopening shows the LZ already chosen
 		if r.Kind == sim.TargetSite && r.Target.SameAim(w.Target) {
@@ -216,7 +223,7 @@ func (m *TargetMenu) firstSelectable() {
 }
 
 // CapturingText is true while the rename field or the find line is up.
-func (m *TargetMenu) CapturingText() bool { return m.renaming || m.finding }
+func (m *TargetMenu) CapturingText() bool { return m.renaming || m.finding || m.pointing }
 
 // Row is the highlighted row, ok=false on a `… N more` item or an empty card.
 func (m *TargetMenu) Row() (sim.TargetRow, bool) {
@@ -231,7 +238,7 @@ func (m *TargetMenu) Row() (sim.TargetRow, bool) {
 
 // pickable is true on a site row with more than one LZ: the arrows act there.
 func pickable(r sim.TargetRow) bool {
-	return r.Kind == sim.TargetSite && !r.Wreck && r.LZs > 1
+	return r.Kind == sim.TargetSite && !r.Wreck && !r.Point && r.LZs > 1
 }
 
 // RenameText is the typed name.
@@ -260,6 +267,27 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		case utf8.RuneCountInString(s) == 1:
 			r, _ := utf8.DecodeRuneInString(s)
 			m.typeRune(r)
+		}
+		return TargetMenuNone
+	}
+	if m.pointing {
+		switch {
+		case s == "esc":
+			m.pointing, m.point = false, nil
+		case s == "enter":
+			if _, _, ok := m.PointLatLon(); ok {
+				m.pointing = false
+				return TargetMenuAddPoint
+			}
+		case s == "backspace":
+			if len(m.point) > 0 {
+				m.point = m.point[:len(m.point)-1]
+			}
+		case s == "space" || s == " ":
+			m.typePoint(' ')
+		case utf8.RuneCountInString(s) == 1:
+			r, _ := utf8.DecodeRuneInString(s)
+			m.typePoint(r)
 		}
 		return TargetMenuNone
 	}
@@ -300,6 +328,8 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 	}
 	n := len(m.items())
 	switch s {
+	case "p":
+		m.pointing, m.point = true, nil
 	case "/":
 		m.finding = true
 	case "esc":
@@ -351,7 +381,7 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		}
 		return TargetMenuCommit
 	case "+", "-":
-		if r, ok := m.Row(); ok && r.Own && r.Group == sim.GroupSites && !r.Wreck {
+		if r, ok := m.Row(); ok && r.Own && r.Group == sim.GroupSites && !r.Wreck && !r.Point {
 			if s == "+" {
 				return TargetMenuAddLZ
 			}
@@ -366,6 +396,39 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		}
 	}
 	return TargetMenuNone
+}
+
+// PointLatLon parses the point field: two numbers, degrees, north and east
+// positive. ok=false for anything else or a latitude outside [-90, 90]; the
+// longitude is wrapped later by World.AddPoint.
+func (m *TargetMenu) PointLatLon() (lat, lon float64, ok bool) {
+	f := strings.Fields(string(m.point))
+	if len(f) != 2 {
+		return 0, 0, false
+	}
+	lat, e1 := strconv.ParseFloat(f[0], 64)
+	lon, e2 := strconv.ParseFloat(f[1], 64)
+	if e1 != nil || e2 != nil || math.IsNaN(lat) || math.IsNaN(lon) || math.IsInf(lon, 0) || lat < -90 || lat > 90 {
+		return 0, 0, false
+	}
+	return lat, lon, true
+}
+
+// SelectSite puts the cursor on a site's row (a point just made), opening the
+// sites fold if it hides it.
+func (m *TargetMenu) SelectSite(id uint64) {
+	m.expanded = true
+	for i, it := range m.items() {
+		if it.more == 0 && !m.rows[it.row].IsPort && m.rows[it.row].Kind == sim.TargetSite && m.rows[it.row].SiteID == id && m.rows[it.row].GhostOwner == "" {
+			m.cursor = i
+		}
+	}
+}
+
+func (m *TargetMenu) typePoint(r rune) {
+	if len(m.point) < targetMenuNameRunes && r >= ' ' {
+		m.point = append(m.point, r)
+	}
 }
 
 func (m *TargetMenu) typeFind(r rune) {
@@ -389,6 +452,8 @@ func targetGlyph(r sim.TargetRow) string {
 	switch {
 	case r.Kind == sim.TargetSite && r.Wreck:
 		return "☠"
+	case r.Kind == sim.TargetSite && r.Point:
+		return "⚐"
 	case r.Kind == sim.TargetSite:
 		return "⚑"
 	case r.Group == sim.GroupVessels:
@@ -513,11 +578,13 @@ func (m *TargetMenu) Render() string {
 	switch {
 	case m.renaming:
 		footer = "name: " + string(m.input) + "▏"
+	case m.pointing:
+		footer = "point: " + string(m.point) + "▏"
 	case m.finding:
 		footer = "[↑/↓] [enter] target  [esc] clear"
 	case ok && r.Own && r.Group == sim.GroupSites && pickable(r):
 		footer = "[←/→] [+/-] LZ [r] rename [d] delete" // one line, Jason 2026-11-11: esc still closes
-	case ok && r.Own && r.Group == sim.GroupSites && !r.Wreck:
+	case ok && r.Own && r.Group == sim.GroupSites && !r.Wreck && !r.Point:
 		footer = "[+/-] LZ [r] rename [d] delete"
 	case ok && r.Own && r.Group == sim.GroupSites:
 		footer = "[r] rename [d] delete [esc] close"

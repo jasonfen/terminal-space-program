@@ -432,3 +432,67 @@ func TestTargetMenuFindKeys(t *testing.T) {
 		t.Error("d did nothing after esc")
 	}
 }
+
+// ADR 0078 decision 4: a point row carries ⚐, takes no LZ keys and no LZ
+// footer (+ and - do nothing on it), a shipped one has no r or d, an owned one does.
+func TestTargetMenuPointRow(t *testing.T) {
+	pt := func(own bool) sim.TargetRow {
+		return sim.TargetRow{Group: sim.GroupSites, Target: sim.Target{Kind: sim.TargetSite, SiteID: 9}, Name: "point -89.5 0", Point: true, LZs: 1, Own: own, DistM: 1}
+	}
+	for _, own := range []bool{true, false} {
+		m := NewTargetMenu(Theme{})
+		m.body = "MOON"
+		m.rows = []sim.TargetRow{pt(own)}
+		if m.HandleKey("+") != TargetMenuNone || m.HandleKey("-") != TargetMenuNone {
+			t.Errorf("own=%v: + or - acted on a point", own)
+		}
+		out := m.Render()
+		if !strings.Contains(out, "⚐") || strings.Contains(out, "⚑") || strings.Contains(out, "[+/-]") {
+			t.Errorf("own=%v: glyph or footer wrong:\n%s", own, out)
+		}
+		if own != (m.HandleKey("d") == TargetMenuDelete) {
+			t.Errorf("own=%v: d did the wrong thing", own)
+		}
+	}
+}
+
+// ADR 0078 decision 4: `p` opens `point: ▏`; two numbers (north and east
+// positive) and enter ask for a point; anything else (one number, a word,
+// latitude 91, the equal edge 90 aside) keeps the field open with its text;
+// esc drops the field and the card stays; while the find line is up `p` types.
+func TestTargetMenuPointField(t *testing.T) {
+	m := findMenu()
+	menuKeys(m, "p")
+	if !m.CapturingText() || !strings.Contains(m.Render(), "point: ▏") {
+		t.Fatalf("p did not open the field:\n%s", m.Render())
+	}
+	for _, bad := range []string{"-89.5", "north pole", "91 0", "-91 0", "1 2 3", "NaN 0", "0 Inf"} {
+		menuKeys(m, "esc", "p")
+		for _, r := range bad {
+			menuKeys(m, string(r))
+		}
+		menuKeys(m, "space") // trailing space must not matter for validity either
+		if got := m.HandleKey("enter"); got != TargetMenuNone || !m.CapturingText() || !strings.Contains(m.Render(), "point: "+bad+" ▏") {
+			t.Errorf("%q: enter = %v, field open %v:\n%s", bad, got, m.CapturingText(), m.Render())
+		}
+	}
+	menuKeys(m, "esc", "p", "-", "8", "9", ".", "5", "space", "0")
+	if got := m.HandleKey("enter"); got != TargetMenuAddPoint {
+		t.Fatalf("-89.5 0: enter = %v", got)
+	}
+	if lat, lon, ok := m.PointLatLon(); !ok || lat != -89.5 || lon != 0 || m.CapturingText() {
+		t.Errorf("point %v %v ok=%v capturing=%v", lat, lon, ok, m.CapturingText())
+	}
+	menuKeys(m, "p", "9", "0", "space", "1", "8", "0")
+	if m.HandleKey("enter") != TargetMenuAddPoint {
+		t.Error("90 180 (the edges) refused")
+	}
+	menuKeys(m, "p", "1", "esc")
+	if m.CapturingText() || m.HandleKey("esc") != TargetMenuClose {
+		t.Error("esc did not drop the field and leave the card")
+	}
+	menuKeys(m, "/", "p")
+	if m.pointing || !strings.Contains(m.Render(), "find: p▏") {
+		t.Errorf("p opened the point field while finding:\n%s", m.Render())
+	}
+}

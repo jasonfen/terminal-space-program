@@ -5320,6 +5320,13 @@ func (a *App) handleTargetMenuKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 			a.targetMenuOpen = false
 			a.commitTargetRow(r)
 		}
+	case screens.TargetMenuAddPoint:
+		if lat, lon, ok := a.targetMenu.PointLatLon(); ok {
+			if id, ok := a.world.AddPoint(lat, lon); ok {
+				a.targetMenu.Refresh(a.world)
+				a.targetMenu.SelectSite(id)
+			}
+		}
 	case screens.TargetMenuRename:
 		if r, ok := a.targetMenu.Row(); ok && a.world.RenameSite(r.SiteID, a.targetMenu.RenameText()) {
 			a.targetMenu.Refresh(a.world)

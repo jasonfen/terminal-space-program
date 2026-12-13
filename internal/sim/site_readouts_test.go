@@ -468,3 +468,39 @@ func TestLandBesideDropsTheForecastOnceTheTankIsDry(t *testing.T) {
 		t.Fatal("setup: never reached a brake tick with a forecast")
 	}
 }
+
+// ADR 0078 decision 4: a point at a pole reads sensible numbers, never NaN:
+// ground distance and bearing from orbit, from the Moon's other pole, and from
+// the point itself (the equal case has no bearing).
+func TestPolarPointReadingsAreFinite(t *testing.T) {
+	w, lander, _ := siteWorld(t)
+	lander.Landed = false
+	r := lander.Primary.RadiusMeters() + 100000
+	mu := lander.Primary.GravitationalParameter()
+	lander.State.R = orbital.Vec3{X: r}
+	lander.State.V = orbital.Vec3{Y: math.Sqrt(mu / r)}
+	for _, p := range shippedPoints {
+		w.SetTargetSite(p.ID)
+		lb, ok := w.LandBesideReading()
+		if !ok || math.IsNaN(lb.GroundM) || math.IsNaN(lb.BearingDeg) || lb.GroundM <= 0 || lb.BearingDeg < 0 || lb.BearingDeg >= 360 {
+			t.Errorf("%s: ground=%v bearing=%v ok=%v", p.Name, lb.GroundM, lb.BearingDeg, ok)
+		}
+	}
+	for _, c := range []struct{ la1, lo1, la2, lo2, want float64 }{
+		{-90, 0, 90, 0, math.Pi * moonR}, {-90, 0, 0, 77, math.Pi / 2 * moonR}, {90, 123, 90, -45, 0},
+	} {
+		if d := HaversineM(c.la1, c.lo1, c.la2, c.lo2, moonR); math.IsNaN(d) || math.Abs(d-c.want) > 1 {
+			t.Errorf("haversine %v: %v, want %v", c, d, c.want)
+		}
+		if az := ForwardAzimuthDeg(c.la1, c.lo1, c.la2, c.lo2); math.IsNaN(az) || az < 0 || az >= 360 {
+			t.Errorf("azimuth %v: %v", c, az)
+		}
+	}
+	if az := ForwardAzimuthDeg(-90, 0, 0, 90); math.Abs(az-90) > 1 { // from the south pole along lon 90 reads that meridian
+		t.Logf("azimuth south pole to (0,90): %.1f (measured, not asserted)", az)
+	}
+	// a point has no LZ circle: a landing beside it claims nothing
+	if _, _, _, ok := w.lzAt(lander, -90, 0); ok {
+		t.Error("lzAt found an LZ at the south pole point")
+	}
+}

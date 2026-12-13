@@ -124,6 +124,31 @@ var shippedZones = []Site{
 		LatDeg: 0.4743, LonDeg: -1.4275, LZCount: 2},
 }
 
+// shippedPointIDBase keeps the shipped points clear of the zones' ids.
+const shippedPointIDBase = shippedZoneIDBase + 1000
+
+// shippedPoints are the points every game has (ADR 0078 decision 4): a lat/lon
+// to aim at, with no LZs, never renamed or deleted. The Moon's south pole is
+// the Lunar Coverage rung's point; Von Kármán is the crater centre Chang'e 4
+// landed in (at 45.457 S, 177.589 E, LROC).
+var shippedPoints = []Site{
+	{ID: shippedPointIDBase + 1, Body: "Moon", System: "Sol", Kind: SiteFix, Name: "south pole", LatDeg: -90, LonDeg: 0},
+	{ID: shippedPointIDBase + 2, Body: "Moon", System: "Sol", Kind: SiteFix, Name: "north pole", LatDeg: 90, LonDeg: 0},
+	{ID: shippedPointIDBase + 3, Body: "Moon", System: "Sol", Kind: SiteFix, Name: "Von Kármán", LatDeg: -44.45, LonDeg: 176.25},
+}
+
+func shippedPointByID(id uint64) (Site, bool) {
+	for _, s := range shippedPoints {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return Site{}, false
+}
+
+// ShippedPoints are the points every game has, for drawing.
+func (w *World) ShippedPoints() []Site { return append([]Site(nil), shippedPoints...) }
+
 // shippedZoneByID finds a shipped zone.
 func shippedZoneByID(id uint64) (Site, bool) {
 	for _, s := range shippedZones {
@@ -140,7 +165,7 @@ func (w *World) ShippedZones() []Site { return append([]Site(nil), shippedZones.
 // AllSites is your sites plus the shipped zones: what a lookup or a menu sees.
 // The save and the ledger read w.Sites alone.
 func (w *World) AllSites() []Site {
-	return append(append([]Site(nil), w.Sites...), shippedZones...)
+	return append(append(append([]Site(nil), w.Sites...), shippedZones...), shippedPoints...)
 }
 
 // siteRadiusM is the radius of the body a site sits on, 0 if unknown.
@@ -346,7 +371,7 @@ func (w *World) lzAt(c *spacecraft.Spacecraft, lat, lon float64) (s Site, n int,
 	}
 	dist = math.Inf(1)
 	for _, cand := range all {
-		if cand.Kind == SiteWreck || !w.onSiteBody(c, cand) {
+		if cand.Kind == SiteWreck || cand.Kind == SiteFix || !w.onSiteBody(c, cand) { // a point has no LZ circle
 			continue
 		}
 		r := w.siteRadiusM(cand)

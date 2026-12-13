@@ -20,6 +20,9 @@ import (
 const (
 	flagGlyph  = '⚑'
 	wreckGlyph = '☠'
+	// pointGlyph is a point, shipped or yours (ADR 0078 decision 4); ⌖ stays
+	// the landing view's aim.
+	pointGlyph = '⚐'
 	// shipGlyph is a drone ship (ADR 0071 decision 8, amended 2026-11-27): a
 	// flat deck, drawn where a flag would be.
 	shipGlyph = '▬'
@@ -47,6 +50,8 @@ func siteChip(s sim.Site) settings.Chip {
 		return settings.ChipMarksWrecks
 	case s.Kind == sim.SitePoint:
 		return settings.ChipMarksShips
+	case s.Kind == sim.SiteFix:
+		return settings.ChipMarksPoints
 	}
 	return settings.ChipMarksFlags
 }
@@ -65,6 +70,7 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 		// A shipped zone has no glyph of its own (it would cover a small
 		// body's disc); it appears only as its circles, once they fit.
 		all = append(all, w.ShippedZones()...)
+		all = append(all, w.ShippedPoints()...) // a point's glyph would cover a small disc too
 	}
 	for _, p := range w.PartnerSites {
 		all = append(all, p.Site)
@@ -101,6 +107,9 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 			if s.Kind == sim.SitePoint {
 				glyph = shipGlyph
 			}
+			if s.Kind == sim.SiteFix {
+				glyph = pointGlyph
+			}
 			if s.Owner == "" {
 				if cr, _, found := w.CraftByID(s.CraftID); found && cr != nil && cr.Color != "" {
 					col = lipgloss.Color(cr.Color)
@@ -112,7 +121,7 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 			col = render.ColorTarget
 		}
 		col = v.inspectLineColor(ref, col)
-		if s.Kind != sim.SiteWreck && sim.LZCirclesOnMap(scale) {
+		if s.Kind != sim.SiteWreck && s.Kind != sim.SiteFix && sim.LZCirclesOnMap(scale) {
 			v.drawLZCircles(w, s, targeted, col)
 			continue
 		}
