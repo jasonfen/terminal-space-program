@@ -222,6 +222,9 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	placeCraftNear(w2, w2.LZPlaces(zone)[0])
 	w2.ClearTarget()
 	w2.Focus = sim.Focus{Kind: sim.FocusCraft}
+	// Tilted: in Follow the camera is straight above this descending craft, so its
+	// impact ⊗ (stamped last, ADR 0078) covers LZ-1, which is right; this checks digits.
+	w2.ViewMode = sim.ViewTilted
 	if c, _ := lzMapCells(t, NewOrbitView(Theme{}), w2, zone, 0.5); c[1] == flagGlyph || c[1] == '1' {
 		t.Errorf("a shipped zone drew a glyph far out: %q", c[1])
 	}
