@@ -2906,11 +2906,11 @@ func viewBasis(w *sim.World) widgets.Basis {
 // followBasis is ViewFollow's projection (ADR 0079, decision 2 as amended):
 // the camera sits above the vessel looking straight down at the ground, so
 // the depth axis is r-hat, the vessel's direction from its primary's centre.
-// Screen-up is local east (n x r-hat, n the primary's spin axis; the way a 0
-// degree orbit travels), screen-left is north, and a ground track runs at its
-// heading angle. Near a pole east is undefined (sin of the colatitude below
-// followDegenerateRel), so screen-up is the travel direction along the local
-// horizontal instead; Top's axes if that is degenerate too or there is no
+// Screen-right is local east (n x r-hat, n the primary's spin axis; the way a 0
+// degree orbit travels), screen-up is north, so it reads like a map and a ground
+// track runs at its heading angle. Near a pole east is undefined (sin of the
+// colatitude below followDegenerateRel), so screen-right is the travel direction
+// along the local horizontal instead; Top's axes if that is degenerate too or there is no
 // vessel. The player's yaw (World.FollowYaw, the { } keys) turns it about the
 // depth axis.
 func followBasis(w *sim.World) widgets.Basis {
@@ -2920,16 +2920,16 @@ func followBasis(w *sim.World) widgets.Basis {
 	}
 	up := c.State.R.Unit()
 	n := render.BodyRotationAxisWorld(c.Primary)
-	y := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
-	if y.Norm() < followDegenerateRel {
+	x := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
+	if x.Norm() < followDegenerateRel {
 		v := c.State.V
-		y = v.Sub(up.Scale(v.Dot(up)))
-		if v.Norm() == 0 || y.Norm() < followDegenerateRel*v.Norm() || y.Norm() < 1e-6 {
+		x = v.Sub(up.Scale(v.Dot(up)))
+		if v.Norm() == 0 || x.Norm() < followDegenerateRel*v.Norm() || x.Norm() < 1e-6 {
 			return widgets.DefaultBasis()
 		}
 	}
-	y = y.Unit()
-	x := y.Cross(up)
+	x = x.Unit()
+	y := up.Cross(x)
 	if phi := w.FollowYaw * math.Pi / 180; phi != 0 {
 		cs, sn := math.Cos(phi), math.Sin(phi)
 		x, y = x.Scale(cs).Sub(y.Scale(sn)), y.Scale(cs).Add(x.Scale(sn))

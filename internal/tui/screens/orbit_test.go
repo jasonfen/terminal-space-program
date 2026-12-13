@@ -1137,10 +1137,10 @@ func followScreen(b widgets.Basis, d orbital.Vec3) (x, y, z float64) {
 
 // TestViewFollowBasis (ADR 0079 decision 2, amended): the camera is above the
 // vessel looking at the ground (depth = the vessel's direction from its
-// primary), screen-up is local east and north is screen-left. So an equatorial
-// prograde orbit runs straight up the screen, a 45 degree one at the node runs
-// 45 degrees left of up (northbound), and a vessel on the pad (the equal case,
-// a velocity that is only the spin) sees east up.
+// primary), screen-up is north and east is screen-right, like a map. So an
+// equatorial prograde orbit runs straight left to right, a 45 degree one at the
+// node runs 45 degrees up from right (northbound), and a vessel on the pad (the
+// equal case, a velocity that is only the spin) travels right.
 func TestViewFollowBasis(t *testing.T) {
 	s2 := math.Sqrt2 / 2
 	for _, tc := range []struct {
@@ -1148,9 +1148,9 @@ func TestViewFollowBasis(t *testing.T) {
 		spec         sim.SpawnSpec
 		wantX, wantY float64 // the velocity's unit direction on screen
 	}{
-		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 0, 1},
-		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, -s2, s2},
-		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 0, 1},
+		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 1, 0},
+		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, s2, s2},
+		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, err := sim.NewWorld()
@@ -1185,7 +1185,7 @@ func TestViewFollowBasis(t *testing.T) {
 	}
 }
 
-// TestViewFollowBasisPoleFallback: at a pole east is undefined, so screen-up is
+// TestViewFollowBasisPoleFallback: at a pole east is undefined, so screen-right is
 // the travel direction along the local horizontal; vertical motion there has no
 // direction at all and reads as Top. Perturbations of 1e-9 must not move it.
 func TestViewFollowBasisPoleFallback(t *testing.T) {
@@ -1210,8 +1210,8 @@ func TestViewFollowBasisPoleFallback(t *testing.T) {
 		b := viewBasis(w)
 		if i == 0 {
 			first = b
-			if y := b.Y.Dot(e1); y < 1-1e-9 {
-				t.Fatalf("pole: screen-up . travel = %.9f, want 1", y)
+			if x := b.X.Dot(e1); x < 1-1e-9 {
+				t.Fatalf("pole: screen-right . travel = %.9f, want 1", x)
 			}
 		}
 		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 || b.DepthAxis().Dot(axis) < 1-1e-9 {
