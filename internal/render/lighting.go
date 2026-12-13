@@ -1,9 +1,7 @@
 package render
 
 import (
-	"fmt"
 	"math"
-	"strconv"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -124,24 +122,41 @@ func Shade(c lipgloss.Color, f float64) lipgloss.Color {
 	if len(s) != 7 || s[0] != '#' {
 		return c
 	}
-	rv, errR := strconv.ParseUint(s[1:3], 16, 8)
-	gv, errG := strconv.ParseUint(s[3:5], 16, 8)
-	bv, errB := strconv.ParseUint(s[5:7], 16, 8)
-	if errR != nil || errG != nil || errB != nil {
-		return c
-	}
-	scaleCh := func(v uint64) int {
-		out := int(math.Round(float64(v) * f))
-		if out < 0 {
-			out = 0
-		} else if out > 255 {
-			out = 255
+	// By hand, no strconv or fmt: this runs once per pixel of every textured
+	// disk, and the two were half of a close-up frame.
+	var out [7]byte
+	out[0] = '#'
+	for i := 1; i < 7; i += 2 {
+		hi, lo := hexVal[s[i]], hexVal[s[i+1]]
+		if hi < 0 || lo < 0 {
+			return c
 		}
-		return out
+		v := int(math.Round(float64(int(hi)<<4|int(lo)) * f))
+		if v < 0 {
+			v = 0
+		} else if v > 255 {
+			v = 255
+		}
+		out[i], out[i+1] = hexUpper[v>>4], hexUpper[v&15]
 	}
-	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X",
-		scaleCh(rv), scaleCh(gv), scaleCh(bv)))
+	return lipgloss.Color(out[:])
 }
+
+const hexUpper = "0123456789ABCDEF"
+
+// hexVal is a hex digit's value, -1 for any other byte.
+var hexVal = func() (t [256]int8) {
+	for i := range t {
+		t[i] = -1
+	}
+	for i := 0; i < 16; i++ {
+		t[hexUpper[i]] = int8(i)
+	}
+	for i := 10; i < 16; i++ {
+		t['a'+i-10] = int8(i)
+	}
+	return t
+}()
 
 func clampF(v, lo, hi float64) float64 {
 	if v < lo {
