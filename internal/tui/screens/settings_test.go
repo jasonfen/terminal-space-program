@@ -33,6 +33,14 @@ func TestSettingsRenderListsEveryChip(t *testing.T) {
 			t.Errorf("Render is missing gameplay toggle %q", label)
 		}
 	}
+	// Coverage has three steps (ADR 0078 decision 5): now and over a lap both read ticked.
+	p := settings.Default()
+	for _, want := range []string{"[x] Coverage now", "[x] Coverage over a lap", "[ ] Coverage now"} {
+		if out := s.Render(p, 80, 0); !strings.Contains(out, want) {
+			t.Errorf("coverage step: want %q in the CHIPS box", want)
+		}
+		p.CycleCoverage()
+	}
 }
 
 // A disabled Chip renders an empty box; the rest stay checked.
