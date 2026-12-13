@@ -418,6 +418,9 @@ func TestCoverageLapGrid(t *testing.T) {
 		Site{ID: 9001, Body: "Moon", System: "Sol", Kind: SiteFix, Name: "point 10 20", LatDeg: 10, LonDeg: 20},
 		Site{ID: 9002, Body: "Mars", System: "Sol", Kind: SiteFix, Name: "point 1 2", LatDeg: 1, LonDeg: 2},
 		Site{ID: 9003, Body: "Moon", System: "Sol", Kind: SiteFlag, Name: "a flag", LatDeg: 3, LonDeg: 4})
+	if k := w.CoverageLapKey("moon"); k == job.Key {
+		t.Error("adding a typed point left the lap key unchanged, so the box keeps the old list")
+	}
 	job, _ = w.CoverageLapJob("moon")
 	if pts := job.Run().Points; len(pts) != 4 || pts[3].Name != "point 10 20" {
 		t.Errorf("points with a typed one: %+v, want the three shipped then point 10 20", pts)

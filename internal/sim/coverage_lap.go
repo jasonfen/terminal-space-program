@@ -108,7 +108,8 @@ func (w *World) CoverageLapKey(primaryID string) string {
 	if len(relays) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s|%d|%s", primaryID, len(w.GroundStations), w.relaySetKey(primaryID, relays))
+	body := sys.FindBody(primaryID)
+	return fmt.Sprintf("%s|%d|%s|%v", primaryID, len(w.GroundStations), w.relaySetKey(primaryID, relays), w.coveragePoints(body.EnglishName))
 }
 
 // CoverageLapJob snapshots the relays, stations, body and clock at primaryID.
