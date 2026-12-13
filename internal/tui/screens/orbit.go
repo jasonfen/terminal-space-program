@@ -1013,10 +1013,10 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// drive the (lat, lon) at the visible center. Screen-up is
 		// body-north projected into the canvas basis (ADR 0003), the
 		// same for locked bodies (ADR 0079).
-		subLat, subLon, upX, upY, primMer := v.bodyFace(w, &sys, b, pos)
+		subLat, subLon, upX, upY := v.bodyFace(w, &sys, b, pos)
 		// v0.9.6: day/night terminator + eclipse dimming. The Sun is
 		// the light source (exempt). The sub-solar point reuses the
-		// exact projection path as the camera one — same primMer,
+		// exact projection path as the camera one — same model lon 0,
 		// same epoch offset — so the (lon − ssLon) difference in
 		// SolarLight.FactorAt stays frame-consistent. Sun sits at the
 		// inertial origin, so body→Sun is simply −pos;
@@ -1025,7 +1025,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		if b.BodyType != "Star" {
 			sunDir := render.Vec3{X: -pos.X, Y: -pos.Y, Z: -pos.Z}
 			if sunDir.X != 0 || sunDir.Y != 0 || sunDir.Z != 0 {
-				ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, sunDir, primMer)
+				ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, sunDir, render.Vec3{})
 				light = &render.SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1.0}
 				if v.canvas.Look() != widgets.LookDots {
 					light.NightFloor = render.NightFloorSolid
@@ -1944,10 +1944,10 @@ func ringCurveIDsFor(bodyID string, numBands int) [][]string {
 
 // bodyFace is the face a body's disk shows: the sub-observer point and the
 // screen-up of body-north, both read off the view's camera direction. A
-// tidally locked body is drawn like any other (ADR 0079); its parent
-// direction only sets the prime meridian, which keeps the near side facing
-// the parent, and is returned for the sub-solar point to share.
-func (v *OrbitView) bodyFace(w *sim.World, sys *bodies.System, b bodies.CelestialBody, pos orbital.Vec3) (subLat, subLon, upX, upY float64, primMer render.Vec3) {
+// tidally locked body is drawn like any other (ADR 0079), from the model's own
+// lon 0 (the derived epoch offset faces the parent, #1142), the same one the
+// marks and landed vessels use, so texture and ground agree by construction.
+func (v *OrbitView) bodyFace(w *sim.World, sys *bodies.System, b bodies.CelestialBody, pos orbital.Vec3) (subLat, subLon, upX, upY float64) {
 	camDir := v.cameraDirForView(w.ViewMode)
 	// Looking exactly down the spin axis (the Moon in Top: no tilt), longitude
 	// and screen-up are both undefined. Lean the camera 0.1 deg away from the
@@ -1958,14 +1958,7 @@ func (v *OrbitView) bodyFace(w *sim.World, sys *bodies.System, b bodies.Celestia
 		by, s := v.canvas.Basis().Y, math.Copysign(1.8e-3, d)
 		camDir = render.Vec3{X: camDir.X - s*by.X, Y: camDir.Y - s*by.Y, Z: camDir.Z - s*by.Z}
 	}
-	if b.TidallyLocked {
-		if parent := sys.ParentOf(b); parent != nil && parent.ID != b.ID {
-			parentPos := w.BodyPosition(*parent)
-			rel := parentPos.Sub(pos)
-			primMer = render.Vec3{X: rel.X, Y: rel.Y, Z: rel.Z}
-		}
-	}
-	subLat, subLon = render.SubObserverPointDeg(b, w.Clock.RotationTime, camDir, primMer)
+	subLat, subLon = render.SubObserverPointDeg(b, w.Clock.RotationTime, camDir, render.Vec3{})
 	// Pole-on (n parallel to camDir) collapses to (0, 1): longitude is undefined there.
 	upX, upY = 0.0, 1.0
 	{
@@ -1994,7 +1987,7 @@ func (v *OrbitView) bodyFace(w *sim.World, sys *bodies.System, b bodies.Celestia
 			}
 		}
 	}
-	return subLat, subLon, upX, upY, primMer
+	return subLat, subLon, upX, upY
 }
 
 // cameraDirForView maps a sim.ViewMode to the world-frame body-to-

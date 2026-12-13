@@ -293,18 +293,24 @@ func bodyFaceView(t *testing.T, mode sim.ViewMode, name string) (*OrbitView, *si
 		t.Fatalf("NewWorld: %v", err)
 	}
 	i := -1
-	for k, b := range w.System().Bodies {
-		if b.EnglishName == name {
-			i = k
+	for range w.Systems { // the body may live in another system (Byte is Lumen's)
+		for k, b := range w.System().Bodies {
+			if b.EnglishName == name {
+				i = k
+			}
 		}
+		if i >= 0 {
+			break
+		}
+		w.CycleSystem()
 	}
 	if i < 0 {
-		t.Skip(name + " not in loaded Sol system")
+		t.Fatalf("%s is in no system", name)
 	}
 	w.ViewMode = mode
 	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: i}
 	v.Render(w, 0, 140, 40)
-	for k := 0; k < 7; k++ { // a bigger disk: finer pixel-to-ground mapping
+	for k := 0; k < 10; k++ { // a bigger disk: finer pixel-to-ground mapping
 		v.ZoomIn()
 	}
 	v.Render(w, 0, 140, 40)
@@ -317,7 +323,7 @@ func TestLockedMoonFaceFollowsView(t *testing.T) {
 	face := func(mode sim.ViewMode) (lat, lon float64) {
 		v, w, i := moonFaceView(t, mode)
 		sys := w.System()
-		lat, lon, _, _, _ = v.bodyFace(w, &sys, sys.Bodies[i], w.BodyPosition(sys.Bodies[i]))
+		lat, lon, _, _ = v.bodyFace(w, &sys, sys.Bodies[i], w.BodyPosition(sys.Bodies[i]))
 		return
 	}
 	if lat, _ := face(sim.ViewTop); lat < 80 {
@@ -333,15 +339,14 @@ func TestLockedMoonFaceFollowsView(t *testing.T) {
 // Marks line up with the ground (#1134, #1142): a site's projected canvas
 // position, mapped back through the disk's pixel to lat/lon, lands on the
 // site's own lat/lon in every view. Earth is the positive control for the
-// instrument; the Moon's lon 0 faces Earth, so its error is ~0 too.
+// instrument. The disk takes lon 0 from the same model as the marks, so a
+// locked body's error is pixel rounding too, libration included (Byte swings 28 deg).
 func TestMarksMatchGround(t *testing.T) {
-	for _, name := range []string{"Earth", "Moon"} {
+	for _, name := range []string{"Earth", "Moon", "Byte"} { // Byte: the most eccentric locked orbit
 		for _, mode := range []sim.ViewMode{sim.ViewTop, sim.ViewTilted, sim.ViewRight} {
 			for _, e := range marksLonErrors(t, name, mode) {
-				lim := 6.0
-				if name == "Moon" {
-					lim = 9 // plus the Moon's libration, up to 6.3 deg
-				}
+				// texture and marks share one lon 0 now: only pixel rounding is left
+				lim := 1.5
 				if math.Abs(e) > lim {
 					t.Errorf("%s view %v: drawn %.1f deg of longitude from the site's own", name, mode, e)
 				}
@@ -359,7 +364,7 @@ func marksLonErrors(t *testing.T, name string, mode sim.ViewMode) (errs []float6
 	body := sys.Bodies[i]
 	pos := w.BodyPosition(body)
 	r := int(math.Round(body.RadiusMeters() * v.canvas.Scale()))
-	subLat, subLon, upX, upY, _ := v.bodyFace(w, &sys, body, pos)
+	subLat, subLon, upX, upY := v.bodyFace(w, &sys, body, pos)
 	cx, cy, _ := v.canvas.Project(pos)
 	sites := []sim.Site{{Body: name, System: sys.Name, LatDeg: 0.67, LonDeg: 23.47}} // Tranquility Base
 	for la := -60.0; la <= 60; la += 30 {
@@ -369,7 +374,7 @@ func marksLonErrors(t *testing.T, name string, mode sim.ViewMode) (errs []float6
 	}
 	for _, s := range sites {
 		sp, _, _ := w.SiteWorldPos(s)
-		if c, n := v.cameraDirForView(mode), sp.Sub(pos); (n.X*c.X+n.Y*c.Y+n.Z*c.Z)/n.Norm() < 0.4 {
+		if c, n := v.cameraDirForView(mode), sp.Sub(pos); (n.X*c.X+n.Y*c.Y+n.Z*c.Z)/n.Norm() < 0.6 {
 			continue // far side or near the limb: the inverse is ill-conditioned
 		}
 		px, py, _ := v.canvas.Project(sp)
@@ -395,10 +400,10 @@ func TestUnlockedBodyFaceUnchanged(t *testing.T) {
 		if b.EnglishName != "Earth" {
 			continue
 		}
-		lat, lon, _, _, pm := v.bodyFace(w, &sys, b, w.BodyPosition(b))
+		lat, lon, _, _ := v.bodyFace(w, &sys, b, w.BodyPosition(b))
 		wl, wo := render.SubObserverPointDeg(b, w.Clock.RotationTime, render.CameraDirTop, render.Vec3{})
-		if pm != (render.Vec3{}) || lat != wl || lon != wo {
-			t.Errorf("Earth face (%.3f,%.3f) primMer %v, want (%.3f,%.3f) none", lat, lon, pm, wl, wo)
+		if lat != wl || lon != wo {
+			t.Errorf("Earth face (%.3f,%.3f), want (%.3f,%.3f)", lat, lon, wl, wo)
 		}
 		return
 	}
