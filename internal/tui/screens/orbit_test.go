@@ -323,6 +323,7 @@ func TestViewTiltedLandedFallback(t *testing.T) {
 	if c == nil {
 		t.Fatal("expected starter craft")
 	}
+	w.ViewMode = sim.ViewTilted
 	c.Landed = true
 	if _, ok := activeCraftElements(w); ok {
 		t.Errorf("activeCraftElements should report ok=false for a Landed craft (forces TiltedWorldBasis fallback)")
@@ -383,11 +384,11 @@ func TestLaunchAnchorGuard(t *testing.T) {
 	}
 }
 
-// TestViewTiltedIsDefaultRenderedLabel (v0.10.6+): a freshly
-// constructed World opens in ViewTilted, so the bottom-left view
-// label reads "view: Tilted" at the spec'd 25° default (no
-// degrees segment until θ is nudged off-default).
-func TestViewTiltedIsDefaultRenderedLabel(t *testing.T) {
+// TestViewFollowIsDefaultRenderedLabel (ADR 0079): a freshly
+// constructed World opens in ViewFollow, so the bottom-left view
+// label reads "view: Follow" with no degrees segment (that is
+// Tilted's).
+func TestViewFollowIsDefaultRenderedLabel(t *testing.T) {
 	th := Theme{
 		Primary: lipgloss.NewStyle(),
 		Warning: lipgloss.NewStyle(),
@@ -404,11 +405,11 @@ func TestViewTiltedIsDefaultRenderedLabel(t *testing.T) {
 	}
 	v.Resize(160, 40)
 	out := v.Render(w, 0, 160, 40)
-	if !strings.Contains(out, "view: Tilted") {
-		t.Errorf("expected `view: Tilted` overlay (default ViewTilted, 25°); render:\n%s", out)
+	if !strings.Contains(out, "view: Follow") {
+		t.Errorf("expected `view: Follow` overlay (the default); render:\n%s", out)
 	}
-	if strings.Contains(out, "view: Tilted 25°") {
-		t.Errorf("at-default tilt should drop the degrees segment, got literal 25°; render:\n%s", out)
+	if strings.Contains(out, "view: Follow 2") {
+		t.Errorf("Follow must not carry Tilted's degrees segment; render:\n%s", out)
 	}
 }
 
@@ -431,6 +432,7 @@ func TestViewTiltedHUDDegreesAfterNudge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	w.ViewMode = sim.ViewTilted
 	w.NudgeViewTiltTheta(sim.ViewTiltThetaStep) // 25 → 30
 	v.Resize(160, 40)
 	out := v.Render(w, 0, 160, 40)

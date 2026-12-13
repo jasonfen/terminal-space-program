@@ -1030,15 +1030,15 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.world.ViewMode != sim.ViewTilted || !loaded.world.Clock.SimTime.Equal(t0) {
-		t.Errorf("a loaded game opened in view %v at %v, want Tilted at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
+	if loaded.world.ViewMode != sim.ViewFollow || !loaded.world.Clock.SimTime.Equal(t0) {
+		t.Errorf("a loaded game opened in view %v at %v, want Follow at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
 	}
 	custom, err := New(&sim.StartScenario{SystemName: "Lumen"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if custom.world.ViewMode != sim.ViewTilted || custom.world.Clock.SimTime.Equal(want) {
-		t.Errorf("a custom start opened in view %v at %v, want Tilted and not the fresh-game date", custom.world.ViewMode, custom.world.Clock.SimTime)
+	if custom.world.ViewMode != sim.ViewFollow || custom.world.Clock.SimTime.Equal(want) {
+		t.Errorf("a custom start opened in view %v at %v, want Follow and not the fresh-game date", custom.world.ViewMode, custom.world.Clock.SimTime)
 	}
 }
 

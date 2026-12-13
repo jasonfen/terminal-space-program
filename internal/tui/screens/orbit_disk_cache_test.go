@@ -320,6 +320,7 @@ func linkedWorld(t *testing.T, dirs ...orbital.Vec3) *sim.World {
 	rung.Objectives[1].Params.PrimaryID = "earth"
 	w.GroundStations = nil
 	setLinkedNet(w, dirs...)
+	w.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	return w
 }
 

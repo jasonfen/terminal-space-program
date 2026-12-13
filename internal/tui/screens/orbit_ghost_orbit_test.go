@@ -69,6 +69,7 @@ func leoWorld(t *testing.T) (*sim.World, orbital.Vec3, float64) {
 	c.State.R = orbital.Vec3{X: r}
 	c.State.V = orbital.Vec3{Y: math.Sqrt(mu / r)}
 	c.State.M = c.TotalMass()
+	w.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	return w, c.State.R, mu
 }
 

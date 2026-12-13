@@ -135,6 +135,7 @@ func lzRingWorld(t *testing.T, lzs int) *sim.World {
 	w := moonSiteDescentWorld(t, false)
 	w.Sites[0].LZCount = lzs
 	placeCraftNear(w, w.LZPlaces(w.Sites[0])[0])
+	w.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	return w
 }
 

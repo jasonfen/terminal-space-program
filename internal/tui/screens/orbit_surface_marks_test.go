@@ -34,6 +34,7 @@ func marksWorld(t *testing.T, n int) *sim.World {
 		w.Sites = append(w.Sites, sim.Site{ID: uint64(i + 1), Body: body, System: w.System().Name,
 			LatDeg: lat, LonDeg: lon, Kind: kind, Name: fmt.Sprintf("s%d", i+1)})
 	}
+	w.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	return w
 }
 
@@ -213,6 +214,7 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	}
 	// A shipped zone: Tranquility Base, no glyph far, circles near.
 	w2 := moonSiteDescentWorld(t, false)
+	w2.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	var zone sim.Site
 	for _, z := range w2.ShippedZones() {
 		if z.Name == "Tranquility Base" {

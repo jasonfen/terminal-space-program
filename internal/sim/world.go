@@ -214,7 +214,7 @@ type World struct {
 	NavMode NavMode
 
 	// ViewMode selects the canvas projection basis. v0.6.4+; v0.10.6+
-	// prepended ViewTilted as the new zero-value default. Set per-
+	// ViewFollow became the zero-value default (ADR 0079). Set per-
 	// session via the `v` hot-key; not persisted to save (UI
 	// preference, not game state).
 	ViewMode ViewMode
@@ -253,7 +253,7 @@ type World struct {
 	// Landed-false→true transition and the manual `v` cycle out (or a
 	// switch onto a flying vessel — ADR 0021 D retired the apoapsis-
 	// floor auto-release). Distinguished from
-	// PrevViewMode because PrevViewMode's zero value (ViewTilted)
+	// PrevViewMode because PrevViewMode's zero value (ViewFollow)
 	// collides with "no session" — the boolean is the unambiguous
 	// signal that session-scoped state (PrevViewMode, LaunchT0,
 	// LaunchMaxQ, LaunchTrail, LaunchZoom) is meaningful. Per-session
@@ -662,7 +662,7 @@ type rcsPuff struct {
 var FreshGameStart = time.Date(2000, time.February, 24, 10, 51, 43, 0, time.UTC)
 
 // OpenFreshGame puts a new default game on its first view: the Right view
-// at FreshGameStart. NewWorld stays at J2000 in the Tilted view so tests and
+// at FreshGameStart. NewWorld stays at J2000 in the Follow view so tests and
 // loaded games are unchanged; the app calls this for a brand-new game.
 func (w *World) OpenFreshGame() {
 	w.ViewMode = ViewRight
