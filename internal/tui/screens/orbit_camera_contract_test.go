@@ -330,29 +330,20 @@ func TestLockedMoonFaceFollowsView(t *testing.T) {
 	}
 }
 
-// Marks line up with the ground (#1134): a site's projected canvas position,
-// mapped back through the disk's pixel to lat/lon, lands on the site's own
-// lat/lon in every view. Earth is the positive control for the instrument. The
-// Moon's marks sit a constant ~143 deg of longitude off the near side (the sim's
-// lon 0 is its phase model, not the parent direction; re-anchoring it moves
-// every Moon landing fixture, so it is a separate change), so for the Moon the
-// check is latitude exact and the longitude error the same in every view.
+// Marks line up with the ground (#1134, #1142): a site's projected canvas
+// position, mapped back through the disk's pixel to lat/lon, lands on the
+// site's own lat/lon in every view. Earth is the positive control for the
+// instrument; the Moon's lon 0 faces Earth, so its error is ~0 too.
 func TestMarksMatchGround(t *testing.T) {
 	for _, name := range []string{"Earth", "Moon"} {
-		first := math.NaN()
 		for _, mode := range []sim.ViewMode{sim.ViewTop, sim.ViewTilted, sim.ViewRight} {
 			for _, e := range marksLonErrors(t, name, mode) {
-				if name == "Earth" {
-					if math.Abs(e) > 6 {
-						t.Errorf("Earth view %v: lon error %.1f", mode, e)
-					}
-					continue
+				lim := 6.0
+				if name == "Moon" {
+					lim = 9 // plus the Moon's libration, up to 6.3 deg
 				}
-				if math.IsNaN(first) {
-					first = e
-				}
-				if math.Abs(math.Mod(e-first+540, 360)-180) > 6 {
-					t.Errorf("Moon view %v: lon error %.1f, but %.1f in the first view checked: the face moved against the ground", mode, e, first)
+				if math.Abs(e) > lim {
+					t.Errorf("%s view %v: drawn %.1f deg of longitude from the site's own", name, mode, e)
 				}
 			}
 		}

@@ -1070,6 +1070,7 @@ func TestDeorbitPlantAndGroundUpdateRows(t *testing.T) {
 	}
 	c.Landing = &spacecraft.LandingAutopilot{Engaged: true, Phase: spacecraft.PhaseCoast, NavSeeded: true}
 	c.Crewed, c.Controllable = true, true
+	linkUp(w, c, true) // the row needs a link; the fixture used to have one by luck of where the Moon's lon 0 sat
 	w.updateNavOnLink(c)
 	if got := lastEv(t, path); !strings.HasPrefix(got, "ground update: ") {
 		t.Errorf("ground-update row = %q, want ground update: ...", got)
