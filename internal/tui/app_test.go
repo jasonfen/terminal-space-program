@@ -1227,6 +1227,36 @@ func TestSettingsLookRowClickCyclesTheLook(t *testing.T) {
 	}
 }
 
+// ADR 0078 decision 5 review: the Settings row for coverage and the F3 `c` row
+// are one three-state setting, so a Settings toggle from the lap step lands on
+// off (tint gone), never on a chip-true state that keeps the lap tint.
+func TestSettingsCoverageRowSharesTheLapCycle(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	a.active = screenSettings
+	for i, c := range settings.AllChips {
+		if c == settings.ChipCoverageNow {
+			for ; i > 0; i-- {
+				a.Update(tea.KeyMsg{Type: tea.KeyDown})
+			}
+		}
+	}
+	state := func() [2]bool {
+		s := a.orbitView.Settings()
+		return [2]bool{s.ChipEnabled(settings.ChipCoverageNow), s.CoverageLap}
+	}
+	for i, want := range [][2]bool{{false, true}, {false, false}, {true, false}} { // lap, off, now
+		a.Update(tea.KeyMsg{Type: tea.KeySpace})
+		if got := state(); got != want {
+			t.Fatalf("Settings press %d: now,lap = %v, want %v", i+1, got, want)
+		}
+	}
+}
+
 // #1072: F8 on the maneuver planner changes its picture (block glyphs in a
 // solid look) through the App's own View, not just the screen's setter.
 func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {

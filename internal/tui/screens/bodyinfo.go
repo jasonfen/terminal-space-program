@@ -117,7 +117,7 @@ func (b *BodyInfo) Render(w *sim.World, selectedIdx, cols, rows int) string {
 	}, rw)...)
 
 	if cb.BodyType != "Star" {
-		right = append(right, formBox(b.theme, "COVERAGE", b.coverageRows(w, cb), rw)...)
+		right = append(right, formBox(b.theme, "COVERAGE", b.coverageRows(w, cb, rw), rw)...)
 	}
 
 	return formFrame(b.theme, joinBoxes(left, right, lw, 1), cols, rows, b.theme.Footer.Render(bodyInfoLegend))
@@ -170,7 +170,7 @@ func bodyDensity(cb bodies.CelestialBody) string {
 
 // coverageRows is the COVERAGE box: the share of the surface always / partly /
 // never linked over a lap, the worst gap and where, each point's hours.
-func (b *BodyInfo) coverageRows(w *sim.World, cb bodies.CelestialBody) []string {
+func (b *BodyInfo) coverageRows(w *sim.World, cb bodies.CelestialBody, rw int) []string {
 	if w.CoverageLapKey(cb.ID) == "" {
 		return []string{"  " + b.theme.Dim.Render("no relay at the "+cb.EnglishName)}
 	}
@@ -185,7 +185,7 @@ func (b *BodyInfo) coverageRows(w *sim.World, cb bodies.CelestialBody) []string 
 	line := ""
 	for _, p := range r.Points {
 		item := fmt.Sprintf("%s %.1f h", p.Name, p.Hours)
-		if line != "" && len([]rune(line+"  "+item)) > 60 {
+		if line != "" && len([]rune(line+"  "+item)) > rw-4 { // box inner (rw-2) less the 2-cell indent
 			rows, line = append(rows, "  "+line), ""
 		}
 		if line != "" {

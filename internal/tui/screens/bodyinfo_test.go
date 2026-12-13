@@ -118,4 +118,9 @@ func TestBodyInfoCoverageBox(t *testing.T) {
 			t.Errorf("result: box lacks %q:\n%s", want, out)
 		}
 	}
+	// The points wrap to the box, not to a fixed 60: at 100 columns the right
+	// column is too narrow for one points line, so Von Kármán must still show.
+	if out := bi.Render(w, idx, 100, 40); !strings.Contains(out, "Von Kármán ") {
+		t.Errorf("100 columns: the points line is cut off:\n%s", out)
+	}
 }
