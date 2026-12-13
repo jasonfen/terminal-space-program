@@ -274,10 +274,10 @@ func (v *OrbitView) drawLinkedNow(w *sim.World, b bodies.CelestialBody, pos orbi
 // now-tint; the two never draw together (linkedNowWanted steps aside).
 
 // Tint strengths of TARGET green behind the texture: always, part, never.
-var lapTintFactors = [3]float64{lapNeverTint, 0.10, 0.22}
+var lapTintFactors = [3]float64{lapNeverTint, 0.16, 0.30}
 
 // lapNeverTint is the faintest level, a dark hint so "never" still reads as a level.
-const lapNeverTint = 0.03
+const lapNeverTint = 0.06
 
 type lapTintKey struct {
 	systemIdx, r, cx, cy       int

@@ -401,6 +401,9 @@ func TestCoverageLapGrid(t *testing.T) {
 	if r.Never <= 0.03 || r.Never >= 0.1 {
 		t.Errorf("never share %.3f, want area-weighted (0.034 + the high-latitude gaps), not 2/12", r.Never)
 	}
+	if r.WorstGapS > r.LapS {
+		t.Errorf("worst gap %v s longer than the %v s lap", r.WorstGapS, r.LapS)
+	}
 	if r.WorstGapS <= 0 || math.Abs(r.WorstLat) < 80 {
 		t.Errorf("worst gap %v s at lat %v, want a polar cell", r.WorstGapS, r.WorstLat)
 	}
@@ -441,4 +444,22 @@ func TestCoverageLapKey(t *testing.T) {
 	if k := w.CoverageLapKey("moon"); k == k0 {
 		t.Errorf("key unchanged after the relay moved 470 km")
 	}
+}
+
+// BenchmarkCoverageLap prices the lap grid (ADR 0078): Snapshot runs on the
+// frame goroutine, Run off it. One relay at 4.7e6 m: 97 steps.
+func BenchmarkCoverageLap(b *testing.B) {
+	w, dirE, _, _, _, _ := moonSiteWorld(&testing.T{})
+	addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	b.Run("Snapshot", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			w.CoverageLapJob("moon")
+		}
+	})
+	job, _ := w.CoverageLapJob("moon")
+	b.Run("Run", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			job.Run()
+		}
+	})
 }

@@ -244,7 +244,7 @@ func (j *CoverageLapJob) Run() *CoverageLap {
 		}
 	}
 	res.Always, res.Part, res.Never = res.Always/total, res.Part/total, res.Never/total
-	res.WorstGapS = float64(worst) * lapStepS
+	res.WorstGapS = math.Min(float64(worst)*lapStepS, j.lapS) // n samples span a lap, so a never-linked cell reads the lap
 	for _, p := range j.points {
 		cov := j.probe(p.Lat, p.Lon)
 		n := 0
