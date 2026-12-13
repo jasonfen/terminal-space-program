@@ -368,3 +368,20 @@ func TestImpactMarkIsStampedOverNodeAndApproachMarks(t *testing.T) {
 		t.Errorf("the cell where the path meets the ground reads %q under a node marker, want %s", got, impact)
 	}
 }
+
+// TestGroundMarkerVisibleOnTheEdgeOnRim: a ground point at depth 0 up to
+// rounding (the rim, seen edge-on) is visible whichever side of 0 the rounding
+// lands (amd64 and arm64 differ), a point well behind the body is not.
+func TestGroundMarkerVisibleOnTheEdgeOnRim(t *testing.T) {
+	v, w, _, moon, _ := fallingMoonView(t, -300e3) // ViewTop: depth axis is Z
+	centre := w.BodyPosition(moon)
+	R := moon.RadiusMeters()
+	for _, dz := range []float64{0, 1e-9, -1e-9, -1e-3} {
+		if !v.groundMarkerVisible(w, moon.ID, centre.Add(orbital.Vec3{X: R * 0.3, Y: R * 0.3, Z: dz})) {
+			t.Errorf("a ground point %g m behind the edge-on plane is hidden", dz)
+		}
+	}
+	if v.groundMarkerVisible(w, moon.ID, centre.Add(orbital.Vec3{X: R * 0.3, Y: R * 0.3, Z: -R * 0.9})) {
+		t.Error("a ground point on the far side is shown")
+	}
+}

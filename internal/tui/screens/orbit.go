@@ -2434,6 +2434,13 @@ func (v *OrbitView) groundMarkerVisible(w *sim.World, bodyID string, pos orbital
 	for _, b := range w.System().Bodies {
 		if b.ID == bodyID {
 			reach := v.canvas.Cols()*2 + v.canvas.Rows()*4
+			// A point on the rim edge-on to the camera (an equatorial path seen
+			// from above) has depth 0 up to rounding, whose sign differs by
+			// arch (FMA): lift it half a pixel toward the camera, as the arc
+			// drawer's behind-threshold does, so only a point truly behind hides.
+			if sc := v.canvas.Scale(); sc > 0 {
+				pos = pos.Add(viewBasis(w).DepthAxis().Scale(0.5 / sc))
+			}
 			return !v.canvas.IsBehindBody(pos, w.BodyPosition(b), mapOcclusionPixelRadius(b, false, v.canvas.Scale(), reach))
 		}
 	}
