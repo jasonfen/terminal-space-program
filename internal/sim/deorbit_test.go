@@ -508,7 +508,10 @@ func grazing(c *spacecraft.Spacecraft) {
 
 // ADR 0069 guard 2: on a body with no air the cue search is what it
 // was before the entry plan existed. The expected bits were captured from
-// origin/main 1d23710 before the change.
+// origin/main 1d23710 before the change. Re-captured when the Moon's lon 0 moved
+// to face Earth (#1142): the fixture's orbit is built from world axes through the
+// site, so the same site now gives a differently tilted orbit (cue about 0.2%
+// away). With the hook off (`render.LockedEpochOffsetDeg = nil`) the old bits return.
 func TestBurnAtCueAirlessIsUnchanged(t *testing.T) {
 	type fix struct {
 		name    string
@@ -518,8 +521,8 @@ func TestBurnAtCueAirlessIsUnchanged(t *testing.T) {
 		inBits  uint64
 	}
 	for _, f := range []fix{
-		{"moon 100 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); return c }, true, 0x40ede992f0dd21f4, 0x409667b455000000},
-		{"moon 50 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); atAltitude(c, 50); return c }, true, 0x40e83aa997e387d4, 0x4062417258000000},
+		{"moon 100 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); return c }, true, 0x40edf884a75923b4, 0x409659a0d1000000},
+		{"moon 50 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); atAltitude(c, 50); return c }, true, 0x40e845f857d89654, 0x4061cd2100000000},
 		// a light at the top cannot stop and nothing later is searched: no cue
 		{"mars without air", func() *spacecraft.Spacecraft {
 			_, c := entryWorld(t, "", "mars", "Ground-Station-Lander", 150e3, false)

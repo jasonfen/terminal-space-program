@@ -1751,3 +1751,36 @@ func TestTypedPointRoundTrips(t *testing.T) {
 		}
 	}
 }
+
+
+// #1142: a landed Moon vessel and a Moon site are stored as lat/lon, so they
+// load on the same ground whichever way the Moon's lon 0 faces; the vessel's
+// inertial R is rebuilt from them on the first tick, never read from the file.
+func TestLandedMoonVesselAndSiteKeepLatLonAcrossASave(t *testing.T) {
+	testSavesDir(t)
+	w := newTestWorld(t)
+	c, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: spacecraft.LoadoutSaturnVID, ParentBodyID: "moon", Launchpad: true, Latitude: 10})
+	if err != nil || !c.Landed {
+		t.Fatalf("spawn on the Moon: %v landed=%v", err, c != nil && c.Landed)
+	}
+	c.LandedLatDeg, c.LandedLonDeg = 0.67, 23.47 // Tranquility Base
+	w.Tick()
+	w.Sites = append(w.Sites, sim.Site{ID: 1, Body: "Moon", System: "Sol", LatDeg: 0.67, LonDeg: 23.47, Name: "Tranquility"})
+	info, err := save.WriteNamed(w, "moon-landed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := save.LoadID(info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := got.ActiveCraft()
+	if g.LandedLatDeg != 0.67 || g.LandedLonDeg != 23.47 || got.Sites[0].LatDeg != 0.67 || got.Sites[0].LonDeg != 23.47 {
+		t.Errorf("vessel (%v,%v) site (%v,%v), want both at 0.67, 23.47", g.LandedLatDeg, g.LandedLonDeg, got.Sites[0].LatDeg, got.Sites[0].LonDeg)
+	}
+	got.Tick()
+	lat, lon := render.WorldToBodyFixed(g.Primary, render.Vec3{X: g.State.R.Unit().X, Y: g.State.R.Unit().Y, Z: g.State.R.Unit().Z}, got.Clock.SimTime)
+	if math.Abs(lat-0.67) > 1e-6 || math.Abs(lon-23.47) > 1e-6 {
+		t.Errorf("after load and a tick the vessel sits over (%.6f, %.6f), want (0.67, 23.47)", lat, lon)
+	}
+}

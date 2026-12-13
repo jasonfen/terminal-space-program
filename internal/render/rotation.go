@@ -43,6 +43,35 @@ var bodyEpochOffsetDeg = map[string]float64{
 	"sun":     0.0,   // sunspot layout doesn't pick a special "iconic" face
 }
 
+// LockedEpochOffsetDeg, set by package sim (which owns the ephemeris), returns
+// the epoch offset that puts a tidally locked body's lon 0 on its parent at
+// rotationEpoch. Nil (render used alone) or ok=false reads as 0.
+var LockedEpochOffsetDeg func(b bodies.CelestialBody) (deg float64, ok bool)
+
+// RotationEpoch is the instant the phase model starts from.
+func RotationEpoch() time.Time { return rotationEpoch }
+
+// NearSideOffsetDeg is the epoch offset that makes bodyX at rotationEpoch the
+// equatorial projection of parentDir (body to parent, world frame): the phase
+// model's reference axis is rotated by -offset, so offset = -angle of parentDir.
+func NearSideOffsetDeg(b bodies.CelestialBody, parentDir Vec3) float64 {
+	n := BodyRotationAxisWorld(b)
+	x0, _ := BodyRingBasisWorld(b)
+	y0 := cross(n, x0)
+	return -math.Atan2(dot(parentDir, y0), dot(parentDir, x0)) * 180.0 / math.Pi
+}
+
+// epochOffsetDeg is the body's lon-0 offset: derived for a locked body, the
+// hand-set table otherwise.
+func epochOffsetDeg(b bodies.CelestialBody) float64 {
+	if b.TidallyLocked && LockedEpochOffsetDeg != nil {
+		if d, ok := LockedEpochOffsetDeg(b); ok {
+			return d
+		}
+	}
+	return bodyEpochOffsetDeg[b.ID]
+}
+
 // Vec3 is the render package's local 3-element inertial-frame
 // vector. Defined here rather than imported from orbital to keep
 // the render package free of physics-package dependencies (render
@@ -118,7 +147,8 @@ func SubObserverPointDeg(b bodies.CelestialBody, simTime time.Time, camDir Vec3,
 	//      inertial-frame-fixed) for tidally-locked bodies without
 	//      parent info.
 	var xt Vec3
-	if primMerDirNonzero(primMerDir) {
+	locked := primMerDirNonzero(primMerDir)
+	if locked {
 		dirN := normalize(primMerDir)
 		proj := add(dirN, scale(n, -dot(dirN, n)))
 		if dot(proj, proj) < 1e-12 {
@@ -168,7 +198,10 @@ func SubObserverPointDeg(b bodies.CelestialBody, simTime time.Time, camDir Vec3,
 
 	// Apply per-body epoch offset (post-rotation) so iconic features
 	// land at the visible centre for the canonical reference view.
-	subLonDeg = wrapDeg180(subLonDeg + bodyEpochOffsetDeg[b.ID])
+	// A caller-supplied prime meridian already is lon 0: no epoch offset.
+	if !locked {
+		subLonDeg = wrapDeg180(subLonDeg + epochOffsetDeg(b))
+	}
 	return subLatDeg, subLonDeg
 }
 
@@ -293,7 +326,7 @@ func rotationPhaseRad(b bodies.CelestialBody, simTime time.Time) float64 {
 func BodyFixedToWorld(b bodies.CelestialBody, latDeg, lonDeg float64, simTime time.Time) Vec3 {
 	n := BodyRotationAxisWorld(b)
 	phase := rotationPhaseRad(b, simTime)
-	epochRad := bodyEpochOffsetDeg[b.ID] * math.Pi / 180.0
+	epochRad := epochOffsetDeg(b) * math.Pi / 180.0
 	bodyX := bodyXAxisAtPhase(b, n, phase-epochRad)
 	bodyY := cross(n, bodyX)
 
@@ -326,7 +359,7 @@ func BodyFixedToWorld(b bodies.CelestialBody, latDeg, lonDeg float64, simTime ti
 func WorldToBodyFixed(b bodies.CelestialBody, vWorld Vec3, simTime time.Time) (latDeg, lonDeg float64) {
 	n := BodyRotationAxisWorld(b)
 	phase := rotationPhaseRad(b, simTime)
-	epochRad := bodyEpochOffsetDeg[b.ID] * math.Pi / 180.0
+	epochRad := epochOffsetDeg(b) * math.Pi / 180.0
 	bodyX := bodyXAxisAtPhase(b, n, phase-epochRad)
 	bodyY := cross(n, bodyX)
 
