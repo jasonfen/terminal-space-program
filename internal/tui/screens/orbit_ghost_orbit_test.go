@@ -181,6 +181,7 @@ func TestSubPixelGhostOrbitGated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	w.ViewMode = sim.ViewTilted // draws the orbit as an ellipse; Follow looks straight down it (ADR 0079)
 	c := w.ActiveCraft()
 	c.Landed = false
 	mu := c.Primary.GravitationalParameter()

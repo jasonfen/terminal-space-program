@@ -248,6 +248,11 @@ type World struct {
 	// and therefore behaves the same as ViewTop.
 	ViewTilt ViewTilt
 
+	// FollowYaw (degrees) turns ViewFollow about its depth axis; the { } keys
+	// nudge it in follow view. Per-session UI state, not persisted, and not
+	// shared with ViewTilt.Phi.
+	FollowYaw float64
+
 	// LaunchSessionActive is the v0.11.0+ ViewLaunch session sentinel.
 	// True between the per-tick route handler firing on an active-slot
 	// Landed-false→true transition and the manual `v` cycle out (or a

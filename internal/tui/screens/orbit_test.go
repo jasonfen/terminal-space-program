@@ -1129,59 +1129,104 @@ func TestOwnOrbitKeepsItsColourBesideACoOrbitalVessel(t *testing.T) {
 	}
 }
 
-// TestViewFollowBasis (ADR 0079): the follow view puts the vessel's primary
-// straight below the vessel on screen and its travel to the right, in an
-// orbit and (the equal case, a velocity that is only the spin) on the pad.
+// followScreen is where a world-frame direction lands on the follow screen:
+// (right, up, toward the camera).
+func followScreen(b widgets.Basis, d orbital.Vec3) (x, y, z float64) {
+	return d.Dot(b.X), d.Dot(b.Y), d.Dot(b.DepthAxis())
+}
+
+// TestViewFollowBasis (ADR 0079 decision 2, amended): the camera is above the
+// vessel looking at the ground (depth = the vessel's direction from its
+// primary), screen-up is local east and north is screen-left. So an equatorial
+// prograde orbit runs straight up the screen, a 45 degree one at the node runs
+// 45 degrees left of up (northbound), and a vessel on the pad (the equal case,
+// a velocity that is only the spin) sees east up.
 func TestViewFollowBasis(t *testing.T) {
+	s2 := math.Sqrt2 / 2
 	for _, tc := range []struct {
-		name string
-		spec sim.SpawnSpec
+		name         string
+		spec         sim.SpawnSpec
+		wantX, wantY float64 // the velocity's unit direction on screen
 	}{
-		{"orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}},
-		{"inclined orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 51.6}},
-		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true}},
+		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 0, 1},
+		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, -s2, s2},
+		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 0, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, err := sim.NewWorld()
 			if err != nil {
 				t.Fatalf("NewWorld: %v", err)
 			}
-			c, err := w.SpawnCraft(tc.spec)
+			c, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: tc.spec.LoadoutID, ParentBodyID: tc.spec.ParentBodyID,
+				AltitudeM: tc.spec.AltitudeM, Inclination: tc.spec.Inclination, Launchpad: tc.spec.Launchpad, Latitude: tc.spec.Latitude})
 			if err != nil {
 				t.Fatalf("SpawnCraft: %v", err)
 			}
+			if tc.spec.Inclination != 0 {
+				// The spawn is not at a node: move it to the ascending node
+				// (where the track is inclined to east by the full angle).
+				nn := render.BodyRotationAxisWorld(c.Primary)
+				axis := orbital.Vec3{X: nn.X, Y: nn.Y, Z: nn.Z}
+				h := c.State.R.Cross(c.State.V).Unit()
+				node := axis.Cross(h).Unit()
+				r, v := c.State.R.Norm(), c.State.V.Norm()
+				c.State.R, c.State.V = node.Scale(r), h.Cross(node).Scale(v)
+			}
 			w.ViewMode = sim.ViewFollow
 			b := viewBasis(w)
-			toPrimary := c.State.R.Scale(-1).Unit()
-			vel := c.State.V.Unit()
-			if x, y := toPrimary.Dot(b.X), toPrimary.Dot(b.Y); math.Abs(x) > 1e-9 || y > -0.999999 {
-				t.Errorf("primary on screen = (%.6f, %.6f), want (0, -1): straight below", x, y)
+			if x, y, z := followScreen(b, c.State.R.Unit()); math.Abs(x) > 1e-9 || math.Abs(y) > 1e-9 || z < 1-1e-9 {
+				t.Errorf("up on screen = (%.6f, %.6f, %.6f), want (0, 0, 1): camera over the vessel", x, y, z)
 			}
-			if x := vel.Dot(b.X); x < 0.999999 {
-				t.Errorf("travel on screen x = %.6f, want 1: to the right", x)
+			x, y, _ := followScreen(b, c.State.V.Unit())
+			if math.Abs(x-tc.wantX) > 1e-3 || math.Abs(y-tc.wantY) > 1e-3 {
+				t.Errorf("travel on screen = (%.4f, %.4f), want (%.4f, %.4f)", x, y, tc.wantX, tc.wantY)
 			}
 		})
 	}
 }
 
-// TestViewFollowBasisFallsBackToTop: with no active vessel there is no
-// primary to follow, so the view reads as Top.
-func TestViewFollowBasisFallsBackToTop(t *testing.T) {
+// TestViewFollowBasisPoleFallback: at a pole east is undefined, so screen-up is
+// the travel direction along the local horizontal; vertical motion there has no
+// direction at all and reads as Top. Perturbations of 1e-9 must not move it.
+func TestViewFollowBasisPoleFallback(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	w.Crafts = nil
+	c, err := w.SpawnCraft(sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
 	w.ViewMode = sim.ViewFollow
+	n := render.BodyRotationAxisWorld(c.Primary)
+	axis := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}
+	r := c.State.R.Norm()
+	e1 := axis.Cross(orbital.Vec3{X: 1}).Unit()
+	e2 := axis.Cross(e1)
+	c.State.R = axis.Scale(r) // exactly over the pole
+	var first widgets.Basis
+	for i, d := range []orbital.Vec3{{}, e1.Scale(1e-9), e1.Scale(-1e-9), e2.Scale(1e-9), e2.Scale(-1e-9)} {
+		c.State.V = e1.Scale(7000).Add(d)
+		b := viewBasis(w)
+		if i == 0 {
+			first = b
+			if y := b.Y.Dot(e1); y < 1-1e-9 {
+				t.Fatalf("pole: screen-up . travel = %.9f, want 1", y)
+			}
+		}
+		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 || b.DepthAxis().Dot(axis) < 1-1e-9 {
+			t.Errorf("perturbation %d moved the pole basis: %+v vs %+v", i, b, first)
+		}
+	}
+	c.State.V = axis.Scale(120) // straight up at the pole
 	if got, want := viewBasis(w), widgets.DefaultBasis(); got != want {
-		t.Errorf("no vessel: basis = %+v, want Top's %+v", got, want)
+		t.Errorf("vertical at the pole: basis = %+v, want Top's", got)
 	}
 }
 
-// TestViewFollowBasisSteadyOnRadialVelocity: with the velocity straight up or
-// down (a vertical climb, a pole pad) r x v is rounding noise, and its
-// direction used to swing the screen for 1e-9 changes. The along-track axis
-// then comes from the primary's spin and does not move.
+// TestViewFollowBasisSteadyOnRadialVelocity: east does not depend on the
+// velocity at all away from the poles, so a vertical climb with 1e-9 jitter
+// keeps the same axes.
 func TestViewFollowBasisSteadyOnRadialVelocity(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
@@ -1202,11 +1247,44 @@ func TestViewFollowBasisSteadyOnRadialVelocity(t *testing.T) {
 		if i == 0 {
 			first = b
 		}
-		if x := b.X.Dot(first.X); x < 1-1e-9 || b.Y.Dot(up) < 1-1e-9 {
-			t.Errorf("perturbation %d: X.X0 = %.12f, Y.up = %.12f, want 1 (a steady screen)", i, x, b.Y.Dot(up))
+		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 {
+			t.Errorf("perturbation %d: axes moved (X.X0 %.12f, Y.Y0 %.12f)", i, b.X.Dot(first.X), b.Y.Dot(first.Y))
 		}
-		if math.Abs(b.X.Dot(b.Y)) > 1e-9 || math.Abs(b.X.Norm()-1) > 1e-9 {
-			t.Errorf("perturbation %d: X not a unit vector square to Y: %+v", i, b)
-		}
+	}
+}
+
+// TestViewFollowYawTurnsTheScreen: FollowYaw turns the view about the depth
+// axis by that many degrees and nothing else.
+func TestViewFollowYawTurnsTheScreen(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.ViewMode = sim.ViewFollow
+	b0 := viewBasis(w)
+	w.NudgeFollowYaw(30)
+	b := viewBasis(w)
+	if d := b.Y.Dot(b0.Y); math.Abs(d-math.Cos(30*math.Pi/180)) > 1e-9 {
+		t.Errorf("yaw 30: Y . Y0 = %.9f, want cos 30", d)
+	}
+	if d := b.DepthAxis().Dot(b0.DepthAxis()); d < 1-1e-9 {
+		t.Errorf("yaw moved the depth axis: %.9f", d)
+	}
+	if w.ViewTilt.Phi != 0 {
+		t.Errorf("follow yaw leaked into Tilted's Phi: %v", w.ViewTilt.Phi)
+	}
+}
+
+// TestViewFollowBasisFallsBackToTop: with no active vessel there is no
+// primary to follow, so the view reads as Top.
+func TestViewFollowBasisFallsBackToTop(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.Crafts = nil
+	w.ViewMode = sim.ViewFollow
+	if got, want := viewBasis(w), widgets.DefaultBasis(); got != want {
+		t.Errorf("no vessel: basis = %+v, want Top's %+v", got, want)
 	}
 }

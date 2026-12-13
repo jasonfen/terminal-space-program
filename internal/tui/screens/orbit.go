@@ -2903,32 +2903,42 @@ func viewBasis(w *sim.World) widgets.Basis {
 	return widgets.DefaultBasis() // ViewTop or any future mode
 }
 
-// followBasis is ViewFollow's projection (ADR 0079): X = along-track
-// (h x r), Y = away from the primary (r), from the active vessel's state
-// relative to its primary. Defined landed, climbing or hyperbolic. When
-// r x v is small against |r||v| (a vertical climb or descent, a pole) its
-// direction is rounding noise, so the along-track axis comes from the
-// primary's spin instead (east, n x r), which keeps the screen steady; Top's
-// axes when that is degenerate too or there is no vessel.
+// followBasis is ViewFollow's projection (ADR 0079, decision 2 as amended):
+// the camera sits above the vessel looking straight down at the ground, so
+// the depth axis is r-hat, the vessel's direction from its primary's centre.
+// Screen-up is local east (n x r-hat, n the primary's spin axis; the way a 0
+// degree orbit travels), screen-left is north, and a ground track runs at its
+// heading angle. Near a pole east is undefined (sin of the colatitude below
+// followDegenerateRel), so screen-up is the travel direction along the local
+// horizontal instead; Top's axes if that is degenerate too or there is no
+// vessel. The player's yaw (World.FollowYaw, the { } keys) turns it about the
+// depth axis.
 func followBasis(w *sim.World) widgets.Basis {
 	c := w.ActiveCraft()
 	if c == nil || c.State.R.Norm() == 0 {
 		return widgets.DefaultBasis()
 	}
 	up := c.State.R.Unit()
-	if h := c.State.R.Cross(c.State.V); h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
-		return widgets.Basis{X: h.Unit().Cross(up), Y: up}
-	}
 	n := render.BodyRotationAxisWorld(c.Primary)
-	east := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
-	if east.Norm() < followDegenerateRel {
-		return widgets.DefaultBasis()
+	y := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
+	if y.Norm() < followDegenerateRel {
+		v := c.State.V
+		y = v.Sub(up.Scale(v.Dot(up)))
+		if v.Norm() == 0 || y.Norm() < followDegenerateRel*v.Norm() || y.Norm() < 1e-6 {
+			return widgets.DefaultBasis()
+		}
 	}
-	return widgets.Basis{X: east.Unit(), Y: up}
+	y = y.Unit()
+	x := y.Cross(up)
+	if phi := w.FollowYaw * math.Pi / 180; phi != 0 {
+		cs, sn := math.Cos(phi), math.Sin(phi)
+		x, y = x.Scale(cs).Sub(y.Scale(sn)), y.Scale(cs).Add(x.Scale(sn))
+	}
+	return widgets.Basis{X: x, Y: y}
 }
 
-// followDegenerateRel is how small |r x v| / (|r||v|) may get before the
-// follow view stops trusting the velocity's direction (about 0.06 degrees).
+// followDegenerateRel is how small the relative size of a cross product may
+// get before the follow view stops trusting its direction (about 0.06 degrees).
 const followDegenerateRel = 1e-3
 
 // activeCraftElements returns the active craft's heliocentric-or-

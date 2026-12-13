@@ -127,7 +127,6 @@ func TestLandedVesselZoomsToLZCircles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.ViewMode = sim.ViewTilted // Follow sees the landing ground edge-on (ADR 0079)
 		var zone sim.Site
 		for _, z := range w.ShippedZones() {
 			if z.Name == tc.zone {

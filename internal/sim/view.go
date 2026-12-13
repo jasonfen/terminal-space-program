@@ -28,12 +28,13 @@ import (
 type ViewMode int
 
 const (
-	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it:
-	// a top-down map that turns with the active vessel. Screen-up is away
-	// from the vessel's primary, screen-right is its direction of travel,
-	// so the ground slides under you as you go round. Camera Contract
-	// (ADR 0021): only the projection, never the centre or zoom. Falls
-	// back to ViewTop's axes with no vessel.
+	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it
+	// (bar the very first game, OpenFreshGame): the camera sits above the
+	// active vessel looking straight down at the ground. Screen-up is local
+	// east, north is screen-left, and the { } keys turn it (World.FollowYaw).
+	// Camera Contract (ADR 0021): only the projection, never the centre or
+	// zoom. Falls back to the travel direction near a pole and to ViewTop's
+	// axes with no vessel.
 	ViewFollow ViewMode = iota
 	// ViewTilted (v0.10.6+) renders the active craft's perifocal basis
 	// with a polar tilt θ + yaw φ (sourced from World.ViewTilt). When
@@ -284,4 +285,15 @@ func (w *World) NudgeViewTiltPhi(deltaDeg float64) float64 {
 		w.ViewTilt.Phi += 360
 	}
 	return w.ViewTilt.Phi
+}
+
+// NudgeFollowYaw adds delta degrees to World.FollowYaw, the follow view's own
+// turn about its depth axis (ADR 0079), wrapping into [0, 360). Separate from
+// ViewTilt.Phi so the two views keep their own angles. Returns the new value.
+func (w *World) NudgeFollowYaw(deltaDeg float64) float64 {
+	w.FollowYaw = math.Mod(w.FollowYaw+deltaDeg, 360)
+	if w.FollowYaw < 0 {
+		w.FollowYaw += 360
+	}
+	return w.FollowYaw
 }
