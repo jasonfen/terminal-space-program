@@ -494,3 +494,41 @@ func TestGhostCaptureAtUnaimedPortNeverStartsAndAimedPortDocks(t *testing.T) {
 		}
 	}
 }
+
+// A visitor docked on the side of a friend's station is solid: the contact
+// test reads the reported blocks, not just the straight main hull.
+func TestGhostBumpsOffASideVisitorBlock(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	earth := *w.Systems[0].FindBody("Earth")
+	r := orbital.Vec3{X: earth.RadiusMeters() + 500e3}
+	v := orbital.Vec3{Y: math.Sqrt(earth.GravitationalParameter() / r.Norm())}
+	gh := Ghost{Owner: ghostOwner, CraftID: 42, Name: "Station", PrimaryID: earth.ID, RelPos: r, Vel: v,
+		Attitude: orbital.Vec3{Y: 1}, NoseM: 12, WidthM: 3,
+		Blocks: []GhostBlock{{U0: 0, L0: 0, U1: 12, L1: 0, W: 3}, {U0: 8.8, L0: -7.5, U1: 8.8, L1: -1.5, W: 3}}}
+	gh.Pos = w.BodyPosition(earth).Add(gh.RelPos)
+	gg := GhostPortGeometry(gh)
+	for name, at := range map[string]orbital.Vec3{
+		"main hull":    r.Add(gg.Axis.Scale(6)),
+		"side visitor": r.Add(gg.Blocks[1].P0.Add(gg.Blocks[1].P1).Scale(0.5)),
+	} {
+		tug := spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "rcs-tug")})
+		tug.Name, tug.Primary = "Tug", earth
+		axis := gg.Axis.Cross(gg.Side).Unit()
+		tug.CurrentAttitudeDir = axis
+		gt := VesselPortGeometry(tug)
+		tug.State = physics.StateVector{R: at.Sub(axis.Scale(gt.NoseM / 2)), V: v.Add(axis.Scale(0.5)), M: tug.TotalMass()}
+		w.Crafts = []*spacecraft.Spacecraft{tug}
+		w.ActiveCraftIdx = 0
+		w.stampCraftID(tug)
+		w.Ghosts = []Ghost{gh}
+		w.ghostDock = ghostDock{}
+		before := tug.State.V
+		w.CheckGhostBumps()
+		if tug.State.V == before {
+			t.Errorf("%s: closing at 0.5 m/s into it, not bumped", name)
+		}
+	}
+}

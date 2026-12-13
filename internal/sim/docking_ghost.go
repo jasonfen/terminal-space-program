@@ -299,18 +299,6 @@ func (w *World) ghostMagnetPulls(c *spacecraft.Spacecraft) bool {
 	return w.ghostDock.magnet != nil && c != nil && c.ID == w.ghostDock.magnet.pullerID
 }
 
-// ghostHullSegment is a ghost's hull as the axis segment from the tail of its
-// bottom row to its nose, plus its width, from the reported shape.
-func ghostHullSegment(g Ghost) (p0, p1 orbital.Vec3, width float64, ok bool) {
-	pg := GhostPortGeometry(g)
-	if !pg.Known {
-		return orbital.Vec3{}, orbital.Vec3{}, 0, false
-	}
-	p0 = g.RelPos.Sub(pg.Axis.Scale(dockPortTipInsetM))
-	p1 = g.RelPos.Add(pg.Axis.Scale(pg.NoseM - dockPortTipInsetM))
-	return p0, p1, pg.WidthM, true
-}
-
 // CheckGhostBumps is checkBumps against the ghost slate: the active vessel
 // whose hull touches a friend's reported hull outside the gate bounces off it.
 // Only the active vessel is pushed, the ghost treated as immovable
@@ -336,11 +324,11 @@ func (w *World) CheckGhostBumps() {
 			continue
 		}
 		sa := hullSegs(a)
-		g0, g1, wg, okG := ghostHullSegment(g)
-		if len(sa) == 0 || !okG {
+		sg := hullSegsOf(g.RelPos, GhostPortGeometry(g)) // the reported blocks, side visitors included
+		if len(sa) == 0 || len(sg) == 0 {
 			continue
 		}
-		touch, nh := segsTouch(sa, []hullSeg{{g0, g1, wg}})
+		touch, nh := segsTouch(sa, sg)
 		if !touch {
 			delete(w.ghostDock.bump, key)
 			continue
