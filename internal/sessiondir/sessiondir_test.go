@@ -38,9 +38,23 @@ func TestMetaRoundTrip(t *testing.T) {
 	if m.Version != MetaVersion {
 		t.Errorf("Version = %d, want %d", m.Version, MetaVersion)
 	}
+	if m.Version != 9 { // typed points (SiteFix, schema 27) need a v8 host to refuse the file
+		t.Errorf("MetaVersion = %d, want 9", m.Version)
+	}
 	if m.BodyCatalogHash == "" {
 		t.Error("catalog hash not stamped at init")
 	}
+	// a session.json from a newer build is refused, never read as ours
+	raw, _ := os.ReadFile(s.metaPath())
+	raw = []byte(strings.Replace(string(raw), `"version": 9`, `"version": 10`, 1))
+	if err := os.WriteFile(s.metaPath(), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Meta(); err == nil || !strings.Contains(err.Error(), "newer than this build") {
+		t.Errorf("v10 session.json read = %v, want a newer-than-this-build refusal", err)
+	}
+	raw = []byte(strings.Replace(string(raw), `"version": 10`, `"version": 9`, 1))
+	_ = os.WriteFile(s.metaPath(), raw, 0o600)
 
 	if _, err := s.EnsureHost("jason"); err != nil {
 		t.Fatalf("EnsureHost: %v", err)

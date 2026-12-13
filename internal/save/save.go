@@ -168,7 +168,11 @@ import (
 // transform for those; the bump makes a v25 binary refuse the file instead of
 // silently flattening a station's side visitors to a chain. One transform:
 // migrateV25PayloadToV26 gives a Gateway already in a save HALO's new ports.
-const SchemaVersion = 26
+//
+// Schema 27 (ADR 0079, typed points): Site.kind gains 4, SiteFix, a typed
+// lat/lon with no LZs. No transform (a v26 save has no kind 4); the bump makes
+// a v26 binary refuse the file instead of reading a point as a landing base.
+const SchemaVersion = 27
 
 // LandingWire is spacecraft.LandingAutopilot on the wire (schema v22). Only
 // state that cannot be re-derived is saved: the brake's pitch-up, track plane
