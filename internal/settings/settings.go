@@ -70,6 +70,7 @@ const (
 	ChipMarksFlags    Chip = "marks.flags"
 	ChipMarksWrecks   Chip = "marks.wrecks"
 	ChipMarksShips    Chip = "marks.ships"
+	ChipMarksPoints   Chip = "marks.points" // ADR 0078: the ⚐ points
 	ChipMarksPartners Chip = "marks.partners"
 	ChipCoverageNow   Chip = "coverage.now" // wired by the coverage overlay slice
 )
@@ -106,6 +107,7 @@ var AllChips = []Chip{
 	ChipMarksPartners,
 	ChipCoverageNow,
 	ChipMarksShips, // appended: the list is append-only
+	ChipMarksPoints,
 }
 
 // chipLabels maps each Chip to the human-readable name the Settings
@@ -128,6 +130,7 @@ var chipLabels = map[Chip]string{
 	ChipMarksFlags:      "Flags",
 	ChipMarksWrecks:     "Wrecks",
 	ChipMarksShips:      "Ships",
+	ChipMarksPoints:     "Points",
 	ChipMarksPartners:   "Partners' marks",
 	ChipCoverageNow:     "Coverage now",
 }

@@ -764,7 +764,6 @@ func TestEditedAdvisoryNudgeKeepsIdentityAndAutoWarpHonorsIt(t *testing.T) {
 	}
 }
 
-
 // ADR 0063 §1: `A` holds the nose where it points, main engine or RCS (in
 // RCS an inertial "pulse" has no direction, so it sets the hold and fires
 // nothing), and the GUIDANCE hold name reads Inertial in the ORBIT frame.
@@ -1253,5 +1252,64 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	a.Update(tea.KeyMsg{Type: tea.KeyF8})
 	if braille, block := count(); block <= braille {
 		t.Errorf("solid look: braille=%d block=%d in the planner, want blocks to dominate", braille, block)
+	}
+}
+
+// ADR 0077 trial 1: with the `t` card up `/` opens the find line and warp
+// holds; `.` still warps; the find line makes the card capture text.
+func TestTargetMenuSlashFindsAndKeepsWarp(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	if !a.targetMenuOpen {
+		t.Fatal("t did not open the card")
+	}
+	a.world.Clock.WarpIdx = 4
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	if a.world.Clock.WarpIdx != 4 || !a.targetMenu.CapturingText() || !a.capturingText() {
+		t.Errorf("after /: warp %d, find up %v, app captures %v; want 4, true, true",
+			a.world.Clock.WarpIdx, a.targetMenu.CapturingText(), a.capturingText())
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	if a.world.Clock.WarpIdx == 4 {
+		t.Error("`.` stopped warping while finding")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if !a.targetMenuOpen || a.targetMenu.CapturingText() {
+		t.Error("first esc should clear the find line and keep the card")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.targetMenuOpen {
+		t.Error("second esc did not close the card")
+	}
+}
+
+// ADR 0078 decision 4: the point field takes `.` as a decimal point, so
+// `-89.5 0` types as written and the clock's warp does not move.
+func TestTargetMenuPointFieldTakesDecimalPoint(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	a.world.Clock.WarpIdx = 4
+	for _, r := range "p-89.5 0" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if a.world.Clock.WarpIdx != 4 {
+		t.Errorf("a `.` in the point field moved warp to %d", a.world.Clock.WarpIdx)
+	}
+	if lat, lon, ok := a.targetMenu.PointLatLon(); !ok || lat != -89.5 || lon != 0 {
+		t.Errorf("field read %v %v ok=%v, want -89.5 0", lat, lon, ok)
+	}
+	n := len(a.world.Sites)
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if len(a.world.Sites) != n+1 || a.world.Sites[n].Name != "point -89.5 0" {
+		t.Errorf("enter did not make the point: %d sites, last %+v", len(a.world.Sites), a.world.Sites[len(a.world.Sites)-1])
+	}
+	if r, ok := a.targetMenu.Row(); !ok || r.Name != "point -89.5 0" {
+		t.Errorf("cursor not on the new point: %+v", r)
 	}
 }

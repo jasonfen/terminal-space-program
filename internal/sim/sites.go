@@ -7,6 +7,8 @@ package sim
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
@@ -14,8 +16,9 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
-// SiteKind says what a Site marks. Only flag and wreck are planted today;
-// point and zone are named so the save vocabulary does not shift later.
+// SiteKind says what a Site marks. SitePoint is the drone ship (#1043); SiteFix
+// is what the player calls a point (ADR 0078 decision 4): a lat/lon with a
+// name and no LZs. Append-only: the value is saved and on the wire.
 type SiteKind int
 
 const (
@@ -23,6 +26,7 @@ const (
 	SiteWreck
 	SitePoint
 	SiteZone
+	SiteFix
 )
 
 // Site is a named point on a body's surface (ADR 0066 decision 1). Owner is
@@ -46,6 +50,10 @@ type Site struct {
 	LZNames []string
 	Layout  LZLayout
 }
+
+// Shipped is true for a site every game has (a zone or a point): never saved,
+// never in the ledger, never renamed or deleted.
+func (s Site) Shipped() bool { return s.ID >= shippedZoneIDBase }
 
 // PartnerSite is another player's site read from the server ledger (ADR 0066
 // decision 5). Site.Owner is their key fingerprint and Site.Body is already
@@ -102,7 +110,10 @@ func (w *World) siteByID(id uint64) (Site, bool) {
 			return s, true
 		}
 	}
-	return shippedZoneByID(id)
+	if s, ok := shippedZoneByID(id); ok {
+		return s, true
+	}
+	return shippedPointByID(id)
 }
 
 // SetTargetSite aims at a site of this World. An unknown id clears the target,
@@ -169,6 +180,43 @@ func (w *World) plantSite(c *spacecraft.Spacecraft, kind SiteKind, suffix string
 	})
 }
 
+// PointName is the name a typed point gets: "point -89.5 0", the coordinates
+// as AddPoint kept them (four decimals at most, about 11 m).
+func PointName(lat, lon float64) string {
+	f := func(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
+	return "point " + f(lat) + " " + f(lon)
+}
+
+// AddPoint appends a point of yours on the active vessel's primary (ADR 0078
+// decision 4). lat must be in [-90, 90]; lon is wrapped to (-180, 180]; both
+// are kept to four decimals. ok=false for a bad latitude, a non-number or no
+// vessel.
+func (w *World) AddPoint(lat, lon float64) (id uint64, ok bool) {
+	c := w.ActiveCraft()
+	if c == nil || math.IsNaN(lat) || math.IsNaN(lon) || math.IsInf(lon, 0) || lat < -90 || lat > 90 {
+		return 0, false
+	}
+	r := func(x float64) float64 { return math.Round(x*1e4)/1e4 + 0 } // + 0 turns -0 into 0
+	lat, lon = r(lat), math.Mod(lon, 360)
+	if lon > 180 {
+		lon -= 360
+	} else if lon <= -180 {
+		lon += 360
+	}
+	lon = r(lon)
+	sys := w.System()
+	if c.SystemIdx >= 0 && c.SystemIdx < len(w.Systems) {
+		sys = w.Systems[c.SystemIdx]
+	}
+	w.NextSiteID++
+	now := time.Now().UnixNano()
+	w.Sites = append(w.Sites, Site{
+		ID: w.NextSiteID, Body: c.Primary.EnglishName, System: sys.Name, LatDeg: lat, LonDeg: lon,
+		Kind: SiteFix, Name: PointName(lat, lon), CraftID: c.ID, PlantedAtNano: now, UpdatedAtNano: now,
+	})
+	return w.NextSiteID, true
+}
+
 // RenameSite renames one of your own sites. False for an unknown id or an
 // empty name.
 func (w *World) RenameSite(id uint64, name string) bool {
@@ -190,7 +238,7 @@ func (w *World) RenameSite(id uint64, name string) bool {
 func (w *World) AddLZ(id uint64) bool {
 	for i := range w.Sites {
 		s := &w.Sites[i]
-		if s.ID != id || s.Kind == SiteWreck || s.LZs() >= SiteMaxLZs {
+		if s.ID != id || s.Kind == SiteWreck || s.Kind == SiteFix || s.LZs() >= SiteMaxLZs {
 			continue
 		}
 		s.LZCount = s.LZs() + 1

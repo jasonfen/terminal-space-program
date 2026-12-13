@@ -33,12 +33,16 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"a released batch is one row (its nearest member)",
 		// ADR 0066 S2: the target menu rows and the quick start.
 		"| `t` / `T` | Open the target menu / clear your target. The menu lists VESSELS, SITES on this body, PARTNERS and BODIES",
+		"| `/` (target menu) | Find: opens a find line in the title, `TARGET  find: sou▏`.",
+		"`.` and `,` still warp while it is open.",
+		"| `p` (target menu) | Point: opens `point: ▏`;",
 		"| `r` / `d` (target menu) |",
 		"| `+` / `-` (target menu) | On a flag you own: `+` adds an LZ (nine at most)",
 		"| `←` / `→` (target menu) | On a site with more than one LZ: choose which, `auto` then `LZ-1` up.",
 		// ADR 0066 S3: the y card and the flag and wreck markers.
-		"| `F3` | **Surface marks** card: show or hide landed vessels (`v`), flags (`f`), wrecks (`w`), ships (`s`), partners' marks (`p`) and coverage now (`c`)",
+		"| `F3` | **Surface marks** card: show or hide landed vessels (`v`), flags (`f`), wrecks (`w`), ships (`s`), points `⚐` (`o`), partners' marks (`p`) and coverage now (`c`)",
 		"| `▬` | a drone ship, coloured like a flag (`F3` hides them) |",
+		"| `⚐` | a point: shipped, or yours from `p` in the target menu (`F3` hides them) |",
 		"| `⚑` | a flag: where a vessel touched down",
 		"| `☠` | a wreck: where a vessel crashed",
 		// ADR 0066 S9: the COVERAGE notice follows the target; the overlay row.
