@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -474,4 +475,111 @@ func BenchmarkCoverageLap(b *testing.B) {
 			job.Run()
 		}
 	})
+}
+
+// Two callers with different laps (the rung's evaluator every tick, the
+// COVERAGE notice for a targeted point every frame) must not evict each
+// other's memo: the pair costs two computes in all, not two a round.
+func TestSiteCoverageTwoLapsShareTheMemo(t *testing.T) {
+	w, dirE, nLat, nLon, _, _ := moonSiteWorld(t)
+	wall := time.Unix(1000, 0)
+	siteCovWallNow = func() time.Time { return wall }
+	defer func() { siteCovWallNow = time.Now }()
+	addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	for i := 0; i < 20; i++ {
+		w.SiteCoverage("moon", nLat, nLon, 120, siteTestStep)
+		w.SiteCoverage("moon", nLat, nLon, siteTestLap, siteTestStep)
+	}
+	if n := w.siteCov.computes; n != 2 {
+		t.Errorf("20 rounds of two laps, nothing moving: %d computes, want 2", n)
+	}
+	// a third lap evicts one slot, not both: the other lap still hits
+	w.SiteCoverage("moon", nLat, nLon, 180, siteTestStep)
+	before := w.siteCov.computes
+	w.SiteCoverage("moon", nLat, nLon, 180, siteTestStep)
+	if w.siteCov.computes != before {
+		t.Errorf("repeat of the newest lap recomputed")
+	}
+}
+
+// A node on the 0/360 wrap (the spawn form puts it on +X) must key the same
+// whichever side of the wrap it lands, and exactly 0 and exactly 360 agree;
+// a node a tenth of a degree off the wrap is still a different key.
+func TestRelaySetKeyFoldsTheWrap(t *testing.T) {
+	w := mustWorld(t)
+	moon := siteBody(w, "moon")
+	mu, r := moon.GravitationalParameter(), moon.RadiusMeters()+2e6
+	v := math.Sqrt(mu / r)
+	inc := 60 * math.Pi / 180
+	key := func(nodeDeg float64) string {
+		n := nodeDeg * math.Pi / 180
+		p := orbital.Vec3{X: math.Cos(n), Y: math.Sin(n)}
+		q := orbital.Vec3{X: -math.Sin(n) * math.Cos(inc), Y: math.Cos(n) * math.Cos(inc), Z: math.Sin(inc)}
+		// a quarter orbit past the node, on an inclined circle
+		return w.relaySetKey("moon", []siteRelay{{key: "a", state: physics.StateVector{R: q.Scale(r), V: p.Scale(-v), M: 1}}})
+	}
+	if a, b := key(359.99999), key(0.00001); a != b {
+		t.Errorf("node either side of the wrap keys differently:\n %s\n %s", a, b)
+	}
+	if a, b := key(0), key(360); a != b {
+		t.Errorf("node exactly 0 and exactly 360 key differently:\n %s\n %s", a, b)
+	}
+	if a, b := key(0), key(0.1); a == b {
+		t.Errorf("a node 0.1 deg off the wrap folded into it: %s", a)
+	}
+}
+
+// probeSlow is the lap grid's original probe (one full connectivityFull per
+// step per point), the oracle the once-per-step solve must match.
+func (j *CoverageLapJob) probeSlow(lat, lon float64) []bool {
+	R := j.body.RadiusMeters()
+	out := make([]bool, len(j.steps))
+	var nodes []commNode
+	for i, st := range j.steps {
+		dir := render.BodyFixedToWorld(j.body, lat, lon, st.t)
+		nodes = append(append(nodes[:0], st.nodes...), commNode{
+			pos:    st.bodyPos.Add(orbital.Vec3{X: R * dir.X, Y: R * dir.Y, Z: R * dir.Z}),
+			rangeM: spacecraft.AntennaRangeDirectBasic, probe: true, craftID: siteProbeID,
+			bodyID: j.BodyID, landed: true,
+		})
+		out[i] = connectivityFull(nodes, st.occ).connected[siteProbeID]
+	}
+	return out
+}
+
+// Solving each step's network once gives the same answer, sample for sample,
+// as the full solve per point: with a chain (a relay that only links through
+// another), a dead-range relay, and a relay out past the others.
+func TestLapProbeMatchesFullSolve(t *testing.T) {
+	w, dirE, _, _, _, _ := moonSiteWorld(t)
+	rm := spacecraft.AntennaRangeRelayCislunar
+	addMoonCraft(w, spacecraft.AntennaRelay, rm, dirE, 4.7e6)
+	addMoonCraft(w, spacecraft.AntennaRelay, rm, orbital.Vec3{X: -dirE.X, Y: -dirE.Y}, 3.0e6) // behind the Moon: chains via the first
+	addMoonCraft(w, spacecraft.AntennaRelay, rm, orbital.Vec3{X: -dirE.Y, Y: dirE.X}, 2.2e6)
+	addMoonCraft(w, spacecraft.AntennaRelay, 1e3, orbital.Vec3{X: dirE.Y, Y: -dirE.X}, 2.5e6) // out of range of all
+	job, ok := w.CoverageLapJob("moon")
+	if !ok {
+		t.Fatal("no job")
+	}
+	covered, cells, diff := 0, 0, 0
+	for lat := -87.5; lat < 90; lat += 7.5 {
+		for lon := -177.5; lon < 180; lon += 10 {
+			a, b := job.probe(lat, lon), job.probeSlow(lat, lon)
+			for i := range a {
+				cells++
+				if a[i] != b[i] {
+					diff++
+				}
+				if b[i] {
+					covered++
+				}
+			}
+		}
+	}
+	if covered == 0 || covered == cells {
+		t.Fatalf("%d of %d samples covered: the oracle cannot tell the probes apart", covered, cells)
+	}
+	if diff != 0 {
+		t.Errorf("%d of %d samples differ from the full solve", diff, cells)
+	}
 }

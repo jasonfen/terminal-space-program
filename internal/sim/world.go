@@ -533,7 +533,8 @@ type World struct {
 	CommGraph *CommGraph
 
 	// siteCov is the SiteCoverage memo (ADR 0065 decision 4). Transient.
-	siteCov siteCovMemo
+	siteCov    siteCovMemo
+	siteCovAlt siteCovMemo // second slot: a second lap's memo
 
 	// stagedThisSession latches once the player decouples a stage; it
 	// feeds the mission evaluator's outcome context (ADR 0025). Session
