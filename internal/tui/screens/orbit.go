@@ -1658,10 +1658,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	// unless the player asked this second).
 	canvasStr = v.composeInspectChip(canvasStr, cCols, cRows)
 
-	canvasPanel := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(v.theme.Primary.GetForeground()).
-		Render(canvasStr)
+	canvasPanel := frameExact(canvasStr, cCols, v.theme.Primary.GetForeground())
 
 	// ADR 0051 decision 6: the map title always names the active vessel
 	// (retiring the VESSEL box), whatever the camera is looking at, the
