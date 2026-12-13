@@ -240,7 +240,13 @@ func shadeRef(c lipgloss.Color, f float64) lipgloss.Color {
 		return c
 	}
 	sc := func(v uint64) int {
-		return int(clampF(math.Round(float64(v)*f), 0, 255))
+		out := int(math.Round(float64(v) * f)) // int(NaN) is 0 on arm64, MinInt64 on amd64; both clamp to 0
+		if out < 0 {
+			out = 0
+		} else if out > 255 {
+			out = 255
+		}
+		return out
 	}
 	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", sc(rv), sc(gv), sc(bv)))
 }
