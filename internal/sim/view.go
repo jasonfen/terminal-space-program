@@ -10,10 +10,10 @@ import (
 // and the maneuver-planner mini-canvas share the same camera angle
 // without per-screen coordination.
 //
-// Eight values, but two different shapes (issue #348 §4 / ADR 0043).
-// Six are pure projections, cycled by the `v` key
-// (ProjectionViewModes): the v0.10.6 perspective-tilt view (the
-// zero-value default), four hard-coded cardinal views (Top, Right,
+// Nine values, but two different shapes (issue #348 §4 / ADR 0043).
+// Seven are pure projections, cycled by the `v` key
+// (ProjectionViewModes): the follow view (the zero-value
+// default, ADR 0079), the v0.10.6 perspective-tilt view, four hard-coded cardinal views (Top, Right,
 // Bottom, Left), and the orbit-flat view that projects onto the
 // active craft's orbit plane regardless of inclination — for these,
 // per the Camera Contract (ADR 0021), a ViewMode never picks the
@@ -28,16 +28,22 @@ import (
 type ViewMode int
 
 const (
+	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it:
+	// a top-down map that turns with the active vessel. Screen-up is away
+	// from the vessel's primary, screen-right is its direction of travel,
+	// so the ground slides under you as you go round. Camera Contract
+	// (ADR 0021): only the projection, never the centre or zoom. Falls
+	// back to ViewTop's axes with no vessel.
+	ViewFollow ViewMode = iota
 	// ViewTilted (v0.10.6+) renders the active craft's perifocal basis
 	// with a polar tilt θ + yaw φ (sourced from World.ViewTilt). When
 	// the active craft has no valid orbit (Landed / hyperbolic /
 	// degenerate / no craft) the basis falls back to a tilted world-
-	// axis basis so the depth cue stays alive on the pad. Prepended
-	// to the cycle so it is the iota zero-value — a freshly spawned
-	// World opens here, replacing pre-v0.10.6's ViewTop default. No
-	// save migration: ViewMode is a per-session UI preference, not
+	// axis basis so the depth cue stays alive on the pad. Was the
+	// zero-value default from v0.10.6 until ADR 0079 put ViewFollow
+	// ahead of it. No save migration: ViewMode is a per-session UI preference, not
 	// persisted (world.go:60-70).
-	ViewTilted ViewMode = iota
+	ViewTilted
 	// ViewTop is the pre-v0.6.4 default: drop world Z, project onto
 	// world (X, Y). Equatorial orbits read as ellipses; inclined
 	// orbits foreshorten.
@@ -77,7 +83,7 @@ const (
 	// map exactly as it was left. NOT a `v`-cycle stop (see
 	// ProjectionViewModes) — ADR 0021 D's retired apoapsis-floor
 	// auto-release means no ambient sim state moves the camera either
-	// way. Placed after the six projections so ViewTilted stays the
+	// way. Placed after the projections so ViewFollow stays the
 	// zero-value default. ADR-0002 captures the rationale for shipping
 	// this as a distinct ViewMode instead of extending ViewTilted.
 	ViewLaunch
@@ -95,13 +101,15 @@ const (
 	// remote player's ghost (see World.ProximityAvailable). Entered and
 	// left by the toggling `o` jump key only — NOT a `v`-cycle stop
 	// (issue #348 §4; see ProjectionViewModes). Placed after ViewLaunch
-	// so ViewTilted stays the zero-value default.
+	// so ViewFollow stays the zero-value default.
 	ViewProximity
 )
 
 // String returns a short human label for the view mode.
 func (m ViewMode) String() string {
 	switch m {
+	case ViewFollow:
+		return "follow"
 	case ViewTilted:
 		return "tilted"
 	case ViewTop:
@@ -138,6 +146,7 @@ func (m ViewMode) Label() string {
 // ProjectionViewModes below (issue #348 §4): Launch and Proximity are
 // scenes reached by their own toggling jump keys, not cycle stops.
 var AllViewModes = [...]ViewMode{
+	ViewFollow,
 	ViewTilted,
 	ViewTop,
 	ViewRight,
@@ -148,21 +157,22 @@ var AllViewModes = [...]ViewMode{
 	ViewProximity,
 }
 
-// ProjectionViewModes enumerates the SIX map projections the `v` key
-// cycles, in canonical order: Tilted → Top → Right → Bottom → Left →
-// OrbitFlat, then wraps. The v0.10.6+ tilt opens the cycle as the
-// zero-value default, the four cardinal cameras follow (each rotates
+// ProjectionViewModes enumerates the SEVEN map projections the `v` key
+// cycles, in canonical order: Follow → Tilted → Top → Right → Bottom → Left →
+// OrbitFlat, then wraps. The follow view (ADR 0079) opens the cycle as the
+// zero-value default, the v0.10.6+ tilt is one press on, the four cardinal cameras follow (each rotates
 // 90° around the system), and orbit-flat lands as punctuation before
 // the wrap.
 //
 // Issue #348 §4 (ADR 0043) removed ViewLaunch and ViewProximity from
 // this cycle — each is now reached only by its own toggling jump key
-// (`V`, `o`) — so unlike the old AllViewModes-based cycle, these six
+// (`V`, `o`) — so unlike the old AllViewModes-based cycle, these seven
 // values are NOT the full ViewMode enumeration. They do stay
-// contiguous 0..5 in this order, though, so CycleViewMode can still
+// contiguous 0..6 in this order, though, so CycleViewMode can still
 // advance by modular arithmetic on the ordinal rather than an index
 // lookup.
 var ProjectionViewModes = [...]ViewMode{
+	ViewFollow,
 	ViewTilted,
 	ViewTop,
 	ViewRight,
@@ -172,14 +182,14 @@ var ProjectionViewModes = [...]ViewMode{
 }
 
 // baseProjection resolves the map projection CycleViewMode should treat
-// as m's position in the six-stop cycle. For a plain projection this is
+// as m's position in the seven-stop cycle. For a plain projection this is
 // m itself. For ViewLaunch / ViewProximity — issue #348 §4 took both out
 // of the cycle, so pressing `v` from inside one has to anchor on
 // something — it's the return address the toggle key would restore
 // (PrevViewMode / ProxReturnView), unwound across a stacked jump (e.g.
 // jumping to Proximity FROM Launch, which ProxReturnView's own doc
 // comment anticipates) until it lands on a real projection. Bounded to a
-// few hops and defaults to ViewTilted if it somehow doesn't resolve —
+// few hops and defaults to ViewFollow if it somehow doesn't resolve —
 // PrevViewMode/ProxReturnView are only ever seeded from a prior ViewMode,
 // so a chain this long should never happen, but CycleViewMode must never
 // spin on a corrupted chain.
@@ -194,10 +204,10 @@ func (w *World) baseProjection(m ViewMode) ViewMode {
 			return m
 		}
 	}
-	return ViewTilted
+	return ViewFollow
 }
 
-// CycleViewMode advances ViewMode to the next of the six map
+// CycleViewMode advances ViewMode to the next of the seven map
 // projections (ProjectionViewModes), wrapping around. Launch and
 // Proximity are no longer cycle stops (issue #348 §4) — pressing `v`
 // from inside either one ends that toggle session and advances from the

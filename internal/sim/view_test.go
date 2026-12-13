@@ -5,18 +5,18 @@ import (
 	"testing"
 )
 
-// TestCycleViewModeWraps: starts at the zero-value (ViewTilted,
-// v0.10.6+) and cycles forward through Tilted → Top → Right →
-// Bottom → Left → OrbitFlat → Tilted in canonical order — the six
+// TestCycleViewModeWraps: starts at the zero-value (ViewFollow, ADR
+// 0079) and cycles forward through Follow → Tilted → Top → Right →
+// Bottom → Left → OrbitFlat → Follow in canonical order: the seven
 // map projections only. Issue #348 §4 (ADR 0043) removed ViewLaunch
 // and ViewProximity from this cycle entirely: both are toggling jump
 // keys now (`V`, `o`), so the wrap never reaches either of them.
 func TestCycleViewModeWraps(t *testing.T) {
 	w := mustWorld(t)
-	if w.ViewMode != ViewTilted {
-		t.Fatalf("default ViewMode = %v, want ViewTilted", w.ViewMode)
+	if w.ViewMode != ViewFollow {
+		t.Fatalf("default ViewMode = %v, want ViewFollow (ADR 0079)", w.ViewMode)
 	}
-	want := []ViewMode{ViewTop, ViewRight, ViewBottom, ViewLeft, ViewOrbitFlat, ViewTilted}
+	want := []ViewMode{ViewTilted, ViewTop, ViewRight, ViewBottom, ViewLeft, ViewOrbitFlat, ViewFollow}
 	for i, expect := range want {
 		w.CycleViewMode()
 		if w.ViewMode != expect {
@@ -99,7 +99,7 @@ func TestNudgeViewTiltPhiWraps(t *testing.T) {
 // title-cased; String() stays lowercase because it is an identifier.
 func TestViewModeLabelIsTitleCased(t *testing.T) {
 	want := map[ViewMode]string{
-		ViewTilted: "Tilted", ViewTop: "Top", ViewRight: "Right",
+		ViewFollow: "Follow", ViewTilted: "Tilted", ViewTop: "Top", ViewRight: "Right",
 		ViewBottom: "Bottom", ViewLeft: "Left", ViewOrbitFlat: "Orbit-flat",
 		ViewLaunch: "Launch", ViewProximity: "Proximity",
 	}

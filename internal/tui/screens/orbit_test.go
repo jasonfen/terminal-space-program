@@ -1126,3 +1126,52 @@ func TestOwnOrbitKeepsItsColourBesideACoOrbitalVessel(t *testing.T) {
 		}
 	}
 }
+
+// TestViewFollowBasis (ADR 0079): the follow view puts the vessel's primary
+// straight below the vessel on screen and its travel to the right, in an
+// orbit and (the equal case, a velocity that is only the spin) on the pad.
+func TestViewFollowBasis(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		spec sim.SpawnSpec
+	}{
+		{"orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}},
+		{"inclined orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 51.6}},
+		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, err := sim.NewWorld()
+			if err != nil {
+				t.Fatalf("NewWorld: %v", err)
+			}
+			c, err := w.SpawnCraft(tc.spec)
+			if err != nil {
+				t.Fatalf("SpawnCraft: %v", err)
+			}
+			w.ViewMode = sim.ViewFollow
+			b := viewBasis(w)
+			toPrimary := c.State.R.Scale(-1).Unit()
+			vel := c.State.V.Unit()
+			if x, y := toPrimary.Dot(b.X), toPrimary.Dot(b.Y); math.Abs(x) > 1e-9 || y > -0.999999 {
+				t.Errorf("primary on screen = (%.6f, %.6f), want (0, -1): straight below", x, y)
+			}
+			if x := vel.Dot(b.X); x < 0.999999 {
+				t.Errorf("travel on screen x = %.6f, want 1: to the right", x)
+			}
+		})
+	}
+}
+
+// TestViewFollowBasisFallsBackToTop: with no active vessel there is no
+// primary to follow, so the view reads as Top.
+func TestViewFollowBasisFallsBackToTop(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.Crafts = nil
+	w.ViewMode = sim.ViewFollow
+	if got, want := viewBasis(w), widgets.DefaultBasis(); got != want {
+		t.Errorf("no vessel: basis = %+v, want Top's %+v", got, want)
+	}
+}

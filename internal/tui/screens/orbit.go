@@ -2018,7 +2018,9 @@ func (v *OrbitView) cameraDirForView(view sim.ViewMode) render.Vec3 {
 		return render.CameraDirRight
 	case sim.ViewLeft:
 		return render.CameraDirLeft
-	case sim.ViewTilted, sim.ViewOrbitFlat:
+	case sim.ViewFollow, sim.ViewTilted, sim.ViewOrbitFlat:
+		// ViewFollow reads the same way: its basis already turns with
+		// the vessel, so the disk shows the ground under the view.
 		// Depth axis points out of screen toward the camera, which
 		// is exactly the body-to-camera direction the sub-observer
 		// math wants. For ViewOrbitFlat on a near-equatorial orbit
@@ -2843,7 +2845,7 @@ func isSubOrbitalClimb(c *spacecraft.Spacecraft) bool {
 }
 
 // viewBasis returns the canvas projection basis for the world's
-// current ViewMode. Six cases — ViewTilted (v0.10.6+ default;
+// current ViewMode. Seven cases — ViewFollow (ADR 0079 default), ViewTilted (v0.10.6+;
 // perifocal tilt with TiltedWorldBasis fallback), four cardinals
 // (Top XY-drop, Right YZ, Bottom XY mirrored, Left YZ mirrored),
 // and orbit-flat (perifocal x̂/ŷ for a clean ellipse regardless
@@ -2856,6 +2858,19 @@ func isSubOrbitalClimb(c *spacecraft.Spacecraft) bool {
 // to disambiguate "the active orbit" (state-of-game.md §2 backlog).
 func viewBasis(w *sim.World) widgets.Basis {
 	switch w.ViewMode {
+	case sim.ViewFollow:
+		// ADR 0079: X = along-track (ĥ × r̂), Y = away from the primary's
+		// centre (r̂), from the active vessel's state relative to its
+		// primary. Defined landed, climbing or hyperbolic alike; Top's
+		// axes with no vessel or a degenerate r × v.
+		if c := w.ActiveCraft(); c != nil {
+			up := c.State.R.Unit()
+			h := c.State.R.Cross(c.State.V)
+			if h.Norm() > 0 && up.Norm() > 0 {
+				return widgets.Basis{X: h.Unit().Cross(up), Y: up}
+			}
+		}
+		return widgets.DefaultBasis()
 	case sim.ViewTilted:
 		thetaRad := w.ViewTilt.Theta * math.Pi / 180
 		phiRad := w.ViewTilt.Phi * math.Pi / 180

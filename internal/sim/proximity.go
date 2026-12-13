@@ -508,7 +508,7 @@ func (w *World) ToggleProximityView() (entered bool, refusal string) {
 		back := w.ProxReturnView
 		if back == ViewProximity {
 			// Defensive: never toggle out of Proximity into Proximity.
-			back = ViewTilted
+			back = ViewFollow
 		}
 		if back == ViewLaunch && !w.LaunchSessionActive {
 			// The chase-cam we jumped from has since been released (an
