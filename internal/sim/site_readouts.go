@@ -307,49 +307,62 @@ func NextSitePass(b bodies.CelestialBody, r, v orbital.Vec3, latDeg, lonDeg floa
 		u := s.R.Unit()
 		return math.Acos(math.Max(-1, math.Min(1, u.X*site.X+u.Y*site.Y+u.Z*site.Z))), s.R, true
 	}
-	var d [n + 1]float64
-	for i := range d {
-		a, _, ok := at(float64(i) * dt)
+	// One sample step behind now (j=0 is t=-dt), so a minimum inside the first
+	// step is bracketed. A pass up to half a second behind reads as now; further
+	// behind it is over, and the next lap's is wanted. A site exactly under the
+	// craft therefore reads T=0 (then the next lap, a frame later).
+	var d [n + 2]float64
+	for j := range d {
+		a, _, ok := at(float64(j-1) * dt)
 		if !ok {
 			return SitePass{}, false
 		}
-		d[i] = a
+		d[j] = a
 	}
-	k := -1
-	for i := 1; i < n; i++ {
-		if d[i] <= d[i-1] && d[i] < d[i+1] { // equal case: a flat bottom counts once, at its first sample
-			k = i
-			break
+	t, found := 0.0, false
+	for j := 1; j <= n && !found; j++ {
+		if !(d[j] <= d[j-1] && d[j] < d[j+1]) { // a flat bottom counts once, at its first sample
+			continue
+		}
+		lo, hi := float64(j-2)*dt, float64(j)*dt
+		for i := 0; i < 40; i++ { // ternary search inside the bracketing samples
+			m1, m2 := lo+(hi-lo)/3, hi-(hi-lo)/3
+			a1, _, _ := at(m1)
+			a2, _, _ := at(m2)
+			if a1 < a2 {
+				hi = m2
+			} else {
+				lo = m1
+			}
+		}
+		if t = (lo + hi) / 2; t >= -0.5 {
+			t, found = math.Max(t, 0), true
 		}
 	}
-	if k < 0 {
+	if !found {
 		return SitePass{}, false
 	}
-	lo, hi := float64(k-1)*dt, float64(k+1)*dt
-	for i := 0; i < 40; i++ { // ternary search inside the bracketing samples
-		m1, m2 := lo+(hi-lo)/3, hi-(hi-lo)/3
-		a1, _, _ := at(m1)
-		a2, _, _ := at(m2)
-		if a1 < a2 {
-			hi = m2
-		} else {
-			lo = m1
-		}
-	}
-	t := (lo + hi) / 2
 	ang, rp, _ := at(t)
 	radius := b.RadiusMeters()
 	pass := SitePass{T: t, R: rp, GroundM: ang * radius}
-	// ground-track heading at the pass, from the sub-point a second on
+	// Side of the track, read at the pass point (a pole site has no azimuth):
+	// + when the craft's track runs right of the site, as ImpactOffsetM signs it.
 	tp := now.Add(time.Duration(t * float64(time.Second)))
 	pLat, pLon := render.WorldToBodyFixed(b, unitV(rp), tp)
-	if s1, ok := physics.KeplerStep(s0, mu, t+1); ok {
+	if s1, ok := physics.KeplerStep(s0, mu, t+1); ok && pass.GroundM > 0.5 {
 		qLat, qLon := render.WorldToBodyFixed(b, unitV(s1.R), tp.Add(time.Second))
-		if pass.GroundM > 0.5 && HaversineM(pLat, pLon, qLat, qLon, radius) > 0 {
-			h := ForwardAzimuthDeg(pLat, pLon, qLat, qLon)
-			rel := (ForwardAzimuthDeg(latDeg, lonDeg, pLat, pLon) - h) * rad
-			pass.CrossM = pass.GroundM * math.Sin(rel)
+		P, Q, S := latLonUnit(pLat, pLon), latLonUnit(qLat, qLon), latLonUnit(latDeg, lonDeg)
+		if track := Q.Sub(P); track.Norm() > 0 {
+			// the site is on the craft's right when (track x up) . site > 0
+			if right := track.Unit().Cross(P).Dot(S); right != 0 {
+				pass.CrossM = -math.Copysign(pass.GroundM, right)
+			}
 		}
 	}
 	return pass, true
+}
+
+// latLonUnit is the body-fixed unit vector of a latitude and longitude in degrees.
+func latLonUnit(latDeg, lonDeg float64) orbital.Vec3 {
+	return orbital.Vec3{X: math.Cos(latDeg*rad) * math.Cos(lonDeg*rad), Y: math.Cos(latDeg*rad) * math.Sin(lonDeg*rad), Z: math.Sin(latDeg * rad)}
 }

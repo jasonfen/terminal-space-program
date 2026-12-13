@@ -480,10 +480,10 @@ func TestNextSitePassFindsTheOverheadPass(t *testing.T) {
 	rr := orbital.Vec3{X: r}
 	vv := orbital.Vec3{Y: math.Sqrt(mu / r)}
 	lat0, lon0 := render.WorldToBodyFixed(b, unitV(rr), w.Clock.SimTime)
-	for _, c := range []struct{ ahead, wantT float64 }{{30, 591}, {90, 1772}, {180, 3544}, {270, 5315}} {
+	for _, c := range []struct{ ahead, wantT float64 }{{0.02, 0.4}, {0.2, 3.9}, {0.5, 9.8}, {1, 19.6}, {2, 39.3}, {30, 591}, {90, 1772}, {180, 3544}, {270, 5315}} {
 		lon := lon0 + c.ahead
 		p, ok := NextSitePass(b, rr, vv, lat0, lon, w.Clock.SimTime)
-		if !ok || math.Abs(p.T-c.wantT) > 15 || p.GroundM > 2000 {
+		if !ok || math.Abs(p.T-c.wantT) > math.Max(3, c.wantT*0.01) || p.GroundM > 2000 {
 			t.Errorf("%v deg ahead: T=%.0f want about %.0f, ground %.0f m, ok=%v", c.ahead, p.T, c.wantT, p.GroundM, ok)
 		}
 	}
@@ -510,10 +510,15 @@ func TestNextSitePassOffTrackSignAndEqualCase(t *testing.T) {
 	if north.CrossM < want-500 || south.CrossM > -(want-500) {
 		t.Errorf("cross north=%.0f south=%.0f, want +%.0f and -%.0f", north.CrossM, south.CrossM, want, want)
 	}
-	// directly under the craft now: the pass is behind it, so the next one is a lap away
+	// directly under the craft now: the pass is now (a pass up to 0.5 s behind reads as now)
 	under, ok := NextSitePass(b, rr, vv, lat0, lon0, w.Clock.SimTime)
-	if !ok || under.T < 6000 || under.GroundM > 2000 {
-		t.Errorf("site under the craft now: T=%.0f ground=%.0f ok=%v, want the next lap (~7000 s)", under.T, under.GroundM, ok)
+	if !ok || under.T > 1 || under.GroundM > 2000 {
+		t.Errorf("site under the craft now: T=%.1f ground=%.0f ok=%v, want T about 0", under.T, under.GroundM, ok)
+	}
+	// 2 s past it (site 0.06 deg behind): that pass is over, the next one is a lap away
+	behind, ok := NextSitePass(b, rr, vv, lat0, lon0-0.06, w.Clock.SimTime)
+	if !ok || behind.T < 6000 {
+		t.Errorf("site just behind: T=%.0f ok=%v, want the next lap (~7000 s)", behind.T, ok)
 	}
 	// an unbound path has no lap
 	if _, ok := NextSitePass(b, rr, vv.Scale(2), lat0, lon0, w.Clock.SimTime); ok {
@@ -535,5 +540,27 @@ func TestNextTargetPassReadsTheAimedSite(t *testing.T) {
 	lb, _ := w.LandBesideReading()
 	if !ok || !lb.PassOK || math.Abs(lb.PassT.Seconds()-p.T) > 1e-6 {
 		t.Errorf("pass %+v ok=%v, TARGET reads %+v", p, ok, lb)
+	}
+}
+
+// A pole has no azimuth: the side must not depend on the longitude the point is stored at.
+func TestNextSitePassPoleCrossIgnoresStoredLongitude(t *testing.T) {
+	w, lander, _ := siteWorld(t)
+	b := lander.Primary
+	r := b.RadiusMeters() + 100000
+	mu := b.GravitationalParameter()
+	vc := math.Sqrt(mu / r)
+	rr, vv := orbital.Vec3{X: r}, orbital.Vec3{Y: vc * 0.5, Z: vc * math.Sqrt(3) / 2} // 60 deg inclined: passes 30 deg (909 km) from the pole
+	var first float64
+	for i, lon := range []float64{0, 90, 180, -90} {
+		p, ok := NextSitePass(b, rr, vv, 90, lon, w.Clock.SimTime)
+		if !ok || math.Abs(math.Abs(p.CrossM)-p.GroundM) > 0.02*p.GroundM || p.GroundM < 5e5 {
+			t.Fatalf("lon %v: cross %.0f ground %.0f ok=%v, want |cross| about ground (the pass is square to the track)", lon, p.CrossM, p.GroundM, ok)
+		}
+		if i == 0 {
+			first = p.CrossM
+		} else if math.Abs(p.CrossM-first) > 1000 {
+			t.Errorf("lon %v: cross %.0f, stored lon 0 gave %.0f", lon, p.CrossM, first)
+		}
 	}
 }
