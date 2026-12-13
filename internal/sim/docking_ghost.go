@@ -214,6 +214,7 @@ func (w *World) StepGhostCapture(eligible func(GhostRef) bool) (ref GhostRef, do
 	}
 	for _, g := range w.Ghosts {
 		r := GhostRef{g.Owner, g.CraftID}
+		g, _ = w.ghostByKey(r) // with the t card's port aim, as the running pull reads it (#1144)
 		if !w.ghostPairEligible(a, g) || !ghostPairGateHolds(a, g) {
 			continue
 		}
@@ -325,6 +326,7 @@ func (w *World) CheckGhostBumps() {
 			continue
 		}
 		r := GhostRef{g.Owner, g.CraftID}
+		g, _ = w.ghostByKey(r) // aimed, so ghostBumpInGate agrees with the start loop (#1144)
 		key := ghostBumpKey{a.ID, r}
 		dr := a.State.R.Sub(g.RelPos)
 		// The 50 m zone is hull to hull (review finding 4), not anchor to

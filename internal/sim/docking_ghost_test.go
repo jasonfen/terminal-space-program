@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
@@ -415,5 +416,81 @@ func TestGhostGeometryKeepsOpenPortsAimsByKeyAndSkipsDocked(t *testing.T) {
 	g.Ports = []GhostPort{{OffsetM: 3, Name: "PPE"}} // an older report: no end
 	if pg = GhostPortGeometry(g); len(pg.Ports) != 1 || pg.Ports[0].End != "top" || pg.Ports[0].DirU != 1 {
 		t.Errorf("an older report: %+v", pg.Ports)
+	}
+}
+
+// #1144 (ADR 0074 decision 3: the gate and the magnet read the AIMED port).
+// A friend's Gateway aimed at one port while the tug sits in the gate of
+// another: the start loop used to read the raw ghost (nearest port) while the
+// running pull read the aimed one, so the pull started and let go every tick.
+// Now neither starts: no capture at a port you did not aim, as for a local pair.
+func TestGhostCaptureAtUnaimedPortNeverStartsAndAimedPortDocks(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Crafts = nil
+	st, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.CurrentAttitudeDir = orbital.Vec3{Y: 1}
+	gs := VesselPortGeometry(st)
+	if !gs.Known || len(gs.Ports) < 2 {
+		t.Fatalf("station geometry: known=%v ports=%d", gs.Known, len(gs.Ports))
+	}
+	gh := asGhost(st, ghostOwner, 42)
+	gh.Ports, gh.Blocks = nil, nil // the full report, as the wire carries it: ends, faces, side blocks
+	for _, p := range ReportPorts(st) {
+		gh.Ports = append(gh.Ports, GhostPort{OffsetM: p.OffsetM, Name: p.Name, End: p.End, LateralM: p.LateralM, FaceU: p.DirU, FaceL: p.DirL, Docked: p.Docked})
+	}
+	gh.Pos = w.BodyPosition(st.Primary).Add(gh.RelPos)
+	gg := GhostPortGeometry(gh)
+	const Y, X = 0, 1 // the tug sits at Y
+	tug := spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "rcs-tug")})
+	tug.Name, tug.Primary = "Tug", st.Primary
+	dg := gg.PortDir(Y)
+	tug.CurrentAttitudeDir = dg.Scale(-1)
+	tug.SlewRateDegPerSec = 1e-9
+	tug.State = physics.StateVector{R: st.State.R, V: st.State.V, M: tug.TotalMass()}
+	ga := VesselPortGeometry(tug)
+	tug.State.R = gg.PortPoint(gh.RelPos, Y).Add(dg.Scale(0.2)).Sub(ga.PortRel(0))
+	r0 := tug.State.R
+	w.Crafts = []*spacecraft.Spacecraft{tug}
+	w.ActiveCraftIdx = 0
+	w.stampCraftID(tug)
+	w.Ghosts = []Ghost{gh}
+	w.Clock.WarpIdx = 0
+	w.SetTargetGhost(ghostOwner, 42)
+
+	run := func() (starts int, done bool) {
+		w.ghostDock = ghostDock{}
+		tug.State.R = r0
+		was := false
+		for i := 0; i < 200 && !done; i++ { // 10 s
+			w.Clock.SimTime = w.Clock.SimTime.Add(50 * time.Millisecond)
+			_, done = w.StepGhostCapture(nil)
+			now := w.GhostCapturing(ghostOwner, 42)
+			if now && !was {
+				starts++
+			}
+			was = now
+		}
+		return
+	}
+	for _, c := range []struct {
+		label  string
+		aim    string
+		starts int
+		done   bool
+	}{
+		{"port Y aimed", gg.Ports[Y].Key, 1, true},
+		{"no aim (nearest)", "", 1, true},
+		{"port X aimed", gg.Ports[X].Key, 0, false},
+	} {
+		w.SetTargetPort(c.aim)
+		if starts, done := run(); starts != c.starts || done != c.done {
+			t.Errorf("%s: starts=%d done=%v, want starts=%d done=%v", c.label, starts, done, c.starts, c.done)
+		}
 	}
 }
