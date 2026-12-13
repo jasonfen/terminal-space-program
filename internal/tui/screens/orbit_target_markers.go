@@ -52,16 +52,30 @@ func (v *OrbitView) drawClosestApproachMarker(w *sim.World) {
 	if tc, _, ok := w.ResolveTargetCraft(); ok && !craftHasOrbit(tc) {
 		return
 	}
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
-	if !ok {
-		return
-	}
-	mu := c.Primary.GravitationalParameter()
-	active := orbital.Vec3State{R: c.State.R, V: c.State.V}
-	target := orbital.Vec3State{R: rT, V: vT}
-	tCA, _, posA, posB, err := planner.NextClosestApproachPositions(active, target, mu, closestApproachHorizonSec)
-	if err != nil || planner.ApproachBeyond(tCA, closestApproachHorizonSec) {
-		return // no ✕ for the gap at the search's far edge
+	var posA, posB orbital.Vec3
+	if w.Target.Kind == sim.TargetSite {
+		// #1121: a site turns with its body, so the pass is found on the ground,
+		// not by Kepler-propagating the site's (R, omega x R) state.
+		p, ok := w.NextTargetPass()
+		if !ok {
+			return
+		}
+		posA = p.R
+		posB = posA // unused: a site's end is not drawn (#882)
+	} else {
+		rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+		if !ok {
+			return
+		}
+		mu := c.Primary.GravitationalParameter()
+		active := orbital.Vec3State{R: c.State.R, V: c.State.V}
+		target := orbital.Vec3State{R: rT, V: vT}
+		var tCA float64
+		var err error
+		tCA, _, posA, posB, err = planner.NextClosestApproachPositions(active, target, mu, closestApproachHorizonSec)
+		if err != nil || planner.ApproachBeyond(tCA, closestApproachHorizonSec) {
+			return // no ✕ for the gap at the search's far edge
+		}
 	}
 	primaryPos := w.BodyPosition(c.Primary)
 	ownPos, targetPos := primaryPos.Add(posA), primaryPos.Add(posB)

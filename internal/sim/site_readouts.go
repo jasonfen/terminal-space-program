@@ -10,7 +10,9 @@ import (
 	"math"
 	"time"
 
+	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -87,6 +89,24 @@ type LandBeside struct {
 	// point of a vessel that can stop, not the free fall.
 	Planned bool
 	Stop    bool
+	// Pass* is the next pass over the target (ADR 0078 decision 1), read only
+	// while the path does not meet the ground and no plan is planted.
+	PassOK     bool
+	PassT      time.Duration
+	PassCrossM float64
+}
+
+// NextTargetPass is the active vessel's next pass over its surface target.
+func (w *World) NextTargetPass() (SitePass, bool) {
+	c := w.ActiveCraft()
+	if c == nil || c.Landed || c.Crashed || c.State.R.Norm() == 0 {
+		return SitePass{}, false
+	}
+	lat, lon, ok := w.surfaceTargetLatLon(c)
+	if !ok {
+		return SitePass{}, false
+	}
+	return NextSitePass(c.Primary, c.State.R, c.State.V, lat, lon, w.Clock.SimTime)
 }
 
 // surfaceTargetLatLon is the aimed surface point on the active vessel's primary:
@@ -159,6 +179,9 @@ func (w *World) LandBesideReading() (LandBeside, bool) {
 	}
 	imp, found := w.cachedImpact(c)
 	if !found {
+		if p, ok := NextSitePass(c.Primary, c.State.R, c.State.V, siteLat, siteLon, w.Clock.SimTime); ok {
+			lb.PassOK, lb.PassT, lb.PassCrossM = true, time.Duration(p.T*float64(time.Second)), p.CrossM
+		}
 		return lb, true
 	}
 	lb.ImpactOK = true
@@ -247,4 +270,86 @@ func (w *World) cachedImpact(c *spacecraft.Spacecraft) (ImpactPrediction, bool) 
 func (w *World) solveImpact(c *spacecraft.Spacecraft) (ImpactPrediction, bool) {
 	w.impactSolves++
 	return PredictImpact(c, DescentPredictHorizon)
+}
+
+// SitePass is a craft's next pass over a body-fixed surface point.
+type SitePass struct {
+	T       float64      // seconds from now
+	R       orbital.Vec3 // craft position at the pass, primary-relative
+	GroundM float64      // ground distance, sub-point to site, at the pass
+	CrossM  float64      // + the craft's track passes right of the site, - left (ImpactOffsetM's sign)
+}
+
+// NextSitePass finds the craft's next pass over a body-fixed point (ADR 0078
+// decision 2): the first minimum of ground distance, sub-point to site, over the
+// coming lap, with the site turning with its body. r, v are primary-relative.
+// ok=false for an unbound orbit. One function for TARGET's TCA and the map's
+// closest-approach X. shortcut: Kepler coast, no drag or thrust; upgrade if a
+// low atmospheric orbit needs the pass to decay.
+func NextSitePass(b bodies.CelestialBody, r, v orbital.Vec3, latDeg, lonDeg float64, now time.Time) (SitePass, bool) {
+	mu := b.GravitationalParameter()
+	s0 := physics.StateVector{R: r, V: v}
+	invA := 2/r.Norm() - v.Dot(v)/mu
+	if invA <= 0 {
+		return SitePass{}, false
+	}
+	period := 2 * math.Pi / math.Sqrt(mu*invA*invA*invA)
+	const n = 144
+	horizon := period * 1.05 // a pass just past the lap boundary still counts
+	dt := horizon / n
+	// angle between the craft's sub-point and the site at t seconds
+	at := func(t float64) (float64, orbital.Vec3, bool) {
+		s, ok := physics.KeplerStep(s0, mu, t)
+		if !ok {
+			return 0, orbital.Vec3{}, false
+		}
+		site := render.BodyFixedToWorld(b, latDeg, lonDeg, now.Add(time.Duration(t*float64(time.Second))))
+		u := s.R.Unit()
+		return math.Acos(math.Max(-1, math.Min(1, u.X*site.X+u.Y*site.Y+u.Z*site.Z))), s.R, true
+	}
+	var d [n + 1]float64
+	for i := range d {
+		a, _, ok := at(float64(i) * dt)
+		if !ok {
+			return SitePass{}, false
+		}
+		d[i] = a
+	}
+	k := -1
+	for i := 1; i < n; i++ {
+		if d[i] <= d[i-1] && d[i] < d[i+1] { // equal case: a flat bottom counts once, at its first sample
+			k = i
+			break
+		}
+	}
+	if k < 0 {
+		return SitePass{}, false
+	}
+	lo, hi := float64(k-1)*dt, float64(k+1)*dt
+	for i := 0; i < 40; i++ { // ternary search inside the bracketing samples
+		m1, m2 := lo+(hi-lo)/3, hi-(hi-lo)/3
+		a1, _, _ := at(m1)
+		a2, _, _ := at(m2)
+		if a1 < a2 {
+			hi = m2
+		} else {
+			lo = m1
+		}
+	}
+	t := (lo + hi) / 2
+	ang, rp, _ := at(t)
+	radius := b.RadiusMeters()
+	pass := SitePass{T: t, R: rp, GroundM: ang * radius}
+	// ground-track heading at the pass, from the sub-point a second on
+	tp := now.Add(time.Duration(t * float64(time.Second)))
+	pLat, pLon := render.WorldToBodyFixed(b, unitV(rp), tp)
+	if s1, ok := physics.KeplerStep(s0, mu, t+1); ok {
+		qLat, qLon := render.WorldToBodyFixed(b, unitV(s1.R), tp.Add(time.Second))
+		if pass.GroundM > 0.5 && HaversineM(pLat, pLon, qLat, qLon, radius) > 0 {
+			h := ForwardAzimuthDeg(pLat, pLon, qLat, qLon)
+			rel := (ForwardAzimuthDeg(latDeg, lonDeg, pLat, pLon) - h) * rad
+			pass.CrossM = pass.GroundM * math.Sin(rel)
+		}
+	}
+	return pass, true
 }
