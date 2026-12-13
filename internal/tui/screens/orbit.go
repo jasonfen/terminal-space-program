@@ -2859,18 +2859,7 @@ func isSubOrbitalClimb(c *spacecraft.Spacecraft) bool {
 func viewBasis(w *sim.World) widgets.Basis {
 	switch w.ViewMode {
 	case sim.ViewFollow:
-		// ADR 0079: X = along-track (ĥ × r̂), Y = away from the primary's
-		// centre (r̂), from the active vessel's state relative to its
-		// primary. Defined landed, climbing or hyperbolic alike; Top's
-		// axes with no vessel or a degenerate r × v.
-		if c := w.ActiveCraft(); c != nil {
-			up := c.State.R.Unit()
-			h := c.State.R.Cross(c.State.V)
-			if h.Norm() > 0 && up.Norm() > 0 {
-				return widgets.Basis{X: h.Unit().Cross(up), Y: up}
-			}
-		}
-		return widgets.DefaultBasis()
+		return followBasis(w)
 	case sim.ViewTilted:
 		thetaRad := w.ViewTilt.Theta * math.Pi / 180
 		phiRad := w.ViewTilt.Phi * math.Pi / 180
@@ -2913,6 +2902,34 @@ func viewBasis(w *sim.World) widgets.Basis {
 	}
 	return widgets.DefaultBasis() // ViewTop or any future mode
 }
+
+// followBasis is ViewFollow's projection (ADR 0079): X = along-track
+// (h x r), Y = away from the primary (r), from the active vessel's state
+// relative to its primary. Defined landed, climbing or hyperbolic. When
+// r x v is small against |r||v| (a vertical climb or descent, a pole) its
+// direction is rounding noise, so the along-track axis comes from the
+// primary's spin instead (east, n x r), which keeps the screen steady; Top's
+// axes when that is degenerate too or there is no vessel.
+func followBasis(w *sim.World) widgets.Basis {
+	c := w.ActiveCraft()
+	if c == nil || c.State.R.Norm() == 0 {
+		return widgets.DefaultBasis()
+	}
+	up := c.State.R.Unit()
+	if h := c.State.R.Cross(c.State.V); h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
+		return widgets.Basis{X: h.Unit().Cross(up), Y: up}
+	}
+	n := render.BodyRotationAxisWorld(c.Primary)
+	east := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
+	if east.Norm() < followDegenerateRel {
+		return widgets.DefaultBasis()
+	}
+	return widgets.Basis{X: east.Unit(), Y: up}
+}
+
+// followDegenerateRel is how small |r x v| / (|r||v|) may get before the
+// follow view stops trusting the velocity's direction (about 0.06 degrees).
+const followDegenerateRel = 1e-3
 
 // activeCraftElements returns the active craft's heliocentric-or-
 // primary-centric Keplerian elements when they're meaningful for

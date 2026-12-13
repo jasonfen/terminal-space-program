@@ -1177,3 +1177,36 @@ func TestViewFollowBasisFallsBackToTop(t *testing.T) {
 		t.Errorf("no vessel: basis = %+v, want Top's %+v", got, want)
 	}
 }
+
+// TestViewFollowBasisSteadyOnRadialVelocity: with the velocity straight up or
+// down (a vertical climb, a pole pad) r x v is rounding noise, and its
+// direction used to swing the screen for 1e-9 changes. The along-track axis
+// then comes from the primary's spin and does not move.
+func TestViewFollowBasisSteadyOnRadialVelocity(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	c, err := w.SpawnCraft(sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 40})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	w.ViewMode = sim.ViewFollow
+	up := c.State.R.Unit()
+	e1 := up.Cross(orbital.Vec3{Z: 1}).Unit()
+	e2 := up.Cross(e1)
+	var first widgets.Basis
+	for i, d := range []orbital.Vec3{{}, e1.Scale(1e-9), e1.Scale(-1e-9), e2.Scale(1e-9), e2.Scale(-1e-9)} {
+		c.State.V = up.Scale(120).Add(d)
+		b := viewBasis(w)
+		if i == 0 {
+			first = b
+		}
+		if x := b.X.Dot(first.X); x < 1-1e-9 || b.Y.Dot(up) < 1-1e-9 {
+			t.Errorf("perturbation %d: X.X0 = %.12f, Y.up = %.12f, want 1 (a steady screen)", i, x, b.Y.Dot(up))
+		}
+		if math.Abs(b.X.Dot(b.Y)) > 1e-9 || math.Abs(b.X.Norm()-1) > 1e-9 {
+			t.Errorf("perturbation %d: X not a unit vector square to Y: %+v", i, b)
+		}
+	}
+}

@@ -234,6 +234,31 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	}
 }
 
+// TestSurfaceMarksLZCirclesFollowEdgeOn pins the trade ADR 0079 accepted: in
+// the Follow view a landed vessel stands on the limb (the camera looks along
+// its orbit normal, so the ground under it is edge-on), and the LZ circles do
+// not ink. The Tilted-pinned fixtures above are the views that do show them.
+func TestSurfaceMarksLZCirclesFollowEdgeOn(t *testing.T) {
+	w := lzRingWorld(t, 7)
+	w.ViewMode = sim.ViewFollow
+	w.Focus = sim.Focus{Kind: sim.FocusCraft}
+	if d, up := viewBasis(w).DepthAxis(), w.ActiveCraft().State.R.Unit(); math.Abs(d.Dot(up)) > 1e-6 {
+		t.Errorf("landed vessel in Follow: depth axis . up = %.6f, want 0 (vessel on the limb)", d.Dot(up))
+	}
+	s := w.Sites[0]
+	hidden := NewOrbitView(Theme{})
+	st := hidden.settings
+	st.SetChip(settings.ChipMarksFlags, false)
+	hidden.SetSettings(st)
+	w.ClearTarget()
+	_, base := lzMapCells(t, hidden, w, s, 2)
+	w.SetTargetSite(s.ID)
+	_, ink := lzMapCells(t, NewOrbitView(Theme{}), w, s, 2)
+	if a, b := newInk(ink[2], base[2]), newInk(ink[7], base[7]); a >= 4 || b >= 4 {
+		t.Errorf("Follow inked LZ circles (LZ-2 %d, LZ-7 %d of 8): the edge-on trade no longer holds, update ADR 0079", a, b)
+	}
+}
+
 // BenchmarkMapNineLZCircles is the T8b frame-time check: a nine-LZ site at the
 // threshold zoom, circles drawn vs the same frame with the flags row off.
 func BenchmarkMapNineLZCircles(b *testing.B) {

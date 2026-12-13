@@ -108,7 +108,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "glossary names OVERHEAD", section: "READOUT GLOSSARY", token: "OVERHEAD", has: []string{"landing view", "cross scale", "thrust pointer"}},
 		{name: "V draws the targeted flag", token: "V", has: []string{"targeted flag"}},
 		{name: "K re-solves the planner", section: "RENDEZVOUS PLANNER", token: "K", has: []string{"re-solve"}},
-		{name: "v names the screen's views", token: "v", has: []string{"cycle view (" + strings.Join(views, " / ") + ")", "Follow, the opening view, turns with your vessel"}},
+		{name: "v names the screen's views", token: "v", has: []string{"cycle view (" + strings.Join(views, " / ") + ")", "Follow turns with your vessel", "every session opens in", "brand-new game, whose first screen is the Right view"}},
 		// ADR 0058 decision 14: c is a throttle row on MANUAL FLIGHT; C is documented under PLAN BURNS.
 		{name: "c throttle target", section: "MANUAL FLIGHT", token: "c", has: []string{"throttle target", "all / core / boosters", "one throttle"}},
 		{name: "no C on MANUAL FLIGHT", section: "MANUAL FLIGHT", token: "C", absent: true},
