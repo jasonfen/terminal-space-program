@@ -33,6 +33,8 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"a released batch is one row (its nearest member)",
 		// ADR 0066 S2: the target menu rows and the quick start.
 		"| `t` / `T` | Open the target menu / clear your target. The menu lists VESSELS, SITES on this body, PARTNERS and BODIES",
+		"| `/` (target menu) | Find: opens a find line in the title, `TARGET  find: sou▏`.",
+		"`.` and `,` still warp while it is open.",
 		"| `r` / `d` (target menu) |",
 		"| `+` / `-` (target menu) | On a flag you own: `+` adds an LZ (nine at most)",
 		"| `←` / `→` (target menu) | On a site with more than one LZ: choose which, `auto` then `LZ-1` up.",

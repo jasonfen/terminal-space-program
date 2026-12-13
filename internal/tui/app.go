@@ -1147,7 +1147,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.handleChatKey(m)
 		}
 		// The target menu (ADR 0066) swallows every key but the warp keys.
-		if a.targetMenuOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {
+		if a.targetMenuOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown) { // `/` is the find line (ADR 0077)
 			return a.handleTargetMenuKey(m)
 		}
 		if a.marksCardOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {

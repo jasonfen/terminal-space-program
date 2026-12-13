@@ -24,6 +24,9 @@ type TargetMenu struct {
 	renaming bool
 	renameID uint64
 	input    []rune
+	// finding is true while the `/` find line is up; find is its text (ADR 0077).
+	finding bool
+	find    []rune
 }
 
 // TargetMenuAction is what a key asks the App to do.
@@ -56,6 +59,7 @@ func (m *TargetMenu) Open(w *sim.World) {
 		m.body = strings.ToUpper(c.Primary.EnglishName)
 	}
 	m.expanded, m.renaming, m.input = false, false, nil
+	m.finding, m.find = false, nil
 	m.lz = map[int]int{}
 	for i, r := range m.rows { // reopening shows the LZ already chosen
 		if r.Kind == sim.TargetSite && r.Target.SameAim(w.Target) {
@@ -151,11 +155,15 @@ type targetItem struct {
 func (m *TargetMenu) items() []targetItem {
 	var out []targetItem
 	sites := 0
+	fold := !m.expanded && len(m.find) == 0 // typed text lifts the sites fold (ADR 0077)
 	for i, r := range m.rows {
 		if r.IsPort && !m.unfolded[m.vesselOf(i)] {
 			continue
 		}
-		if r.Group == sim.GroupSites && !m.expanded {
+		if !m.matches(i) {
+			continue
+		}
+		if r.Group == sim.GroupSites && fold {
 			if sites == targetMenuSiteCap {
 				continue
 			}
@@ -163,7 +171,7 @@ func (m *TargetMenu) items() []targetItem {
 		}
 		out = append(out, targetItem{row: i, group: r.Group})
 	}
-	if !m.expanded {
+	if fold {
 		total := 0
 		last := -1
 		for i, r := range m.rows {
@@ -187,8 +195,28 @@ func (m *TargetMenu) items() []targetItem {
 	return out
 }
 
-// CapturingText is true while the rename field is up.
-func (m *TargetMenu) CapturingText() bool { return m.renaming }
+// matches is the find rule (ADR 0077 decision 2): the row's name contains the
+// text, capitals ignored, like the VAB's. A port row follows its vessel row.
+func (m *TargetMenu) matches(i int) bool {
+	if len(m.find) == 0 {
+		return true
+	}
+	return strings.Contains(strings.ToLower(m.rows[m.vesselOf(i)].Name), strings.ToLower(string(m.find)))
+}
+
+// firstSelectable puts the cursor on the first line the arrows can land on.
+func (m *TargetMenu) firstSelectable() {
+	m.cursor = 0
+	for i, it := range m.items() {
+		if it.more > 0 || selectable(m.rows[it.row]) {
+			m.cursor = i
+			return
+		}
+	}
+}
+
+// CapturingText is true while the rename field or the find line is up.
+func (m *TargetMenu) CapturingText() bool { return m.renaming || m.finding }
 
 // Row is the highlighted row, ok=false on a `… N more` item or an empty card.
 func (m *TargetMenu) Row() (sim.TargetRow, bool) {
@@ -235,8 +263,45 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		}
 		return TargetMenuNone
 	}
+	if m.finding {
+		switch {
+		case s == "esc":
+			keep, had := -1, false // the full list comes back with the cursor still on its row
+			if it := m.items(); m.cursor >= 0 && m.cursor < len(it) && it[m.cursor].more == 0 {
+				keep, had = it[m.cursor].row, true
+			}
+			m.finding, m.find = false, nil
+			m.firstSelectable()
+			for i, it := range m.items() {
+				if had && it.more == 0 && it.row == keep {
+					m.cursor = i
+				}
+			}
+			return TargetMenuNone
+		case s == "enter":
+			if len(m.items()) == 0 {
+				return TargetMenuNone
+			}
+			return TargetMenuCommit
+		case s == "backspace":
+			if len(m.find) > 0 {
+				m.find = m.find[:len(m.find)-1]
+				m.firstSelectable()
+			}
+			return TargetMenuNone
+		case s == "space" || s == " ":
+			m.typeFind(' ')
+			return TargetMenuNone
+		case s != "up" && s != "down" && s != "left" && s != "right" && utf8.RuneCountInString(s) == 1:
+			r, _ := utf8.DecodeRuneInString(s)
+			m.typeFind(r)
+			return TargetMenuNone
+		}
+	}
 	n := len(m.items())
 	switch s {
+	case "/":
+		m.finding = true
 	case "esc":
 		return TargetMenuClose
 	case "up":
@@ -301,6 +366,13 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		}
 	}
 	return TargetMenuNone
+}
+
+func (m *TargetMenu) typeFind(r rune) {
+	if len(m.find) < targetMenuNameRunes && r >= ' ' {
+		m.find = append(m.find, r)
+		m.firstSelectable()
+	}
 }
 
 func (m *TargetMenu) typeRune(r rune) {
@@ -423,6 +495,9 @@ func (m *TargetMenu) Render() string {
 	}
 	if len(lines) == 0 {
 		lines = []string{"  " + m.theme.Dim.Render("no targets")}
+		if len(m.find) > 0 {
+			lines = []string{"  " + m.theme.Dim.Render(fmt.Sprintf("(no target matches %q)", string(m.find)))}
+		}
 	}
 	if len(lines) > targetMenuBodyLines {
 		top := curLine - targetMenuBodyLines/2
@@ -431,9 +506,15 @@ func (m *TargetMenu) Render() string {
 	}
 	footer := "[↑/↓] pick  [enter] or [t] target"
 	r, ok := m.Row()
+	title := "TARGET"
+	if m.finding {
+		title += "  find: " + string(m.find) + "▏"
+	}
 	switch {
 	case m.renaming:
 		footer = "name: " + string(m.input) + "▏"
+	case m.finding:
+		footer = "[↑/↓] [enter] target  [esc] clear"
 	case ok && r.Own && r.Group == sim.GroupSites && pickable(r):
 		footer = "[←/→] [+/-] LZ [r] rename [d] delete" // one line, Jason 2026-11-11: esc still closes
 	case ok && r.Own && r.Group == sim.GroupSites && !r.Wreck:
@@ -447,5 +528,5 @@ func (m *TargetMenu) Render() string {
 	}
 	body := append([]string{""}, lines...)
 	body = append(body, "", "  "+m.theme.Footer.Render(footer))
-	return strings.Join(formBox(m.theme, "  "+m.theme.Title.Render("TARGET"), body, CardW), "\n")
+	return strings.Join(formBox(m.theme, "  "+m.theme.Title.Render(title), body, CardW), "\n")
 }

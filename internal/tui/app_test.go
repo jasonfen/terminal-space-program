@@ -1255,3 +1255,34 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 		t.Errorf("solid look: braille=%d block=%d in the planner, want blocks to dominate", braille, block)
 	}
 }
+
+// ADR 0077 trial 1: with the `t` card up `/` opens the find line and warp
+// holds; `.` still warps; the find line makes the card capture text.
+func TestTargetMenuSlashFindsAndKeepsWarp(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	if !a.targetMenuOpen {
+		t.Fatal("t did not open the card")
+	}
+	a.world.Clock.WarpIdx = 4
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	if a.world.Clock.WarpIdx != 4 || !a.targetMenu.CapturingText() || !a.capturingText() {
+		t.Errorf("after /: warp %d, find up %v, app captures %v; want 4, true, true",
+			a.world.Clock.WarpIdx, a.targetMenu.CapturingText(), a.capturingText())
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	if a.world.Clock.WarpIdx == 4 {
+		t.Error("`.` stopped warping while finding")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if !a.targetMenuOpen || a.targetMenu.CapturingText() {
+		t.Error("first esc should clear the find line and keep the card")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.targetMenuOpen {
+		t.Error("second esc did not close the card")
+	}
+}

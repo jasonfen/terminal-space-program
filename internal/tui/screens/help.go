@@ -194,6 +194,7 @@ var helpSections = []helpSection{
 		{"Y", "deploy the top carried payload (keep flying the carrier); asks first"},
 		{"D", "transpose: SM → firing core, LM → releasable nose payload; asks first"},
 		{"t / T", "target menu: vessels, sites here, partners, bodies, nearest first; t again takes the row / T clears; LC-13 at the Cape, Kern LZ, Tranquility Base and Sinus Medii are listed in every game, and TARGET names the LZ you hold, e.g. LC-13 LZ-2"},
+		{"/ (target menu)", "find: type to narrow the list to names containing the text (capitals ignored), enter targets the highlighted row, esc clears, esc again closes; . and , still warp"},
 		{"r / d (target menu)", "rename / delete a site you own"},
 		{"+ / - (target menu)", "on a flag you own: + adds an LZ (nine at most), - takes the last one away unless a vessel stands on it or is flying to it; one LZ stays; not on a wreck, a partner's site or LC-13, Kern LZ, Tranquility Base, Sinus Medii"},
 		{"←/→ (target menu)", "on a site with more than one LZ: choose which, auto then LZ-1 up; N, B and enter use it; a taken LZ can be chosen"},

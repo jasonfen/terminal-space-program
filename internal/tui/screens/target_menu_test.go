@@ -307,3 +307,128 @@ func TestTargetMenuPortRowsOfASecondHaloAreNotCut(t *testing.T) {
 		}
 	}
 }
+
+func findMenu() *TargetMenu {
+	m := NewTargetMenu(Theme{})
+	m.body = "MOON"
+	site := func(id uint64, name string, d float64) sim.TargetRow {
+		return sim.TargetRow{Group: sim.GroupSites, Target: sim.Target{Kind: sim.TargetSite, SiteID: id}, Name: name, Own: true, DistM: d}
+	}
+	m.rows = []sim.TargetRow{
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 1}, Name: "Starlink-3", Count: 24, DistM: 1, Ports: 2},
+		{Group: sim.GroupVessels, Name: "Axial 1", IsPort: true, DistM: 1},
+		{Group: sim.GroupVessels, Name: "Axial 2", IsPort: true, DistM: 1},
+		site(1, "south pole", 2), site(2, "Apollo 11", 3), site(3, "Apollo 12", 4), site(4, "Apollo 14", 5),
+		site(5, "Apollo 15", 6), site(6, "Apollo 16", 7), site(7, "Apollo 17", 8),
+		{Group: sim.GroupBodies, Name: "Earth", DistM: 9},
+	}
+	m.unfolded = map[int]bool{0: true}
+	return m
+}
+
+func menuKeys(m *TargetMenu, keys ...string) {
+	for _, k := range keys {
+		m.HandleKey(k)
+	}
+}
+
+func itemNames(m *TargetMenu) []string {
+	var out []string
+	for _, it := range m.items() {
+		if it.more > 0 {
+			out = append(out, "more")
+		} else {
+			out = append(out, m.rows[it.row].Name)
+		}
+	}
+	return out
+}
+
+// ADR 0077 trial 1-3: `/` opens the find line, typing narrows by "contains,
+// capitals ignored", the sites fold lifts, empty groups vanish, the cursor sits
+// on the first match; a port row follows its vessel; one exact match is the
+// equal case of the cursor reset.
+func TestTargetMenuFind(t *testing.T) {
+	m := findMenu()
+	if m.CapturingText() {
+		t.Fatal("capturing text before /")
+	}
+	if got := len(m.items()); got != 1+2+5+1+1 { // vessel, 2 ports, 5 sites, more, Earth
+		t.Fatalf("unfiltered: %d items, want 10 (folded)", got)
+	}
+	menuKeys(m, "/")
+	if !m.CapturingText() || !strings.Contains(m.Render(), "TARGET  find: ▏") {
+		t.Fatalf("find line not up:\n%s", m.Render())
+	}
+	menuKeys(m, "A", "p", "o")
+	if got := itemNames(m); strings.Join(got, ",") != "Apollo 11,Apollo 12,Apollo 14,Apollo 15,Apollo 16,Apollo 17" {
+		t.Errorf("'Apo': %v (fold must lift, 6 sites all listed, no more row)", got)
+	}
+	if out := m.Render(); strings.Contains(out, "more") || strings.Contains(out, "VESSELS") || strings.Contains(out, "BODIES") {
+		t.Errorf("fold or empty group showing:\n%s", out)
+	}
+	menuKeys(m, "down", "down")
+	menuKeys(m, "backspace", "backspace", "backspace", "s", "o", "u") // cursor resets after every keystroke
+	if r, ok := m.Row(); !ok || r.Name != "south pole" || len(m.items()) != 1 {
+		t.Errorf("'sou': row %q ok=%v items=%d, want the one south pole", r.Name, ok, len(m.items()))
+	}
+	menuKeys(m, "backspace", "backspace", "backspace", "s", "t", "a", "r")
+	if got := itemNames(m); strings.Join(got, ",") != "Starlink-3,Axial 1,Axial 2" {
+		t.Errorf("'star': %v, want the vessel with its ports", got)
+	}
+	menuKeys(m, "x") // (x24) decoration is not matched
+	menuKeys(m, "backspace", "backspace", "backspace", "backspace", "backspace", "(", "x")
+	if len(m.items()) != 0 || !strings.Contains(m.Render(), `(no target matches "(x")`) {
+		t.Errorf("decoration matched or empty row missing:\n%s", m.Render())
+	}
+	if m.HandleKey("enter") != TargetMenuNone {
+		t.Error("enter with no match committed")
+	}
+	if m.HandleKey("up") != TargetMenuNone || m.HandleKey("down") != TargetMenuNone {
+		t.Error("arrows on an empty list acted")
+	}
+}
+
+// ADR 0077 decision 4: with the find line up every printable key types
+// (t r d + - p /), backspace on empty does nothing, enter commits the
+// highlighted row, esc clears and keeps the card, the second esc closes it.
+func TestTargetMenuFindKeys(t *testing.T) {
+	m := findMenu()
+	menuKeys(m, "/", "backspace")
+	if !m.CapturingText() {
+		t.Error("backspace on empty text closed the find line")
+	}
+	menuKeys(m, "t", "r", "d", "+", "-", "p", "/", "space")
+	if got := m.HandleKey("enter"); got != TargetMenuNone {
+		t.Errorf("enter with no match = %v", got)
+	}
+	if !strings.Contains(m.Render(), `no target matches "trd+-p/ "`) {
+		t.Errorf("typed keys did not land in the find text:\n%s", m.Render())
+	}
+	menuKeys(m, "backspace", "backspace", "backspace", "backspace", "backspace", "backspace", "backspace", "backspace")
+	menuKeys(m, "s", "o", "u")
+	if !strings.Contains(m.Render(), "[↑/↓] [enter] target  [esc] clear") {
+		t.Errorf("find footer missing:\n%s", m.Render())
+	}
+	if m.HandleKey("enter") != TargetMenuCommit {
+		t.Fatal("enter did not commit")
+	}
+	if r, _ := m.Row(); r.Name != "south pole" {
+		t.Errorf("committed %q", r.Name)
+	}
+	if m.HandleKey("esc") != TargetMenuNone || m.CapturingText() {
+		t.Error("first esc did not clear and close the find line")
+	}
+	if r, _ := m.Row(); r.Name != "south pole" {
+		t.Errorf("esc moved the cursor off %q", r.Name)
+	}
+	if m.HandleKey("esc") != TargetMenuClose {
+		t.Error("second esc did not close the card")
+	}
+	// r and d act again once the find line is shut.
+	m.HandleKey("/")
+	m.HandleKey("esc")
+	if m.HandleKey("d") != TargetMenuDelete {
+		t.Error("d did nothing after esc")
+	}
+}
