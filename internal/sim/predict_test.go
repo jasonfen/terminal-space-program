@@ -644,6 +644,11 @@ func TestClipSegmentsAtGround(t *testing.T) {
 	if !hit || len(out) != 1 || len(out[0].RelPoints) != 3 || out[0].RelPoints[0].Norm() < R {
 		t.Errorf("below-ground prefix: hit=%v, want the path to start at the ground and end at the next crossing (%v)", hit, out)
 	}
+	// a path that starts exactly on the radius (the pad) and then dips is a
+	// fall from sample 0, not an index error (the worst-case frame test hit it).
+	if o, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R, R-1e5)}); !hit || len(o[0].RelPoints) != 2 || math.Abs(o[0].RelPoints[1].Norm()-R) > 1e-6*R {
+		t.Errorf("start on the radius then dip: hit=%v", hit)
+	}
 	// equal case: the lowest sample exactly on the surface is not a fall.
 	if _, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R+1e5, R, R+1e5)}); hit {
 		t.Error("a path that only touches the surface was clipped")

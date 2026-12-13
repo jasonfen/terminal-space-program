@@ -652,13 +652,20 @@ func (w *World) ClipSegmentsAtGround(segs []SOISegment) (out []SOISegment, hit b
 		if start > 0 {
 			seg.Points, seg.RelPoints = seg.Points[start:], seg.RelPoints[start:]
 		}
-		for i, r := range seg.RelPoints {
+		// Sample 0 is at or above the ground by construction. Norm() is not
+		// bit-stable between inlined call sites (FMA), so a sample ON the
+		// radius must never be re-judged here: start at 1 and clamp t.
+		for i := 1; i < len(seg.RelPoints); i++ {
+			r := seg.RelPoints[i]
 			if !(r.Norm() < radius) {
 				continue
 			}
 			a, b := seg.RelPoints[i-1], r
 			na, nb := a.Norm(), b.Norm()
-			t := (na - radius) / (na - nb)
+			t := 0.0
+			if na > nb {
+				t = math.Max(0, math.Min(1, (na-radius)/(na-nb)))
+			}
 			rel := a.Add(b.Sub(a).Scale(t))
 			rel = rel.Scale(radius / rel.Norm())
 			pa, pb := seg.Points[i-1], seg.Points[i]
