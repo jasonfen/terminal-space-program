@@ -226,9 +226,7 @@ func moonSiteDescentWorld(t *testing.T, fall bool) *sim.World {
 		c.State.V = orbital.Vec3{Y: 0.2 * vc}
 	}
 	c.CurrentAttitudeDir = orbital.Vec3{X: 1}
-	// The site sits 1 deg north and 2 deg east of the ground under the vessel.
-	lat, lon := render.WorldToBodyFixed(c.Primary, render.Vec3{X: 1}, w.Clock.SimTime)
-	w.Sites = append(w.Sites, sim.Site{ID: 1, Body: c.Primary.EnglishName, System: w.System().Name, LatDeg: lat + 1, LonDeg: lon + 2, Name: "Test site"})
+	w.Sites = append(w.Sites, sim.Site{ID: 1, Body: c.Primary.EnglishName, System: w.System().Name, LatDeg: 1, LonDeg: 2, Name: "Test site"})
 	w.NextSiteID = 1
 	w.SetTargetSite(1)
 	return w
