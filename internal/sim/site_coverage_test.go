@@ -372,3 +372,73 @@ func TestLandedBesideRelayLinks(t *testing.T) {
 		t.Error("live: far-side landed vessel reads connected, want blocked by the Moon")
 	}
 }
+
+// ADR 0078 decision 5: the lap grid. One relay in an equatorial orbit links
+// the middle latitudes, never the poles; shares are area-weighted and sum to 1.
+func TestCoverageLapGrid(t *testing.T) {
+	w, dirE, _, _, _, _ := moonSiteWorld(t)
+	if _, ok := w.CoverageLapJob("moon"); ok {
+		t.Fatal("a job for a body with no relay")
+	}
+	addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	job, ok := w.CoverageLapJob("moon")
+	if !ok {
+		t.Fatal("no job for a body with a relay")
+	}
+	r := job.Run()
+	if sum := r.Always + r.Part + r.Never; math.Abs(sum-1) > 1e-9 {
+		t.Errorf("shares sum %v, want 1", sum)
+	}
+	for k := 0; k < lapCols; k++ {
+		if r.Level[0][k] != LapNever || r.Level[lapRows-1][k] != LapNever {
+			t.Fatalf("polar cell col %d level %d/%d, want never", k, r.Level[0][k], r.Level[lapRows-1][k])
+		}
+		if r.Level[lapRows/2][k] == LapNever {
+			t.Fatalf("equator cell col %d never linked", k)
+		}
+	}
+	// The two polar rows are 2 of 12 rows but about 3.4% of the area.
+	if r.Never <= 0.03 || r.Never >= 0.1 {
+		t.Errorf("never share %.3f, want area-weighted (0.034 + the high-latitude gaps), not 2/12", r.Never)
+	}
+	if r.WorstGapS <= 0 || math.Abs(r.WorstLat) < 80 {
+		t.Errorf("worst gap %v s at lat %v, want a polar cell", r.WorstGapS, r.WorstLat)
+	}
+	if lv := r.LapLevelAt(-89.9, 0); lv != LapNever {
+		t.Errorf("LapLevelAt(-89.9, 0) = %d, want never", lv)
+	}
+	if got := len(r.Points); got != 3 || r.Points[0].Hours != 0 || r.Points[2].Hours <= 0 {
+		t.Errorf("points %+v, want south pole 0 h and Von Kármán > 0 h", r.Points)
+	}
+}
+
+// The always/part boundary: all samples is always, one short is part, none is
+// never (the equal case is the one a >= mutant breaks).
+func TestLapLevelBoundaries(t *testing.T) {
+	for _, c := range []struct {
+		n, total int
+		want     uint8
+	}{{97, 97, LapAlways}, {96, 97, LapPart}, {1, 97, LapPart}, {0, 97, LapNever}} {
+		if got := lapLevel(c.n, c.total); got != c.want {
+			t.Errorf("lapLevel(%d, %d) = %d, want %d", c.n, c.total, got, c.want)
+		}
+	}
+}
+
+// The key moves with the relay set and not with the clock hour.
+func TestCoverageLapKey(t *testing.T) {
+	w, dirE, _, _, _, _ := moonSiteWorld(t)
+	if k := w.CoverageLapKey("moon"); k != "" {
+		t.Fatalf("key %q with no relay, want empty", k)
+	}
+	c := addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	k0 := w.CoverageLapKey("moon")
+	w.Clock.SimTime = w.Clock.SimTime.Add(5 * time.Hour)
+	if k := w.CoverageLapKey("moon"); k != k0 {
+		t.Errorf("key changed with the hour: %q vs %q", k, k0)
+	}
+	c.State.R = c.State.R.Scale(1.1)
+	if k := w.CoverageLapKey("moon"); k == k0 {
+		t.Errorf("key unchanged after the relay moved 470 km")
+	}
+}
