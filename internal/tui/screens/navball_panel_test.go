@@ -13,9 +13,11 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 )
 
 var ansiRE = regexp.MustCompile("\x1b\\[[0-9;]*m")
@@ -512,5 +514,105 @@ func TestNavballRadialOutHoldDoesNotSpinTheBall(t *testing.T) {
 	}
 	if worst > 5 {
 		t.Errorf("the ball turned %.1f degrees about the vertical in one 0.5 degree step of the nose (at nose pitch %.1f)", worst, worstAt)
+	}
+}
+
+// The ball memo's key must change whenever the drawing does: every input
+// NavballStringBlocks reads is moved on its own by more than one ball dot, and
+// a changed picture with an unchanged key fails. A move under the bucket and a
+// pole's longitude must NOT change the key (that is what makes the memo hit).
+func TestNavballDiskKeyCoversTheDrawing(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor) // marker colour only shows in a colour profile
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	g := navballGeom{diskCols: 16, diskRows: 8}
+	base := func() []render.NavballMarker {
+		return []render.NavballMarker{
+			{LatDeg: 20, LonDeg: 40, Glyph: '◆', Color: "#00FF00"},
+			{LatDeg: -35, LonDeg: 60, Glyph: '✕', Color: "#FF0000", Held: true},
+			{LatDeg: 90, LonDeg: 90, Glyph: '⊙', Color: "#FFFFFF"},
+		}
+	}
+	type in struct {
+		g        navballGeom
+		lat, lon float64
+		look     widgets.Look
+		rung     bool
+		markers  []render.NavballMarker
+	}
+	draw := func(x in) (string, string) {
+		for i := range x.markers {
+			x.markers[i].RungFrame = x.rung
+		}
+		return navballDiskKey(x.g, x.lat, x.lon, x.look, x.rung, x.markers),
+			render.NavballStringBlocks(x.g.diskCols, x.g.diskRows, x.lat, x.lon, x.markers, widgets.SolidBlock(x.look))
+	}
+	start := func() in { return in{g: g, lat: 10, lon: 20, look: widgets.LookSolidFine, markers: base()} }
+	k0, d0 := draw(start())
+	muts := map[string]func(*in){
+		"disk cols":  func(x *in) { x.g.diskCols += 2 },
+		"disk rows":  func(x *in) { x.g.diskRows++ },
+		"sub lat":    func(x *in) { x.lat += 1 },
+		"sub lon":    func(x *in) { x.lon += 1 },
+		"look":       func(x *in) { x.look = widgets.LookSolidCoarse },
+		"look dots":  func(x *in) { x.look = widgets.LookDots },
+		"rung frame": func(x *in) { x.rung = true },
+		"marker lat": func(x *in) { x.markers[0].LatDeg += 5 },
+		"marker lon": func(x *in) { x.markers[1].LonDeg += 10 },
+		"glyph":      func(x *in) { x.markers[0].Glyph = '▲' },
+		"colour":     func(x *in) { x.markers[0].Color = "#0000FF" },
+		"held":       func(x *in) { x.markers[1].Held = false },
+		"order":      func(x *in) { x.markers[0], x.markers[1] = x.markers[1], x.markers[0] },
+		"extra": func(x *in) {
+			x.markers = append(x.markers, render.NavballMarker{LatDeg: 0, LonDeg: 0, Glyph: '+', Color: "#FFFF00"})
+		},
+		"pole moves": func(x *in) { x.markers[2].LatDeg = 60 },
+	}
+	// Held, rung frame and marker order only show when a glyph sits on a pitch
+	// rung or two markers overlap; every other input must move the picture here.
+	mayNotShow := map[string]bool{"held": true, "rung frame": true, "order": true}
+	for name, m := range muts {
+		x := start()
+		m(&x)
+		k, d := draw(x)
+		if d == d0 && !mayNotShow[name] {
+			t.Errorf("%s did not change the ball: the check is not exercising that key field", name)
+		}
+		if d != d0 && k == k0 {
+			t.Errorf("%s changed the ball but not the key", name)
+		}
+	}
+	for name, m := range map[string]func(*in){
+		"under the bucket": func(x *in) { x.markers[0].LatDeg += 0.01 },
+		"pole longitude":   func(x *in) { x.markers[2].LonDeg = -90 },
+		"antimeridian":     func(x *in) { x.markers[1].LonDeg = 179.99 },
+	} {
+		x := start()
+		m(&x)
+		if k, _ := draw(x); k != k0 && name != "antimeridian" {
+			t.Errorf("%s moved the key, so the memo would miss on noise", name)
+		}
+	}
+}
+
+// A steady attitude must reuse the ball: same world, same sub-observer, no recompute.
+func TestCachedNavballDiskHitsWhenNothingMoved(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := navballGeom{diskCols: 16, diskRows: 8}
+	v := NewOrbitView(plainTheme())
+	first := v.cachedNavballPanelDisk(g, w, 10, 20, widgets.LookSolidFine, false)
+	for i := 0; i < 5; i++ {
+		if got := v.cachedNavballPanelDisk(g, w, 10, 20, widgets.LookSolidFine, false); got != first {
+			t.Fatal("same inputs gave a different ball")
+		}
+	}
+	if v.navDiskComputes != 1 {
+		t.Errorf("ball computed %d times for 6 identical frames, want 1", v.navDiskComputes)
+	}
+	v.cachedNavballPanelDisk(g, w, 10, 25, widgets.LookSolidFine, false)
+	if v.navDiskComputes != 2 {
+		t.Errorf("a moved sub-observer must recompute: computes = %d", v.navDiskComputes)
 	}
 }

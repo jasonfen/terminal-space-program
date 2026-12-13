@@ -3,6 +3,7 @@ package screens
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -515,6 +516,74 @@ func navballPanelDisk(g navballGeom, w *sim.World, subLat, subLon float64, look 
 		markers[i].RungFrame = rungFrame // the held marker's blink phase
 	}
 	return render.NavballStringBlocks(g.diskCols, g.diskRows, subLat, subLon, markers, widgets.SolidBlock(look))
+}
+
+// navballDiskQuantDeg buckets a marker's position in the ball memo: one dot
+// on the ball is 2.5 degrees (10 degrees a 4-dot row), so 0.05 degrees is a
+// fiftieth of a dot.
+const navballDiskQuantDeg = 0.05
+
+// navballDiskMemo is the last ball drawn and what it was drawn from.
+type navballDiskMemo struct {
+	key  string
+	disk string
+}
+
+// cachedNavballPanelDisk is navballPanelDisk behind a one-slot memo: the ball
+// is redrawn only when the (already dead-banded) sub-observer, a marker, the
+// look or the blink phase changes. With a steady attitude that is no frame.
+func (v *OrbitView) cachedNavballPanelDisk(g navballGeom, w *sim.World, subLat, subLon float64, look widgets.Look, rungFrame bool) string {
+	markers := w.NavballMarkers()
+	for i := range markers {
+		markers[i].RungFrame = rungFrame
+	}
+	if key := navballDiskKey(g, subLat, subLon, look, rungFrame, markers); v.navDisk.key != key || v.navDisk.disk == "" {
+		v.navDisk = navballDiskMemo{key: key, disk: render.NavballStringBlocks(g.diskCols, g.diskRows, subLat, subLon, markers, widgets.SolidBlock(look))}
+		v.navDiskComputes++
+	}
+	return v.navDisk.disk
+}
+
+// navballDiskKey names everything NavballStringBlocks reads: the ball size,
+// the sub-observer, the look, the blink phase and each marker's position
+// (bucketed), glyph, colour and held flag.
+func navballDiskKey(g navballGeom, subLat, subLon float64, look widgets.Look, rungFrame bool, markers []render.NavballMarker) string {
+	b := make([]byte, 0, 64+24*len(markers))
+	b = strconv.AppendInt(b, int64(g.diskCols), 10)
+	b = append(b, 'x')
+	b = strconv.AppendInt(b, int64(g.diskRows), 10)
+	b = append(b, '|')
+	b = strconv.AppendUint(b, math.Float64bits(subLat), 16)
+	b = append(b, '|')
+	b = strconv.AppendUint(b, math.Float64bits(subLon), 16)
+	b = append(b, '|')
+	b = strconv.AppendInt(b, int64(look), 10)
+	if rungFrame {
+		b = append(b, 'r')
+	}
+	for i := range markers {
+		m := &markers[i]
+		b = append(b, '|')
+		latQ := int64(math.Round(m.LatDeg / navballDiskQuantDeg))
+		lonQ := int64(math.Round(m.LonDeg / navballDiskQuantDeg))
+		half := int64(180 / navballDiskQuantDeg)
+		if latQ >= half/2 || latQ <= -half/2 {
+			lonQ = 0 // a pole is one point: its longitude is rounding noise
+		} else if lonQ == -half {
+			lonQ = half // -180 and 180 are one meridian
+		}
+		b = strconv.AppendInt(b, latQ, 10)
+		b = append(b, '/')
+		b = strconv.AppendInt(b, lonQ, 10)
+		b = append(b, '/')
+		b = strconv.AppendInt(b, int64(m.Glyph), 10)
+		b = append(b, '/')
+		b = append(b, m.Color...)
+		if m.Held {
+			b = append(b, 'h')
+		}
+	}
+	return string(b)
 }
 
 // navballReadoutLabel is the measured nose line shown beside "⊕ PRO"
