@@ -2,6 +2,7 @@ package screens
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -77,11 +78,13 @@ func TestLandedZoomCapStableAcrossTicks(t *testing.T) {
 		w.Tick()
 	}
 
-	if want := v.baseScale * v.userZoom; scales[0] != want {
+	// Relative 1e-9, not exact: the landed R is rebuilt from lat/lon each tick, so
+	// the fit radius moves by an ulp with the pad's longitude.
+	if want := v.baseScale * v.userZoom; math.Abs(scales[0]-want) > 1e-9*want {
 		t.Fatalf("landed vessel's scale %.6e is not the unclamped %.6e: a surface zoom cap is back", scales[0], want)
 	}
 	for i := 1; i < frames; i++ {
-		if scales[i] != scales[0] {
+		if math.Abs(scales[i]-scales[0]) > 1e-9*scales[0] {
 			t.Fatalf("canvas scale not stable across idle frames on a landed vessel: frame 0 scale=%.9e, frame %d scale=%.9e (zoom-cap flip from Altitude() sign noise — #376)",
 				scales[0], i, scales[i])
 		}
