@@ -764,7 +764,6 @@ func TestEditedAdvisoryNudgeKeepsIdentityAndAutoWarpHonorsIt(t *testing.T) {
 	}
 }
 
-
 // ADR 0063 §1: `A` holds the nose where it points, main engine or RCS (in
 // RCS an inertial "pulse" has no direction, so it sets the hold and fires
 // nothing), and the GUIDANCE hold name reads Inertial in the ORBIT frame.
