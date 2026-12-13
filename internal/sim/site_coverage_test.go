@@ -413,6 +413,15 @@ func TestCoverageLapGrid(t *testing.T) {
 	if got := len(r.Points); got != 3 || r.Points[0].Hours != 0 || r.Points[2].Hours <= 0 {
 		t.Errorf("points %+v, want south pole 0 h and Von Kármán > 0 h", r.Points)
 	}
+	// A point typed with `p` is listed after the shipped ones; a point at another body is not.
+	w.Sites = append(w.Sites,
+		Site{ID: 9001, Body: "Moon", System: "Sol", Kind: SiteFix, Name: "point 10 20", LatDeg: 10, LonDeg: 20},
+		Site{ID: 9002, Body: "Mars", System: "Sol", Kind: SiteFix, Name: "point 1 2", LatDeg: 1, LonDeg: 2},
+		Site{ID: 9003, Body: "Moon", System: "Sol", Kind: SiteFlag, Name: "a flag", LatDeg: 3, LonDeg: 4})
+	job, _ = w.CoverageLapJob("moon")
+	if pts := job.Run().Points; len(pts) != 4 || pts[3].Name != "point 10 20" {
+		t.Errorf("points with a typed one: %+v, want the three shipped then point 10 20", pts)
+	}
 }
 
 // The always/part boundary: all samples is always, one short is part, none is

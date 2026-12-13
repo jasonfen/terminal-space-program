@@ -37,18 +37,19 @@ type CoveragePoint struct {
 	Lat, Lon float64
 }
 
-// coveragePoints are the shipped points at a body. Until PR #1127's SiteFix
-// points land this is the Moon's three, by their ADR 0078 coordinates;
-// after the merge it should read World.ShippedPoints() instead.
+// coveragePoints are the points at a body in the viewed system (ADR 0078
+// decision 4): the shipped ones in table order, then the player's typed ones.
 func (w *World) coveragePoints(bodyName string) []CoveragePoint {
-	if bodyName != "Moon" {
-		return nil
+	var out []CoveragePoint
+	sys := w.System().Name
+	for _, list := range [][]Site{shippedPoints, w.Sites} {
+		for _, s := range list {
+			if s.Kind == SiteFix && s.Body == bodyName && s.System == sys {
+				out = append(out, CoveragePoint{s.Name, s.LatDeg, s.LonDeg})
+			}
+		}
 	}
-	return []CoveragePoint{
-		{"south pole", -90, 0},
-		{"north pole", 90, 0},
-		{"Von Kármán", -44.45, 176.25},
-	}
+	return out
 }
 
 // PointHours is the covered time of one point over the lap.
