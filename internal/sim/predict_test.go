@@ -632,11 +632,23 @@ func TestClipSegmentsAtGround(t *testing.T) {
 	if o, hit := w.ClipSegmentsAtGround([]SOISegment{slant}); !hit || math.Abs(o[0].RelPoints[1].Norm()-R) > 1e-6*R {
 		t.Errorf("slanted chord: hit=%v, end radius off the surface", hit)
 	}
+	// a segment that starts below the ground does not stop the clip of the
+	// path behind it: the later crossing still ends the path, and the
+	// below-ground leading segment is not drawn.
+	out, hit = w.ClipSegmentsAtGround([]SOISegment{vert(R-1e5, R-2e5), vert(R+2e5, R+1e5, R-1e5)})
+	if !hit || len(out) != 1 || len(out[0].RelPoints) != 3 || math.Abs(out[0].RelPoints[2].Norm()-R) > 1e-6*R {
+		t.Errorf("below-ground first segment: hit=%v out=%d segments, want the second segment clipped at the ground", hit, len(out))
+	}
+	// the below-ground prefix of a segment is dropped, then the next crossing clips.
+	out, hit = w.ClipSegmentsAtGround([]SOISegment{vert(R-10, R+1e5, R+2e5, R-1e5)})
+	if !hit || len(out) != 1 || len(out[0].RelPoints) != 3 || out[0].RelPoints[0].Norm() < R {
+		t.Errorf("below-ground prefix: hit=%v, want the path to start at the ground and end at the next crossing (%v)", hit, out)
+	}
 	// equal case: the lowest sample exactly on the surface is not a fall.
 	if _, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R+1e5, R, R+1e5)}); hit {
 		t.Error("a path that only touches the surface was clipped")
 	}
-	if _, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R-1e5, R-2e5)}); hit {
-		t.Error("a path that starts below the surface was clipped")
+	if out, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R-1e5, R-2e5)}); hit || len(out) != 0 {
+		t.Errorf("a path wholly below the surface: hit=%v, %d segments drawn, want none", hit, len(out))
 	}
 }

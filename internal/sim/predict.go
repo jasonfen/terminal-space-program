@@ -616,16 +616,19 @@ predict:
 }
 
 // ClipSegmentsAtGround cuts a predicted path where it first meets the ground
-// (ADR 0078 decision 3): the first sample inside its owning primary's radius
-// ends the path, the last kept point is the chord's crossing put exactly on
-// the surface, and later segments are dropped. hit is false (segs returned
-// as given) when the path stays at or above the ground, or a segment's first
-// sample is already below it (a path that starts on the ground is not a fall).
+// (ADR 0078 decision 3): the first sample inside its owning primary's radius,
+// after the path is above the ground, ends it; the last kept point is the
+// chord's crossing put exactly on the surface, and later segments are dropped.
+// Samples below the ground before that (a vessel just under the radius at the
+// start of a segment, or a segment wholly under it) are not drawn, so a path
+// never runs through the body. hit is false when the path never goes from
+// above the ground to below it (segs then holds only the above-ground part).
 // Operates on the body-relative samples, so the cut is where the Local-to-Body
 // draw (SegmentDrawPoints) puts the last point too.
 func (w *World) ClipSegmentsAtGround(segs []SOISegment) (out []SOISegment, hit bool) {
-	for si, seg := range segs {
+	for _, seg := range segs {
 		if len(seg.RelPoints) != len(seg.Points) || len(seg.RelPoints) < 2 {
+			out = append(out, seg)
 			continue
 		}
 		var radius float64
@@ -636,14 +639,22 @@ func (w *World) ClipSegmentsAtGround(segs []SOISegment) (out []SOISegment, hit b
 			}
 		}
 		if !(radius > 0) {
+			out = append(out, seg)
 			continue
+		}
+		start := 0
+		for start < len(seg.RelPoints) && seg.RelPoints[start].Norm() < radius {
+			start++
+		}
+		if start == len(seg.RelPoints) {
+			continue // wholly under the ground
+		}
+		if start > 0 {
+			seg.Points, seg.RelPoints = seg.Points[start:], seg.RelPoints[start:]
 		}
 		for i, r := range seg.RelPoints {
 			if !(r.Norm() < radius) {
 				continue
-			}
-			if i == 0 {
-				return segs, false
 			}
 			a, b := seg.RelPoints[i-1], r
 			na, nb := a.Norm(), b.Norm()
@@ -651,11 +662,11 @@ func (w *World) ClipSegmentsAtGround(segs []SOISegment) (out []SOISegment, hit b
 			rel := a.Add(b.Sub(a).Scale(t))
 			rel = rel.Scale(radius / rel.Norm())
 			pa, pb := seg.Points[i-1], seg.Points[i]
-			cut := seg.truncated(i, pa.Add(pb.Sub(pa).Scale(t)), rel)
-			return append(segs[:si:si], cut), true
+			return append(out, seg.truncated(i, pa.Add(pb.Sub(pa).Scale(t)), rel)), true
 		}
+		out = append(out, seg)
 	}
-	return segs, false
+	return out, false
 }
 
 // truncated is the segment's first n samples plus one closing sample (the

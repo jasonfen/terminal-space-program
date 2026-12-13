@@ -91,8 +91,7 @@ func TestManeuverMarkerRendersGlyphAndKeepsClickTag(t *testing.T) {
 
 // fallingMoonView parks the active craft in an equatorial ellipse round the
 // Moon (periapsis perigeeM above the surface, negative = under it, apoapsis
-// 1500 km up), at true anomaly 90° so the vessel sits clear of the ground
-// crossing, and renders the map from above where the Moon is a disk and every
+// 1500 km up), at apoapsis so the vessel is well above the ground, and renders the map from above where the Moon is a disk and every
 // ground-level point projects onto its rim.
 func fallingMoonView(t *testing.T, periM float64) (v *OrbitView, w *sim.World, out string, moon bodies.CelestialBody, el orbital.Elements) {
 	t.Helper()
@@ -106,10 +105,9 @@ func fallingMoonView(t *testing.T, periM float64) (v *OrbitView, w *sim.World, o
 	rp, ra := moon.RadiusMeters()+periM, moon.RadiusMeters()+1500e3
 	e := (ra - rp) / (ra + rp)
 	p := rp * (1 + e)
-	vs := math.Sqrt(mu / p)
 	c := w.ActiveCraft()
-	c.State.R = orbital.Vec3{Y: p}
-	c.State.V = orbital.Vec3{X: -vs, Y: vs * e}
+	c.State.R = orbital.Vec3{X: -ra}
+	c.State.V = orbital.Vec3{Y: -math.Sqrt(mu*p) / ra}
 	w.ViewMode = sim.ViewTop
 	out = v.Render(w, 0, 200, 60)
 	return v, w, out, moon, orbital.ElementsFromState(c.State.R, c.State.V, mu)
@@ -293,6 +291,24 @@ func fallingPathEndsAtDragImpact(t *testing.T, periM float64) {
 	if !ok {
 		t.Fatalf("no drag-included impact for periapsis %.0f km", periM/1e3)
 	}
+	// The drawn window is a whole lap ending at the mark's anomaly (a closed
+	// loop: no jump, nothing re-phased) when the Kepler path never touches the
+	// ground, and its last point is within the ellipse's height over the ground
+	// there of the mark: drag, not the line, accounts for that gap.
+	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	ea0, ea1, fallAt, falls := v.ownPathWindow(w, c, el, orbital.Vec3{})
+	if !falls || fallAt != imp {
+		t.Errorf("peri %.0f km: ownPathWindow falls=%v at %v, want the drag impact %v", periM/1e3, falls, fallAt, imp)
+	}
+	at := func(ea float64) orbital.Vec3 { return orbital.PositionAtTrueAnomaly(el, orbital.TrueAnomaly(ea, el.E)) }
+	if periM > 0 {
+		if math.Abs((ea1-ea0)-2*math.Pi) > 1e-9 || at(ea0).Sub(at(ea1)).Norm() > 1 {
+			t.Errorf("peri %.0f km: window %.4f..%.4f is not one closed lap", periM/1e3, ea0, ea1)
+		}
+	}
+	if gap := at(ea1).Sub(imp).Norm(); gap > 150e3 {
+		t.Errorf("peri %.0f km: the path ends %.0f km from the mark", periM/1e3, gap/1e3)
+	}
 	for _, declutter := range []bool{false, true} {
 		v.SetDeclutter(declutter)
 		out := v.Render(w, 0, 200, 60)
@@ -311,5 +327,44 @@ func fallingPathEndsAtDragImpact(t *testing.T, periM float64) {
 		if !touches {
 			t.Errorf("peri %.0f km, declutter=%v: the path's last cell does not meet the %s", periM/1e3, declutter, impact)
 		}
+	}
+}
+
+// TestImpactMarkIsStampedOverNodeAndApproachMarks: a target-plane node ◇/◆
+// in the cell where the path meets the ground does not hide the ⊗ (found live:
+// a ◇ covered the ⊗ in the Tranquility Base deorbit capture). The target's
+// plane is turned about the pole until the line of nodes passes through the
+// crossing cell.
+func TestImpactMarkIsStampedOverNodeAndApproachMarks(t *testing.T) {
+	impact := string(render.MarkerGlyph(render.MarkerImpact))
+	v, w, _, moon, el := fallingMoonView(t, -1500e3)
+	span := orbital.EllipseGroundSpan(el, moon.RadiusMeters())
+	cross := w.BodyPosition(moon).Add(orbital.PositionAtTrueAnomaly(el, orbital.TrueAnomaly(span.To, el.E)))
+	if _, err := w.SpawnCraft(sim.SpawnSpec{AltitudeM: 100e3}); err != nil {
+		t.Fatal(err)
+	}
+	target := w.Crafts[len(w.Crafts)-1]
+	r := moon.RadiusMeters() + 400e3
+	vc := math.Sqrt(moon.GravitationalParameter() / r)
+	target.Landed, target.Primary = false, moon
+	w.ActiveCraftIdx = 0
+	w.SetTargetCraft(len(w.Crafts) - 1)
+	z := orbital.Vec3{Z: 1}
+	found := false
+	for deg := 0; deg < 360 && !found; deg++ {
+		phi := float64(deg) * math.Pi / 180
+		a := orbital.Vec3{X: math.Cos(phi), Y: math.Sin(phi)}
+		b := z.Cross(a).Scale(math.Cos(0.5)).Add(z.Scale(math.Sin(0.5)))
+		target.State.R, target.State.V = a.Scale(r), b.Scale(vc)
+		an, dn, hasAN, hasDN := w.TargetPlaneNodePositions()
+		found = (hasAN && v.canvas.SameCell(an, cross)) || (hasDN && v.canvas.SameCell(dn, cross))
+	}
+	if !found {
+		t.Fatal("fixture: no target plane puts a node in the ground-crossing cell")
+	}
+	out := v.Render(w, 0, 200, 60)
+	px, py, _ := v.canvas.Project(cross)
+	if got := []rune(strings.Split(ansi.Strip(out), "\n")[py/4+2])[px/2+1]; string(got) != impact {
+		t.Errorf("the cell where the path meets the ground reads %q under a node marker, want %s", got, impact)
 	}
 }
