@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
-	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -412,7 +411,7 @@ func TestClosestApproachMarkerAbsentWhenStillClosingAt4h(t *testing.T) {
 
 // #882: a targeted site's mark (⚑) wins its cell over the closest-approach ✕;
 // the ✕ means nothing for a point on the ground. The fixture scans the site's
-// longitude (west of the vessel: near side, off its own cell) until the ✕'s target end falls in the flag's cell at 140x40
+// longitude (west of the vessel: near side, off its own cell) until the ✕ (the pass, straight overhead) falls in the flag's cell at 140x40
 // (the guard is vacuous if no longitude gets there, so that is asserted).
 func TestSiteMarkWinsCellOverClosestApproachX(t *testing.T) {
 	v := NewOrbitView(Theme{HUDBox: lipgloss.NewStyle()})
@@ -425,16 +424,11 @@ func TestSiteMarkWinsCellOverClosestApproachX(t *testing.T) {
 	for lon := -60.0; lon <= -10; lon += 0.05 { // west of the vessel: near side, clear of its own cell
 		site.LonDeg = lon
 		out := v.Render(w, 0, 140, 40)
-		rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+		pass, ok := w.NextTargetPass()
 		if !ok {
-			t.Fatal("no target state")
-		}
-		_, _, _, posB, err := planner.NextClosestApproachPositions(
-			orbital.Vec3State{R: c.State.R, V: c.State.V}, orbital.Vec3State{R: rT, V: vT},
-			c.Primary.GravitationalParameter(), closestApproachHorizonSec)
-		if err != nil {
 			continue
 		}
+		posB := pass.R
 		sitePos, _, _ := w.SiteWorldPos(*site)
 		if !v.canvas.SameCell(w.BodyPosition(c.Primary).Add(posB), sitePos) {
 			continue

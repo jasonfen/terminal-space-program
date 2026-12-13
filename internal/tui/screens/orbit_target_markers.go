@@ -97,10 +97,19 @@ func (v *OrbitView) drawClosestApproachMarker(w *sim.World) {
 		// has to resolve — anchored on the end the player can actually see.
 		v.registerDrawnOwner(caRef, inspectApproachName(w), targetPos, false)
 	}
-	v.drawMarkerClear(ownPos, render.MarkerClosestApproach, render.MarkerNominal, "", caTag)
 	// #882: the ✕ means nothing for a point on the ground, so a site target's
-	// ⚑/☠ keeps its cell; the craft's own end still draws.
+	// ⚑/☠ keeps its cell; the craft's own end still draws elsewhere. The pass is
+	// straight overhead, so from above the two share a cell (#1121).
 	groundTarget := w.Target.Kind == sim.TargetSite
+	hidesSite := false
+	if groundTarget {
+		if rT, _, ok := w.TargetStateRelativeToActivePrimary(); ok {
+			hidesSite = v.canvas.SameCell(ownPos, primaryPos.Add(rT))
+		}
+	}
+	if !hidesSite {
+		v.drawMarkerClear(ownPos, render.MarkerClosestApproach, render.MarkerNominal, "", caTag)
+	}
 	if !groundTarget {
 		v.drawMarkerClear(targetPos, render.MarkerClosestApproach, render.MarkerNominal, "", caTag)
 	}
