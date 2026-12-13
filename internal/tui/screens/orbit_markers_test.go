@@ -229,6 +229,7 @@ func TestEncounterArcEndsAtGroundInDimImpact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.ViewMode = sim.ViewTilted // written for the pre-Follow default; the arc's ⊗ is projection-independent logic
 	moonIdx := setupMoonCoast(t, w)
 	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: moonIdx}
 	c := w.ActiveCraft()
