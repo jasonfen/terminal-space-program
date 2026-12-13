@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -1253,5 +1254,71 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	a.Update(tea.KeyMsg{Type: tea.KeyF8})
 	if braille, block := count(); block <= braille {
 		t.Errorf("solid look: braille=%d block=%d in the planner, want blocks to dominate", braille, block)
+	}
+}
+
+// ADR 0078 decision 5: the lap grid runs in a Cmd; a result computed for a
+// relay set that has since moved is dropped, the older result stays up, and a
+// body with no relay never starts one.
+func TestLapCoverageCmdIgnoresOutdatedKey(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys := a.world.System()
+	moon := *sys.FindBody("moon")
+	for i, b := range sys.Bodies {
+		if b.ID == "moon" {
+			a.selectedBody = i
+		}
+	}
+	a.active = screenBodyInfo
+	if cmd := a.lapCoverageCmd(); cmd != nil {
+		t.Fatal("a Cmd for a body with no relay")
+	}
+	c := spacecraft.NewFromLoadout("Relay-Tug")
+	c.Primary, c.AntennaKind, c.AntennaRangeM, c.Controllable = moon, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, true
+	c.State.R = orbital.Vec3{X: 4.7e6}
+	c.State.V = orbital.Vec3{Y: math.Sqrt(moon.GravitationalParameter() / 4.7e6)}
+	a.world.Crafts = append(a.world.Crafts, c)
+	a.world.EnsureCraftIDs()
+
+	run := func() coverageLapMsg {
+		a.lapAt["moon"] = time.Time{} // past the wall-clock gap
+		cmd := a.lapCoverageCmd()
+		if cmd == nil {
+			t.Fatal("no Cmd for a relay key with no result")
+		}
+		return cmd().(coverageLapMsg)
+	}
+	a.lapAt = map[string]time.Time{}
+	m1 := run()
+	a.lapAt["moon"] = time.Time{}
+	if a.lapCoverageCmd() != nil {
+		t.Error("a second Cmd while one is pending for the same key")
+	}
+	a.Update(m1)
+	if a.lapCov["moon"] != m1.res {
+		t.Fatal("the current result was not stored")
+	}
+	if a.lapCoverageCmd() != nil {
+		t.Error("a Cmd although the stored result is current")
+	}
+
+	// Relay moves 470 km: new key, new Cmd; it moves again before the result lands.
+	c.State.R = c.State.R.Scale(1.1)
+	m2 := run()
+	c.State.R = c.State.R.Scale(1.1)
+	a.Update(m2)
+	if a.lapCov["moon"] != m1.res {
+		t.Error("an outdated result replaced the stored one")
+	}
+	if _, pending := a.lapPending["moon"]; pending {
+		t.Error("the outdated Cmd is still marked pending")
+	}
+	m3 := run()
+	a.Update(m3)
+	if a.lapCov["moon"] != m3.res {
+		t.Error("the current result after the outdated one was not stored")
 	}
 }

@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
 // TestBodyInfoFooterNamesLiveKeys (#423): the footer used to advertise
@@ -72,6 +74,48 @@ func TestBodyInfoNumbersFollowReadoutContract(t *testing.T) {
 		out := NewBodyInfo(chipTestTheme()).Render(w, idx, 140, 40)
 		if loc := exp.FindStringIndex(out); loc != nil {
 			t.Errorf("%s body info prints exponent notation (%q):\n%s", name, out[loc[0]:loc[1]], out)
+		}
+	}
+}
+
+// ADR 0078 decision 5: the COVERAGE box says no relay, then working…, then
+// the shares, the worst gap and each point's hours.
+func TestBodyInfoCoverageBox(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys := w.System()
+	idx := 0
+	for i, b := range sys.Bodies {
+		if b.ID == "moon" {
+			idx = i
+		}
+	}
+	bi := NewBodyInfo(chipTestTheme())
+	bi.Lap = map[string]*sim.CoverageLap{}
+	if out := bi.Render(w, idx, 140, 40); !strings.Contains(out, "no relay at the Moon") {
+		t.Errorf("no relay: box lacks `no relay at the Moon`:\n%s", out)
+	}
+	moon := *sys.FindBody("moon")
+	c := spacecraft.NewFromLoadout("Relay-Tug")
+	c.Primary, c.AntennaKind, c.AntennaRangeM, c.Controllable = moon, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, true
+	c.State.R = orbital.Vec3{X: 4.7e6}
+	c.State.V = orbital.Vec3{Y: 1000}
+	w.Crafts = append(w.Crafts, c)
+	w.EnsureCraftIDs()
+	if out := bi.Render(w, idx, 140, 40); !strings.Contains(out, "COVERAGE") || !strings.Contains(out, "working…") {
+		t.Errorf("relay, no result: box lacks working…:\n%s", out)
+	}
+	job, ok := w.CoverageLapJob("moon")
+	if !ok {
+		t.Fatal("no job")
+	}
+	bi.Lap["moon"] = job.Run()
+	out := bi.Render(w, idx, 140, 40)
+	for _, want := range []string{"always ", "part ", "never ", "worst gap ", "south pole ", "north pole ", "Von Kármán "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("result: box lacks %q:\n%s", want, out)
 		}
 	}
 }

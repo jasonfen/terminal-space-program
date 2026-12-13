@@ -346,6 +346,11 @@ type OrbitView struct {
 	// linkedCache is the linked-now overlay's cell list per body (see
 	// orbit_disk_cache.go); …Hits / …Computes are test hooks.
 	linkedCache         map[string]*linkedEntry
+	// LapCov holds the whole-body lap results by body id (ADR 0078 decision
+	// 5); the App owns and fills it. lapTint caches the tint's cells.
+	LapCov              map[string]*sim.CoverageLap
+	lapTint             map[string]*lapTintEntry
+	lapTintComputes     int
 	linkedCacheHits     int
 	linkedCacheComputes int
 
@@ -1139,6 +1144,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				}, bodyTag)
 				if pxR >= render.BodyTextureMinRadius && v.linkedNowWanted(w, b.ID) {
 					v.drawLinkedNow(w, b, pos, pxR, subLat, subLon, upX, upY)
+				}
+				if pxR >= render.BodyTextureMinRadius && v.lapTintWanted(w, b.ID) {
+					v.drawLapTint(w, b, pos, pxR, subLat, subLon, upX, upY)
 				}
 			} else {
 				v.canvas.FillColoredDiskTagged(pos, r, bodyTag)

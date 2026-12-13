@@ -92,7 +92,7 @@ var helpSections = []helpSection{
 		{"shift+↑ / shift+↓", "pan the view up / down (plain arrows are the flight trims, see MANUAL FLIGHT)"},
 		{"> / <", "tilt the 3D view up / down (tilted view only; moves the camera, never the vessel)"},
 		{"{ / }", "yaw the 3D view left / right, wraps 360° (tilted view only)"},
-		{"F3", "surface marks: show or hide landed vessels [v], flags [f], wrecks [w], ships [s], partners' marks [p], coverage now [c] on the map (space flips the row; [t] still lists them all)"},
+		{"F3", "surface marks: show or hide landed vessels [v], flags [f], wrecks [w], ships [s], partners' marks [p], coverage now [c] on the map (space flips the row, [c] cycles now, over a lap, off; [t] still lists them all)"},
 		{"F2", "declutter: hide the instrument boxes, navball, Centerline scope, OVERHEAD inset (ENGINE, PROPELLANT stay while lit)"},
 		{"F8", "look: dots, solid coarse, solid fine. Planets, hulls, navball draw as squares, two colours a cell. Your own orbit is solid, every other line stays dots. Your own choice, saved; a new player starts on solid fine where the terminal is known to draw it, else dots"},
 		{"F8 (boxes)", "boxes on screen: your terminal cannot draw the squares. Press F8 again, or use Cascadia Mono, Iosevka, JuliaMono"},

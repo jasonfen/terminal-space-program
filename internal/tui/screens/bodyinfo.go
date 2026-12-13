@@ -16,6 +16,9 @@ import (
 // Entered via `i` from OrbitView; `esc` (handled at App level) returns.
 type BodyInfo struct {
 	theme Theme
+	// Lap holds the whole-body coverage results by body id; the App owns and
+	// fills it (ADR 0078 decision 5).
+	Lap map[string]*sim.CoverageLap
 }
 
 func NewBodyInfo(th Theme) *BodyInfo { return &BodyInfo{theme: th} }
@@ -113,6 +116,10 @@ func (b *BodyInfo) Render(w *sim.World, selectedIdx, cols, rows int) string {
 		"  [t] target  [H] transfer  [P] porkchop",
 	}, rw)...)
 
+	if cb.BodyType != "Star" {
+		right = append(right, formBox(b.theme, "COVERAGE", b.coverageRows(w, cb), rw)...)
+	}
+
 	return formFrame(b.theme, joinBoxes(left, right, lw, 1), cols, rows, b.theme.Footer.Render(bodyInfoLegend))
 }
 
@@ -159,4 +166,47 @@ func bodyDensity(cb bodies.CelestialBody) string {
 		return fmt.Sprintf("%.3f g/cm³", m/(4.0/3.0*math.Pi*r*r*r)/1000)
 	}
 	return "--"
+}
+
+// coverageRows is the COVERAGE box: the share of the surface always / partly /
+// never linked over a lap, the worst gap and where, each point's hours.
+func (b *BodyInfo) coverageRows(w *sim.World, cb bodies.CelestialBody) []string {
+	if w.CoverageLapKey(cb.ID) == "" {
+		return []string{"  " + b.theme.Dim.Render("no relay at the "+cb.EnglishName)}
+	}
+	r := b.Lap[cb.ID]
+	if r == nil {
+		return []string{"  " + b.theme.Dim.Render("working…")}
+	}
+	rows := []string{
+		fmt.Sprintf("  always %.0f%%  part %.0f%%  never %.0f%%  (lap %s)", 100*r.Always, 100*r.Part, 100*r.Never, hm(r.LapS)),
+		fmt.Sprintf("  worst gap %s near %s", hm(r.WorstGapS), latLonShort(r.WorstLat, r.WorstLon)),
+	}
+	line := ""
+	for _, p := range r.Points {
+		item := fmt.Sprintf("%s %.1f h", p.Name, p.Hours)
+		if line != "" && len([]rune(line+"  "+item)) > 60 {
+			rows, line = append(rows, "  "+line), ""
+		}
+		if line != "" {
+			line += "  "
+		}
+		line += item
+	}
+	if line != "" {
+		rows = append(rows, "  "+line)
+	}
+	return rows
+}
+
+// latLonShort reads a point as 62°S 172°W.
+func latLonShort(lat, lon float64) string {
+	ns, ew := "N", "E"
+	if lat < 0 {
+		ns, lat = "S", -lat
+	}
+	if lon < 0 {
+		ew, lon = "W", -lon
+	}
+	return fmt.Sprintf("%.0f°%s %.0f°%s", lat, ns, lon, ew)
 }
