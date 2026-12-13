@@ -208,18 +208,6 @@ func TestPlannedLegAndEncounterEndAtGround(t *testing.T) {
 	out := v.Render(w, 0, 200, 60)
 	if !strings.Contains(out, impact) {
 		t.Errorf("a planted deorbit burn's leg has no %s where it meets the ground", impact)
-		legs := w.PredictedLegs()
-		t.Logf("DIAG legs=%d marks=%v predictCache.has=%v", len(legs), v.impactMarks, v.predictCache.has)
-		for _, l := range v.predictCache.data.legs {
-			t.Logf("DIAG leg hit=%v apo=%g segs=%d", l.hit, l.apoapsisM, len(l.segs))
-			for _, sg := range l.segs {
-				mn := math.Inf(1)
-				for _, r := range sg.RelPoints {
-					mn = math.Min(mn, r.Norm())
-				}
-				t.Logf("DIAG seg %s n=%d minR=%.3f moonR=%.3f", sg.PrimaryID, len(sg.RelPoints), mn, moon.RadiusMeters())
-			}
-		}
 	}
 }
 

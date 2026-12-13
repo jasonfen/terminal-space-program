@@ -657,7 +657,11 @@ func (w *World) ClipSegmentsAtGround(segs []SOISegment) (out []SOISegment, hit b
 		// radius must never be re-judged here: start at 1 and clamp t.
 		for i := 1; i < len(seg.RelPoints); i++ {
 			r := seg.RelPoints[i]
-			if !(r.Norm() < radius) {
+			// The predictor ends an impacting path on the surface, its last
+			// sample clamped to the radius; rounding puts that a hair under
+			// (arm64) or exactly on (amd64) it. A last sample on the radius is
+			// a landing; a mid-path sample on it is a graze.
+			if n := r.Norm(); !(n < radius) && !(i == len(seg.RelPoints)-1 && n <= radius*(1+1e-9)) {
 				continue
 			}
 			a, b := seg.RelPoints[i-1], r

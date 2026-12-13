@@ -649,6 +649,14 @@ func TestClipSegmentsAtGround(t *testing.T) {
 	if o, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R, R-1e5)}); !hit || len(o[0].RelPoints) != 2 || math.Abs(o[0].RelPoints[1].Norm()-R) > 1e-6*R {
 		t.Errorf("start on the radius then dip: hit=%v", hit)
 	}
+	// the predictor ends an impacting path ON the surface (last sample clamped to
+	// the radius; amd64 rounds it to exactly R where arm64 lands a hair under):
+	// that is a landing, not a graze.
+	for _, last := range []float64{R, R * (1 + 1e-12), R * (1 - 1e-12)} {
+		if o, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R+2e5, R+1e5, last)}); !hit || len(o[0].RelPoints) != 3 {
+			t.Errorf("a path ending at radius %.6f is not a landing: hit=%v", last, hit)
+		}
+	}
 	// equal case: the lowest sample exactly on the surface is not a fall.
 	if _, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R+1e5, R, R+1e5)}); hit {
 		t.Error("a path that only touches the surface was clipped")
