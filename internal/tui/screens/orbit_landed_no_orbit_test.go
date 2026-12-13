@@ -38,6 +38,7 @@ func spawnLandedOnMoon(t *testing.T, lat, lonOffset float64) (*sim.World, *space
 	if c.Primary.Atmosphere != nil {
 		t.Fatalf("setup: Moon should have no atmosphere; got %+v", c.Primary.Atmosphere)
 	}
+	w.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	return w, c
 }
 

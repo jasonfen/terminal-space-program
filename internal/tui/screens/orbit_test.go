@@ -323,6 +323,7 @@ func TestViewTiltedLandedFallback(t *testing.T) {
 	if c == nil {
 		t.Fatal("expected starter craft")
 	}
+	w.ViewMode = sim.ViewTilted
 	c.Landed = true
 	if _, ok := activeCraftElements(w); ok {
 		t.Errorf("activeCraftElements should report ok=false for a Landed craft (forces TiltedWorldBasis fallback)")
@@ -383,11 +384,11 @@ func TestLaunchAnchorGuard(t *testing.T) {
 	}
 }
 
-// TestViewTiltedIsDefaultRenderedLabel (v0.10.6+): a freshly
-// constructed World opens in ViewTilted, so the bottom-left view
-// label reads "view: Tilted" at the spec'd 25° default (no
-// degrees segment until θ is nudged off-default).
-func TestViewTiltedIsDefaultRenderedLabel(t *testing.T) {
+// TestViewFollowIsDefaultRenderedLabel (ADR 0079): a freshly
+// constructed World opens in ViewFollow, so the bottom-left view
+// label reads "view: Follow" with no degrees segment (that is
+// Tilted's).
+func TestViewFollowIsDefaultRenderedLabel(t *testing.T) {
 	th := Theme{
 		Primary: lipgloss.NewStyle(),
 		Warning: lipgloss.NewStyle(),
@@ -404,11 +405,11 @@ func TestViewTiltedIsDefaultRenderedLabel(t *testing.T) {
 	}
 	v.Resize(160, 40)
 	out := v.Render(w, 0, 160, 40)
-	if !strings.Contains(out, "view: Tilted") {
-		t.Errorf("expected `view: Tilted` overlay (default ViewTilted, 25°); render:\n%s", out)
+	if !strings.Contains(out, "view: Follow") {
+		t.Errorf("expected `view: Follow` overlay (the default); render:\n%s", out)
 	}
-	if strings.Contains(out, "view: Tilted 25°") {
-		t.Errorf("at-default tilt should drop the degrees segment, got literal 25°; render:\n%s", out)
+	if strings.Contains(out, "view: Follow 2") {
+		t.Errorf("Follow must not carry Tilted's degrees segment; render:\n%s", out)
 	}
 }
 
@@ -431,6 +432,7 @@ func TestViewTiltedHUDDegreesAfterNudge(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	w.ViewMode = sim.ViewTilted
 	w.NudgeViewTiltTheta(sim.ViewTiltThetaStep) // 25 → 30
 	v.Resize(160, 40)
 	out := v.Render(w, 0, 160, 40)
@@ -1123,6 +1125,88 @@ func TestOwnOrbitKeepsItsColourBesideACoOrbitalVessel(t *testing.T) {
 			if lost != 0 {
 				t.Errorf("%s targeted=%v: %d of your orbit's %d cells lost your colour to the other vessel's orbit", look, targeted, lost, cells)
 			}
+		}
+	}
+}
+
+// TestViewFollowBasis (ADR 0079): the follow view puts the vessel's primary
+// straight below the vessel on screen and its travel to the right, in an
+// orbit and (the equal case, a velocity that is only the spin) on the pad.
+func TestViewFollowBasis(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		spec sim.SpawnSpec
+	}{
+		{"orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}},
+		{"inclined orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 51.6}},
+		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, err := sim.NewWorld()
+			if err != nil {
+				t.Fatalf("NewWorld: %v", err)
+			}
+			c, err := w.SpawnCraft(tc.spec)
+			if err != nil {
+				t.Fatalf("SpawnCraft: %v", err)
+			}
+			w.ViewMode = sim.ViewFollow
+			b := viewBasis(w)
+			toPrimary := c.State.R.Scale(-1).Unit()
+			vel := c.State.V.Unit()
+			if x, y := toPrimary.Dot(b.X), toPrimary.Dot(b.Y); math.Abs(x) > 1e-9 || y > -0.999999 {
+				t.Errorf("primary on screen = (%.6f, %.6f), want (0, -1): straight below", x, y)
+			}
+			if x := vel.Dot(b.X); x < 0.999999 {
+				t.Errorf("travel on screen x = %.6f, want 1: to the right", x)
+			}
+		})
+	}
+}
+
+// TestViewFollowBasisFallsBackToTop: with no active vessel there is no
+// primary to follow, so the view reads as Top.
+func TestViewFollowBasisFallsBackToTop(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.Crafts = nil
+	w.ViewMode = sim.ViewFollow
+	if got, want := viewBasis(w), widgets.DefaultBasis(); got != want {
+		t.Errorf("no vessel: basis = %+v, want Top's %+v", got, want)
+	}
+}
+
+// TestViewFollowBasisSteadyOnRadialVelocity: with the velocity straight up or
+// down (a vertical climb, a pole pad) r x v is rounding noise, and its
+// direction used to swing the screen for 1e-9 changes. The along-track axis
+// then comes from the primary's spin and does not move.
+func TestViewFollowBasisSteadyOnRadialVelocity(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	c, err := w.SpawnCraft(sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 40})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	w.ViewMode = sim.ViewFollow
+	up := c.State.R.Unit()
+	e1 := up.Cross(orbital.Vec3{Z: 1}).Unit()
+	e2 := up.Cross(e1)
+	var first widgets.Basis
+	for i, d := range []orbital.Vec3{{}, e1.Scale(1e-9), e1.Scale(-1e-9), e2.Scale(1e-9), e2.Scale(-1e-9)} {
+		c.State.V = up.Scale(120).Add(d)
+		b := viewBasis(w)
+		if i == 0 {
+			first = b
+		}
+		if x := b.X.Dot(first.X); x < 1-1e-9 || b.Y.Dot(up) < 1-1e-9 {
+			t.Errorf("perturbation %d: X.X0 = %.12f, Y.up = %.12f, want 1 (a steady screen)", i, x, b.Y.Dot(up))
+		}
+		if math.Abs(b.X.Dot(b.Y)) > 1e-9 || math.Abs(b.X.Norm()-1) > 1e-9 {
+			t.Errorf("perturbation %d: X not a unit vector square to Y: %+v", i, b)
 		}
 	}
 }

@@ -2032,7 +2032,9 @@ func (v *OrbitView) cameraDirForView(view sim.ViewMode) render.Vec3 {
 		return render.CameraDirRight
 	case sim.ViewLeft:
 		return render.CameraDirLeft
-	case sim.ViewTilted, sim.ViewOrbitFlat:
+	case sim.ViewFollow, sim.ViewTilted, sim.ViewOrbitFlat:
+		// ViewFollow reads the same way: its basis already turns with
+		// the vessel, so the disk shows the ground under the view.
 		// Depth axis points out of screen toward the camera, which
 		// is exactly the body-to-camera direction the sub-observer
 		// math wants. For ViewOrbitFlat on a near-equatorial orbit
@@ -2929,7 +2931,7 @@ func isSubOrbitalClimb(c *spacecraft.Spacecraft) bool {
 }
 
 // viewBasis returns the canvas projection basis for the world's
-// current ViewMode. Six cases — ViewTilted (v0.10.6+ default;
+// current ViewMode. Seven cases — ViewFollow (ADR 0079 default), ViewTilted (v0.10.6+;
 // perifocal tilt with TiltedWorldBasis fallback), four cardinals
 // (Top XY-drop, Right YZ, Bottom XY mirrored, Left YZ mirrored),
 // and orbit-flat (perifocal x̂/ŷ for a clean ellipse regardless
@@ -2942,6 +2944,8 @@ func isSubOrbitalClimb(c *spacecraft.Spacecraft) bool {
 // to disambiguate "the active orbit" (state-of-game.md §2 backlog).
 func viewBasis(w *sim.World) widgets.Basis {
 	switch w.ViewMode {
+	case sim.ViewFollow:
+		return followBasis(w)
 	case sim.ViewTilted:
 		thetaRad := w.ViewTilt.Theta * math.Pi / 180
 		phiRad := w.ViewTilt.Phi * math.Pi / 180
@@ -2984,6 +2988,34 @@ func viewBasis(w *sim.World) widgets.Basis {
 	}
 	return widgets.DefaultBasis() // ViewTop or any future mode
 }
+
+// followBasis is ViewFollow's projection (ADR 0079): X = along-track
+// (h x r), Y = away from the primary (r), from the active vessel's state
+// relative to its primary. Defined landed, climbing or hyperbolic. When
+// r x v is small against |r||v| (a vertical climb or descent, a pole) its
+// direction is rounding noise, so the along-track axis comes from the
+// primary's spin instead (east, n x r), which keeps the screen steady; Top's
+// axes when that is degenerate too or there is no vessel.
+func followBasis(w *sim.World) widgets.Basis {
+	c := w.ActiveCraft()
+	if c == nil || c.State.R.Norm() == 0 {
+		return widgets.DefaultBasis()
+	}
+	up := c.State.R.Unit()
+	if h := c.State.R.Cross(c.State.V); h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
+		return widgets.Basis{X: h.Unit().Cross(up), Y: up}
+	}
+	n := render.BodyRotationAxisWorld(c.Primary)
+	east := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
+	if east.Norm() < followDegenerateRel {
+		return widgets.DefaultBasis()
+	}
+	return widgets.Basis{X: east.Unit(), Y: up}
+}
+
+// followDegenerateRel is how small |r x v| / (|r||v|) may get before the
+// follow view stops trusting the velocity's direction (about 0.06 degrees).
+const followDegenerateRel = 1e-3
 
 // activeCraftElements returns the active craft's heliocentric-or-
 // primary-centric Keplerian elements when they're meaningful for

@@ -34,6 +34,7 @@ func marksWorld(t *testing.T, n int) *sim.World {
 		w.Sites = append(w.Sites, sim.Site{ID: uint64(i + 1), Body: body, System: w.System().Name,
 			LatDeg: lat, LonDeg: lon, Kind: kind, Name: fmt.Sprintf("s%d", i+1)})
 	}
+	w.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	return w
 }
 
@@ -213,6 +214,7 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	}
 	// A shipped zone: Tranquility Base, no glyph far, circles near.
 	w2 := moonSiteDescentWorld(t, false)
+	w2.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	var zone sim.Site
 	for _, z := range w2.ShippedZones() {
 		if z.Name == "Tranquility Base" {
@@ -229,6 +231,31 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	_, base := lzMapCells(t, hidden, w2, zone, 2)
 	if c[1] != '1' || c[2] != '2' || newInk(ink[2], base[2]) < 4 {
 		t.Errorf("shipped zone near: LZ-1 %q LZ-2 %q ink %v", c[1], c[2], ink[2])
+	}
+}
+
+// TestSurfaceMarksLZCirclesFollowEdgeOn pins the trade ADR 0079 accepted: in
+// the Follow view a landed vessel stands on the limb (the camera looks along
+// its orbit normal, so the ground under it is edge-on), and the LZ circles do
+// not ink. The Tilted-pinned fixtures above are the views that do show them.
+func TestSurfaceMarksLZCirclesFollowEdgeOn(t *testing.T) {
+	w := lzRingWorld(t, 7)
+	w.ViewMode = sim.ViewFollow
+	w.Focus = sim.Focus{Kind: sim.FocusCraft}
+	if d, up := viewBasis(w).DepthAxis(), w.ActiveCraft().State.R.Unit(); math.Abs(d.Dot(up)) > 1e-6 {
+		t.Errorf("landed vessel in Follow: depth axis . up = %.6f, want 0 (vessel on the limb)", d.Dot(up))
+	}
+	s := w.Sites[0]
+	hidden := NewOrbitView(Theme{})
+	st := hidden.settings
+	st.SetChip(settings.ChipMarksFlags, false)
+	hidden.SetSettings(st)
+	w.ClearTarget()
+	_, base := lzMapCells(t, hidden, w, s, 2)
+	w.SetTargetSite(s.ID)
+	_, ink := lzMapCells(t, NewOrbitView(Theme{}), w, s, 2)
+	if a, b := newInk(ink[2], base[2]), newInk(ink[7], base[7]); a >= 4 || b >= 4 {
+		t.Errorf("Follow inked LZ circles (LZ-2 %d, LZ-7 %d of 8): the edge-on trade no longer holds, update ADR 0079", a, b)
 	}
 }
 
