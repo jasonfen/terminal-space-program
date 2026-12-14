@@ -505,9 +505,12 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	v.canvas.SetLook(canvasLook(s))
 }
 
-// vesselRingPx is the radius, in braille dots, of the ring drawn around your
-// own vessel's arrow: about four cells across and two rows tall.
-const vesselRingPx = 4
+// vesselCrossArms are the four cells around your own vessel's arrow that
+// make it a cross:  │ above, ─ ➤ ─ across, │ below.
+var vesselCrossArms = []struct {
+	dCol, dRow int
+	glyph      rune
+}{{-1, 0, '─'}, {1, 0, '─'}, {0, -1, '│'}, {0, 1, '│'}}
 
 // vesselBlinkMs is how long the player's own vessel mark holds white, then
 // pink, on the wall clock (so warp and pause do not change it).
@@ -1574,9 +1577,12 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// overlaps a body disk (e.g. low orbit over Earth).
 				v.canvas.SetCellOverlayColored(craftInertial, g[0], activeColor)
 			}
-			// A ring around the arrow, blinking with it, so your vessel
-			// stands out at any zoom (Jason, 2026-12-14: "can it be bigger?").
-			v.canvas.RingColoredOutline(craftInertial, vesselRingPx, activeColor)
+			// Arms around the arrow, blinking with it, so your vessel stands
+			// out at any zoom (Jason, 2026-12-14: a ring was too big). An arm
+			// never covers a mark already in its cell.
+			for _, arm := range vesselCrossArms {
+				v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, arm.glyph, activeColor, true)
+			}
 		}
 	}
 

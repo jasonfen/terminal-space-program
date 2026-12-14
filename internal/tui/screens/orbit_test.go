@@ -864,6 +864,7 @@ func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
 		w.Clock.Paused = true
 		w.ActiveCraft().Color = carried
 		white, magenta := lipgloss.Color("#FFFFFF"), vesselBlinkPink
+		const cross = 5 // the arrow and its four arms
 		base := time.Unix(1000, 0)
 		frames := map[time.Duration]string{}
 		for _, c := range []struct {
@@ -871,24 +872,17 @@ func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
 			wantMag  int
 			wantWhit int
 		}{
-			{0, 0, 1}, {499 * time.Millisecond, 0, 1}, {500 * time.Millisecond, 1, 0},
-			{999 * time.Millisecond, 1, 0}, {1000 * time.Millisecond, 0, 1},
+			{0, 0, cross}, {499 * time.Millisecond, 0, cross}, {500 * time.Millisecond, cross, 0},
+			{999 * time.Millisecond, cross, 0}, {1000 * time.Millisecond, 0, cross},
 		} {
 			now := base.Add(c.at)
 			v.blinkNow = func() time.Time { return now }
 			frames[c.at] = v.Render(w, 0, 200, 60)
 			if got := v.canvas.CountOverlayColor(magenta); got != c.wantMag {
-				t.Errorf("vessel colour %q t+%v: %d magenta arrows, want %d", carried, c.at, got, c.wantMag)
+				t.Errorf("vessel colour %q t+%v: %d pink cross cells, want %d", carried, c.at, got, c.wantMag)
 			}
 			if got := v.canvas.CountOverlayColor(white); got != c.wantWhit {
-				t.Errorf("vessel colour %q t+%v: %d white arrows, want %d", carried, c.at, got, c.wantWhit)
-			}
-			ringColor := white
-			if c.wantMag == 1 {
-				ringColor = magenta
-			}
-			if got := v.canvas.CountColor(ringColor); got < 6 {
-				t.Errorf("vessel colour %q t+%v: %d ring cells in the blink colour, want >= 6 (the ring around the arrow)", carried, c.at, got)
+				t.Errorf("vessel colour %q t+%v: %d white cross cells, want %d", carried, c.at, got, c.wantWhit)
 			}
 			if got := v.canvas.CountOverlayColor(render.ColorCurrentOrbit); got != 0 {
 				t.Errorf("vessel colour %q t+%v: %d arrows in the orbit's own yellow, want 0 (it hides on its line)", carried, c.at, got)
