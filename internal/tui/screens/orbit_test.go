@@ -1210,22 +1210,28 @@ func followScreen(b widgets.Basis, d orbital.Vec3) (x, y, z float64) {
 	return d.Dot(b.X), d.Dot(b.Y), d.Dot(b.DepthAxis())
 }
 
-// TestViewFollowBasis (ADR 0079 decision 2, amendments 2 and 4): the camera
+// TestViewFollowBasis (ADR 0079 decision 2, amendments 2, 4 and 5): the camera
 // looks down at the vessel from followTiltDeg above its orbit plane, on the
-// orbit's north side (a landed vessel: straight down), screen-up is north and
-// east is screen-right. So an equatorial prograde orbit runs straight left to
-// right, a 45 degree one at the node runs up and to the right (northbound,
-// foreshortened by the lift), and a vessel on the pad (the equal case, a
-// velocity that is only the spin) travels right.
+// orbit's north side (a landed vessel: straight down). Your orbit runs left to
+// right at the same angle wherever you are on it (amendment 5, Jason
+// 2026-12-14: a tilted orbit swung from climbing to level to falling as the
+// view moved on), with its north side up: so a 45 degree orbit travels straight
+// right at the node, at its most northerly point and on the way down, as an
+// equatorial one does. A vessel on the pad (the equal case, a velocity that is
+// only the spin) has no orbit and keeps the map: east right, north up.
 func TestViewFollowBasis(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
 		spec         sim.SpawnSpec
+		at           float64 // degrees past the ascending node, for a tilted orbit
 		wantX, wantY float64 // the velocity's unit direction on screen
 	}{
-		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 1, 0},
-		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 0.6337, 0.7736},
-		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 1, 0},
+		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 0, 1, 0},
+		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 0, 1, 0},
+		{"45 deg orbit 60 deg on", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 60, 1, 0},
+		{"45 deg orbit at its most northerly point", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 90, 1, 0},
+		{"45 deg orbit heading south", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 150, 1, 0},
+		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 0, 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, err := sim.NewWorld()
@@ -1238,14 +1244,17 @@ func TestViewFollowBasis(t *testing.T) {
 				t.Fatalf("SpawnCraft: %v", err)
 			}
 			if tc.spec.Inclination != 0 {
-				// The spawn is not at a node: move it to the ascending node
-				// (where the track is inclined to east by the full angle).
+				// Move the vessel tc.at degrees past the ascending node (at the
+				// node the track is inclined to east by the full angle, at 90
+				// it runs due east).
 				nn := render.BodyRotationAxisWorld(c.Primary)
 				axis := orbital.Vec3{X: nn.X, Y: nn.Y, Z: nn.Z}
 				h := c.State.R.Cross(c.State.V).Unit()
 				node := axis.Cross(h).Unit()
+				u := tc.at * math.Pi / 180
+				p := node.Scale(math.Cos(u)).Add(h.Cross(node).Scale(math.Sin(u)))
 				r, v := c.State.R.Norm(), c.State.V.Norm()
-				c.State.R, c.State.V = node.Scale(r), h.Cross(node).Scale(v)
+				c.State.R, c.State.V = p.Scale(r), h.Cross(p).Scale(v)
 			}
 			w.ViewMode = sim.ViewFollow
 			b := viewBasis(w)
@@ -1259,6 +1268,9 @@ func TestViewFollowBasis(t *testing.T) {
 			}
 			if got := d.Dot(h); math.Abs(got-math.Sin(lift)) > 1e-9 {
 				t.Errorf("depth . orbit normal = %.9f, want %.9f (camera on the orbit's north side)", got, math.Sin(lift))
+			}
+			if !c.Landed && b.Y.Dot(h) <= 0 {
+				t.Errorf("screen-up . orbit normal = %.9f, want > 0 (the orbit's north side up)", b.Y.Dot(h))
 			}
 			x, y, _ := followScreen(b, c.State.V.Unit())
 			if math.Abs(x-tc.wantX) > 1e-3 || math.Abs(y-tc.wantY) > 1e-3 {

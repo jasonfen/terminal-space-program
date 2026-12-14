@@ -2945,9 +2945,12 @@ func viewBasis(w *sim.World) widgets.Basis {
 // the aim point's direction from the primary's centre (World.FollowAnchor:
 // held still while the vessel crosses beneath it, re-aimed over the vessel
 // when it nears the edge).
-// Screen-right is local east (n x r-hat, n the primary's spin axis; the way a 0
-// degree orbit travels), screen-up is north, so it reads like a map and a ground
-// track runs at its heading angle. Near a pole east is undefined (sin of the
+// In orbit, screen-right is the way the orbit runs under the aim point and
+// screen-up its north side (ADR 0079 amendment 5), so the orbit lies at the same
+// angle wherever you are on it; for an equatorial prograde orbit that is east
+// right, north up. Landed (or with no trustworthy orbit plane) screen-right is
+// local east (n x r-hat, n the primary's spin axis), screen-up north, so it
+// reads like a map. Near a pole east is undefined (sin of the
 // colatitude below followDegenerateRel), so screen-right is the travel direction
 // along the local horizontal instead; Top's axes if that is degenerate too or there is no
 // vessel. The player's yaw (World.FollowYaw, the { } keys) turns it about the
@@ -2959,17 +2962,23 @@ func followBasis(w *sim.World) widgets.Basis {
 	}
 	c := w.ActiveCraft()
 	// Lift the camera followTiltDeg off the orbit plane toward the orbit's
-	// north side, so the ring reads as a curve and not an edge-on line. A
-	// landed vessel has no ring to show and keeps looking straight down; a
-	// near-radial velocity has no trustworthy orbit plane.
+	// north side, so the ring reads as a curve and not an edge-on line, and
+	// lay the orbit left to right (h x up is the way it runs under the aim
+	// point), so it sits at the same angle wherever you are on it. A landed
+	// vessel has no ring to show and keeps looking straight down at the map;
+	// a near-radial velocity has no trustworthy orbit plane.
+	var x orbital.Vec3
 	if h := c.State.R.Cross(c.State.V); !c.Landed && h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
 		if hp := h.Sub(up.Scale(h.Dot(up))); hp.Norm() > followDegenerateRel*h.Norm() {
 			t := followTiltDeg * math.Pi / 180
 			up = up.Scale(math.Cos(t)).Add(hp.Unit().Scale(math.Sin(t)))
+			x = h.Cross(up)
 		}
 	}
-	n := render.BodyRotationAxisWorld(c.Primary)
-	x := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
+	if x.Norm() == 0 {
+		n := render.BodyRotationAxisWorld(c.Primary)
+		x = orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
+	}
 	if x.Norm() < followDegenerateRel {
 		v := c.State.V
 		x = v.Sub(up.Scale(v.Dot(up)))
