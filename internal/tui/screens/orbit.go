@@ -506,12 +506,13 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 }
 
 // vesselCrossArms are the four cells around your own vessel's arrow that
-// make it a cross:  ╷ above, ─ ➤ ─ across, ╵ below. The up and down arms
-// are half-cell lines touching the arrow, since a cell is twice as tall as wide.
+// make it a cross. Each arm is two braille dots, the same dots the orbit
+// lines are drawn in, so the arms are as thin as an orbit line: across the
+// middle row either side, and half a column above and below touching the arrow.
 var vesselCrossArms = []struct {
 	dCol, dRow int
 	glyph      rune
-}{{-1, 0, '─'}, {1, 0, '─'}, {0, -1, '╷'}, {0, 1, '╵'}}
+}{{-1, 0, '⠒'}, {1, 0, '⠒'}, {0, -1, '⡄'}, {0, 1, '⠃'}}
 
 // vesselBlinkMs is how long the player's own vessel mark holds your orbit's
 // yellow, then pink, on the wall clock (so warp and pause do not change it).
