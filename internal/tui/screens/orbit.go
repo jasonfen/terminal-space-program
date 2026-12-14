@@ -515,14 +515,14 @@ var vesselCrossArms = []struct {
 
 // vesselBlinkMs is how long the player's own vessel mark holds white, then
 // pink, on the wall clock (so warp and pause do not change it).
-const vesselBlinkMs = 500
+const vesselBlinkMs = 1000
 
 // SetBlinkClock replaces the wall clock behind the vessel blink; tests pass a
 // fixed one so the arrow holds a known colour.
 func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
 
-// blinkVesselColor is the vessel mark's colour this instant: white for half
-// a second, then pink for half a second. Always the same pink, whatever
+// blinkVesselColor is the vessel mark's colour this instant: white for a
+// second, then pink for a second. Always the same pink, whatever
 // colour the vessel carries: a near-white vessel would hardly blink otherwise,
 // and a yellow one would vanish into its own yellow orbit line.
 func (v *OrbitView) blinkVesselColor() lipgloss.Color {
@@ -532,7 +532,7 @@ func (v *OrbitView) blinkVesselColor() lipgloss.Color {
 	return vesselBlinkPink
 }
 
-// blinkSecondHalf is true in the odd 500 ms slices of the wall clock, the
+// blinkSecondHalf is true in the odd 1 s slices of the wall clock, the
 // pink half of the vessel blink. The navball's locked marker blinks on the
 // same clock: the rung segment shows in this half, the marker in the other.
 func (v *OrbitView) blinkSecondHalf() bool {

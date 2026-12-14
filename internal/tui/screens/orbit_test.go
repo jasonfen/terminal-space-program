@@ -766,7 +766,7 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 	for _, own := range []string{"#FFD93D", "#FF00FF"} {
 		v := NewOrbitView(ghostTestTheme())
 		v.Resize(200, 60)
-		v.blinkNow = func() time.Time { return time.UnixMilli(500) } // magenta half of the blink
+		v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // magenta half of the blink
 		w, ownR, _ := leoWorld(t)
 		a := w.ActiveCraft()
 		a.Color = "#FFD93D"
@@ -872,8 +872,8 @@ func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
 			wantMag  int
 			wantWhit int
 		}{
-			{0, 0, cross}, {499 * time.Millisecond, 0, cross}, {500 * time.Millisecond, cross, 0},
-			{999 * time.Millisecond, cross, 0}, {1000 * time.Millisecond, 0, cross},
+			{0, 0, cross}, {999 * time.Millisecond, 0, cross}, {1000 * time.Millisecond, cross, 0},
+			{1999 * time.Millisecond, cross, 0}, {2000 * time.Millisecond, 0, cross},
 		} {
 			now := base.Add(c.at)
 			v.blinkNow = func() time.Time { return now }
@@ -888,10 +888,10 @@ func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
 				t.Errorf("vessel colour %q t+%v: %d arrows in the orbit's own yellow, want 0 (it hides on its line)", carried, c.at, got)
 			}
 		}
-		if frames[0] == frames[500*time.Millisecond] {
+		if frames[0] == frames[1000*time.Millisecond] {
 			t.Errorf("vessel colour %q: the rendered frame did not change between the white and magenta phases", carried)
 		}
-		if frames[0] != frames[1000*time.Millisecond] {
+		if frames[0] != frames[2000*time.Millisecond] {
 			t.Errorf("vessel colour %q: the frame a full blink later differs from the first", carried)
 		}
 	}
@@ -911,7 +911,7 @@ func TestLookChangeWhilePausedMatchesAFreshViewInThatLook(t *testing.T) {
 		s := settings.Default()
 		s.SetLook(l)
 		v.SetSettings(s)
-		v.blinkNow = func() time.Time { return time.UnixMilli(500) }
+		v.blinkNow = func() time.Time { return time.UnixMilli(1000) }
 		return v.Render(w, 0, 200, 60)
 	}
 	w, _, _ := leoWorld(t)

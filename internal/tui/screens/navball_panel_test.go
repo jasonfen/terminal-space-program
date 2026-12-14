@@ -286,16 +286,16 @@ func TestNavballPanelBlinksOnlyWhenLocked(t *testing.T) {
 		return v.composeNavballOverlay(w, blankCanvas(138, 37), 138, 37, false)
 	}
 	w := blinkWorld(t)
-	a, b, a2, a499 := at(w, 0), at(w, 500), at(w, 1000), at(w, 499)
+	a, b, a2, a999 := at(w, 0), at(w, 1000), at(w, 2000), at(w, 999)
 	if a == b {
-		t.Error("locked: panels 500 ms apart are identical, nothing blinks")
+		t.Error("locked: panels 1 s apart are identical, nothing blinks")
 	}
-	if a != a2 || a != a499 {
-		t.Error("locked: instants in the same 500 ms slice (0, 499, 1000) must render alike")
+	if a != a2 || a != a999 {
+		t.Error("locked: instants in the same 1 s slice (0, 999, 2000) must render alike")
 	}
 	w.ActiveCraft().AttitudeMode = spacecraft.BurnInertial
-	if at(w, 0) != at(w, 500) {
-		t.Error("no marker held: panels 500 ms apart differ, something blinks")
+	if at(w, 0) != at(w, 1000) {
+		t.Error("no marker held: panels 1 s apart differ, something blinks")
 	}
 }
 
