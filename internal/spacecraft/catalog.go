@@ -41,10 +41,13 @@ var catalogFS embed.FS
 // itself a composition of finer components (engine / tank / decoupler /
 // antenna) at the VAB cycle (4).
 type Part struct {
-	ID    string `json:"id"`
-	Name  string `json:"name,omitempty"`
-	Glyph string `json:"glyph,omitempty"`
-	Color string `json:"color,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+	// FullName is what the VAB prints when Name is shorthand (F9-S1); the
+	// vessel's stage keeps Name, which saves match on (Jason, 2026-12-14).
+	FullName string `json:"full_name,omitempty"`
+	Glyph    string `json:"glyph,omitempty"`
+	Color    string `json:"color,omitempty"`
 	// Tier is the configurator's one-word grouping hint ("booster",
 	// "sustainer", "transfer", "payload", "tug") — purely descriptive,
 	// carried over from StageModule.Tier. Not part of the runtime Stage.
