@@ -3,6 +3,9 @@ package sim
 import (
 	"math"
 	"strings"
+
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
 // ViewMode selects the canvas projection — which world axes map to
@@ -223,6 +226,50 @@ func (w *World) CycleViewMode() {
 	}
 	anchor := w.baseProjection(w.ViewMode)
 	w.ViewMode = (anchor + 1) % ViewMode(len(ProjectionViewModes))
+	if w.ViewMode == ViewFollow {
+		w.followAnchor = orbital.Vec3{} // arriving in Follow aims over the vessel
+	}
+}
+
+// followReaimDeg is how far (degrees, seen from the primary's centre) the
+// vessel may get from ViewFollow's aim point before the camera swings back
+// over it: far enough to watch it cross, short of the disk's edge.
+const followReaimDeg = 60
+
+type followAnchorKey struct {
+	craft   *spacecraft.Spacecraft
+	primary string
+}
+
+// FollowAnchor is the direction from the active vessel's primary that
+// ViewFollow looks straight down on (ADR 0079 amendment 3): held still while
+// the vessel crosses beneath it, so the vessel moves and the body does not
+// turn with it. Before Tick has aimed it for this vessel and primary it is
+// the vessel's own direction. ok is false with no vessel or a vessel at the
+// centre.
+func (w *World) FollowAnchor() (dir orbital.Vec3, ok bool) {
+	c := w.ActiveCraft()
+	if c == nil || c.State.R.Norm() == 0 {
+		return orbital.Vec3{}, false
+	}
+	if w.followAnchor.Norm() != 0 && w.followAnchorFor == (followAnchorKey{c, c.Primary.EnglishName}) {
+		return w.followAnchor, true
+	}
+	return c.State.R.Unit(), true
+}
+
+// updateFollowAnchor re-aims ViewFollow over the vessel once it is
+// followReaimDeg from the aim point, or when the vessel or its primary changed.
+func (w *World) updateFollowAnchor() {
+	c := w.ActiveCraft()
+	if c == nil || c.State.R.Norm() == 0 {
+		return
+	}
+	r := c.State.R.Unit()
+	key := followAnchorKey{c, c.Primary.EnglishName}
+	if w.followAnchor.Norm() == 0 || w.followAnchorFor != key || r.Dot(w.followAnchor) < math.Cos(followReaimDeg*math.Pi/180) {
+		w.followAnchor, w.followAnchorFor = r, key
+	}
 }
 
 // ViewTilt holds the polar tilt θ and yaw φ (degrees) that

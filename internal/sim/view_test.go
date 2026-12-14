@@ -1,8 +1,11 @@
 package sim
 
 import (
+	"math"
 	"strings"
 	"testing"
+
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 )
 
 // TestCycleViewModeWraps: starts at the zero-value (ViewFollow, ADR
@@ -110,5 +113,62 @@ func TestViewModeLabelIsTitleCased(t *testing.T) {
 		if m.String() != strings.ToLower(m.String()) {
 			t.Errorf("String() must stay lowercase, got %q", m.String())
 		}
+	}
+}
+
+// TestFollowAnchorHoldsUntilTheEdge (ADR 0079 amendment 3): Follow's aim point
+// stays put while the vessel crosses beneath it, holds at exactly
+// followReaimDeg (the equal case), re-aims over the vessel just past it, and
+// re-aims at once for another vessel or on arriving in Follow.
+func TestFollowAnchorHoldsUntilTheEdge(t *testing.T) {
+	w := mustWorld(t)
+	c, err := w.SpawnCraft(SpawnSpec{ParentBodyID: "moon", AltitudeM: 50e3})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	r0 := c.State.R
+	h := r0.Cross(c.State.V).Unit()
+	at := func(deg float64) { c.State.R = orbital.Rotate(r0, h, deg*math.Pi/180) }
+	near := func(a, b orbital.Vec3) bool { return a.Dot(b) > 1-1e-12 }
+
+	w.updateFollowAnchor()
+	for _, deg := range []float64{30, followReaimDeg - 1e-6} {
+		at(deg)
+		w.updateFollowAnchor()
+		if got, _ := w.FollowAnchor(); !near(got, r0.Unit()) {
+			t.Errorf("vessel %g deg along: aim moved, want it held over the start", deg)
+		}
+	}
+	at(followReaimDeg + 1e-6)
+	w.updateFollowAnchor()
+	if got, _ := w.FollowAnchor(); !near(got, c.State.R.Unit()) {
+		t.Errorf("vessel just past %d deg: aim not re-centred over it", followReaimDeg)
+	}
+
+	at(followReaimDeg + 30)
+	w.ViewMode = ViewOrbitFlat
+	w.CycleViewMode() // back to Follow
+	if got, _ := w.FollowAnchor(); !near(got, c.State.R.Unit()) {
+		t.Error("arriving in Follow: aim not over the vessel")
+	}
+
+	w.updateFollowAnchor()
+	c2, err := w.SpawnCraft(SpawnSpec{ParentBodyID: "moon", AltitudeM: 80e3, Inclination: 90})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	if w.ActiveCraft() != c2 {
+		t.Fatal("second spawn is not the active vessel")
+	}
+	if got, _ := w.FollowAnchor(); !near(got, c2.State.R.Unit()) {
+		t.Error("another vessel: aim still over the first one")
+	}
+	c2.State.R, c2.State.V = c.State.R, c.State.V // a vessel right where the first one is aimed
+	start := c2.State.R.Unit()
+	w.updateFollowAnchor()
+	c2.State.R = orbital.Rotate(c2.State.R, c2.State.R.Cross(c2.State.V).Unit(), 30*math.Pi/180)
+	w.updateFollowAnchor()
+	if got, _ := w.FollowAnchor(); !near(got, start) {
+		t.Error("another vessel: aim not held over its start")
 	}
 }

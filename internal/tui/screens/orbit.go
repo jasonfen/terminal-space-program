@@ -2904,8 +2904,10 @@ func viewBasis(w *sim.World) widgets.Basis {
 }
 
 // followBasis is ViewFollow's projection (ADR 0079, decision 2 as amended):
-// the camera sits above the vessel looking straight down at the ground, so
-// the depth axis is r-hat, the vessel's direction from its primary's centre.
+// the camera looks straight down at the ground, so the depth axis is r-hat,
+// the aim point's direction from the primary's centre (World.FollowAnchor:
+// held still while the vessel crosses beneath it, re-aimed over the vessel
+// when it nears the edge).
 // Screen-right is local east (n x r-hat, n the primary's spin axis; the way a 0
 // degree orbit travels), screen-up is north, so it reads like a map and a ground
 // track runs at its heading angle. Near a pole east is undefined (sin of the
@@ -2914,11 +2916,11 @@ func viewBasis(w *sim.World) widgets.Basis {
 // vessel. The player's yaw (World.FollowYaw, the { } keys) turns it about the
 // depth axis.
 func followBasis(w *sim.World) widgets.Basis {
-	c := w.ActiveCraft()
-	if c == nil || c.State.R.Norm() == 0 {
+	up, ok := w.FollowAnchor()
+	if !ok {
 		return widgets.DefaultBasis()
 	}
-	up := c.State.R.Unit()
+	c := w.ActiveCraft()
 	n := render.BodyRotationAxisWorld(c.Primary)
 	x := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
 	if x.Norm() < followDegenerateRel {
