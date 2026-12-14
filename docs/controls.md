@@ -528,7 +528,7 @@ Each marker on the map is one glyph; the colour says what kind it is. This is th
 
 | Marker | Meaning |
 |---|---|
-| `➤` | your vessel inside a ring, both blinking white and a fixed pink whatever the theme; other vessels and ghosts dim grey |
+| `➤` | your vessel in a ring, blinking white and pink whatever the theme; other vessels and ghosts dim grey |
 | `green` | the vessel you have targeted, and its orbit (`t` picks a target) |
 | `Δ` | a planned burn, in the colour of the dashed orbit after it (blue, mint, amber, pink); click to edit |
 | `▲` | apoapsis: the highest point of the orbit |
