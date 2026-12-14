@@ -47,7 +47,7 @@ trans-lunar injection; its docking port is the Command Module's nose. Press
 `space` once to drop the S-IVB, then `D` for the Apollo transposition. (The
 bare S-IVB is still in the spawn form and on the command line as `S-IVB-1`.) The left panel is the map:
 the Sun (or whatever you've focused on) in the middle, planets on their real
-orbits, and your vessel as a little chevron pointing the way it's moving (it blinks white and pink once a second). A new game opens in the Right view on 24 February 2000. The
+orbits, and your vessel as a little chevron pointing the way it's moving (it sits in a ring and blinks white and pink once a second). A new game opens in the Right view on 24 February 2000. The
 top row carries the date, `T+` (mission elapsed time since your vessel's
 liftoff; a dropped stage keeps the mission's) and the warp. The right-hand
 panel is your readout: what you're looking at, fuel and attitude, any burns
@@ -528,7 +528,7 @@ Each marker on the map is one glyph; the colour says what kind it is. This is th
 
 | Marker | Meaning |
 |---|---|
-| `➤` | your vessel, blinking white and a fixed pink whatever the theme; other vessels and ghosts dim grey |
+| `➤` | your vessel inside a ring, both blinking white and a fixed pink whatever the theme; other vessels and ghosts dim grey |
 | `green` | the vessel you have targeted, and its orbit (`t` picks a target) |
 | `Δ` | a planned burn, in the colour of the dashed orbit after it (blue, mint, amber, pink); click to edit |
 | `▲` | apoapsis: the highest point of the orbit |

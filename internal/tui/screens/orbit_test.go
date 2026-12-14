@@ -883,6 +883,13 @@ func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
 			if got := v.canvas.CountOverlayColor(white); got != c.wantWhit {
 				t.Errorf("vessel colour %q t+%v: %d white arrows, want %d", carried, c.at, got, c.wantWhit)
 			}
+			ringColor := white
+			if c.wantMag == 1 {
+				ringColor = magenta
+			}
+			if got := v.canvas.CountColor(ringColor); got < 6 {
+				t.Errorf("vessel colour %q t+%v: %d ring cells in the blink colour, want >= 6 (the ring around the arrow)", carried, c.at, got)
+			}
 			if got := v.canvas.CountOverlayColor(render.ColorCurrentOrbit); got != 0 {
 				t.Errorf("vessel colour %q t+%v: %d arrows in the orbit's own yellow, want 0 (it hides on its line)", carried, c.at, got)
 			}

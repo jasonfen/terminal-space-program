@@ -505,6 +505,10 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	v.canvas.SetLook(canvasLook(s))
 }
 
+// vesselRingPx is the radius, in braille dots, of the ring drawn around your
+// own vessel's arrow: about four cells across and two rows tall.
+const vesselRingPx = 4
+
 // vesselBlinkMs is how long the player's own vessel mark holds white, then
 // pink, on the wall clock (so warp and pause do not change it).
 const vesselBlinkMs = 500
@@ -1570,6 +1574,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// overlaps a body disk (e.g. low orbit over Earth).
 				v.canvas.SetCellOverlayColored(craftInertial, g[0], activeColor)
 			}
+			// A ring around the arrow, blinking with it, so your vessel
+			// stands out at any zoom (Jason, 2026-12-14: "can it be bigger?").
+			v.canvas.RingColoredOutline(craftInertial, vesselRingPx, activeColor)
 		}
 	}
 
