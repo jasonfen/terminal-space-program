@@ -270,7 +270,7 @@
     },
     {
       "id": "Falcon-9-Dragon",
-      "name": "Falcon 9 + Dragon",
+      "name": "Falcon 9 + Crew",
       "role": "mission-stack",
       "category": "mission-stacks",
       "glyph": "➤",
@@ -292,7 +292,7 @@
     },
     {
       "id": "Falcon-9-Cargo-Dragon",
-      "name": "F9 + Cargo Dragon",
+      "name": "Falcon 9 + Cargo",
       "role": "mission-stack",
       "category": "mission-stacks",
       "glyph": "➤",
