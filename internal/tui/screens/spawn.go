@@ -560,7 +560,7 @@ func (s *SpawnCraft) SelectedInclinationDeg() float64 { return s.inclDeg }
 func (s *SpawnCraft) CapturingText() bool { return s.altEditing || s.inclEditing || s.recEditing }
 
 // HandleKey maps a raw key string to a SpawnAction. Tab cycles
-// fields; ←/→ edit the focused field; Enter commits; Esc cancels.
+// fields; ←/→ edit the focused field (↑/↓ too on VESSEL TYPE); Enter commits; Esc cancels.
 //
 // ADR 0044 / S4: while the ALTITUDE typed-edit box is open, this function
 // hands off entirely to handleAltInputKey — a dedicated routine that can
@@ -643,9 +643,21 @@ func (s *SpawnCraft) HandleKey(key string) SpawnAction {
 		if s.fieldIdx == recoverFieldIdx && s.recoverOffered() {
 			s.recCur = (s.recCur + 1) % len(s.recoverGroups())
 		}
-	case "tab", "down":
+	case "down", "up":
+		// The vessel list reads top to bottom, so on VESSEL TYPE ↑/↓ walk it;
+		// the other fields are stacked, so there ↑/↓ step field to field.
+		step := 1
+		if key == "up" {
+			step = -1
+		}
+		if s.fieldIdx == 0 {
+			s.cycleField(step)
+		} else {
+			s.fieldIdx = order[(cur+step+len(order))%len(order)]
+		}
+	case "tab":
 		s.fieldIdx = order[(cur+1)%len(order)]
-	case "shift+tab", "up":
+	case "shift+tab":
 		s.fieldIdx = order[(cur-1+len(order))%len(order)]
 	case "left", "h":
 		s.cycleField(-1)
@@ -1324,6 +1336,7 @@ const spawnLegend = "[tab] field · [←/→] cycle · [f] system filter · [ent
 // The other two moments of the number fields (GK Q5, #589): the bottom edge
 // follows what Enter and Esc do right now.
 const (
+	spawnLegendVessel      = "[tab] field · [↑/↓] vessel · [f] system filter · [enter] spawn · [esc] cancel"
 	spawnLegendNumberField = "[tab] field · [←/→] step · [enter] type a number · [f] system filter · [esc] cancel"
 	spawnLegendRecover     = "[tab] field · [←/→] LZ · ship · none · [space] next stage · [f] system filter · [enter] spawn · [esc] cancel"
 	spawnLegendRecoverShip = "[tab] field · [←/→] LZ · ship · none · [space] next stage · [enter] type km · [esc] cancel"
@@ -1341,6 +1354,8 @@ func (s *SpawnCraft) legend() string {
 		return spawnLegendRecoverShip
 	case s.fieldIdx == recoverFieldIdx:
 		return spawnLegendRecover
+	case s.fieldIdx == 0:
+		return spawnLegendVessel
 	case s.posMode == posOrbit && !s.altBandEmpty &&
 		((s.fieldIdx == 3 && !s.altLeftBox) || (s.fieldIdx == inclFieldIdx && !s.inclLeftBox)):
 		return spawnLegendNumberField

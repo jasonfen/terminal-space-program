@@ -365,3 +365,41 @@ func TestSpawnUnresolvableDesignSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// On VESSEL TYPE ↑/↓ walk the vessel list, as it reads top to bottom, and
+// the legend says so; tab still moves to the next field. On the stacked
+// fields to the right ↑/↓ still step field to field (Jason, 2026-12-14).
+func TestSpawnUpDownWalkTheVesselList(t *testing.T) {
+	s := NewSpawnCraft(Theme{})
+	s.Reset(nil, "", nil, "", "", nil)
+	if s.fieldIdx != 0 || s.loadoutIdx != 0 {
+		t.Fatalf("form opens on field %d, vessel %d; want VESSEL TYPE, the first vessel", s.fieldIdx, s.loadoutIdx)
+	}
+	s.HandleKey("down")
+	if s.fieldIdx != 0 || s.loadoutIdx != 1 {
+		t.Errorf("down on VESSEL TYPE: field %d, vessel %d; want field 0, vessel 1", s.fieldIdx, s.loadoutIdx)
+	}
+	s.HandleKey("up")
+	if s.fieldIdx != 0 || s.loadoutIdx != 0 {
+		t.Errorf("up on VESSEL TYPE: field %d, vessel %d; want field 0, vessel 0", s.fieldIdx, s.loadoutIdx)
+	}
+	if !strings.Contains(s.legend(), "[↑/↓] vessel") {
+		t.Errorf("legend on VESSEL TYPE = %q, want it to name [↑/↓] vessel", s.legend())
+	}
+	s.HandleKey("tab")
+	next := s.fieldIdx
+	if next == 0 {
+		t.Fatal("tab stayed on VESSEL TYPE")
+	}
+	if strings.Contains(s.legend(), "[↑/↓] vessel") {
+		t.Errorf("legend off VESSEL TYPE = %q still offers [↑/↓] vessel", s.legend())
+	}
+	s.HandleKey("down")
+	if s.fieldIdx == next || s.loadoutIdx != 0 {
+		t.Errorf("down off VESSEL TYPE: field %d (was %d), vessel %d; want the next field, vessel unchanged", s.fieldIdx, next, s.loadoutIdx)
+	}
+	s.HandleKey("up")
+	if s.fieldIdx != next {
+		t.Errorf("up: field %d, want back on %d", s.fieldIdx, next)
+	}
+}
