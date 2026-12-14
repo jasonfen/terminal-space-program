@@ -403,3 +403,52 @@ func TestSpawnUpDownWalkTheVesselList(t *testing.T) {
 		t.Errorf("up: field %d, want back on %d", s.fieldIdx, next)
 	}
 }
+
+// The vessel list has the t card's find line (Jason, 2026-12-14): on VESSEL
+// TYPE `/` opens it, typing narrows the list to names that contain the text
+// and picks the first, ↑/↓ walk the matches only, enter keeps the pick and
+// closes the line, esc clears it with the pick kept. The legend says [/] find.
+func TestSpawnSlashFindsAVessel(t *testing.T) {
+	s := NewSpawnCraft(Theme{})
+	s.Reset(nil, "", nil, "", "", nil)
+	if !strings.Contains(s.legend(), "[/] find") {
+		t.Errorf("legend on VESSEL TYPE = %q, want [/] find", s.legend())
+	}
+	s.HandleKey("/")
+	if !s.CapturingText() {
+		t.Fatal("/ on VESSEL TYPE did not open the find line")
+	}
+	for _, r := range "heavy" {
+		s.HandleKey(string(r))
+	}
+	out := s.Render(DesignWidth, DesignHeight)
+	if got := s.SelectedLoadoutID(); !strings.Contains(strings.ToLower(spacecraft.Loadouts[got].Name), "heavy") {
+		t.Errorf("typed heavy: picked %q", spacecraft.Loadouts[got].Name)
+	}
+	if !strings.Contains(out, "find: heavy▏") || strings.Contains(out, "Saturn V") || !strings.Contains(out, "Falcon Heavy") {
+		t.Errorf("typed heavy: the list is not narrowed to Falcon Heavy rows:\n%s", out)
+	}
+	first := s.SelectedLoadoutID()
+	s.HandleKey("down")
+	if got := s.SelectedLoadoutID(); got == first || !strings.Contains(strings.ToLower(spacecraft.Loadouts[got].Name), "heavy") {
+		t.Errorf("down in find: picked %q, want the next heavy match", spacecraft.Loadouts[got].Name)
+	}
+	picked := s.SelectedLoadoutID()
+	if a := s.HandleKey("enter"); a != SpawnActionNone || s.CapturingText() || s.SelectedLoadoutID() != picked {
+		t.Errorf("enter in find: action %v, capturing %v, pick %q; want no spawn, line closed, pick kept", a, s.CapturingText(), s.SelectedLoadoutID())
+	}
+	if out := s.Render(DesignWidth, DesignHeight); !strings.Contains(out, "Saturn V") {
+		t.Error("after enter the full list did not come back")
+	}
+	s.HandleKey("/")
+	s.HandleKey("z")
+	s.HandleKey("esc")
+	if s.CapturingText() || s.SelectedLoadoutID() != picked {
+		t.Errorf("esc in find: capturing %v, pick %q; want the line closed and the pick kept", s.CapturingText(), s.SelectedLoadoutID())
+	}
+	s.HandleKey("tab")
+	s.HandleKey("/")
+	if s.CapturingText() {
+		t.Error("/ off VESSEL TYPE opened a find line")
+	}
+}
