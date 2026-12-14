@@ -33,7 +33,8 @@ type ViewMode int
 const (
 	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it
 	// (bar the very first game, OpenFreshGame): the camera sits above the
-	// active vessel looking down from 35 degrees above its orbit. The orbit runs
+	// active vessel looking down from 35 degrees above its orbit, higher over a low
+	// orbit so the body never hides it, and never swings while it orbits. The orbit runs
 	// left to right with its north side up, at the same angle all the way round
 	// (landed: north up, east right), and the { } keys turn it (World.FollowYaw).
 	// Camera Contract (ADR 0021): only the projection, never the centre or
@@ -232,9 +233,9 @@ func (w *World) CycleViewMode() {
 	}
 }
 
-// followReaimDeg is how far (degrees, seen from the primary's centre) the
-// vessel may get from ViewFollow's aim point before the camera swings back
-// over it: far enough to watch it cross, short of the disk's edge.
+// followReaimDeg is how far (degrees, seen from the primary's centre) a landed
+// vessel, carried round by the body's spin, may get from ViewFollow's aim point
+// before the camera swings back over it. In orbit the aim never moves.
 const followReaimDeg = 60
 
 type followAnchorKey struct {
@@ -259,8 +260,11 @@ func (w *World) FollowAnchor() (dir orbital.Vec3, ok bool) {
 	return c.State.R.Unit(), true
 }
 
-// updateFollowAnchor re-aims ViewFollow over the vessel once it is
-// followReaimDeg from the aim point, or when the vessel or its primary changed.
+// updateFollowAnchor aims ViewFollow over the vessel when the vessel or its
+// primary changed. In orbit it then never moves (ADR 0079 amendment 6: no
+// reframing; the camera sits high enough that the body never hides you). A
+// landed vessel, carried round by the body's spin, is re-aimed once it is
+// followReaimDeg from the aim point.
 func (w *World) updateFollowAnchor() {
 	c := w.ActiveCraft()
 	if c == nil || c.State.R.Norm() == 0 {
@@ -268,7 +272,7 @@ func (w *World) updateFollowAnchor() {
 	}
 	r := c.State.R.Unit()
 	key := followAnchorKey{c, c.Primary.EnglishName}
-	if w.followAnchor.Norm() == 0 || w.followAnchorFor != key || r.Dot(w.followAnchor) < math.Cos(followReaimDeg*math.Pi/180) {
+	if w.followAnchor.Norm() == 0 || w.followAnchorFor != key || (c.Landed && r.Dot(w.followAnchor) < math.Cos(followReaimDeg*math.Pi/180)) {
 		w.followAnchor, w.followAnchorFor = r, key
 	}
 }

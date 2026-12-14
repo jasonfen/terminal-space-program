@@ -1210,9 +1210,10 @@ func followScreen(b widgets.Basis, d orbital.Vec3) (x, y, z float64) {
 	return d.Dot(b.X), d.Dot(b.Y), d.Dot(b.DepthAxis())
 }
 
-// TestViewFollowBasis (ADR 0079 decision 2, amendments 2, 4 and 5): the camera
-// looks down at the vessel from followTiltDeg above its orbit plane, on the
-// orbit's north side (a landed vessel: straight down). Your orbit runs left to
+// TestViewFollowBasis (ADR 0079 decision 2, amendments 2, 4, 5 and 6): the
+// camera looks down at the vessel from above its orbit plane, on the orbit's
+// north side (a landed vessel: straight down): 35 degrees, or as much more as
+// keeps the body from hiding the vessel (75.2 degrees at 400 km over Earth). Your orbit runs left to
 // right at the same angle wherever you are on it (amendment 5, Jason
 // 2026-12-14: a tilted orbit swung from climbing to level to falling as the
 // view moved on), with its north side up: so a 45 degree orbit travels straight
@@ -1258,15 +1259,15 @@ func TestViewFollowBasis(t *testing.T) {
 			}
 			w.ViewMode = sim.ViewFollow
 			b := viewBasis(w)
-			lift := 35 * math.Pi / 180 // ADR 0079 amendment 4
+			lift := 75.2074 * math.Pi / 180 // asin(6371 / 6771) + 5, ADR 0079 amendment 6
 			if c.Landed {
 				lift = 0
 			}
 			d, h := b.DepthAxis(), c.State.R.Cross(c.State.V).Unit()
-			if got := d.Dot(c.State.R.Unit()); math.Abs(got-math.Cos(lift)) > 1e-9 {
+			if got := d.Dot(c.State.R.Unit()); math.Abs(got-math.Cos(lift)) > 1e-5 {
 				t.Errorf("depth . up = %.9f, want %.9f", got, math.Cos(lift))
 			}
-			if got := d.Dot(h); math.Abs(got-math.Sin(lift)) > 1e-9 {
+			if got := d.Dot(h); math.Abs(got-math.Sin(lift)) > 1e-5 {
 				t.Errorf("depth . orbit normal = %.9f, want %.9f (camera on the orbit's north side)", got, math.Sin(lift))
 			}
 			if !c.Landed && b.Y.Dot(h) <= 0 {
@@ -1277,6 +1278,71 @@ func TestViewFollowBasis(t *testing.T) {
 				t.Errorf("travel on screen = (%.4f, %.4f), want (%.4f, %.4f)", x, y, tc.wantX, tc.wantY)
 			}
 		})
+	}
+}
+
+// TestFollowNeverHidesYourVessel (ADR 0079 amendment 6): Follow's camera never
+// moves while you orbit (Jason, 2026-12-14: no reframing), so it sits high
+// enough above the orbit that the body never hides you anywhere on it: 35
+// degrees when that is enough (a high orbit, the equal case), more over a low
+// one. Every 2 degrees of a full orbit, against one fixed camera.
+func TestFollowNeverHidesYourVessel(t *testing.T) {
+	for _, tc := range []struct {
+		body     string
+		altM     float64
+		wantLift float64 // degrees above the orbit plane
+	}{
+		{"earth", 400e3, 75.2074},
+		{"moon", 50e3, 81.4159},
+		{"moon", 25e3, 85.3379}, // the lowest Moon spawn
+		{"earth", 35786e3, 35},
+	} {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatalf("NewWorld: %v", err)
+		}
+		c, err := w.SpawnCraft(sim.SpawnSpec{ParentBodyID: tc.body, AltitudeM: tc.altM, Inclination: 28})
+		if err != nil {
+			t.Fatalf("SpawnCraft: %v", err)
+		}
+		w.ViewMode = sim.ViewFollow
+		w.Tick() // the game sets Follow's aim point as it runs
+		b := viewBasis(w)
+		d := b.DepthAxis()
+		r0, v0 := c.State.R, c.State.V
+		h := r0.Cross(v0).Unit()
+		if got := math.Asin(d.Dot(h)) * 180 / math.Pi; math.Abs(got-tc.wantLift) > 1e-3 {
+			t.Errorf("%s %.0f km: camera %.4f deg above the orbit, want %.4f", tc.body, tc.altM/1e3, got, tc.wantLift)
+		}
+		R := c.Primary.RadiusMeters()
+		hidden := 0
+		for deg := 0.0; deg < 360; deg += 2 {
+			p := orbital.Rotate(r0, h, deg*math.Pi/180)
+			c.State.R, c.State.V = p, orbital.Rotate(v0, h, deg*math.Pi/180)
+			if bb := viewBasis(w); bb.X.Dot(b.X) < 1-1e-12 || bb.Y.Dot(b.Y) < 1-1e-12 {
+				t.Fatalf("%s %.0f km, %g deg on: the camera moved", tc.body, tc.altM/1e3, deg)
+			}
+			x, y := p.Dot(b.X), p.Dot(b.Y)
+			if math.Hypot(x, y) < R && p.Dot(d) < 0 {
+				hidden++
+			}
+		}
+		if hidden != 0 {
+			t.Errorf("%s %.0f km: your vessel is behind the body at %d of 180 points on its orbit", tc.body, tc.altM/1e3, hidden)
+		}
+	}
+	// A path that meets the ground never goes round the back: it keeps 35.
+	w, _ := sim.NewWorld()
+	c, err := w.SpawnCraft(sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	c.State.V = c.State.V.Scale(0.9)
+	w.ViewMode = sim.ViewFollow
+	w.Tick()
+	h := c.State.R.Cross(c.State.V).Unit()
+	if got := math.Asin(viewBasis(w).DepthAxis().Dot(h)) * 180 / math.Pi; math.Abs(got-35) > 1e-3 {
+		t.Errorf("descending into the ground: camera %.4f deg above the orbit, want 35", got)
 	}
 }
 
