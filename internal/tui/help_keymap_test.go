@@ -50,6 +50,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"`DRY T-` to an empty tank while no landing works",
 		"(`DRY T-` instead while no landing works)",
 		"| `➤` | your vessel in a cross, blinking your orbit's yellow and pink; other vessels and ghosts dim grey |",
+		"| `>` / `<` | Tilt the view up / down in 5° steps: in Follow, the camera's height above your orbit (35° to start, 0° looks straight down at the ground, 90° straight down on the orbit); in Tilted, the 3D tilt. Camera only: a missed shift can move the view, never the vessel |",
 		"| `recover:` ship auto | Falcon Heavy core's default: starts 250 km out, then stays under the core's fall until the cutoff; `Enter` types a km |",
 		"Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`; a docked vessel's own stages still drop |",
 		"has a second row, `S-IVB only`, that releases the S-IVB by itself",

@@ -1390,6 +1390,21 @@ func TestViewFollowBasisSteadyOnRadialVelocity(t *testing.T) {
 	}
 }
 
+// TestFollowLiftMovesTheCamera: the follow camera sits FollowLiftDeg above the
+// orbit, so raising it to 55 looks down at the vessel from 55.
+func TestFollowLiftMovesTheCamera(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.ViewMode = sim.ViewFollow
+	w.NudgeFollowLift(20)
+	c := w.ActiveCraft()
+	if got := viewBasis(w).DepthAxis().Dot(c.State.R.Unit()); math.Abs(got-math.Cos(55*math.Pi/180)) > 1e-9 {
+		t.Errorf("lift 55: depth . up = %.9f, want cos 55", got)
+	}
+}
+
 // TestViewFollowYawTurnsTheScreen: FollowYaw turns the view about the depth
 // axis by that many degrees and nothing else.
 func TestViewFollowYawTurnsTheScreen(t *testing.T) {

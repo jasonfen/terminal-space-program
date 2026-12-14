@@ -382,8 +382,8 @@ func TestTiltAndYawRefuseOutsideTiltedView(t *testing.T) {
 		key  rune
 		want string
 	}{
-		{"TiltUp", '>', "tilt: only in the tilted view, [v] cycles"},
-		{"TiltDown", '<', "tilt: only in the tilted view, [v] cycles"},
+		{"TiltUp", '>', "tilt: only in the follow or tilted view, [v] cycles"},
+		{"TiltDown", '<', "tilt: only in the follow or tilted view, [v] cycles"},
 		{"YawLeft", '{', "yaw: only in the follow or tilted view, [v] cycles"},
 		{"YawRight", '}', "yaw: only in the follow or tilted view, [v] cycles"},
 	}
@@ -421,6 +421,33 @@ func TestTiltWorksInTiltedView(t *testing.T) {
 
 	if !strings.HasPrefix(a.statusMsg, "view: Tilted") {
 		t.Errorf("statusMsg = %q, want a %q-prefixed tilt readout", a.statusMsg, "view: Tilted")
+	}
+}
+
+// In Follow, > and < raise and lower the camera above your orbit in 5 degree
+// steps from 35 (Jason, 2026-12-14: why can't I change the camera's
+// inclination?), and say where it is; Tilted's own angle is left alone.
+func TestTiltRaisesTheFollowCamera(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.world.ViewMode = sim.ViewFollow
+	theta := a.world.ViewTilt.Theta
+	pressRune(a, '>')
+	if got := a.world.FollowLiftDeg(); got != 40 {
+		t.Errorf("> in Follow: camera %g deg above the orbit, want 40", got)
+	}
+	if a.statusMsg != "view: Follow 40° above your orbit" {
+		t.Errorf("statusMsg = %q, want the Follow lift readout", a.statusMsg)
+	}
+	pressRune(a, '<')
+	pressRune(a, '<')
+	if got := a.world.FollowLiftDeg(); got != 30 {
+		t.Errorf("< < in Follow: camera %g deg, want 30", got)
+	}
+	if a.world.ViewTilt.Theta != theta {
+		t.Errorf("Follow's tilt moved Tilted's angle to %g", a.world.ViewTilt.Theta)
 	}
 }
 

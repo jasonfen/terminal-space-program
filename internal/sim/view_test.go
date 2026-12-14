@@ -155,3 +155,17 @@ func TestFollowAnchorRidesWithYourVessel(t *testing.T) {
 		}
 	}
 }
+
+// FollowLiftDeg starts at 35 and > / < step it 5 degrees, from straight down
+// at the ground (0) to straight down on the orbit (90), the ends included.
+func TestNudgeFollowLift(t *testing.T) {
+	w := mustWorld(t)
+	if got := w.FollowLiftDeg(); got != 35 {
+		t.Fatalf("default lift %g, want 35", got)
+	}
+	for _, step := range []struct{ delta, want float64 }{{5, 40}, {45, 85}, {5, 90}, {5, 90}, {-90, 0}, {-5, 0}, {35, 35}} {
+		if got := w.NudgeFollowLift(step.delta); got != step.want || w.FollowLiftDeg() != step.want {
+			t.Errorf("nudge %+g: lift %g (reads %g), want %g", step.delta, got, w.FollowLiftDeg(), step.want)
+		}
+	}
+}

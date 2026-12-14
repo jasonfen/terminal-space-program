@@ -2961,7 +2961,7 @@ func followBasis(w *sim.World) widgets.Basis {
 		return widgets.DefaultBasis()
 	}
 	c := w.ActiveCraft()
-	// Lift the camera followTiltDeg off the orbit plane toward the orbit's
+	// Lift the camera FollowLiftDeg off the orbit plane toward the orbit's
 	// north side, so the ring reads as a curve and not an edge-on line, and
 	// lay the orbit left to right (h x up is the way it runs under the aim
 	// point), so it sits at the same angle wherever you are on it. A landed
@@ -2970,7 +2970,7 @@ func followBasis(w *sim.World) widgets.Basis {
 	var x orbital.Vec3
 	if h := c.State.R.Cross(c.State.V); !c.Landed && h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
 		if hp := h.Sub(up.Scale(h.Dot(up))); hp.Norm() > followDegenerateRel*h.Norm() {
-			t := followTiltDeg * math.Pi / 180
+			t := w.FollowLiftDeg() * math.Pi / 180
 			up = up.Scale(math.Cos(t)).Add(hp.Unit().Scale(math.Sin(t)))
 			x = h.Cross(up)
 		}
@@ -2994,11 +2994,6 @@ func followBasis(w *sim.World) widgets.Basis {
 	}
 	return widgets.Basis{X: x, Y: y}
 }
-
-// followTiltDeg is how far ViewFollow's camera sits above the orbit plane
-// (ADR 0079 amendments 4 and 7): enough to open the ring into a curve.
-const followTiltDeg = 35
-
 
 // followDegenerateRel is how small the relative size of a cross product may
 // get before the follow view stops trusting its direction (about 0.06 degrees).

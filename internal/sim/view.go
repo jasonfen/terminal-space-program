@@ -315,6 +315,23 @@ func (w *World) NudgeViewTiltPhi(deltaDeg float64) float64 {
 	return w.ViewTilt.Phi
 }
 
+// FollowLiftDefaultDeg is how far ViewFollow's camera starts above the orbit
+// plane (ADR 0079 amendment 4): enough to open the ring into a curve.
+const FollowLiftDefaultDeg = 35
+
+// FollowLiftDeg is how far (degrees) ViewFollow's camera sits above the orbit
+// plane: 0 looks straight down at the ground under the vessel, 90 straight
+// down on the orbit.
+func (w *World) FollowLiftDeg() float64 { return FollowLiftDefaultDeg + w.FollowLift }
+
+// NudgeFollowLift raises (delta > 0) or lowers the follow camera by delta
+// degrees, held between 0 and 90 (Jason, 2026-12-14). Returns the new lift.
+func (w *World) NudgeFollowLift(deltaDeg float64) float64 {
+	lift := math.Max(0, math.Min(90, w.FollowLiftDeg()+deltaDeg))
+	w.FollowLift = lift - FollowLiftDefaultDeg
+	return lift
+}
+
 // NudgeFollowYaw adds delta degrees to World.FollowYaw, the follow view's own
 // turn about its depth axis (ADR 0079), wrapping into [0, 360). Separate from
 // ViewTilt.Phi so the two views keep their own angles. Returns the new value.

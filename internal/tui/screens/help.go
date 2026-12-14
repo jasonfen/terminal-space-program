@@ -90,7 +90,7 @@ var helpSections = []helpSection{
 		{"o (on ground)", "flag/landed vessel: landing view + sky, stop ⊙, LANDING chip, OVERHEAD inset; twr:, cross: / lat vel: crossrange"},
 		{"shift+← / shift+→", "pan the view left / right (displaces the tracked center; [g] or any refocus clears it)"},
 		{"shift+↑ / shift+↓", "pan the view up / down (plain arrows are the flight trims, see MANUAL FLIGHT)"},
-		{"> / <", "tilt the 3D view up / down (tilted view only; moves the camera, never the vessel)"},
+		{"> / <", "tilt the view up / down in 5° steps (follow view: the camera above your orbit, 0° to 90°, from 35°; tilted view: the 3D tilt); moves the camera, never the vessel"},
 		{"{ / }", "turn the view left / right in 5° steps, wraps 360° (follow and tilted views; each keeps its own angle)"},
 		{"F3", "surface marks: show or hide landed vessels [v], flags [f], wrecks [w], ships [s], partners' marks [p], coverage now [c] on the map (space flips the row; [t] still lists them all)"},
 		{"F2", "declutter: hide the instrument boxes, navball, Centerline scope, OVERHEAD inset (ENGINE, PROPELLANT stay while lit)"},

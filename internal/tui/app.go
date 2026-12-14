@@ -2501,13 +2501,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// review found the opposite: plain ↑ pans in every view, so
 			// the silence on shift+↑ reads as "the modifier is broken",
 			// not "not now". Refuse out loud like every sibling guard.
-			if a.world.ViewMode != sim.ViewTilted {
-				a.refuse("tilt", "only in the tilted view, [v] cycles")
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("tilt", "only in the follow or tilted view, [v] cycles")
 				return a, nil
 			}
 			delta := sim.ViewTiltThetaStep
 			if key.Matches(m, a.keys.TiltDown) {
 				delta = -sim.ViewTiltThetaStep
+			}
+			if a.world.ViewMode == sim.ViewFollow {
+				// Follow's own lift above the orbit (Jason, 2026-12-14).
+				a.flash(fmt.Sprintf("view: Follow %g° above your orbit", a.world.NudgeFollowLift(delta)))
+				return a, nil
 			}
 			theta := a.world.NudgeViewTiltTheta(delta)
 			a.flash(fmt.Sprintf("view: Tilted %g°", theta))
