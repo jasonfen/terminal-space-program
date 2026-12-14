@@ -896,6 +896,28 @@ func TestOwnVesselArrowBlinksYellowAndPinkWhateverItsColour(t *testing.T) {
 	}
 }
 
+// The cross's side arms run along the vessel's own dot row and its up and
+// down arms along its own dot column, so they sit on the orbit line through
+// the vessel, not a dot above it (Jason, 2026-12-14). Every row, both columns.
+func TestVesselCrossArmsSitOnTheVesselsDot(t *testing.T) {
+	rowBits := [4][2]uint8{{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}}
+	for py := 8; py < 12; py++ {
+		for px := 6; px < 8; px++ {
+			col, row := px%2, py%4
+			across, above, below := crossArmMasks(px, py)
+			if want := rowBits[row][0] | rowBits[row][1]; across != want {
+				t.Errorf("vessel dot (%d,%d): side arm %#x, want row %d (%#x)", px, py, across, row, want)
+			}
+			if want := rowBits[2][col] | rowBits[3][col]; above != want {
+				t.Errorf("vessel dot (%d,%d): arm above %#x, want column %d's lower half (%#x)", px, py, above, col, want)
+			}
+			if want := rowBits[0][col] | rowBits[1][col]; below != want {
+				t.Errorf("vessel dot (%d,%d): arm below %#x, want column %d's upper half (%#x)", px, py, below, col, want)
+			}
+		}
+	}
+}
+
 // Your vessel's cross arms are drawn the way the look draws your orbit line:
 // braille dots in the dots look, blocks in both solid looks (Jason,
 // 2026-12-14: braille made no sense in solid).

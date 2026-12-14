@@ -505,15 +505,16 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	v.canvas.SetLook(canvasLook(s))
 }
 
-// vesselCrossArms are the four cells around your own vessel's arrow that
-// make it a cross. Each arm is two pixels, as thin as an orbit line: across
-// the middle row either side, and half a column above and below touching the
-// arrow. Masks use the braille bit layout (left column rows 0-3: 1, 2, 4, 0x40;
-// right column 8, 0x10, 0x20, 0x80).
-var vesselCrossArms = []struct {
-	dCol, dRow int
-	mask       uint8
-}{{-1, 0, 0x12}, {1, 0, 0x12}, {0, -1, 0x44}, {0, 1, 0x03}}
+// crossArmMasks are the pixels of your vessel's cross arms for a vessel on
+// canvas pixel (px, py): two pixels each, as thin as an orbit line. The side
+// arms run along the vessel's own pixel row and the up and down arms along its
+// own column, so they lie on the orbit line through it. Masks use the braille
+// bit layout (left column rows 0-3: 1, 2, 4, 0x40; right column 8, 0x10, 0x20, 0x80).
+func crossArmMasks(px, py int) (across, above, below uint8) {
+	bit := [2][4]uint8{{0x01, 0x02, 0x04, 0x40}, {0x08, 0x10, 0x20, 0x80}}
+	col, row := px%2, py%4
+	return bit[0][row] | bit[1][row], bit[col][2] | bit[col][3], bit[col][0] | bit[col][1]
+}
 
 // crossArmGlyph draws an arm the way the look draws your orbit line: braille
 // dots, or the solid look's block for the same pixels.
@@ -1592,8 +1593,14 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// Arms around the arrow, blinking with it, so your vessel stands
 			// out at any zoom (Jason, 2026-12-14: a ring was too big). An arm
 			// never covers a mark already in its cell.
-			for _, arm := range vesselCrossArms {
-				v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), activeColor, true)
+			if px, py, ok := v.canvas.Project(craftInertial); ok {
+				across, above, below := crossArmMasks(px, py)
+				for _, arm := range []struct {
+					dCol, dRow int
+					mask       uint8
+				}{{-1, 0, across}, {1, 0, across}, {0, -1, above}, {0, 1, below}} {
+					v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), activeColor, true)
+				}
 			}
 		}
 	}
