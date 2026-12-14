@@ -2921,6 +2921,16 @@ func followBasis(w *sim.World) widgets.Basis {
 		return widgets.DefaultBasis()
 	}
 	c := w.ActiveCraft()
+	// Lift the camera followTiltDeg off the orbit plane toward the orbit's
+	// north side, so the ring reads as a curve and not an edge-on line. A
+	// landed vessel has no ring to show and keeps looking straight down; a
+	// near-radial velocity has no trustworthy orbit plane.
+	if h := c.State.R.Cross(c.State.V); !c.Landed && h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
+		if hp := h.Sub(up.Scale(h.Dot(up))); hp.Norm() > followDegenerateRel*h.Norm() {
+			t := followTiltDeg * math.Pi / 180
+			up = up.Scale(math.Cos(t)).Add(hp.Unit().Scale(math.Sin(t)))
+		}
+	}
 	n := render.BodyRotationAxisWorld(c.Primary)
 	x := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
 	if x.Norm() < followDegenerateRel {
@@ -2938,6 +2948,10 @@ func followBasis(w *sim.World) widgets.Basis {
 	}
 	return widgets.Basis{X: x, Y: y}
 }
+
+// followTiltDeg is how far ViewFollow's camera sits above the orbit plane
+// (ADR 0079 amendment 4): enough to open the ring into a curve.
+const followTiltDeg = 35
 
 // followDegenerateRel is how small the relative size of a cross product may
 // get before the follow view stops trusting its direction (about 0.06 degrees).

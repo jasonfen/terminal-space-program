@@ -1135,21 +1135,21 @@ func followScreen(b widgets.Basis, d orbital.Vec3) (x, y, z float64) {
 	return d.Dot(b.X), d.Dot(b.Y), d.Dot(b.DepthAxis())
 }
 
-// TestViewFollowBasis (ADR 0079 decision 2, amended): the camera is above the
-// vessel looking at the ground (depth = the vessel's direction from its
-// primary), screen-up is north and east is screen-right, like a map. So an
-// equatorial prograde orbit runs straight left to right, a 45 degree one at the
-// node runs 45 degrees up from right (northbound), and a vessel on the pad (the
-// equal case, a velocity that is only the spin) travels right.
+// TestViewFollowBasis (ADR 0079 decision 2, amendments 2 and 4): the camera
+// looks down at the vessel from followTiltDeg above its orbit plane, on the
+// orbit's north side (a landed vessel: straight down), screen-up is north and
+// east is screen-right. So an equatorial prograde orbit runs straight left to
+// right, a 45 degree one at the node runs up and to the right (northbound,
+// foreshortened by the lift), and a vessel on the pad (the equal case, a
+// velocity that is only the spin) travels right.
 func TestViewFollowBasis(t *testing.T) {
-	s2 := math.Sqrt2 / 2
 	for _, tc := range []struct {
 		name         string
 		spec         sim.SpawnSpec
 		wantX, wantY float64 // the velocity's unit direction on screen
 	}{
 		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 1, 0},
-		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, s2, s2},
+		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 0.6337, 0.7736},
 		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1174,8 +1174,16 @@ func TestViewFollowBasis(t *testing.T) {
 			}
 			w.ViewMode = sim.ViewFollow
 			b := viewBasis(w)
-			if x, y, z := followScreen(b, c.State.R.Unit()); math.Abs(x) > 1e-9 || math.Abs(y) > 1e-9 || z < 1-1e-9 {
-				t.Errorf("up on screen = (%.6f, %.6f, %.6f), want (0, 0, 1): camera over the vessel", x, y, z)
+			lift := 35 * math.Pi / 180 // ADR 0079 amendment 4
+			if c.Landed {
+				lift = 0
+			}
+			d, h := b.DepthAxis(), c.State.R.Cross(c.State.V).Unit()
+			if got := d.Dot(c.State.R.Unit()); math.Abs(got-math.Cos(lift)) > 1e-9 {
+				t.Errorf("depth . up = %.9f, want %.9f", got, math.Cos(lift))
+			}
+			if got := d.Dot(h); math.Abs(got-math.Sin(lift)) > 1e-9 {
+				t.Errorf("depth . orbit normal = %.9f, want %.9f (camera on the orbit's north side)", got, math.Sin(lift))
 			}
 			x, y, _ := followScreen(b, c.State.V.Unit())
 			if math.Abs(x-tc.wantX) > 1e-3 || math.Abs(y-tc.wantY) > 1e-3 {
@@ -1210,11 +1218,11 @@ func TestViewFollowBasisPoleFallback(t *testing.T) {
 		b := viewBasis(w)
 		if i == 0 {
 			first = b
-			if x := b.X.Dot(e1); x < 1-1e-9 {
-				t.Fatalf("pole: screen-right . travel = %.9f, want 1", x)
+			if x := b.X.Dot(e1); math.Abs(x) < 1-1e-9 {
+				t.Fatalf("pole: screen-right . travel = %.9f, want +-1 (travel runs across the screen)", x)
 			}
 		}
-		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 || b.DepthAxis().Dot(axis) < 1-1e-9 {
+		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 || b.DepthAxis().Dot(first.DepthAxis()) < 1-1e-9 {
 			t.Errorf("perturbation %d moved the pole basis: %+v vs %+v", i, b, first)
 		}
 	}

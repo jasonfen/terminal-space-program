@@ -239,8 +239,8 @@ func TestSurfaceMarksLZCirclesInFollow(t *testing.T) {
 	w := lzRingWorld(t, 7)
 	w.ViewMode = sim.ViewFollow
 	w.Focus = sim.Focus{Kind: sim.FocusCraft}
-	if d, up := viewBasis(w).DepthAxis(), w.ActiveCraft().State.R.Unit(); d.Dot(up) < 1-1e-9 {
-		t.Errorf("Follow: depth axis . up = %.9f, want 1 (looking down)", d.Dot(up))
+	if d, up := viewBasis(w).DepthAxis(), w.ActiveCraft().State.R.Unit(); math.Abs(d.Dot(up)-math.Cos(followTiltDeg*math.Pi/180)) > 1e-9 {
+		t.Errorf("Follow: depth axis . up = %.9f, want cos %d deg (looking down from above the orbit)", d.Dot(up), followTiltDeg)
 	}
 	s := w.Sites[0]
 	hidden := NewOrbitView(Theme{})

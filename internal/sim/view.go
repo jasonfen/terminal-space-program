@@ -33,7 +33,7 @@ type ViewMode int
 const (
 	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it
 	// (bar the very first game, OpenFreshGame): the camera sits above the
-	// active vessel looking straight down at the ground. Screen-up is local
+	// active vessel looking down from 35 degrees above its orbit. Screen-up is local
 	// north, east is screen-right, and the { } keys turn it (World.FollowYaw).
 	// Camera Contract (ADR 0021): only the projection, never the centre or
 	// zoom. Falls back to the travel direction near a pole and to ViewTop's
