@@ -22,7 +22,7 @@ import (
 func newInspectTestView(cols, rows int) *OrbitView {
 	v := NewOrbitView(ghostTestTheme())
 	v.Resize(cols, rows)
-	// hold the vessel blink on its own colour: its white half would read as the inspect flare
+	// hold the vessel blink on its own colour: the pink half, not the orbit-yellow half
 	v.blinkNow = func() time.Time { return time.UnixMilli(1000) }
 	return v
 }

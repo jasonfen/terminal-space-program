@@ -550,8 +550,8 @@ func wcagRatio(a, b lipgloss.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-// worstMarkOnSky is the lowest WCAG ratio of the stop arc, the vessel (yellow
-// and its white blink) and the target against every drawn tone (band and
+// worstMarkOnSky is the lowest WCAG ratio of the stop arc, the vessel (pink
+// and its yellow blink) and the target against every drawn tone (band and
 // stretched, every u) of every shipped atmosphere's Landing View sky at the
 // given scale, and the pair that sets it.
 func worstMarkOnSky(t *testing.T, scale float64) (float64, string) {
@@ -560,7 +560,7 @@ func worstMarkOnSky(t *testing.T, scale float64) (float64, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	marks := map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkPink, "vessel (white blink)": render.ColorInspect, "target": render.ColorTarget}
+	marks := map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkPink, "vessel (yellow blink)": render.ColorCurrentOrbit, "target": render.ColorTarget}
 	worst, who, bodiesSeen := 1e9, "", 0
 	for _, sys := range systems {
 		for _, b := range sys.Bodies {

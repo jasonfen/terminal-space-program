@@ -513,21 +513,21 @@ var vesselCrossArms = []struct {
 	glyph      rune
 }{{-1, 0, '─'}, {1, 0, '─'}, {0, -1, '╷'}, {0, 1, '╵'}}
 
-// vesselBlinkMs is how long the player's own vessel mark holds white, then
-// pink, on the wall clock (so warp and pause do not change it).
+// vesselBlinkMs is how long the player's own vessel mark holds your orbit's
+// yellow, then pink, on the wall clock (so warp and pause do not change it).
 const vesselBlinkMs = 1000
 
 // SetBlinkClock replaces the wall clock behind the vessel blink; tests pass a
 // fixed one so the arrow holds a known colour.
 func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
 
-// blinkVesselColor is the vessel mark's colour this instant: white for a
-// second, then pink for a second. Always the same pink, whatever
-// colour the vessel carries: a near-white vessel would hardly blink otherwise,
-// and a yellow one would vanish into its own yellow orbit line.
+// blinkVesselColor is the vessel mark's colour this instant: your orbit
+// line's yellow for a second, then pink for a second (Jason, 2026-12-14), whatever
+// colour the vessel carries. On the yellow half the cross shape, not the colour,
+// sets it apart from its own orbit line.
 func (v *OrbitView) blinkVesselColor() lipgloss.Color {
 	if !v.blinkSecondHalf() {
-		return lipgloss.Color("#FFFFFF")
+		return render.ColorCurrentOrbit
 	}
 	return vesselBlinkPink
 }
@@ -543,11 +543,10 @@ func (v *OrbitView) blinkSecondHalf() bool {
 	return now().UnixMilli()/vesselBlinkMs%2 != 0
 }
 
-// vesselBlinkPink is the coloured half of the blink: not the yellow of your
-// own orbit line (Jason, 2026-12-14). A light pink-magenta: it keeps 3:1 on
-// every Landing View sky (TestLandingSkyKeepsTheMarksAtThreeToOne; hot magenta
-// fell to 1.6:1), still blinks hard against white (CIE76 dE 59, the old yellow
-// 77), and its nearest map colour is the fourth player pink at dE 16.
+// vesselBlinkPink is the pink half of the blink (Jason, 2026-12-14). A light
+// pink-magenta: it keeps 3:1 on every Landing View sky
+// (TestLandingSkyKeepsTheMarksAtThreeToOne; hot magenta fell to 1.6:1), and
+// its nearest map colour is the fourth player pink at dE 16.
 const vesselBlinkPink = lipgloss.Color("#FFA6FF")
 
 // canvasLook is the canvas Look a player's setting asks for.

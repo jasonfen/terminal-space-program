@@ -852,7 +852,7 @@ func TestInsetCanvasesFollowTheLookSetting(t *testing.T) {
 // boundary instants are included. A near-white vessel (#E8E8E8, as F9-S1 and
 // the Side Boosters carry) blinks just the same, and an inspected vessel keeps
 // the inspect colour instead of blinking.
-func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
+func TestOwnVesselArrowBlinksYellowAndPinkWhateverItsColour(t *testing.T) {
 	ambient := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
@@ -863,7 +863,7 @@ func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
 		w, _, _ := leoWorld(t)
 		w.Clock.Paused = true
 		w.ActiveCraft().Color = carried
-		white, magenta := lipgloss.Color("#FFFFFF"), vesselBlinkPink
+		yellow, magenta := render.ColorCurrentOrbit, vesselBlinkPink
 		const cross = 5 // the arrow and its four arms
 		base := time.Unix(1000, 0)
 		frames := map[time.Duration]string{}
@@ -881,15 +881,12 @@ func TestOwnVesselArrowBlinksWhiteAndPinkWhateverItsColour(t *testing.T) {
 			if got := v.canvas.CountOverlayColor(magenta); got != c.wantMag {
 				t.Errorf("vessel colour %q t+%v: %d pink cross cells, want %d", carried, c.at, got, c.wantMag)
 			}
-			if got := v.canvas.CountOverlayColor(white); got != c.wantWhit {
-				t.Errorf("vessel colour %q t+%v: %d white cross cells, want %d", carried, c.at, got, c.wantWhit)
-			}
-			if got := v.canvas.CountOverlayColor(render.ColorCurrentOrbit); got != 0 {
-				t.Errorf("vessel colour %q t+%v: %d arrows in the orbit's own yellow, want 0 (it hides on its line)", carried, c.at, got)
+			if got := v.canvas.CountOverlayColor(yellow); got != c.wantWhit {
+				t.Errorf("vessel colour %q t+%v: %d orbit-yellow cross cells, want %d", carried, c.at, got, c.wantWhit)
 			}
 		}
 		if frames[0] == frames[1000*time.Millisecond] {
-			t.Errorf("vessel colour %q: the rendered frame did not change between the white and magenta phases", carried)
+			t.Errorf("vessel colour %q: the rendered frame did not change between the yellow and pink phases", carried)
 		}
 		if frames[0] != frames[2000*time.Millisecond] {
 			t.Errorf("vessel colour %q: the frame a full blink later differs from the first", carried)
