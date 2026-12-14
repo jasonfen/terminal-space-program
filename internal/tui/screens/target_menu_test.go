@@ -131,6 +131,9 @@ func TestTargetMenuPlusMinusAndFooter(t *testing.T) {
 		{"own wreck", sim.TargetRow{Group: sim.GroupSites, Name: "w", Own: true, Wreck: true}, 0, 0, []string{"[r] rename [d] delete [esc] close"}},
 		{"shipped zone", sim.TargetRow{Group: sim.GroupSites, Target: sim.Target{Kind: sim.TargetSite, SiteID: 1 << 62}, Name: "LC-13", LZs: 2}, 0, 0, []string{"[←/→] LZ"}},
 		{"partner site", sim.TargetRow{Group: sim.GroupPartners, Target: sim.Target{Kind: sim.TargetSite, GhostOwner: "fp"}, Name: "ansi: B", LZs: 3}, 0, 0, []string{"[←/→] LZ"}},
+		// Jason 2026-12-14: the footer tells you / finds by name.
+		{"body", sim.TargetRow{Group: sim.GroupBodies, Name: "Moon", DistM: 1}, 0, 0, []string{"[↑/↓] pick [/] find [enter] target"}},
+		{"vessel with ports", sim.TargetRow{Group: sim.GroupVessels, Name: "Gateway-1", Ports: 2, DistM: 1}, 0, 0, []string{"[→/←] ports [/] find [enter] target"}},
 	}
 	for _, c := range cases {
 		m := NewTargetMenu(Theme{})

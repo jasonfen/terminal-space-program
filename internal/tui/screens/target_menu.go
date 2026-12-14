@@ -573,7 +573,7 @@ func (m *TargetMenu) Render() string {
 		top = max(0, min(top, len(lines)-targetMenuBodyLines))
 		lines = lines[top : top+targetMenuBodyLines]
 	}
-	footer := "[↑/↓] pick  [enter] or [t] target"
+	footer := "[↑/↓] pick [/] find [enter] target" // t still targets; / is the one to tell (Jason 2026-12-14)
 	r, ok := m.Row()
 	title := "TARGET"
 	if m.finding {
@@ -595,7 +595,7 @@ func (m *TargetMenu) Render() string {
 	case ok && pickable(r):
 		footer = "[↑/↓] pick [←/→] LZ [enter] target"
 	case ok && (r.Ports > 0 || r.IsPort):
-		footer = "[→/←] ports  [enter] or [t] target"
+		footer = "[→/←] ports [/] find [enter] target"
 	}
 	body := append([]string{""}, lines...)
 	body = append(body, "", "  "+m.theme.Footer.Render(footer))
