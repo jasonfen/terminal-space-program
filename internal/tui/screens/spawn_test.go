@@ -8,19 +8,33 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
-// TestScaleHintNamesTheSystemFigure: scaleHint is the spawn list HEADER's
-// system-level line (#504; it used to be appended to every row). Real
-// reads ~9.4 km/s, stripped-back ~3.4 km/s, and an unset ScaleClass
-// normalizes to real.
-func TestScaleHintNamesTheSystemFigure(t *testing.T) {
-	if got := scaleHint(bodies.ScaleReal); !strings.Contains(got, "9.4 km/s") {
-		t.Errorf("real hint: %q", got)
-	}
-	if got := scaleHint(bodies.ScaleStrippedBack); !strings.Contains(got, "3.4 km/s") {
-		t.Errorf("stripped-back hint: %q", got)
-	}
-	if got := scaleHint(""); !strings.Contains(got, "9.4 km/s") || strings.Contains(got, "stripped-back") {
-		t.Errorf("unset ScaleClass should read real-scale: %q", got)
+// The vessel list opens with VESSEL TYPE and "/ to search" under it, and no
+// system lines (Jason, 2026-12-14: the scale and hidden-vessel notes went),
+// whether the list is filtered to the system or showing all.
+func TestSpawnListOpensWithTheSearchHint(t *testing.T) {
+	s := NewSpawnCraft(Theme{})
+	s.Reset(nil, "", nil, "", "", nil)
+	for _, all := range []bool{false, true} {
+		if all {
+			s.HandleKey("f")
+		}
+		lines := strings.Split(s.Render(DesignWidth, DesignHeight), "\n")
+		at := -1
+		for i, l := range lines {
+			if strings.Contains(l, "VESSEL TYPE") {
+				at = i
+				break
+			}
+		}
+		if at < 0 || at+1 >= len(lines) || !strings.Contains(lines[at+1], "/ to search") {
+			t.Errorf("show all %v: the line under VESSEL TYPE is not \"/ to search\":\n%s", all, strings.Join(lines[:min(len(lines), 8)], "\n"))
+		}
+		out := strings.Join(lines, "\n")
+		for _, gone := range []string{"this system", "km/s to orbit", "hidden", "showing all systems"} {
+			if strings.Contains(out, gone) {
+				t.Errorf("show all %v: the list still says %q", all, gone)
+			}
+		}
 	}
 }
 
@@ -303,23 +317,6 @@ func TestSpawnRenderShowsStackEditor(t *testing.T) {
 	picked := s.SelectedCustomStages()[0].Name
 	if !strings.Contains(s.Render(80, 0), picked) {
 		t.Errorf("rendered stack does not list the added part %q", picked)
-	}
-}
-
-// TestSpawnRowsDropSystemDvSuffixHeaderCarriesIt (#504): the system's
-// Δv-to-orbit is a property of the system, so it appears once in the list
-// header and never at the end of each vessel row.
-func TestSpawnRowsDropSystemDvSuffixHeaderCarriesIt(t *testing.T) {
-	s := NewSpawnCraft(Theme{})
-	s.Reset(nil, "", nil, bodies.ScaleReal, "", nil)
-	out := s.Render(140, 60)
-	if n := strings.Count(out, "km/s to orbit"); n != 1 {
-		t.Fatalf("want the Δv-to-orbit figure exactly once (header), got %d\n%s", n, out)
-	}
-	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "km/s to orbit") && strings.Contains(line, "Isp") {
-			t.Errorf("vessel row still carries the system figure: %q", line)
-		}
 	}
 }
 

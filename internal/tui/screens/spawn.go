@@ -1500,25 +1500,11 @@ func (s *SpawnCraft) Render(width, height int) string {
 
 	right := s.positionBoxes(rw)
 
-	// Field 0: the ADR 0031 / S10 system-filter note over the windowed
-	// catalog (category headers, loadouts, Custom & Designs), see
-	// craftTypeLines/widgets.Window.
-	var head []string
-	// The system's Δv-to-orbit, stated once for the whole list (#504); it
-	// used to trail every row, where it read as that vessel's figure.
-	head = append(head, "  "+s.theme.Dim.Render(scaleHint(s.systemScale.Normalize())))
-	if s.showAll {
-		head = append(head, "  "+s.theme.Dim.Render(
-			"showing all systems' vessels · [f] filter to this system"))
-	} else if hidden := len(spacecraft.LoadoutOrder) - s.visibleCatalogCount(); hidden > 0 {
-		noun := "vessels"
-		if hidden == 1 {
-			noun = "vessel"
-		}
-		head = append(head, "  "+s.theme.Dim.Render(fmt.Sprintf(
-			"%d %s from other systems hidden · [f] show all", hidden, noun)))
-	}
-	head = append(head, "")
+	// Field 0: "/ to search" over the windowed catalog (category headers,
+	// loadouts, Custom & Designs), see craftTypeLines/widgets.Window. The
+	// system lines (scale, hidden vessels) went, Jason 2026-12-14; [f] still
+	// filters and the legend says so.
+	head := []string{"  " + s.theme.Dim.Render("/ to search"), ""}
 
 	var stack []string
 	if s.IsCustomSelected() {
@@ -2033,16 +2019,3 @@ func (s *SpawnCraft) designStagesAt(i int) []spacecraft.Stage {
 	return s.designStages[i]
 }
 
-// scaleHint maps a normalized ScaleClass to the spawn list's header line
-// (the system's Δv to orbit). The Δv-to-orbit figures come from ADR 0014: ~9.4 km/s for the
-// real (Sol) fleet, ~3.4 km/s for the stripped-back (Lumen) fleet. An
-// unrecognized tag falls through to the real-scale wording so a future
-// overlay class never renders blank.
-func scaleHint(scale bodies.ScaleClass) string {
-	switch scale {
-	case bodies.ScaleStrippedBack:
-		return "this system: stripped-back scale, ~3.4 km/s to orbit"
-	default:
-		return "this system: real scale, ~9.4 km/s to orbit"
-	}
-}
