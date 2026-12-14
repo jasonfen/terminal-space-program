@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -1276,5 +1277,35 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	a.Update(tea.KeyMsg{Type: tea.KeyF8})
 	if braille, block := count(); block <= braille {
 		t.Errorf("solid look: braille=%d block=%d in the planner, want blocks to dominate", braille, block)
+	}
+}
+
+// A session opens in Follow, and Follow follows your vessel: a game saved
+// while focused on a body opens centred on the vessel, from the start-up
+// resume and from the Load menu alike (Jason, 2026-12-14).
+func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
+	testStateDirs(t)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	a, err := NewWithWorld(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("resumed game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
+	}
+	a.world.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	info, err := save.WriteNamed(a.world, "Focused on a body")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.loadWorldByID(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("loaded game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
 	}
 }

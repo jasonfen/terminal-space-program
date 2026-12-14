@@ -33,8 +33,9 @@ type ViewMode int
 const (
 	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it
 	// (bar the very first game, OpenFreshGame): the camera sits above the
-	// active vessel looking down from 35 degrees above its orbit, higher over a low
-	// orbit so the body never hides it, and never swings while it orbits. The orbit runs
+	// active vessel, centred on it, looking down from 35 degrees above its orbit,
+	// and never swings while it orbits (the vessel is drawn over the body on
+	// the far side). The orbit runs
 	// left to right with its north side up, at the same angle all the way round
 	// (landed: north up, east right), and the { } keys turn it (World.FollowYaw).
 	// Camera Contract (ADR 0021): only the projection, never the centre or
@@ -230,6 +231,18 @@ func (w *World) CycleViewMode() {
 	w.ViewMode = (anchor + 1) % ViewMode(len(ProjectionViewModes))
 	if w.ViewMode == ViewFollow {
 		w.followAnchor = orbital.Vec3{} // arriving in Follow aims over the vessel
+	}
+	w.CentreOnYourVesselInFollow()
+}
+
+// CentreOnYourVesselInFollow puts the camera's centre on the active vessel
+// when the view is Follow: Follow follows your vessel (Jason, 2026-12-14). The
+// view's own choice is otherwise only the projection (ADR 0021); f / F still
+// move the focus once you are in it. Called on arriving in Follow and when a
+// session opens, which is always in Follow.
+func (w *World) CentreOnYourVesselInFollow() {
+	if w.ViewMode == ViewFollow && w.ActiveCraft() != nil {
+		w.Focus = Focus{Kind: FocusCraft}
 	}
 }
 

@@ -1577,7 +1577,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// its glyph landed in the same cell and the active vessel vanished
 		// under the dropped stage. The colored dot underneath also carries
 		// the click-on-vessel hit-test tag, so the active craft owns it too.
-		if !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) {
+		// Follow never swings while you orbit (ADR 0079 amendment 7), so half of
+		// a low orbit is behind the body: there your vessel is drawn over it.
+		if w.ViewMode == sim.ViewFollow || !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) {
 			activeColor := v.blinkVesselColor()
 			if v.isInspected(activeRef) {
 				activeColor = render.ColorInspect
@@ -2970,7 +2972,7 @@ func followBasis(w *sim.World) widgets.Basis {
 	var x orbital.Vec3
 	if h := c.State.R.Cross(c.State.V); !c.Landed && h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
 		if hp := h.Sub(up.Scale(h.Dot(up))); hp.Norm() > followDegenerateRel*h.Norm() {
-			t := followLift(c)
+			t := followTiltDeg * math.Pi / 180
 			up = up.Scale(math.Cos(t)).Add(hp.Unit().Scale(math.Sin(t)))
 			x = h.Cross(up)
 		}
@@ -2995,37 +2997,10 @@ func followBasis(w *sim.World) widgets.Basis {
 	return widgets.Basis{X: x, Y: y}
 }
 
-// followTiltDeg is the least ViewFollow's camera sits above the orbit plane
-// (ADR 0079 amendment 4): enough to open the ring into a curve.
+// followTiltDeg is how far ViewFollow's camera sits above the orbit plane
+// (ADR 0079 amendments 4 and 7): enough to open the ring into a curve.
 const followTiltDeg = 35
 
-// followClearDeg is the margin above the lowest lift that keeps the body from
-// hiding the vessel (ADR 0079 amendment 6).
-const followClearDeg = 5
-
-// followLift is how far (radians) ViewFollow's camera sits above the orbit
-// plane: followTiltDeg, or more on a low orbit. The camera never moves while
-// you orbit, so seen from it the far side of your orbit must clear the body's
-// disc: sin(lift) > R / periapsis radius, plus followClearDeg. A path that
-// meets the ground (periapsis inside the body) never goes round the back, so
-// it keeps followTiltDeg and the ground under you stays in view.
-func followLift(c *spacecraft.Spacecraft) float64 {
-	r, v := c.State.R, c.State.V
-	mu := c.Primary.GravitationalParameter()
-	h := r.Cross(v)
-	lift := followTiltDeg * math.Pi / 180
-	if mu <= 0 || r.Norm() == 0 {
-		return lift
-	}
-	e := v.Cross(h).Scale(1 / mu).Sub(r.Unit())
-	rp := h.Dot(h) / mu / (1 + e.Norm())
-	if R := c.Primary.RadiusMeters(); rp <= R {
-		return lift
-	} else if clear := math.Asin(R/rp) + followClearDeg*math.Pi/180; clear > lift {
-		lift = math.Min(clear, math.Pi/2)
-	}
-	return lift
-}
 
 // followDegenerateRel is how small the relative size of a cross product may
 // get before the follow view stops trusting its direction (about 0.06 degrees).

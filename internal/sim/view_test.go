@@ -195,3 +195,23 @@ func TestFollowAnchorReaimsOverALandedVessel(t *testing.T) {
 		t.Error("landed, just past the edge: aim not back over the vessel")
 	}
 }
+
+// Follow follows your vessel (Jason, 2026-12-14): arriving in it centres the
+// vessel whatever was focused; leaving it keeps the focus as it is.
+func TestArrivingInFollowCentresYourVessel(t *testing.T) {
+	w := mustWorld(t)
+	w.ViewMode = ViewOrbitFlat
+	w.Focus = Focus{Kind: FocusBody, BodyIdx: 3}
+	w.CycleViewMode() // Orbit-flat wraps round to Follow
+	if w.ViewMode != ViewFollow {
+		t.Fatalf("cycle from Orbit-flat landed on %v, want Follow", w.ViewMode)
+	}
+	if w.Focus != (Focus{Kind: FocusCraft}) {
+		t.Errorf("arriving in Follow: focus %+v, want your vessel", w.Focus)
+	}
+	w.Focus = Focus{Kind: FocusBody, BodyIdx: 3} // f in Follow still moves it
+	w.CycleViewMode()                             // on to Tilted
+	if w.Focus != (Focus{Kind: FocusBody, BodyIdx: 3}) {
+		t.Errorf("leaving Follow changed the focus to %+v", w.Focus)
+	}
+}

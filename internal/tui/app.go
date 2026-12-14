@@ -490,6 +490,7 @@ func NewWithWorld(w *sim.World) (*App, error) {
 	}
 	a.world, a.resumed = w, true
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))
+	a.world.CentreOnYourVesselInFollow()
 	return a, nil
 }
 
@@ -2648,6 +2649,7 @@ func (a *App) LoadSavePath(path string) error {
 
 func (a *App) adoptLoadedWorld(w *sim.World, id string) {
 	a.world, a.resumed = w, true
+	a.world.CentreOnYourVesselInFollow()
 	// The loaded world starts with the nil ("all enabled") default; re-apply
 	// the player's program toggles so a load respects them. v0.21 Slice 7.
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))
