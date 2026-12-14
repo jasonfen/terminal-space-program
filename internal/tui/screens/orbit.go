@@ -506,7 +506,7 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 }
 
 // vesselBlinkMs is how long the player's own vessel mark holds white, then
-// yellow, on the wall clock (so warp and pause do not change it).
+// pink, on the wall clock (so warp and pause do not change it).
 const vesselBlinkMs = 500
 
 // SetBlinkClock replaces the wall clock behind the vessel blink; tests pass a
@@ -514,17 +514,18 @@ const vesselBlinkMs = 500
 func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
 
 // blinkVesselColor is the vessel mark's colour this instant: white for half
-// a second, then yellow for half a second. Always the same yellow, whatever
-// colour the vessel carries: a near-white vessel would hardly blink otherwise.
+// a second, then pink for half a second. Always the same pink, whatever
+// colour the vessel carries: a near-white vessel would hardly blink otherwise,
+// and a yellow one would vanish into its own yellow orbit line.
 func (v *OrbitView) blinkVesselColor() lipgloss.Color {
 	if !v.blinkSecondHalf() {
 		return lipgloss.Color("#FFFFFF")
 	}
-	return vesselBlinkYellow
+	return vesselBlinkPink
 }
 
 // blinkSecondHalf is true in the odd 500 ms slices of the wall clock, the
-// yellow half of the vessel blink. The navball's locked marker blinks on the
+// pink half of the vessel blink. The navball's locked marker blinks on the
 // same clock: the rung segment shows in this half, the marker in the other.
 func (v *OrbitView) blinkSecondHalf() bool {
 	now := time.Now
@@ -534,8 +535,12 @@ func (v *OrbitView) blinkSecondHalf() bool {
 	return now().UnixMilli()/vesselBlinkMs%2 != 0
 }
 
-// vesselBlinkYellow is the yellow half of the blink.
-const vesselBlinkYellow = lipgloss.Color("#FFD93D")
+// vesselBlinkPink is the coloured half of the blink: not the yellow of your
+// own orbit line (Jason, 2026-12-14). A light pink-magenta: it keeps 3:1 on
+// every Landing View sky (TestLandingSkyKeepsTheMarksAtThreeToOne; hot magenta
+// fell to 1.6:1), still blinks hard against white (CIE76 dE 59, the old yellow
+// 77), and its nearest map colour is the fourth player pink at dE 16.
+const vesselBlinkPink = lipgloss.Color("#FFA6FF")
 
 // canvasLook is the canvas Look a player's setting asks for.
 func canvasLook(s settings.Settings) widgets.Look {

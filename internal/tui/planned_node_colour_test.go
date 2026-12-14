@@ -77,7 +77,7 @@ func TestPlannedNodeColourIsNotChrome(t *testing.T) {
 		HUDBox: th.HUDBox, Footer: th.Footer, Title: th.Title,
 	})
 	v.Resize(200, 60)
-	// hold the vessel blink in its own-colour half so the instrument can read it
+	// hold the vessel blink in its pink half so the instrument can read it
 	v.SetBlinkClock(func() time.Time { return time.UnixMilli(500) })
 	w, err := sim.NewWorld()
 	if err != nil {
@@ -95,8 +95,8 @@ func TestPlannedNodeColourIsNotChrome(t *testing.T) {
 	// Positive control: the finder sees a colour at all, and it can see the
 	// vessel's own colour on its own glyph, so a "not cyan" result below is
 	// a measurement and not a parse miss.
-	if got := sgrBeforeGlyph(out, spacecraft.VesselGlyph); !sgrHas(got, render.ColorCraftMarker) {
-		t.Fatalf("instrument cannot see the vessel's colour %s before its glyph: %q", render.ColorCraftMarker, got)
+	if blinkPink := lipgloss.Color("#FFA6FF"); !sgrHas(sgrBeforeGlyph(out, spacecraft.VesselGlyph), blinkPink) {
+		t.Fatalf("instrument cannot see the vessel's blink colour %s before its glyph: %q", blinkPink, sgrBeforeGlyph(out, spacecraft.VesselGlyph))
 	}
 	got := sgrBeforeGlyph(out, glyph)
 	if !sgrHas(got, render.ColorPlannedNode) {

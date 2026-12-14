@@ -560,7 +560,7 @@ func worstMarkOnSky(t *testing.T, scale float64) (float64, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	marks := map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkYellow, "vessel (white blink)": render.ColorInspect, "target": render.ColorTarget}
+	marks := map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkPink, "vessel (white blink)": render.ColorInspect, "target": render.ColorTarget}
 	worst, who, bodiesSeen := 1e9, "", 0
 	for _, sys := range systems {
 		for _, b := range sys.Bodies {
