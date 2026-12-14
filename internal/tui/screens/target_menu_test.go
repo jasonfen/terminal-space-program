@@ -3,6 +3,7 @@ package screens
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -497,5 +498,37 @@ func TestTargetMenuPointField(t *testing.T) {
 	menuKeys(m, "/", "p")
 	if m.pointing || !strings.Contains(m.Render(), "find: p▏") {
 		t.Errorf("p opened the point field while finding:\n%s", m.Render())
+	}
+}
+
+// A name too long for its column scrolls on the highlighted row instead of
+// being cut (Jason, 2026-12-14: marquee): it starts at its first letter, holds,
+// then slides along so its end shows; rows not highlighted keep the … cut.
+func TestTargetMenuLongNameScrollsWhenHighlighted(t *testing.T) {
+	long := "Tranquility Base Hotel and Casino"
+	m := NewTargetMenu(Theme{})
+	m.body = "MOON"
+	m.rows = []sim.TargetRow{
+		{Group: sim.GroupVessels, Name: long, DistM: 1},
+		{Group: sim.GroupVessels, Name: long + " II", DistM: 2},
+	}
+	at := func(ms int64) string {
+		m.now = func() time.Time { return time.UnixMilli(ms) }
+		return ansi.Strip(m.Render())
+	}
+	start, later := at(0), at(5000)
+	if !strings.Contains(start, "▸ Tranquility Base Hot") {
+		t.Errorf("at the start the highlighted name shows from its first letter:\n%s", start)
+	}
+	if !strings.Contains(later, "Casino") || strings.Contains(later, "▸ Tranquility Base Hot") {
+		t.Errorf("5 s on the highlighted name has not scrolled to its end:\n%s", later)
+	}
+	if !strings.Contains(later, "Tranquility Base Ho…") {
+		t.Errorf("the row not highlighted lost its … cut:\n%s", later)
+	}
+	for i, ln := range strings.Split(later, "\n") {
+		if w := lipgloss.Width(ln); w != CardW {
+			t.Errorf("line %d is %d cells while scrolling, want %d", i, w, CardW)
+		}
 	}
 }
