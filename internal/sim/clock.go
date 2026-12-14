@@ -5,29 +5,11 @@ import "time"
 // WarpFactors are the discrete time-warp steps per designdocs/terminal-space-program/plan.md §Time-warp UX.
 var WarpFactors = []float64{1, 10, 100, 1000, 10000, 100000}
 
-// RotationCapWarp is the maximum effective warp factor for body
-// rotation animation. Above this warp, RotationTime advances at
-// the cap rate so planet surfaces don't blur into a stripe at
-// extreme zoom-out warp. v0.8.5.7+ — implements the v0.8.5 plan's
-// follow-up "policy (a): clamp rotation rate at high warp" slot.
-//
-// Picked at 10000× (one warp tier below max): at this rate Earth
-// spins at ~42°/sec on screen, which is fast but trackable. Above
-// it, sim time still advances at the user's selected warp; only
-// the visible rotation is capped.
-const RotationCapWarp = 10000.0
-
 // Clock tracks sim-time advancement and the currently active warp factor.
 type Clock struct {
 	SimTime time.Time
-	// RotationTime is sim time as seen by the rotation animation.
-	// At warp ≤ RotationCapWarp it advances in lockstep with
-	// SimTime; above, it advances at RotationCapWarp × BaseStep
-	// per tick instead, so visible rotation stays smooth even when
-	// SimTime is leaping forward at warp 100000×. Lags SimTime
-	// while above the cap; the lag persists when warp drops back
-	// (a side-effect of the "freeze rotation at high warp" model
-	// the v0.8.5 plan called for).
+	// RotationTime is the clock the drawn body spin reads. It moves with
+	// SimTime at every warp (World.Tick advances both).
 	RotationTime time.Time
 	WarpIdx      int
 	Paused       bool

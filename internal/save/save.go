@@ -1031,12 +1031,8 @@ func worldFromPayload(p Payload, systems []bodies.System) (*sim.World, error) {
 	simT := time.Unix(0, p.SimTimeNano).UTC()
 	clock := &sim.Clock{
 		SimTime: simT,
-		// v0.8.5.7+: RotationTime drives planet-rotation animation
-		// (capped at RotationCapWarp). Old saves don't carry it;
-		// initialise to SimTime so the rotation phase looks right
-		// at load time. The cap-induced lag is forgotten on save /
-		// reload, which is fine — rotation is an aesthetic, not
-		// authoritative state.
+		// RotationTime is the drawn spin's clock; it always equals
+		// SimTime, so it is not saved.
 		RotationTime: simT,
 		WarpIdx:      warpIdx,
 		Paused:       p.Paused,
