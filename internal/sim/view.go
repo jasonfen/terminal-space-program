@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
-	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
 // ViewMode selects the canvas projection — which world axes map to
@@ -34,8 +33,7 @@ const (
 	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it
 	// (bar the very first game, OpenFreshGame): the camera sits above the
 	// active vessel, centred on it, looking down from 35 degrees above its orbit,
-	// and never swings while it orbits (the vessel is drawn over the body on
-	// the far side). The orbit runs
+	// riding round the body with it so the ground streams beneath it. The orbit runs
 	// left to right with its north side up, at the same angle all the way round
 	// (landed: north up, east right), and the { } keys turn it (World.FollowYaw).
 	// Camera Contract (ADR 0021): only the projection, never the centre or
@@ -229,9 +227,6 @@ func (w *World) CycleViewMode() {
 	}
 	anchor := w.baseProjection(w.ViewMode)
 	w.ViewMode = (anchor + 1) % ViewMode(len(ProjectionViewModes))
-	if w.ViewMode == ViewFollow {
-		w.followAnchor = orbital.Vec3{} // arriving in Follow aims over the vessel
-	}
 	w.CentreOnYourVesselInFollow()
 }
 
@@ -246,48 +241,16 @@ func (w *World) CentreOnYourVesselInFollow() {
 	}
 }
 
-// followReaimDeg is how far (degrees, seen from the primary's centre) a landed
-// vessel, carried round by the body's spin, may get from ViewFollow's aim point
-// before the camera swings back over it. In orbit the aim never moves.
-const followReaimDeg = 60
-
-type followAnchorKey struct {
-	craft   *spacecraft.Spacecraft
-	primary string
-}
-
 // FollowAnchor is the direction from the active vessel's primary that
-// ViewFollow looks straight down on (ADR 0079 amendment 3): held still while
-// the vessel crosses beneath it, so the vessel moves and the body does not
-// turn with it. Before Tick has aimed it for this vessel and primary it is
-// the vessel's own direction. ok is false with no vessel or a vessel at the
-// centre.
+// ViewFollow looks down along: straight above the vessel, wherever it is, so
+// the camera rides round the body with it and the ground streams beneath it
+// (ADR 0079 amendment 8). ok is false with no vessel or a vessel at the centre.
 func (w *World) FollowAnchor() (dir orbital.Vec3, ok bool) {
 	c := w.ActiveCraft()
 	if c == nil || c.State.R.Norm() == 0 {
 		return orbital.Vec3{}, false
 	}
-	if w.followAnchor.Norm() != 0 && w.followAnchorFor == (followAnchorKey{c, c.Primary.EnglishName}) {
-		return w.followAnchor, true
-	}
 	return c.State.R.Unit(), true
-}
-
-// updateFollowAnchor aims ViewFollow over the vessel when the vessel or its
-// primary changed. In orbit it then never moves (ADR 0079 amendment 6: no
-// reframing; the camera sits high enough that the body never hides you). A
-// landed vessel, carried round by the body's spin, is re-aimed once it is
-// followReaimDeg from the aim point.
-func (w *World) updateFollowAnchor() {
-	c := w.ActiveCraft()
-	if c == nil || c.State.R.Norm() == 0 {
-		return
-	}
-	r := c.State.R.Unit()
-	key := followAnchorKey{c, c.Primary.EnglishName}
-	if w.followAnchor.Norm() == 0 || w.followAnchorFor != key || (c.Landed && r.Dot(w.followAnchor) < math.Cos(followReaimDeg*math.Pi/180)) {
-		w.followAnchor, w.followAnchorFor = r, key
-	}
 }
 
 // ViewTilt holds the polar tilt θ and yaw φ (degrees) that

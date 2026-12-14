@@ -116,86 +116,6 @@ func TestViewModeLabelIsTitleCased(t *testing.T) {
 	}
 }
 
-// TestFollowAnchorHoldsAllTheWayRound (ADR 0079 amendments 3 and 6): in orbit
-// Follow's aim point never moves while the vessel goes round, at and past
-// followReaimDeg too (Jason, 2026-12-14: no reframing), and re-aims at once for
-// another vessel or on arriving in Follow.
-func TestFollowAnchorHoldsAllTheWayRound(t *testing.T) {
-	w := mustWorld(t)
-	c, err := w.SpawnCraft(SpawnSpec{ParentBodyID: "moon", AltitudeM: 50e3})
-	if err != nil {
-		t.Fatalf("SpawnCraft: %v", err)
-	}
-	r0 := c.State.R
-	h := r0.Cross(c.State.V).Unit()
-	at := func(deg float64) { c.State.R = orbital.Rotate(r0, h, deg*math.Pi/180) }
-	near := func(a, b orbital.Vec3) bool { return a.Dot(b) > 1-1e-12 }
-
-	w.updateFollowAnchor()
-	for _, deg := range []float64{30, followReaimDeg - 1e-6, followReaimDeg, followReaimDeg + 1e-6, 179, 300, 359} {
-		at(deg)
-		w.updateFollowAnchor()
-		if got, _ := w.FollowAnchor(); !near(got, r0.Unit()) {
-			t.Errorf("in orbit, vessel %g deg along: aim moved, want it held over the start all the way round", deg)
-		}
-	}
-
-	at(followReaimDeg + 30)
-	w.ViewMode = ViewOrbitFlat
-	w.CycleViewMode() // back to Follow
-	if got, _ := w.FollowAnchor(); !near(got, c.State.R.Unit()) {
-		t.Error("arriving in Follow: aim not over the vessel")
-	}
-
-	w.updateFollowAnchor()
-	c2, err := w.SpawnCraft(SpawnSpec{ParentBodyID: "moon", AltitudeM: 80e3, Inclination: 90})
-	if err != nil {
-		t.Fatalf("SpawnCraft: %v", err)
-	}
-	if w.ActiveCraft() != c2 {
-		t.Fatal("second spawn is not the active vessel")
-	}
-	if got, _ := w.FollowAnchor(); !near(got, c2.State.R.Unit()) {
-		t.Error("another vessel: aim still over the first one")
-	}
-	c2.State.R, c2.State.V = c.State.R, c.State.V // a vessel right where the first one is aimed
-	start := c2.State.R.Unit()
-	w.updateFollowAnchor()
-	c2.State.R = orbital.Rotate(c2.State.R, c2.State.R.Cross(c2.State.V).Unit(), 30*math.Pi/180)
-	w.updateFollowAnchor()
-	if got, _ := w.FollowAnchor(); !near(got, start) {
-		t.Error("another vessel: aim not held over its start")
-	}
-}
-
-// A landed vessel is carried round by the body's spin, so its aim still swings
-// back over it followReaimDeg on; the equal case holds.
-func TestFollowAnchorReaimsOverALandedVessel(t *testing.T) {
-	w := mustWorld(t)
-	c, err := w.SpawnCraft(SpawnSpec{ParentBodyID: "moon", Launchpad: true})
-	if err != nil {
-		t.Fatalf("SpawnCraft: %v", err)
-	}
-	if !c.Landed {
-		t.Fatal("fixture: the pad spawn is not landed")
-	}
-	r0 := c.State.R
-	n := r0.Cross(orbital.Vec3{Z: 1}).Unit() // swing straight away from the start
-	at := func(deg float64) { c.State.R = orbital.Rotate(r0, n, deg*math.Pi/180) }
-	near := func(a, b orbital.Vec3) bool { return a.Dot(b) > 1-1e-12 }
-	w.updateFollowAnchor()
-	at(followReaimDeg - 1e-6)
-	w.updateFollowAnchor()
-	if got, _ := w.FollowAnchor(); !near(got, r0.Unit()) {
-		t.Error("landed, just short of the edge: aim moved")
-	}
-	at(followReaimDeg + 1e-6)
-	w.updateFollowAnchor()
-	if got, _ := w.FollowAnchor(); !near(got, c.State.R.Unit()) {
-		t.Error("landed, just past the edge: aim not back over the vessel")
-	}
-}
-
 // Follow follows your vessel (Jason, 2026-12-14): arriving in it centres the
 // vessel whatever was focused; leaving it keeps the focus as it is.
 func TestArrivingInFollowCentresYourVessel(t *testing.T) {
@@ -213,5 +133,25 @@ func TestArrivingInFollowCentresYourVessel(t *testing.T) {
 	w.CycleViewMode()                             // on to Tilted
 	if w.Focus != (Focus{Kind: FocusBody, BodyIdx: 3}) {
 		t.Errorf("leaving Follow changed the focus to %+v", w.Focus)
+	}
+}
+
+// TestFollowAnchorRidesWithYourVessel (ADR 0079 amendment 8): Follow follows
+// your vessel round the body (Jason, 2026-12-14), so its aim is straight above
+// the vessel wherever it is on its orbit, landed or flying.
+func TestFollowAnchorRidesWithYourVessel(t *testing.T) {
+	w := mustWorld(t)
+	c, err := w.SpawnCraft(SpawnSpec{ParentBodyID: "moon", AltitudeM: 50e3})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	w.Tick()
+	r0 := c.State.R
+	h := r0.Cross(c.State.V).Unit()
+	for _, deg := range []float64{0, 1, 30, 60, 179, 300} {
+		c.State.R = orbital.Rotate(r0, h, deg*math.Pi/180)
+		if got, _ := w.FollowAnchor(); got.Dot(c.State.R.Unit()) < 1-1e-12 {
+			t.Errorf("vessel %g deg along: aim not over it", deg)
+		}
 	}
 }

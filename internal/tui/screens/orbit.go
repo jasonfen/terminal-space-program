@@ -1577,9 +1577,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// its glyph landed in the same cell and the active vessel vanished
 		// under the dropped stage. The colored dot underneath also carries
 		// the click-on-vessel hit-test tag, so the active craft owns it too.
-		// Follow never swings while you orbit (ADR 0079 amendment 7), so half of
-		// a low orbit is behind the body: there your vessel is drawn over it.
-		if w.ViewMode == sim.ViewFollow || !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) {
+		if !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) {
 			activeColor := v.blinkVesselColor()
 			if v.isInspected(activeRef) {
 				activeColor = render.ColorInspect

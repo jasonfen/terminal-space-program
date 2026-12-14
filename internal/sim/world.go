@@ -253,14 +253,6 @@ type World struct {
 	// shared with ViewTilt.Phi.
 	FollowYaw float64
 
-	// followAnchor is where ViewFollow looks straight down: a unit direction
-	// from the active vessel's primary, held still so the vessel crosses the
-	// body (ADR 0079 amendment 3). Re-aimed by Tick when the vessel gets
-	// followReaimDeg away; followAnchorFor names the vessel and primary it
-	// was taken for. Session UI state, not persisted.
-	followAnchor    orbital.Vec3
-	followAnchorFor followAnchorKey
-
 	// LaunchSessionActive is the v0.11.0+ ViewLaunch session sentinel.
 	// True between the per-tick route handler firing on an active-slot
 	// Landed-false→true transition and the manual `v` cycle out (or a
@@ -1028,8 +1020,6 @@ func (w *World) Tick() {
 		w.flushPendingRows() // a press while paused is stamped now, not at the first tick after resume
 		return
 	}
-	defer w.updateFollowAnchor()
-
 	// v0.6.0: resolve any event-relative nodes against the live orbit
 	// before the warp-clamp + dispatch pass, so freshly-resolved
 	// trigger times participate in the finite-burn warp clamp below.

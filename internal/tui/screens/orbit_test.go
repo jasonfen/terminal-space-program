@@ -1280,19 +1280,18 @@ func TestViewFollowBasis(t *testing.T) {
 	}
 }
 
-// TestFollowCameraHoldsAndShowsYourVessel (ADR 0079 amendments 6 and 7):
-// Follow's camera never moves while you orbit (Jason, 2026-12-14: no
-// reframing) and sits 35 degrees above the orbit, low orbit or high; when the
-// body is between it and you, your vessel's cross is drawn over the body
-// rather than hidden.
-func TestFollowCameraHoldsAndShowsYourVessel(t *testing.T) {
+// TestFollowRidesRoundWithYourVessel (ADR 0079 amendment 8): Follow follows
+// your vessel round the body (Jason, 2026-12-14): wherever it is on its orbit
+// the camera looks down at it from 35 degrees above the orbit, so it is always
+// on the near side of the body and drawn. Every 30 degrees of a full orbit.
+func TestFollowRidesRoundWithYourVessel(t *testing.T) {
 	ambient := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 	for _, tc := range []struct {
 		body string
 		altM float64
-	}{{"earth", 400e3}, {"moon", 50e3}, {"earth", 35786e3}} {
+	}{{"earth", 400e3}, {"moon", 50e3}} {
 		w, err := sim.NewWorld()
 		if err != nil {
 			t.Fatalf("NewWorld: %v", err)
@@ -1302,29 +1301,23 @@ func TestFollowCameraHoldsAndShowsYourVessel(t *testing.T) {
 			t.Fatalf("SpawnCraft: %v", err)
 		}
 		w.ViewMode = sim.ViewFollow
-		w.Tick() // the game sets Follow's aim point as it runs
+		w.Tick() // a held aim (the old Follow) would be taken here
 		w.Clock.Paused = true
-		b := viewBasis(w)
-		d := b.DepthAxis()
 		r0, v0 := c.State.R, c.State.V
 		h := r0.Cross(v0).Unit()
-		if got := math.Asin(d.Dot(h)) * 180 / math.Pi; math.Abs(got-35) > 1e-6 {
-			t.Errorf("%s %.0f km: camera %.4f deg above the orbit, want 35", tc.body, tc.altM/1e3, got)
-		}
-		for deg := 0.0; deg < 360; deg += 2 {
-			c.State.R, c.State.V = orbital.Rotate(r0, h, deg*math.Pi/180), orbital.Rotate(v0, h, deg*math.Pi/180)
-			if bb := viewBasis(w); bb.X.Dot(b.X) < 1-1e-12 || bb.Y.Dot(b.Y) < 1-1e-12 {
-				t.Fatalf("%s %.0f km, %g deg on: the camera moved", tc.body, tc.altM/1e3, deg)
-			}
-		}
-		// Half way round, a low orbit is behind the body: the cross still draws.
-		c.State.R, c.State.V = orbital.Rotate(r0, h, math.Pi), orbital.Rotate(v0, h, math.Pi)
 		v := NewOrbitView(ghostTestTheme())
 		v.Resize(200, 60)
 		v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // pink half
-		v.Render(w, 0, 200, 60)
-		if got := v.canvas.CountOverlayColor(vesselBlinkPink); got == 0 {
-			t.Errorf("%s %.0f km, half way round: your vessel is not drawn", tc.body, tc.altM/1e3)
+		for deg := 0.0; deg < 360; deg += 30 {
+			c.State.R, c.State.V = orbital.Rotate(r0, h, deg*math.Pi/180), orbital.Rotate(v0, h, deg*math.Pi/180)
+			d := viewBasis(w).DepthAxis()
+			if got := d.Dot(c.State.R.Unit()); math.Abs(got-math.Cos(35*math.Pi/180)) > 1e-9 {
+				t.Errorf("%s %.0f km, %g deg on: depth . up = %.9f, want cos 35 (the camera rides over you)", tc.body, tc.altM/1e3, deg, got)
+			}
+			v.Render(w, 0, 200, 60)
+			if got := v.canvas.CountOverlayColor(vesselBlinkPink); got == 0 {
+				t.Errorf("%s %.0f km, %g deg on: your vessel is not drawn", tc.body, tc.altM/1e3, deg)
+			}
 		}
 	}
 }
