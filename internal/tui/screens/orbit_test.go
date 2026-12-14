@@ -2,9 +2,11 @@ package screens
 
 import (
 	"math"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
@@ -890,6 +892,56 @@ func TestOwnVesselArrowBlinksYellowAndPinkWhateverItsColour(t *testing.T) {
 		}
 		if frames[0] != frames[2000*time.Millisecond] {
 			t.Errorf("vessel colour %q: the frame a full blink later differs from the first", carried)
+		}
+	}
+}
+
+// Your vessel's cross arms are drawn the way the look draws your orbit line:
+// braille dots in the dots look, blocks in both solid looks (Jason,
+// 2026-12-14: braille made no sense in solid).
+func TestVesselCrossArmsFollowTheLook(t *testing.T) {
+	ambient := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
+	sgr := regexp.MustCompile(`^\x1b\[([0-9;]*)m`)
+	for _, look := range []widgets.Look{widgets.LookDots, widgets.LookSolidCoarse, widgets.LookSolidFine} {
+		v := NewOrbitView(ghostTestTheme())
+		v.Resize(200, 60)
+		v.canvas.SetLook(look)
+		v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // pink half
+		w, _, _ := leoWorld(t)
+		w.Clock.Paused = true
+		// the glyphs printed in the blink pink: the arrow and its four arms
+		var pink []rune
+		for _, line := range strings.Split(v.Render(w, 0, 200, 60), "\n") {
+			on := false
+			for len(line) > 0 {
+				if m := sgr.FindStringSubmatch(line); m != nil {
+					if strings.Contains(m[1], "38;2;") || m[1] == "" || m[1] == "0" || m[1] == "39" {
+						on = strings.Contains(m[1], "38;2;255;166;255")
+					}
+					line = line[len(m[0]):]
+					continue
+				}
+				r, n := utf8.DecodeRuneInString(line)
+				if on && r != ' ' {
+					pink = append(pink, r)
+				}
+				line = line[n:]
+			}
+		}
+		braille := 0
+		for _, g := range pink {
+			if g >= 0x2800 && g <= 0x28FF {
+				braille++
+			}
+		}
+		want := 0
+		if look == widgets.LookDots {
+			want = 4
+		}
+		if len(pink) != 5 || braille != want {
+			t.Errorf("look %v: pink cells %q, %d of them braille, want 5 cells with %d braille arms", look, string(pink), braille, want)
 		}
 	}
 }

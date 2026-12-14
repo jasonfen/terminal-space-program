@@ -506,13 +506,24 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 }
 
 // vesselCrossArms are the four cells around your own vessel's arrow that
-// make it a cross. Each arm is two braille dots, the same dots the orbit
-// lines are drawn in, so the arms are as thin as an orbit line: across the
-// middle row either side, and half a column above and below touching the arrow.
+// make it a cross. Each arm is two pixels, as thin as an orbit line: across
+// the middle row either side, and half a column above and below touching the
+// arrow. Masks use the braille bit layout (left column rows 0-3: 1, 2, 4, 0x40;
+// right column 8, 0x10, 0x20, 0x80).
 var vesselCrossArms = []struct {
 	dCol, dRow int
-	glyph      rune
-}{{-1, 0, '⠒'}, {1, 0, '⠒'}, {0, -1, '⡄'}, {0, 1, '⠃'}}
+	mask       uint8
+}{{-1, 0, 0x12}, {1, 0, 0x12}, {0, -1, 0x44}, {0, 1, 0x03}}
+
+// crossArmGlyph draws an arm the way the look draws your orbit line: braille
+// dots, or the solid look's block for the same pixels.
+func crossArmGlyph(look widgets.Look, mask uint8) rune {
+	if block := widgets.SolidBlock(look); block != nil {
+		r, _, _ := block(mask, "", "")
+		return r
+	}
+	return 0x2800 + rune(mask)
+}
 
 // vesselBlinkMs is how long the player's own vessel mark holds your orbit's
 // yellow, then pink, on the wall clock (so warp and pause do not change it).
@@ -1582,7 +1593,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// out at any zoom (Jason, 2026-12-14: a ring was too big). An arm
 			// never covers a mark already in its cell.
 			for _, arm := range vesselCrossArms {
-				v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, arm.glyph, activeColor, true)
+				v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), activeColor, true)
 			}
 		}
 	}
