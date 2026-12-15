@@ -268,28 +268,24 @@ func TestTickAdvancesRotationTime(t *testing.T) {
 	}
 }
 
-// TestTickRotationCapsAtHighWarp: above RotationCapWarp, SimTime
-// races ahead at full warp but RotationTime advances at the cap.
-func TestTickRotationCapsAtHighWarp(t *testing.T) {
-	w, _ := NewWorld()
-	w.Clock.BaseStep = 50 * time.Millisecond
-	w.Clock.WarpIdx = 5 // 100000× — above the 10000× cap
-	rotT0 := w.Clock.RotationTime
-	simT0 := w.Clock.SimTime
-	w.Tick()
-	rotElapsed := w.Clock.RotationTime.Sub(rotT0)
-	simElapsed := w.Clock.SimTime.Sub(simT0)
-	if simElapsed <= rotElapsed {
-		t.Errorf("at warp 100000×, SimTime should outpace RotationTime: sim=%v rot=%v",
-			simElapsed, rotElapsed)
-	}
-	// RotationTime should grow at the cap rate.
-	expectedRot := time.Duration(float64(w.Clock.BaseStep) * RotationCapWarp)
-	// Allow slight slop from finite-burn clamping (no burn here, so
-	// exact match expected).
-	if rotElapsed != expectedRot {
-		t.Errorf("RotationTime advance = %v, want %v (cap)",
-			rotElapsed, expectedRot)
+// TestTickRotationFollowsGameTimeAtEveryWarp: the drawn spin is the body's
+// true spin at every warp, so the ground drawn under a vessel is the ground
+// the physics puts there (landing sites, landed vessels, ground tracks all use
+// SimTime). It used to be capped at 10000x and then lag for the rest of the
+// session (Jason, 2026-12-14: get the rendering math right).
+func TestTickRotationFollowsGameTimeAtEveryWarp(t *testing.T) {
+	for idx, warp := range WarpFactors {
+		w, _ := NewWorld()
+		w.Clock.BaseStep = 50 * time.Millisecond
+		w.Clock.WarpIdx = idx
+		rotT0, simT0 := w.Clock.RotationTime, w.Clock.SimTime
+		for i := 0; i < 3; i++ {
+			w.Tick()
+		}
+		rot, sim := w.Clock.RotationTime.Sub(rotT0), w.Clock.SimTime.Sub(simT0)
+		if sim <= 0 || rot != sim {
+			t.Errorf("warp %gx: spin clock moved %v, game time %v; want equal and moving", warp, rot, sim)
+		}
 	}
 }
 
@@ -392,8 +388,8 @@ func TestNewWorldDefaults(t *testing.T) {
 			if w.ViewTilt.Phi != 0 {
 				t.Errorf("Phi = %v, want 0", w.ViewTilt.Phi)
 			}
-			if w.ViewMode != ViewTilted {
-				t.Errorf("ViewMode = %v, want ViewTilted (the new zero-value default)", w.ViewMode)
+			if w.ViewMode != ViewFollow {
+				t.Errorf("ViewMode = %v, want ViewFollow (the new zero-value default)", w.ViewMode)
 			}
 		}},
 		// v0.6.1: the camera starts focused on the craft so the live orbit +

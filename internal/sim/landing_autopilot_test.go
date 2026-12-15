@@ -72,7 +72,9 @@ func TestLandingAutopilotLandsTheLanderOnTheFlag(t *testing.T) {
 			t.Fatalf("phases %v, want %v", phases, want)
 		}
 	}
-	if len(w.PendingLandingEvents) != 1 || math.Abs(w.PendingLandingEvents[0].DistanceM-dist) > 1 || w.PendingLandingEvents[0].Crashed {
+	// The site is on the near side now, so the Apollo-era vessel gets the ground's
+	// update on the way (P20) before the one touchdown.
+	if ev := landings(w.PendingLandingEvents); len(ev) != 1 || math.Abs(ev[0].DistanceM-dist) > 1 || ev[0].Crashed {
 		t.Errorf("landing events %+v, want one touchdown at %.1f m", w.PendingLandingEvents, dist)
 	}
 }
@@ -214,7 +216,7 @@ func TestLandingAutopilotOutOfReach(t *testing.T) {
 	if !flagged || !c.Landed || dist < 30000 || dist > 60000 {
 		t.Errorf("aim walked out of reach: flagged=%v landed=%v crashed=%v dist=%.0f m, want flagged, landed soft ~44 km short of the flag", flagged, c.Landed, c.Crashed, dist)
 	}
-	if len(w.PendingLandingEvents) != 1 || !w.PendingLandingEvents[0].OutOfReach {
+	if ev := landings(w.PendingLandingEvents); len(ev) != 1 || !ev[0].OutOfReach {
 		t.Errorf("events %+v, want one out-of-reach landing", w.PendingLandingEvents)
 	}
 }
@@ -1550,4 +1552,14 @@ func TestPendingCorrectionNodeHoldsTheLandingLight(t *testing.T) {
 	if !hasCorrectionNode(c) && !(c.Landed || c.Crashed) {
 		t.Error("setup: the correction node fired before the run ended")
 	}
+}
+
+// landings is the touchdown events: the flashes without the ground-update ones.
+func landings(evs []LandingEvent) (out []LandingEvent) {
+	for _, e := range evs {
+		if !e.Update {
+			out = append(out, e)
+		}
+	}
+	return out
 }

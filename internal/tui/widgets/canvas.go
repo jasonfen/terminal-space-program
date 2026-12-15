@@ -386,12 +386,22 @@ func (c *Canvas) SetCellOverlay(w orbital.Vec3, glyph rune) {
 // flips to Earth-blue while passing in front of Earth. Pinning keeps
 // vessel glyphs in their own color regardless of what's behind them.
 func (c *Canvas) SetCellOverlayColored(w orbital.Vec3, glyph rune, color lipgloss.TerminalColor) {
+	c.SetCellOverlayOffsetColored(w, 0, 0, glyph, color, false)
+}
+
+// SetCellOverlayOffsetColored is SetCellOverlayColored in the cell dCol
+// columns and dRow rows from the one w falls in (the vessel cross's arms).
+// With keep set, a cell that already holds an overlay keeps it.
+func (c *Canvas) SetCellOverlayOffsetColored(w orbital.Vec3, dCol, dRow int, glyph rune, color lipgloss.TerminalColor, keep bool) {
 	px, py, ok := c.Project(w)
 	if !ok {
 		return
 	}
-	cellX, cellY := px/2, py/4
+	cellX, cellY := px/2+dCol, py/4+dRow
 	if cellX < 0 || cellX >= c.cols || cellY < 0 || cellY >= c.rows {
+		return
+	}
+	if _, taken := c.cellOverlays[[2]int{cellX, cellY}]; keep && taken {
 		return
 	}
 	if c.cellOverlays == nil {

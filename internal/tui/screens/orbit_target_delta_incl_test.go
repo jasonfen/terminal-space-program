@@ -99,6 +99,9 @@ func TestBuildTargetChipTagsDeltaInclDueEastForLandedVesselTarget(t *testing.T) 
 			continue
 		}
 		i := strings.Index(row, "lead:")
+		if i < 0 {
+			i = strings.Index(row, "TCA:") // the pass time takes the dead lead: cell (ADR 0078)
+		}
 		if i < 0 || lipgloss.Width(row[:i]) != targetCols.label2 {
 			t.Errorf("lead: must start at cell %d on the Δincl row, got %q", targetCols.label2, row)
 		}

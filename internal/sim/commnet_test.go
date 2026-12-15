@@ -998,3 +998,30 @@ func BenchmarkSiteCoverageSample28(b *testing.B) {
 		w.SiteCoverage("moon", -90, 0, 108000, 60)
 	}
 }
+
+// #1142: a vessel landed on the Moon links to Earth only from the near side.
+// Tranquility Base (0.67 N, 23.47 E) looks at Earth; Von Karman crater
+// (-44.45, 176.25) is on the far side and the Moon is in the way. Before the
+// Moon's lon 0 faced Earth the two were swapped.
+func TestLandedMoonLinkFollowsTheNearSide(t *testing.T) {
+	linked := func(lat, lon float64) bool {
+		w, err := NewWorld()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Lander-Crewed", ParentBodyID: "moon", Launchpad: true, Latitude: 10})
+		if err != nil || !c.Landed {
+			t.Fatalf("spawn: %v landed=%v", err, c != nil && c.Landed)
+		}
+		c.LandedLatDeg, c.LandedLonDeg = lat, lon
+		integrateLanded(w, c, time.Second)
+		w.RecomputeCommGraph()
+		return w.CommGraph.HasConnection(c.ID)
+	}
+	if !linked(0.67, 23.47) {
+		t.Error("landed at Tranquility Base: no link to Earth, want one")
+	}
+	if linked(-44.45, 176.25) {
+		t.Error("landed at Von Karman: linked to Earth through the Moon, want none")
+	}
+}

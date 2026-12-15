@@ -41,7 +41,7 @@ const (
 	// A tilt this small is plain Retrograde (follows velocity); anything more
 	// holds the planned inertial direction (BurnVector).
 	deorbitMinTiltRad = 1e-4
-	deorbitMaxTiltRad = 60 * math.Pi / 180
+	deorbitMaxTiltRad = 75 * math.Pi / 180
 
 	// BoostbackMinLeadSec / BoostbackLeadPadSec: the boostback starts after the
 	// stage has turned tail-first (the lead the slew needs, as a node's own
@@ -563,11 +563,22 @@ func (w *World) solveRetro(c *spacecraft.Spacecraft, st0 physics.StateVector, tS
 		return
 	}
 	if math.Abs(lastOff.cross) > deorbitCrossTolM {
-		t0, x0 := 0.0, lastOff.cross
-		t1 := 0.5 * rad
+		// A deorbit's secant runs on tan(tilt): the sideways part of the burn, per
+		// unit of the along-track part, which is what moves the aim across. On the
+		// angle itself a small burn's first step overshoots the cap (playtest
+		// 2026-12-15). A boostback keeps stepping in the angle, which its flown
+		// landings were tuned on.
+		fwd, inv := math.Tan, math.Atan
+		if boost != boostOff {
+			fwd = func(x float64) float64 { return x }
+			inv = fwd
+		}
+		u0, x0 := 0.0, lastOff.cross
+		u1 := fwd(0.5 * rad)
+		uMax := fwd(deorbitMaxTiltRad)
 		converged := false
 		for i := 0; i < 8; i++ {
-			d1, ok1 := solveDv(t1, dv, true)
+			d1, ok1 := solveDv(inv(u1), dv, true)
 			if !ok1 {
 				return 0, 0, lastOff, noLandAlt, false
 			}
@@ -580,15 +591,15 @@ func (w *World) solveRetro(c *spacecraft.Spacecraft, st0 physics.StateVector, tS
 			if x1 == x0 {
 				break
 			}
-			t0, x0, t1 = t1, x1, t1-x1*(t1-t0)/(x1-x0)
-			if math.Abs(t1) > deorbitMaxTiltRad || math.IsNaN(t1) {
+			u0, x0, u1 = u1, x1, u1-x1*(u1-u0)/(x1-x0)
+			if math.Abs(u1) > uMax || math.IsNaN(u1) {
 				break
 			}
 		}
 		if !converged {
 			return 0, 0, lastOff, noLandAlt, false
 		}
-		tilt = t1
+		tilt = inv(u1)
 	}
 	return dv, tilt, lastOff, noLandAlt, true
 }

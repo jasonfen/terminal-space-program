@@ -36,7 +36,7 @@ func parentBody(w *World, p bodies.CelestialBody) bodies.CelestialBody {
 }
 
 // TestViewModeCycleOrder pins ADR 0021 D: ViewTarget and ViewSOIPass left the
-// cycle, so `v` walks Tilted → Top → Right → Bottom → Left → OrbitFlat and
+// cycle, so `v` walks Follow → Tilted → Top → Right → Bottom → Left → OrbitFlat → Follow and
 // wraps — projections only, unconditionally selectable, no world-state
 // gates.
 //
@@ -48,19 +48,19 @@ func TestViewModeCycleOrder(t *testing.T) {
 	w := mustWorld(t)
 	moonCoast(t, w) // an active pass must NOT add a view back into the cycle
 
-	want := []ViewMode{ViewTop, ViewRight, ViewBottom, ViewLeft, ViewOrbitFlat, ViewTilted}
-	w.ViewMode = ViewTilted
+	want := []ViewMode{ViewTilted, ViewTop, ViewRight, ViewBottom, ViewLeft, ViewOrbitFlat, ViewFollow}
+	w.ViewMode = ViewFollow
 	for i, m := range want {
 		w.CycleViewMode()
 		if w.ViewMode != m {
 			t.Fatalf("cycle step %d: got %s, want %s", i+1, w.ViewMode, m)
 		}
 	}
-	if len(AllViewModes) != 8 {
-		t.Errorf("AllViewModes has %d modes, want 8 (six projections + launch + proximity)", len(AllViewModes))
+	if len(AllViewModes) != 9 {
+		t.Errorf("AllViewModes has %d modes, want 9 (seven projections + launch + proximity)", len(AllViewModes))
 	}
-	if len(ProjectionViewModes) != 6 {
-		t.Errorf("ProjectionViewModes has %d modes, want 6 (the `v`-cycle stops)", len(ProjectionViewModes))
+	if len(ProjectionViewModes) != 7 {
+		t.Errorf("ProjectionViewModes has %d modes, want 7 (the `v`-cycle stops)", len(ProjectionViewModes))
 	}
 }
 
