@@ -44,7 +44,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		// ADR 0066 S9: the COVERAGE notice follows the target; the overlay row.
 		"| `COVERAGE` | The notice for the site or landed vessel you aimed at, or for the lunar coverage rung",
 		"tinted green where the ground is linked this instant (`F7` or `F3` `c` switches it off)",
-		"| `F7` | Coverage tint: cycles the green tint on the body your `COVERAGE` notice is about through now",
+		"| `F7` | Coverage tint: cycles the green tint on the body your `COVERAGE` notice is about (with no notice up, the body you are at, if relays and no ground station cover it) through now",
 		"Press `t` twice to target the Moon",
 		"| `eng:` | ENGINE's TWR row, during the landing burn: engines lit of the stage's nine, `3/9` (`1/9` on a one-engine landing) |",
 		"| `DRY T-` | ENGINE's badge on a stage with a ship set while no landing works on the climb: time to an empty tank |",

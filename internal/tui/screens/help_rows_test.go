@@ -102,7 +102,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "F2 declutter", token: "F2", has: []string{"instrument boxes", "navball", "Centerline scope", "OVERHEAD inset", "ENGINE", "PROPELLANT"}, not: []string{"core column", "chips"}},
 		// ADR 0072 slice 1: F8 flips the map's look.
 		{name: "F8 look", token: "F8", has: []string{"dots", "solid coarse", "solid fine", "two colours a cell", "hulls", "navball", "Your own"}},
-		{name: "F7 coverage tint", token: "F7", has: []string{"COVERAGE notice", "now", "over a lap", "off", "[F3] c", "saved"}},
+		{name: "F7 coverage tint", token: "F7", has: []string{"COVERAGE notice", "else the body you are at", "now", "over a lap", "off", "[F3] c", "saved"}},
 		{name: "F8 boxes", token: "F8 (boxes)", has: []string{"Press F8 again", "Cascadia Mono", "Iosevka", "JuliaMono"}},
 		// ADR 0067 S4b: the landing view's inset and the chip's twr: row.
 		{name: "glossary names twr", section: "READOUT GLOSSARY", token: "twr", has: []string{"LANDING chip", "1.00 = hover"}},
