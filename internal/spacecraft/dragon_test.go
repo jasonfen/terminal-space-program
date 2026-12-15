@@ -86,8 +86,8 @@ func TestDragonLoadouts(t *testing.T) {
 	}{
 		{"Dragon", "Dragon", "capsule", "landers-capsules", []string{"Dragon Trunk", "Dragon"}, true},
 		{"Cargo-Dragon", "Cargo Dragon", "capsule", "landers-capsules", []string{"Dragon Trunk", "Cargo Dragon"}, false},
-		{"Falcon-9-Dragon", "Falcon 9 + Dragon", "mission-stack", "mission-stacks", []string{"F9-S1", "F9-S2", "Dragon Trunk", "Dragon"}, true},
-		{"Falcon-9-Cargo-Dragon", "F9 + Cargo Dragon", "mission-stack", "mission-stacks", []string{"F9-S1", "F9-S2", "Dragon Trunk", "Cargo Dragon"}, false},
+		{"Falcon-9-Dragon", "Falcon 9 - Crew Dragon", "mission-stack", "mission-stacks", []string{"F9-S1", "F9-S2", "Dragon Trunk", "Dragon"}, true},
+		{"Falcon-9-Cargo-Dragon", "Falcon 9 - Cargo Dragon", "mission-stack", "mission-stacks", []string{"F9-S1", "F9-S2", "Dragon Trunk", "Cargo Dragon"}, false},
 	}
 	for _, c := range cases {
 		l, ok := Loadouts[c.id]

@@ -100,6 +100,8 @@ func helpPhraseRows() []helpPhrase {
 		{name: "glossary names COVERAGE", section: "READOUT GLOSSARY", token: "COVERAGE", has: []string{"covered", "gap in", "gap now", "no gap this lap", "relays at that body", "tinted green"}},
 		{name: "glossary boosters / core names the PROPELLANT row", section: "READOUT GLOSSARY", token: "boosters / core", has: []string{"PROPELLANT's fuel row"}},
 		{name: "glossary names MECO / BECO", section: "READOUT GLOSSARY", token: "MECO / BECO", has: []string{"recovery place", "landing reserve", "core", "side boosters", "T-", "space still drops it", "none burns to dry"}},
+		{name: "spawn form / finds a vessel", section: "SPAWN FORM (n)", token: "/", has: []string{"on VESSEL TYPE: type to find a vessel by name", "enter keeps the pick, esc clears"}},
+		{name: "spawn form arrows walk the vessel list", section: "SPAWN FORM (n)", token: "↑ / ↓", has: []string{"on VESSEL TYPE", "the vessel above / below", "previous / next field"}},
 		{name: "> < raise the follow camera", token: "> / <", has: []string{"follow view: the camera above or below your orbit, 90° to -90°, from 35°", "tilted view: the 3D tilt"}},
 		{name: "spawn form names the recover row", section: "SPAWN FORM (n)", token: "recover:", has: []string{"flies home", "LZ, ship or none", "next stage"}},
 		{name: "spawn form names the ship distance", section: "SPAWN FORM (n)", token: "recover: ship", has: []string{"km downrange", "launch heading", "landing reserve"}},

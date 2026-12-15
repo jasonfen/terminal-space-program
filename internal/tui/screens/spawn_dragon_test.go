@@ -30,7 +30,7 @@ func TestSpawnFormDragonRows(t *testing.T) {
 			group = txt
 			continue
 		}
-		for _, name := range []string{"Falcon 9 + Dragon", "F9 + Cargo Dragon", "Dragon", "Cargo Dragon", "Capsule"} {
+		for _, name := range []string{"Falcon 9 - Crew Dragon", "Falcon 9 - Cargo Dragon", "Dragon", "Cargo Dragon", "Capsule"} {
 			if strings.HasPrefix(strings.TrimLeft(txt, "▸ "), name+" ") && strings.Contains(txt, "dry ") {
 				rows[name] = txt
 				groupOf[name] = group
@@ -38,8 +38,8 @@ func TestSpawnFormDragonRows(t *testing.T) {
 		}
 	}
 	want := map[string]struct{ group, crew string }{
-		"Falcon 9 + Dragon": {"Mission Stacks", " crewed"},
-		"F9 + Cargo Dragon": {"Mission Stacks", "uncrewed"},
+		"Falcon 9 - Crew Dragon": {"Mission Stacks", " crewed"},
+		"Falcon 9 - Cargo Dragon": {"Mission Stacks", "uncrewed"},
 		"Dragon":            {"Landers & Capsules", " crewed"},
 		"Cargo Dragon":      {"Landers & Capsules", "uncrewed"},
 	}
@@ -62,7 +62,7 @@ func TestSpawnFormDragonRows(t *testing.T) {
 			t.Errorf("%q row = %q, want dry 9.500 t, fuel 2.562 t, 2kN @ Isp 300s, 2 stages", name, row)
 		}
 	}
-	for _, name := range []string{"Falcon 9 + Dragon", "F9 + Cargo Dragon"} {
+	for _, name := range []string{"Falcon 9 - Crew Dragon", "Falcon 9 - Cargo Dragon"} {
 		if !strings.Contains(rows[name], "4 stages") {
 			t.Errorf("%q row = %q, want 4 stages", name, rows[name])
 		}

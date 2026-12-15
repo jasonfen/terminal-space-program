@@ -928,11 +928,11 @@ func partDisplayName(id string) string {
 		return id
 	}
 	for other, o := range spacecraft.StageCatalog {
-		if other != id && o.Name == m.Name {
-			return m.Name + " (" + id + ")"
+		if other != id && o.VABName() == m.VABName() {
+			return m.VABName() + " (" + id + ")"
 		}
 	}
-	return m.Name
+	return m.VABName()
 }
 
 // paletteItemLabel returns the kind (section header / jump key) and the short
@@ -1093,7 +1093,7 @@ func (v *VAB) stageHeaderLine(i int, stats spacecraft.VehicleStats, sel, cursorO
 	if v.stages[i].isCatalog() {
 		chem = "catalog"
 		if m, ok := spacecraft.StageCatalog[v.stages[i].catalogPartID]; ok {
-			chem = m.Name
+			chem = m.VABName()
 		}
 	} else if ft := v.stageFuelType(v.stages[i].components); ft != "" {
 		chem = ft
@@ -1240,7 +1240,7 @@ func (v *VAB) compName(c spacecraft.Component) string {
 func (v *VAB) stageLabel(vs vabStage) string {
 	if vs.isCatalog() {
 		if m, ok := spacecraft.StageCatalog[vs.catalogPartID]; ok {
-			return m.Name + " (catalog)"
+			return m.VABName() + " (catalog)"
 		}
 		return vs.catalogPartID
 	}

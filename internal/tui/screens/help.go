@@ -222,6 +222,8 @@ var helpSections = []helpSection{
 	}},
 	{"SPAWN FORM (n)", [][2]string{
 		{"tab / shift+tab", "next / previous field"},
+		{"↑ / ↓", "on VESSEL TYPE: the vessel above / below; on the other fields: previous / next field"},
+		{"/", "on VESSEL TYPE: type to find a vessel by name; ↑ / ↓ walk the matches, enter keeps the pick, esc clears"},
 		{"← / →", "change the field; on ALTITUDE and INCLINATION step to the next stop"},
 		{"← / → at the Moon", "one step past the ceiling is the frozen ellipse (1,748 x 17,409 km, 57°, 30 h); spawns slot a fifth of a lap apart"},
 		{"enter", "spawn the vessel; on ALTITUDE or INCLINATION the first enter opens a box to type the number"},

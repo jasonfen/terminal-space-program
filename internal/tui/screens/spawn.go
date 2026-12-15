@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -26,7 +27,11 @@ type SpawnCraft struct {
 	theme    Theme
 	fieldIdx int // 0=loadout, 1=position, 2=parent, 3=alt/lat, 4=direction, 5=stack(custom only)
 
-	loadoutIdx   int
+	loadoutIdx int
+	// finding is true while VESSEL TYPE's `/` find line is up; find is its
+	// text (the t card's find line, Jason 2026-12-14).
+	finding      bool
+	find         []rune
 	systemName   string                 // set by Reset; names the default launch pad
 	posMode      spawnPosMode           // v0.9.2+: tri-state — orbit / alongside / launchpad
 	parentBodies []bodies.CelestialBody // populated by Reset
@@ -197,6 +202,7 @@ func (s *SpawnCraft) Reset(systemBodies []bodies.CelestialBody, defaultParentID 
 	s.bandCache = map[bandCacheKey]float64{}
 	s.fieldIdx = 0
 	s.loadoutIdx = 0
+	s.finding, s.find = false, nil
 	s.customStages = nil
 	s.partIdx = 0
 	s.nosePayloadCount = 0
@@ -557,10 +563,12 @@ func (s *SpawnCraft) SelectedInclinationDeg() float64 { return s.inclDeg }
 // way they already are for the boss shell and the Saves browser's
 // name-entry field. Named/shaped to match SavesScreen.CapturingText and
 // SessionScreen.CapturingText.
-func (s *SpawnCraft) CapturingText() bool { return s.altEditing || s.inclEditing || s.recEditing }
+func (s *SpawnCraft) CapturingText() bool {
+	return s.altEditing || s.inclEditing || s.recEditing || s.finding
+}
 
 // HandleKey maps a raw key string to a SpawnAction. Tab cycles
-// fields; ←/→ edit the focused field; Enter commits; Esc cancels.
+// fields; ←/→ edit the focused field (↑/↓ too on VESSEL TYPE); Enter commits; Esc cancels.
 //
 // ADR 0044 / S4: while the ALTITUDE typed-edit box is open, this function
 // hands off entirely to handleAltInputKey — a dedicated routine that can
@@ -576,6 +584,9 @@ func (s *SpawnCraft) HandleKey(key string) SpawnAction {
 	}
 	if s.recEditing {
 		return s.handleRecoverInputKey(key)
+	}
+	if s.finding {
+		return s.handleFindKey(key)
 	}
 	// Navigation follows fieldOrder (visual order). Locate the current
 	// field in it; if the focus is no longer reachable — e.g. the player
@@ -643,9 +654,25 @@ func (s *SpawnCraft) HandleKey(key string) SpawnAction {
 		if s.fieldIdx == recoverFieldIdx && s.recoverOffered() {
 			s.recCur = (s.recCur + 1) % len(s.recoverGroups())
 		}
-	case "tab", "down":
+	case "down", "up":
+		// The vessel list reads top to bottom, so on VESSEL TYPE ↑/↓ walk it;
+		// the other fields are stacked, so there ↑/↓ step field to field.
+		step := 1
+		if key == "up" {
+			step = -1
+		}
+		if s.fieldIdx == 0 {
+			s.cycleField(step)
+		} else {
+			s.fieldIdx = order[(cur+step+len(order))%len(order)]
+		}
+	case "/":
+		if s.fieldIdx == 0 {
+			s.finding = true
+		}
+	case "tab":
 		s.fieldIdx = order[(cur+1)%len(order)]
-	case "shift+tab", "up":
+	case "shift+tab":
 		s.fieldIdx = order[(cur-1+len(order))%len(order)]
 	case "left", "h":
 		s.cycleField(-1)
@@ -751,8 +778,7 @@ func (s *SpawnCraft) cycleField(step int) {
 	switch s.fieldIdx {
 	case 0:
 		// +1 row for "Custom…", + the saved designs (v0.24). v0.10.1+.
-		s.loadoutIdx = wrapIdx(s.loadoutIdx+step, s.loadoutChoiceCount())
-		s.recoverSet, s.recCur = nil, 0 // the stages changed: the choices go with them
+		s.stepVessel(step) // the stages change: the recover choices go with them
 	case stackFieldIdx:
 		// STACK field: ←/→ moves the catalog part-picker cursor.
 		s.partIdx = wrapIdx(s.partIdx+step, len(spacecraft.StageCatalogOrder))
@@ -1109,6 +1135,86 @@ func altKmLabel(altM float64) string {
 	return sim.CommaKm(altM) + " km"
 }
 
+// handleFindKey is VESSEL TYPE's find line: typed text narrows the list to the
+// names that contain it and picks the first, arrows walk the matches, enter
+// keeps the pick and esc clears the text (both close the line). Never spawns.
+func (s *SpawnCraft) handleFindKey(key string) SpawnAction {
+	switch key {
+	case "esc", "enter":
+		s.finding, s.find = false, nil
+	case "backspace":
+		if len(s.find) > 0 {
+			s.find = s.find[:len(s.find)-1]
+		}
+	case "up", "left":
+		s.cycleField(-1)
+	case "down", "right":
+		s.cycleField(+1)
+	case "space", " ":
+		s.typeFind(' ')
+	default:
+		if utf8.RuneCountInString(key) == 1 {
+			r, _ := utf8.DecodeRuneInString(key)
+			s.typeFind(r)
+		}
+	}
+	return SpawnActionNone
+}
+
+// typeFind adds a character to the find text and, if the pick no longer
+// matches, moves it to the first vessel that does.
+func (s *SpawnCraft) typeFind(r rune) {
+	if len(s.find) >= targetMenuNameRunes || r < ' ' {
+		return
+	}
+	s.find = append(s.find, r)
+	if !s.vesselMatches(s.loadoutIdx) {
+		for i := range s.loadoutChoiceCount() {
+			if s.vesselMatches(i) {
+				s.pickVessel(i)
+				return
+			}
+		}
+	}
+}
+
+// vesselMatches reports whether list row idx (a catalog loadout, Custom or a
+// saved design) holds the find text in its name; everything matches no text.
+func (s *SpawnCraft) vesselMatches(idx int) bool {
+	if len(s.find) == 0 {
+		return true
+	}
+	ids := s.orderedLoadoutIDs()
+	name := "Custom"
+	switch {
+	case idx < len(ids):
+		name = spacecraft.Loadouts[ids[idx]].Name
+	case idx > len(ids) && idx-len(ids)-1 < len(s.designs):
+		name = s.designs[idx-len(ids)-1].Name()
+	}
+	return strings.Contains(strings.ToLower(name), strings.ToLower(string(s.find)))
+}
+
+// stepVessel moves the VESSEL TYPE pick step rows, skipping rows the find
+// text hides; it stays put when nothing else matches.
+func (s *SpawnCraft) stepVessel(step int) {
+	n := s.loadoutChoiceCount()
+	for i, idx := 0, s.loadoutIdx; i < n; i++ {
+		idx = wrapIdx(idx+step, n)
+		if s.vesselMatches(idx) {
+			s.pickVessel(idx)
+			return
+		}
+	}
+}
+
+// pickVessel puts the pick on list row idx; the recover choices go with the
+// old stages.
+func (s *SpawnCraft) pickVessel(idx int) {
+	s.loadoutIdx = idx
+	s.recoverSet, s.recCur = nil, 0
+}
+
 // craftTypeLines flattens the CRAFT TYPE catalog — category headers (ADR
 // 0031 / S8), the "Custom & Designs" group, the synthetic Custom entry,
 // and any saved designs — into widgets.WindowLines suitable for
@@ -1123,8 +1229,17 @@ func (s *SpawnCraft) craftTypeLines(avail int) (lines []widgets.WindowLine, curs
 	grid := layoutCatalog(rows, level)
 	n := 0
 	for _, g := range s.groupedLoadouts() {
-		lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Primary.Render(g.label), IsHeader: true})
+		header := true
 		for range g.ids {
+			if !s.vesselMatches(idx) { // the find line hides it
+				idx++
+				n++
+				continue
+			}
+			if header {
+				lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Primary.Render(g.label), IsHeader: true})
+				header = false
+			}
 			// No row bullet: the ➤ glyph is the vessel's mark on the map,
 			// not a list bullet (B11 / G9 Q5).
 			if idx == s.loadoutIdx {
@@ -1137,13 +1252,28 @@ func (s *SpawnCraft) craftTypeLines(avail int) (lines []widgets.WindowLine, curs
 	}
 	// Trailing "Custom & Designs" group — never filtered (ADR 0031). idx is now
 	// visibleCatalogCount(), so the Custom row lands on the Custom index.
-	lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Primary.Render("Custom & Designs"), IsHeader: true})
-	if idx == s.loadoutIdx {
-		cursorLine = len(lines)
+	tail := false
+	for i := idx; i < s.loadoutChoiceCount(); i++ {
+		tail = tail || s.vesselMatches(i)
 	}
-	lines = append(lines, widgets.WindowLine{Text: s.craftRow(idx, "✎ Custom…  build-your-own  · assemble a stage stack")})
+	if tail {
+		lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Primary.Render("Custom & Designs"), IsHeader: true})
+	}
+	if s.vesselMatches(idx) {
+		if idx == s.loadoutIdx {
+			cursorLine = len(lines)
+		}
+		lines = append(lines, widgets.WindowLine{Text: s.craftRow(idx, "✎ Custom…  build-your-own  · assemble a stage stack")})
+	}
 	idx++
 	for i, d := range s.designs {
+		if !s.vesselMatches(idx) {
+			if len(s.designStagesAt(i)) > 0 {
+				n++
+			}
+			idx++
+			continue
+		}
 		if idx == s.loadoutIdx {
 			cursorLine = len(lines)
 		}
@@ -1160,6 +1290,9 @@ func (s *SpawnCraft) craftTypeLines(avail int) (lines []widgets.WindowLine, curs
 			lines = append(lines, widgets.WindowLine{Text: s.craftRow(idx, row)})
 		}
 		idx++
+	}
+	if len(lines) == 0 {
+		lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Dim.Render(fmt.Sprintf("(no vessel matches %q)", string(s.find)))})
 	}
 	return lines, cursorLine
 }
@@ -1324,6 +1457,8 @@ const spawnLegend = "[tab] field · [←/→] cycle · [f] system filter · [ent
 // The other two moments of the number fields (GK Q5, #589): the bottom edge
 // follows what Enter and Esc do right now.
 const (
+	spawnLegendVessel      = "[tab] field · [↑/↓] vessel · [/] find · [f] system filter · [enter] spawn · [esc] cancel"
+	spawnLegendFind        = "[type] a name · [↑/↓] pick · [enter] keep it · [esc] clear"
 	spawnLegendNumberField = "[tab] field · [←/→] step · [enter] type a number · [f] system filter · [esc] cancel"
 	spawnLegendRecover     = "[tab] field · [←/→] LZ · ship · none · [space] next stage · [f] system filter · [enter] spawn · [esc] cancel"
 	spawnLegendRecoverShip = "[tab] field · [←/→] LZ · ship · none · [space] next stage · [enter] type km · [esc] cancel"
@@ -1335,12 +1470,16 @@ const (
 // INCLINATION with Enter about to open a box; otherwise Enter spawns.
 func (s *SpawnCraft) legend() string {
 	switch {
+	case s.finding:
+		return spawnLegendFind
 	case s.altEditing || s.inclEditing || s.recEditing:
 		return spawnLegendNumberBox
 	case s.fieldIdx == recoverFieldIdx && s.recoverOffered() && !s.recLeftBox && s.recoverPick(min(s.recCur, len(s.recoverGroups())-1)).Mode == spacecraft.RecoverShip:
 		return spawnLegendRecoverShip
 	case s.fieldIdx == recoverFieldIdx:
 		return spawnLegendRecover
+	case s.fieldIdx == 0:
+		return spawnLegendVessel
 	case s.posMode == posOrbit && !s.altBandEmpty &&
 		((s.fieldIdx == 3 && !s.altLeftBox) || (s.fieldIdx == inclFieldIdx && !s.inclLeftBox)):
 		return spawnLegendNumberField
@@ -1361,25 +1500,11 @@ func (s *SpawnCraft) Render(width, height int) string {
 
 	right := s.positionBoxes(rw)
 
-	// Field 0: the ADR 0031 / S10 system-filter note over the windowed
-	// catalog (category headers, loadouts, Custom & Designs), see
-	// craftTypeLines/widgets.Window.
-	var head []string
-	// The system's Δv-to-orbit, stated once for the whole list (#504); it
-	// used to trail every row, where it read as that vessel's figure.
-	head = append(head, "  "+s.theme.Dim.Render(scaleHint(s.systemScale.Normalize())))
-	if s.showAll {
-		head = append(head, "  "+s.theme.Dim.Render(
-			"showing all systems' vessels · [f] filter to this system"))
-	} else if hidden := len(spacecraft.LoadoutOrder) - s.visibleCatalogCount(); hidden > 0 {
-		noun := "vessels"
-		if hidden == 1 {
-			noun = "vessel"
-		}
-		head = append(head, "  "+s.theme.Dim.Render(fmt.Sprintf(
-			"%d %s from other systems hidden · [f] show all", hidden, noun)))
-	}
-	head = append(head, "")
+	// Field 0: "/ to search" over the windowed catalog (category headers,
+	// loadouts, Custom & Designs), see craftTypeLines/widgets.Window. The
+	// system lines (scale, hidden vessels) went, Jason 2026-12-14; [f] still
+	// filters and the legend says so.
+	head := []string{"  " + s.theme.Dim.Render("/ to search"), ""}
 
 	var stack []string
 	if s.IsCustomSelected() {
@@ -1413,7 +1538,11 @@ func (s *SpawnCraft) Render(width, height int) string {
 	for _, r := range rendered {
 		ls = append(ls, r.Text)
 	}
-	left := formBox(s.theme, s.boxTitle(0, "VESSEL TYPE"), ls, lw)
+	title := s.boxTitle(0, "VESSEL TYPE")
+	if s.finding {
+		title += "  find: " + string(s.find) + "▏"
+	}
+	left := formBox(s.theme, title, ls, lw)
 	left = append(left, stack...)
 
 	return formFrame(s.theme, joinBoxes(left, right, lw, 1), width, height, s.theme.Footer.Render(s.legend()))
@@ -1890,16 +2019,3 @@ func (s *SpawnCraft) designStagesAt(i int) []spacecraft.Stage {
 	return s.designStages[i]
 }
 
-// scaleHint maps a normalized ScaleClass to the spawn list's header line
-// (the system's Δv to orbit). The Δv-to-orbit figures come from ADR 0014: ~9.4 km/s for the
-// real (Sol) fleet, ~3.4 km/s for the stripped-back (Lumen) fleet. An
-// unrecognized tag falls through to the real-scale wording so a future
-// overlay class never renders blank.
-func scaleHint(scale bodies.ScaleClass) string {
-	switch scale {
-	case bodies.ScaleStrippedBack:
-		return "this system: stripped-back scale, ~3.4 km/s to orbit"
-	default:
-		return "this system: real scale, ~9.4 km/s to orbit"
-	}
-}

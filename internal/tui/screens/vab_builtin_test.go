@@ -259,8 +259,8 @@ func TestVABFalconHeavyBuiltInHeaders(t *testing.T) {
 	}
 	for i, want := range []string{
 		`^\s*S1  Side Boosters · 15214kN@282s · Δv 5590 · lights with S2`,
-		`^\s*S2  F9-S1 · 7607kN@282s · Δv 0$`,
-		`^\s*S3  F9-S2 · 981kN@348s · Δv 11357$`,
+		`^\s*S2  Falcon 9 Stage 1 · 7607kN@282s · Δv 0$`,
+		`^\s*S3  Falcon 9 Stage 2 · 981kN@348s · Δv 11357$`,
 	} {
 		if h := header(v, i); !regexp.MustCompile(want).MatchString(h) {
 			t.Errorf("S%d header = %q, want match %s", i+1, h, want)

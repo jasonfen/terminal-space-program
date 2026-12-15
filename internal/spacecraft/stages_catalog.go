@@ -31,6 +31,8 @@ type StageModule struct {
 	Name  string
 	Glyph string
 	Color string
+	// FullName is the VAB's name for a part whose Name is shorthand (Part.FullName).
+	FullName string
 	// Tier is a one-word configurator hint: "booster", "sustainer",
 	// "transfer", "payload", "tug". Purely descriptive.
 	Tier string
@@ -214,10 +216,19 @@ func buildStageCatalog() map[string]StageModule {
 // the stage catalog and BuildStage operate on. The RCS pool is NOT carried
 // here — it is derived from dry mass at BuildStage time (the catalog
 // convention, via DefaultRCSLoadout), exactly as before the migration.
+// VABName is the name the VAB prints: the full name when the part has one.
+func (m StageModule) VABName() string {
+	if m.FullName != "" {
+		return m.FullName
+	}
+	return m.Name
+}
+
 func (p Part) toStageModule() StageModule {
 	tv, sl, vac, isp := p.engine()
 	return StageModule{
 		ID:                  p.ID,
+		FullName:            p.FullName,
 		Name:                p.Name,
 		Glyph:               p.Glyph,
 		Color:               p.Color,
