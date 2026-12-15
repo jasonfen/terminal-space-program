@@ -1064,22 +1064,12 @@ func (w *World) Tick() {
 	}
 	w.lastSimDelta = simDelta
 	w.Clock.SimTime = w.Clock.SimTime.Add(simDelta)
-	// v0.8.5.7+: advance RotationTime alongside SimTime, capped at
-	// RotationCapWarp so visible rotation stays smooth even at warp
-	// 100000×. World.Tick mutates SimTime directly (clamped to the
-	// next finite-burn trigger) instead of going through
-	// Clock.Advance, so the rotation-time update has to happen here
-	// too. Without this, RotationTime stays stuck at NewClock's
-	// initial value and planet textures never rotate.
-	rotEffWarp := effWarp
-	if rotEffWarp > RotationCapWarp {
-		rotEffWarp = RotationCapWarp
-	}
-	rotDelta := time.Duration(float64(simDelta) * rotEffWarp / effWarp)
-	if effWarp == 0 {
-		rotDelta = 0
-	}
-	w.Clock.RotationTime = w.Clock.RotationTime.Add(rotDelta)
+	// RotationTime is the drawn spin's clock. It moves with SimTime at every
+	// warp, so the ground drawn under a vessel is the ground the physics puts
+	// there (it used to be capped at 10000x and lag for the rest of the session).
+	// World.Tick mutates SimTime directly rather than through Clock.Advance, so
+	// it is advanced here too.
+	w.Clock.RotationTime = w.Clock.RotationTime.Add(simDelta)
 
 	if len(w.Crafts) > 0 {
 		// Integrate every craft in the slate. Each craft owns its
