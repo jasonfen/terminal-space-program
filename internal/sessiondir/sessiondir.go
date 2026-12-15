@@ -77,7 +77,11 @@ import (
 // as the legacy chain, so there is no transform and no migrate function; the
 // bump makes a v7 host refuse the file instead of dropping a visitor's port.
 // (The ADR planned "MetaVersion 5"; the file was already at 7.)
-const MetaVersion = 8
+//
+// v9 (schema 27): every SiteLink may be kind 4 (SiteFix, a typed point). No
+// transform; the bump makes a v8 host refuse the file instead of reading a
+// point as a landing base.
+const MetaVersion = 9
 
 // Roster roles. Host is the session's root operator (ADR 0034): the
 // player whose machine runs the session, with invite/removal authority

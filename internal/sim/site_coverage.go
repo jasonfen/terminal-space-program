@@ -126,9 +126,20 @@ func (w *World) relaySetKey(primaryID string, relays []siteRelay) string {
 		}
 		el := orbital.ElementsFromState(c.state.R, c.state.V, mu)
 		d := 180 / math.Pi
+		// Tenths of a degree, with 360.0 folded onto 0.0: a node sitting on
+		// the wrap (every vessel the spawn form inclines) otherwise reads
+		// 0.0 and 360.0 by turns and the key never settles.
+		tenths := func(rad float64) float64 { return math.Mod(math.Round(rad*d*10), 3600) / 10 }
+		e, inc := math.Round(el.E*1000)/1000, math.Round(el.I*d*10)/10
+		node, arg := tenths(el.Omega), tenths(el.Arg)
+		if e == 0 {
+			arg = 0 // a round orbit has no periapsis to point anywhere
+		}
+		if inc == 0 || inc == 180 {
+			node = 0 // an unbanked orbit has no node
+		}
 		parts = append(parts, fmt.Sprintf("%s:%.0f/%.3f/%.1f/%.1f/%.1f", c.key,
-			math.Round(el.A/1000), math.Round(el.E*1000)/1000,
-			math.Round(el.I*d*10)/10, math.Round(el.Omega*d*10)/10, math.Round(el.Arg*d*10)/10))
+			math.Round(el.A/1000), e, inc, node, arg))
 	}
 	sort.Strings(parts)
 	return strings.Join(parts, ",")
@@ -151,7 +162,12 @@ func (w *World) SiteCoverage(primaryID string, latDeg, lonDeg, lapS, sampleS flo
 	relays := w.siteRelays(primaryID)
 	params := fmt.Sprintf("%s|%v|%v|%v|%v", primaryID, latDeg, lonDeg, lapS, sampleS)
 	key := w.siteCovKey(primaryID, relays)
+	// Two slots: the rung's evaluator and the notice for a targeted point ask
+	// with different laps in the same tick, and one slot made each evict the other.
 	m := &w.siteCov
+	if alt := &w.siteCovAlt; !(m.ok && m.params == params) && m.ok && (alt.params == params || !alt.ok || alt.at.Before(m.at)) {
+		m = alt
+	}
 	now := siteCovWallNow()
 	if m.ok && m.params == params {
 		if m.key == key || now.Sub(m.at) < siteCovMinWall {
@@ -219,7 +235,8 @@ func (w *World) SiteCoverage(primaryID string, latDeg, lonDeg, lapS, sampleS flo
 		})
 		memo.Covered[i] = connectivityFull(nodes, occ).connected[siteProbeID]
 	}
-	*m = siteCovMemo{key: key, params: params, at: now, memo: memo, ok: true, computes: m.computes + 1}
+	*m = siteCovMemo{key: key, params: params, at: now, memo: memo, ok: true, computes: m.computes}
+	w.siteCov.computes++
 	return memo, true
 }
 
