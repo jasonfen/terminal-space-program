@@ -65,3 +65,38 @@ func trueFromEccentricAnomaly(ea, e float64) float64 {
 	}
 	return 2 * math.Atan(math.Sqrt((e+1)/(e-1))*math.Tanh(ea/2))
 }
+
+// GroundSpan is the eccentric-anomaly window [From, To] (radians, From < To)
+// of the part of an ellipse that stays at or above radius groundR, in the
+// order the vessel flies it: it leaves the ground at From (after periapsis)
+// and meets it again at To. Clipped is false, and the window the whole
+// 0..2π, when periapsis is not strictly below groundR (a graze is not a fall)
+// or the whole ellipse is below it.
+type GroundSpan struct {
+	From, To float64
+	Clipped  bool
+}
+
+// EllipseGroundSpan returns the above-ground window of el against groundR.
+// Periapsis sits at eccentric anomaly 0, so the below-ground arc is the
+// symmetric stretch around it: r(E) = a(1 - e cos E) < groundR.
+func EllipseGroundSpan(el Elements, groundR float64) GroundSpan {
+	full := GroundSpan{From: 0, To: 2 * math.Pi}
+	if !(el.A > 0) || !(el.E > 0) || el.E >= 1 || math.IsNaN(el.A) || math.IsNaN(el.E) ||
+		!(groundR > 0) || !(el.Periapsis() < groundR) || !(el.Apoapsis() > groundR) {
+		return full
+	}
+	ex := math.Acos(math.Max(-1, math.Min(1, (1-groundR/el.A)/el.E)))
+	return GroundSpan{From: ex, To: 2*math.Pi - ex, Clipped: true}
+}
+
+// EccentricAnomalyAt is the elliptic eccentric anomaly E in [0, 2π) of the
+// in-plane point r on el (its true anomaly via TrueAnomalyAt, then the
+// half-angle form). Used to cut a drawn ellipse at a known point.
+func EccentricAnomalyAt(el Elements, r Vec3) float64 {
+	ea := eccentricAnomalyFromTrue(TrueAnomalyAt(el, r), el.E)
+	if ea < 0 {
+		ea += 2 * math.Pi
+	}
+	return ea
+}

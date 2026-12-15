@@ -222,6 +222,9 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	placeCraftNear(w2, w2.LZPlaces(zone)[0])
 	w2.ClearTarget()
 	w2.Focus = sim.Focus{Kind: sim.FocusCraft}
+	// Tilted: in Follow the camera is straight above this descending craft, so its
+	// impact ⊗ (stamped last, ADR 0078) covers LZ-1, which is right; this checks digits.
+	w2.ViewMode = sim.ViewTilted
 	if c, _ := lzMapCells(t, NewOrbitView(Theme{}), w2, zone, 0.5); c[1] == flagGlyph || c[1] == '1' {
 		t.Errorf("a shipped zone drew a glyph far out: %q", c[1])
 	}
@@ -229,6 +232,33 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	_, base := lzMapCells(t, hidden, w2, zone, 2)
 	if c[1] != '1' || c[2] != '2' || newInk(ink[2], base[2]) < 4 {
 		t.Errorf("shipped zone near: LZ-1 %q LZ-2 %q ink %v", c[1], c[2], ink[2])
+	}
+}
+
+// TestSurfaceMarksLZCirclesInFollow: the follow view looks straight down at the
+// ground (ADR 0079, amended), so a landed vessel's LZ circles ink there the
+// same as in Tilted.
+func TestSurfaceMarksLZCirclesInFollow(t *testing.T) {
+	w := lzRingWorld(t, 7)
+	w.ViewMode = sim.ViewFollow
+	w.Focus = sim.Focus{Kind: sim.FocusCraft}
+	if d, up := viewBasis(w).DepthAxis(), w.ActiveCraft().State.R.Unit(); math.Abs(d.Dot(up)-math.Cos(35*math.Pi/180)) > 1e-9 {
+		t.Errorf("Follow: depth axis . up = %.9f, want cos 35 deg (looking down from above the orbit)", d.Dot(up))
+	}
+	s := w.Sites[0]
+	hidden := NewOrbitView(Theme{})
+	st := hidden.settings
+	st.SetChip(settings.ChipMarksFlags, false)
+	hidden.SetSettings(st)
+	w.ClearTarget()
+	_, base := lzMapCells(t, hidden, w, s, 2)
+	w.SetTargetSite(s.ID)
+	near, ink := lzMapCells(t, NewOrbitView(Theme{}), w, s, 2)
+	if near[1] != flagGlyph || near[2] != '2' || near[7] != '7' {
+		t.Errorf("Follow, twice the threshold: centres LZ-1 %q (want the flag) LZ-2 %q LZ-7 %q", near[1], near[2], near[7])
+	}
+	if a, b := newInk(ink[2], base[2]), newInk(ink[7], base[7]); a < 4 || b < 4 {
+		t.Errorf("Follow: circles not inked about their own centres: LZ-2 %d LZ-7 %d of 8 points", a, b)
 	}
 }
 
@@ -328,5 +358,28 @@ func TestSurfaceMarksShipGlyph(t *testing.T) {
 		if c[1] != want || c[2] != '2' {
 			t.Errorf("untargeted kind %d at LZ zoom: LZ-1 %q LZ-2 %q, want %q and the digit 2", kind, c[1], c[2], want)
 		}
+	}
+}
+
+// ADR 0078 decision 4: a point is drawn ⚐ (not the flag, not the ship's ▬), is
+// governed by its own `y` row, and the card row exists.
+func TestSurfaceMarksPointGlyph(t *testing.T) {
+	v := NewOrbitView(Theme{})
+	v.Resize(200, 60)
+	w := marksWorld(t, 0)
+	body, sys := w.ActiveCraft().Primary.EnglishName, w.System().Name
+	w.Sites = append(w.Sites, sim.Site{ID: 1, Body: body, System: sys, LonDeg: -60, LatDeg: 10, Kind: sim.SiteFix, Name: "point 10 -60"})
+	out := marksFrame(v, w)
+	if n := strings.Count(out, string(pointGlyph)); n != 1 || strings.Contains(out, string(flagGlyph)) || strings.Contains(out, string(shipGlyph)) {
+		t.Errorf("point frame: %d ⚐, want 1 and no flag or ship", n)
+	}
+	s := v.settings
+	s.SetChip(settings.ChipMarksPoints, false)
+	v.SetSettings(s)
+	if out = marksFrame(v, w); strings.Contains(out, string(pointGlyph)) {
+		t.Errorf("points row off still drew ⚐")
+	}
+	if chip, ok, _ := NewSurfaceMarksCard(Theme{}).HandleKey("o"); !ok || chip != settings.ChipMarksPoints {
+		t.Errorf("letter o flipped (%q, %v), want marks.points", chip, ok)
 	}
 }

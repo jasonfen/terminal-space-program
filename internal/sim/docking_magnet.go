@@ -98,7 +98,11 @@ func PortGapM(ga PortGeometry, ra orbital.Vec3, gb PortGeometry, rb orbital.Vec3
 // stacks and attitudes. hasPort is false when either vessel is port-less or
 // either attitude is uninitialised (no shape is known).
 func dockPairGate(a, b *spacecraft.Spacecraft) (hasPort bool, portRangeM, relSpeedMS, alignDeg float64) {
-	ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
+	return dockPairGateOf(a, b, VesselPortGeometry(a), VesselPortGeometry(b))
+}
+
+// dockPairGateOf is dockPairGate for geometries already laid out (#1145).
+func dockPairGateOf(a, b *spacecraft.Spacecraft, ga, gb PortGeometry) (hasPort bool, portRangeM, relSpeedMS, alignDeg float64) {
 	i, j := PortPair(ga, a.State.R, gb, b.State.R, -1)
 	if !ga.HasPort() || !gb.HasPort() || !ga.Known || !gb.Known {
 		relSpeedMS = portRelVelocity(a.State.V, a.AttitudeRate, ga, i, b.State.V, b.AttitudeRate, gb, j).Norm()

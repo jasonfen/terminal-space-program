@@ -101,3 +101,16 @@ func TestSurfaceMarksCardShipsRow(t *testing.T) {
 		t.Errorf("render lacks an off ships row:\n%s", out)
 	}
 }
+
+// ADR 0078 decision 5: on the lap step the coverage row reads ticked and "coverage lap".
+func TestSurfaceMarksCardCoverageLap(t *testing.T) {
+	c := NewSurfaceMarksCard(Theme{})
+	off := func(ch settings.Chip) bool { return ch != settings.ChipCoverageNow }
+	if out := c.Render(off); !strings.Contains(out, "[ ] coverage now") {
+		t.Errorf("now step off lacks an unticked coverage now:\n%s", out)
+	}
+	c.SetCoverageLap(true)
+	if out := c.Render(off); !strings.Contains(out, "[x] coverage lap") || strings.Contains(out, "coverage now") {
+		t.Errorf("lap step lacks a ticked coverage lap:\n%s", out)
+	}
+}

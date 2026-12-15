@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
-	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -46,6 +45,7 @@ func targetMarkerWorld(t *testing.T) *sim.World {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	w.ViewMode = sim.ViewTilted // draws the orbit as an ellipse; Follow looks straight down it (ADR 0079)
 	active := w.ActiveCraft()
 	active.Landed = false
 	mu := active.Primary.GravitationalParameter()
@@ -359,15 +359,16 @@ func TestApsisMarkersRenderDimmedAtNarrowCanvas(t *testing.T) {
 func TestVesselWinsItsCellOverNodeMarker(t *testing.T) {
 	v := NewOrbitView(Theme{HUDBox: lipgloss.NewStyle()})
 	v.Resize(200, 60)
-	v.blinkNow = func() time.Time { return time.UnixMilli(500) } // own-colour half of the blink
+	v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // pink half of the blink
 	w := inclinedCircularEarthOrbitCraft(t, 45, 500e3)
+	w.ViewMode = sim.ViewTilted // draws the orbit as an ellipse; Follow looks straight down it (ADR 0079)
 	for i, b := range w.System().Bodies {
 		if b.ID == "moon" {
 			w.SetTargetBody(i)
 		}
 	}
 	c := w.ActiveCraft()
-	vesselColor := render.ColorCraftMarker
+	vesselColor := vesselBlinkPink
 
 	// Control: off the node, both markers and the vessel are drawn.
 	v.Render(w, 0, 200, 60)
@@ -412,7 +413,7 @@ func TestClosestApproachMarkerAbsentWhenStillClosingAt4h(t *testing.T) {
 
 // #882: a targeted site's mark (⚑) wins its cell over the closest-approach ✕;
 // the ✕ means nothing for a point on the ground. The fixture scans the site's
-// longitude (west of the vessel: near side, off its own cell) until the ✕'s target end falls in the flag's cell at 140x40
+// longitude (west of the vessel: near side, off its own cell) until the ✕ (the pass, straight overhead) falls in the flag's cell at 140x40
 // (the guard is vacuous if no longitude gets there, so that is asserted).
 func TestSiteMarkWinsCellOverClosestApproachX(t *testing.T) {
 	v := NewOrbitView(Theme{HUDBox: lipgloss.NewStyle()})
@@ -422,19 +423,15 @@ func TestSiteMarkWinsCellOverClosestApproachX(t *testing.T) {
 	site := &w.Sites[0]
 	site.LatDeg = 0
 	shared := 0
-	for lon := -60.0; lon <= -10; lon += 0.05 { // west of the vessel: near side, clear of its own cell
+	_, vlon := render.WorldToBodyFixed(c.Primary, render.Vec3{X: 1}, w.Clock.SimTime) // the vessel's ground
+	for lon := vlon - 60; lon <= vlon-10; lon += 0.05 { // west of the vessel: near side, clear of its own cell
 		site.LonDeg = lon
 		out := v.Render(w, 0, 140, 40)
-		rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+		pass, ok := w.NextTargetPass()
 		if !ok {
-			t.Fatal("no target state")
-		}
-		_, _, _, posB, err := planner.NextClosestApproachPositions(
-			orbital.Vec3State{R: c.State.R, V: c.State.V}, orbital.Vec3State{R: rT, V: vT},
-			c.Primary.GravitationalParameter(), closestApproachHorizonSec)
-		if err != nil {
 			continue
 		}
+		posB := pass.R
 		sitePos, _, _ := w.SiteWorldPos(*site)
 		if !v.canvas.SameCell(w.BodyPosition(c.Primary).Add(posB), sitePos) {
 			continue

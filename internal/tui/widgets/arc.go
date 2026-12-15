@@ -98,7 +98,7 @@ type arcChord struct {
 //
 // minSpans lets a caller keep a floor on the coarse pass (the historical
 // fixed sample counts); the adaptive subdivision supplies everything above.
-func (c *Canvas) flattenEllipse(el orbital.Elements, offset orbital.Vec3, minSpans int, emit func(arcChord)) {
+func (c *Canvas) flattenEllipse(el orbital.Elements, offset orbital.Vec3, minSpans int, ea0, ea1 float64, emit func(arcChord)) {
 	if !(el.A > 0) || math.IsNaN(el.A) || math.IsInf(el.A, 0) ||
 		el.E < 0 || el.E >= 1 || math.IsNaN(el.E) {
 		return
@@ -110,19 +110,50 @@ func (c *Canvas) flattenEllipse(el orbital.Elements, offset orbital.Vec3, minSpa
 	if spans > arcMaxSpans {
 		spans = arcMaxSpans
 	}
+	// The ellipse in eccentric anomaly is affine: P(E) = c3 + A3 cos E + B3 sin E
+	// (focus at offset, so the centre is offset - a e x^). One Sincos a point
+	// instead of the twelve trig calls of PositionAtTrueAnomaly(TrueAnomaly(E)).
+	xHat, yHat := orbital.PerifocalBasis(el)
+	c3 := offset.Sub(xHat.Scale(el.A * el.E))
+	a3, b3 := xHat.Scale(el.A), yHat.Scale(el.A*math.Sqrt(1-el.E*el.E))
 	at := func(ea float64) orbital.Vec3 {
-		return offset.Add(orbital.PositionAtTrueAnomaly(el, orbital.TrueAnomaly(ea, el.E)))
+		sn, cs := math.Sincos(ea)
+		return orbital.Vec3{
+			X: c3.X + a3.X*cs + b3.X*sn,
+			Y: c3.Y + a3.Y*cs + b3.Y*sn,
+			Z: c3.Z + a3.Z*cs + b3.Z*sn,
+		}
 	}
-	p0 := at(0)
-	x0, y0 := c.projectPx(p0)
+	// Its projection is affine too, so the coarse prune is four multiplies a
+	// point: a curve that is wholly off-canvas costs no 3D work at all.
+	cx, cy := c.projectPx(c3)
+	ax, ay := c.projectDeltaPx(a3)
+	bx, by := c.projectDeltaPx(b3)
+	width := ea1 - ea0 // 2π for the whole ellipse; a clipped arc passes its own window
+	sn0, cs0 := math.Sincos(ea0)
+	qx0, qy0 := cx+ax*cs0+bx*sn0, cy+ay*cs0+by*sn0
 	for i := 0; i < spans; i++ {
-		ea1 := 2 * math.Pi * float64(i+1) / float64(spans)
-		p1 := at(ea1)
+		u0 := ea0 + width*float64(i)/float64(spans)
+		u1 := ea0 + width*float64(i+1)/float64(spans)
+		sn1, cs1 := math.Sincos(u1)
+		qx1, qy1 := cx+ax*cs1+bx*sn1, cy+ay*cs1+by*sn1
+		snm, csm := math.Sincos(0.5 * (u0 + u1))
+		reach := c.spanReachesCanvas(qx0, qy0, qx1, qy1, cx+ax*csm+bx*snm, cy+ay*csm+by*snm)
+		qx0, qy0 = qx1, qy1
+		if !reach {
+			continue
+		}
+		p0, p1 := at(u0), at(u1)
+		x0, y0 := c.projectPx(p0)
 		x1, y1 := c.projectPx(p1)
-		ea0 := 2 * math.Pi * float64(i) / float64(spans)
-		c.flattenSpan(at, ea0, ea1, p0, x0, y0, p1, x1, y1, 0, emit)
-		p0, x0, y0 = p1, x1, y1
+		c.flattenSpan(at, u0, u1, p0, x0, y0, p1, x1, y1, 0, emit)
 	}
+}
+
+// projectDeltaPx is projectPx for a displacement: no centre, no canvas origin.
+func (c *Canvas) projectDeltaPx(d orbital.Vec3) (float64, float64) {
+	return (d.X*c.basis.X.X + d.Y*c.basis.X.Y + d.Z*c.basis.X.Z) * c.scale,
+		-(d.X*c.basis.Y.X + d.Y*c.basis.Y.Y + d.Z*c.basis.Y.Z) * c.scale
 }
 
 // flattenSpan is the recursive half of flattenEllipse: prune, test for
@@ -230,7 +261,7 @@ func (c *Canvas) drawEllipseAdaptiveTagged(
 	bodyPxR int,
 	tag CellTag,
 ) {
-	c.drawEllipseAdaptiveTaggedRecording(el, offset, minSpans, nearSpacingPx, farSpacingPx, bodyPos, bodyPxR, tag, nil)
+	c.drawEllipseAdaptiveTaggedRecording(el, offset, minSpans, 0, 2*math.Pi, nearSpacingPx, farSpacingPx, bodyPos, bodyPxR, tag, nil)
 }
 
 // drawEllipseAdaptiveTaggedRecording is drawEllipseAdaptiveTagged with an
@@ -243,6 +274,7 @@ func (c *Canvas) drawEllipseAdaptiveTaggedRecording(
 	el orbital.Elements,
 	offset orbital.Vec3,
 	minSpans int,
+	ea0, ea1 float64,
 	nearSpacingPx, farSpacingPx int,
 	bodyPos orbital.Vec3,
 	bodyPxR int,
@@ -283,7 +315,7 @@ func (c *Canvas) drawEllipseAdaptiveTaggedRecording(
 		nearRec = func(px, py int) { record(px, py, nearTag.Sparse) }
 		farRec = func(px, py int) { record(px, py, farTag.Sparse) }
 	}
-	c.flattenEllipse(el, offset, minSpans, func(ch arcChord) {
+	c.flattenEllipse(el, offset, minSpans, ea0, ea1, func(ch arcChord) {
 		mid := ch.a.Add(ch.b).Scale(0.5).Sub(bodyPos)
 		depth := mid.X*depthAxis.X + mid.Y*depthAxis.Y + mid.Z*depthAxis.Z
 		if depth < behindThreshold {

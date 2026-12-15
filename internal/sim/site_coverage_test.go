@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -370,5 +371,203 @@ func TestLandedBesideRelayLinks(t *testing.T) {
 	}
 	if landedProbe(fLat, fLon) {
 		t.Error("live: far-side landed vessel reads connected, want blocked by the Moon")
+	}
+}
+
+// ADR 0078 decision 5: the lap grid. One relay in an equatorial orbit links
+// the middle latitudes, never the poles; shares are area-weighted and sum to 1.
+func TestCoverageLapGrid(t *testing.T) {
+	w, dirE, _, _, _, _ := moonSiteWorld(t)
+	if _, ok := w.CoverageLapJob("moon"); ok {
+		t.Fatal("a job for a body with no relay")
+	}
+	addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	job, ok := w.CoverageLapJob("moon")
+	if !ok {
+		t.Fatal("no job for a body with a relay")
+	}
+	r := job.Run()
+	if sum := r.Always + r.Part + r.Never; math.Abs(sum-1) > 1e-9 {
+		t.Errorf("shares sum %v, want 1", sum)
+	}
+	for k := 0; k < lapCols; k++ {
+		if r.Level[0][k] != LapNever || r.Level[lapRows-1][k] != LapNever {
+			t.Fatalf("polar cell col %d level %d/%d, want never", k, r.Level[0][k], r.Level[lapRows-1][k])
+		}
+		if r.Level[lapRows/2][k] == LapNever {
+			t.Fatalf("equator cell col %d never linked", k)
+		}
+	}
+	// The two polar rows are 2 of 12 rows but about 3.4% of the area.
+	if r.Never <= 0.03 || r.Never >= 0.1 {
+		t.Errorf("never share %.3f, want area-weighted (0.034 + the high-latitude gaps), not 2/12", r.Never)
+	}
+	if r.WorstGapS > r.LapS {
+		t.Errorf("worst gap %v s longer than the %v s lap", r.WorstGapS, r.LapS)
+	}
+	if r.WorstGapS <= 0 || math.Abs(r.WorstLat) < 80 {
+		t.Errorf("worst gap %v s at lat %v, want a polar cell", r.WorstGapS, r.WorstLat)
+	}
+	if lv := r.LapLevelAt(-89.9, 0); lv != LapNever {
+		t.Errorf("LapLevelAt(-89.9, 0) = %d, want never", lv)
+	}
+	if got := len(r.Points); got != 3 || r.Points[0].Hours != 0 || r.Points[2].Hours <= 0 {
+		t.Errorf("points %+v, want south pole 0 h and Von Kármán > 0 h", r.Points)
+	}
+}
+
+// The always/part boundary: all samples is always, one short is part, none is
+// never (the equal case is the one a >= mutant breaks).
+func TestLapLevelBoundaries(t *testing.T) {
+	for _, c := range []struct {
+		n, total int
+		want     uint8
+	}{{97, 97, LapAlways}, {96, 97, LapPart}, {1, 97, LapPart}, {0, 97, LapNever}} {
+		if got := lapLevel(c.n, c.total); got != c.want {
+			t.Errorf("lapLevel(%d, %d) = %d, want %d", c.n, c.total, got, c.want)
+		}
+	}
+}
+
+// The key moves with the relay set and not with the clock hour.
+func TestCoverageLapKey(t *testing.T) {
+	w, dirE, _, _, _, _ := moonSiteWorld(t)
+	if k := w.CoverageLapKey("moon"); k != "" {
+		t.Fatalf("key %q with no relay, want empty", k)
+	}
+	c := addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	k0 := w.CoverageLapKey("moon")
+	w.Clock.SimTime = w.Clock.SimTime.Add(5 * time.Hour)
+	if k := w.CoverageLapKey("moon"); k != k0 {
+		t.Errorf("key changed with the hour: %q vs %q", k, k0)
+	}
+	c.State.R = c.State.R.Scale(1.1)
+	if k := w.CoverageLapKey("moon"); k == k0 {
+		t.Errorf("key unchanged after the relay moved 470 km")
+	}
+}
+
+// BenchmarkCoverageLap prices the lap grid (ADR 0078): Snapshot runs on the
+// frame goroutine, Run off it. One relay at 4.7e6 m: 97 steps.
+func BenchmarkCoverageLap(b *testing.B) {
+	w, dirE, _, _, _, _ := moonSiteWorld(&testing.T{})
+	addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	b.Run("Snapshot", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			w.CoverageLapJob("moon")
+		}
+	})
+	job, _ := w.CoverageLapJob("moon")
+	b.Run("Run", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			job.Run()
+		}
+	})
+}
+
+// Two callers with different laps (the rung's evaluator every tick, the
+// COVERAGE notice for a targeted point every frame) must not evict each
+// other's memo: the pair costs two computes in all, not two a round.
+func TestSiteCoverageTwoLapsShareTheMemo(t *testing.T) {
+	w, dirE, nLat, nLon, _, _ := moonSiteWorld(t)
+	wall := time.Unix(1000, 0)
+	siteCovWallNow = func() time.Time { return wall }
+	defer func() { siteCovWallNow = time.Now }()
+	addMoonCraft(w, spacecraft.AntennaRelay, spacecraft.AntennaRangeRelayCislunar, dirE, 4.7e6)
+	for i := 0; i < 20; i++ {
+		w.SiteCoverage("moon", nLat, nLon, 120, siteTestStep)
+		w.SiteCoverage("moon", nLat, nLon, siteTestLap, siteTestStep)
+	}
+	if n := w.siteCov.computes; n != 2 {
+		t.Errorf("20 rounds of two laps, nothing moving: %d computes, want 2", n)
+	}
+	// a third lap evicts one slot, not both: the other lap still hits
+	w.SiteCoverage("moon", nLat, nLon, 180, siteTestStep)
+	before := w.siteCov.computes
+	w.SiteCoverage("moon", nLat, nLon, 180, siteTestStep)
+	if w.siteCov.computes != before {
+		t.Errorf("repeat of the newest lap recomputed")
+	}
+}
+
+// A node on the 0/360 wrap (the spawn form puts it on +X) must key the same
+// whichever side of the wrap it lands, and exactly 0 and exactly 360 agree;
+// a node a tenth of a degree off the wrap is still a different key.
+func TestRelaySetKeyFoldsTheWrap(t *testing.T) {
+	w := mustWorld(t)
+	moon := siteBody(w, "moon")
+	mu, r := moon.GravitationalParameter(), moon.RadiusMeters()+2e6
+	v := math.Sqrt(mu / r)
+	inc := 60 * math.Pi / 180
+	key := func(nodeDeg float64) string {
+		n := nodeDeg * math.Pi / 180
+		p := orbital.Vec3{X: math.Cos(n), Y: math.Sin(n)}
+		q := orbital.Vec3{X: -math.Sin(n) * math.Cos(inc), Y: math.Cos(n) * math.Cos(inc), Z: math.Sin(inc)}
+		// a quarter orbit past the node, on an inclined circle
+		return w.relaySetKey("moon", []siteRelay{{key: "a", state: physics.StateVector{R: q.Scale(r), V: p.Scale(-v), M: 1}}})
+	}
+	if a, b := key(359.99999), key(0.00001); a != b {
+		t.Errorf("node either side of the wrap keys differently:\n %s\n %s", a, b)
+	}
+	if a, b := key(0), key(360); a != b {
+		t.Errorf("node exactly 0 and exactly 360 key differently:\n %s\n %s", a, b)
+	}
+	if a, b := key(0), key(0.1); a == b {
+		t.Errorf("a node 0.1 deg off the wrap folded into it: %s", a)
+	}
+}
+
+// probeSlow is the lap grid's original probe (one full connectivityFull per
+// step per point), the oracle the once-per-step solve must match.
+func (j *CoverageLapJob) probeSlow(lat, lon float64) []bool {
+	R := j.body.RadiusMeters()
+	out := make([]bool, len(j.steps))
+	var nodes []commNode
+	for i, st := range j.steps {
+		dir := render.BodyFixedToWorld(j.body, lat, lon, st.t)
+		nodes = append(append(nodes[:0], st.nodes...), commNode{
+			pos:    st.bodyPos.Add(orbital.Vec3{X: R * dir.X, Y: R * dir.Y, Z: R * dir.Z}),
+			rangeM: spacecraft.AntennaRangeDirectBasic, probe: true, craftID: siteProbeID,
+			bodyID: j.BodyID, landed: true,
+		})
+		out[i] = connectivityFull(nodes, st.occ).connected[siteProbeID]
+	}
+	return out
+}
+
+// Solving each step's network once gives the same answer, sample for sample,
+// as the full solve per point: with a chain (a relay that only links through
+// another), a dead-range relay, and a relay out past the others.
+func TestLapProbeMatchesFullSolve(t *testing.T) {
+	w, dirE, _, _, _, _ := moonSiteWorld(t)
+	rm := spacecraft.AntennaRangeRelayCislunar
+	addMoonCraft(w, spacecraft.AntennaRelay, rm, dirE, 4.7e6)
+	addMoonCraft(w, spacecraft.AntennaRelay, rm, orbital.Vec3{X: -dirE.X, Y: -dirE.Y}, 3.0e6) // behind the Moon: chains via the first
+	addMoonCraft(w, spacecraft.AntennaRelay, rm, orbital.Vec3{X: -dirE.Y, Y: dirE.X}, 2.2e6)
+	addMoonCraft(w, spacecraft.AntennaRelay, 1e3, orbital.Vec3{X: dirE.Y, Y: -dirE.X}, 2.5e6) // out of range of all
+	job, ok := w.CoverageLapJob("moon")
+	if !ok {
+		t.Fatal("no job")
+	}
+	covered, cells, diff := 0, 0, 0
+	for lat := -87.5; lat < 90; lat += 7.5 {
+		for lon := -177.5; lon < 180; lon += 10 {
+			a, b := job.probe(lat, lon), job.probeSlow(lat, lon)
+			for i := range a {
+				cells++
+				if a[i] != b[i] {
+					diff++
+				}
+				if b[i] {
+					covered++
+				}
+			}
+		}
+	}
+	if covered == 0 || covered == cells {
+		t.Fatalf("%d of %d samples covered: the oracle cannot tell the probes apart", covered, cells)
+	}
+	if diff != 0 {
+		t.Errorf("%d of %d samples differ from the full solve", diff, cells)
 	}
 }

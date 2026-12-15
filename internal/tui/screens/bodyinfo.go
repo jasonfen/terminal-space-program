@@ -16,18 +16,20 @@ import (
 // Entered via `i` from OrbitView; `esc` (handled at App level) returns.
 type BodyInfo struct {
 	theme Theme
+	// Lap holds the whole-body coverage results by body id; the App owns and
+	// fills it (ADR 0078 decision 5).
+	Lap map[string]*sim.CoverageLap
 }
 
 func NewBodyInfo(th Theme) *BodyInfo { return &BodyInfo{theme: th} }
 
 // bodyInfoLegend is the key legend on the frame's bottom edge.
-// h/l are the keys that actually step the body cursor here
-// (Keymap.PrevBody / NextBody). shift+←/→ pan the map behind this panel and
-// q is radial+, so neither belongs in this footer (#423). t/H/P act on
+// ←/→ step the body cursor here (h/l too, Keymap.PrevBody / NextBody); flight
+// keys do nothing on this screen (Jason, 2026-12-15). t/H/P act on
 // the body shown: t targets it directly, H and P plan to the Target (#495).
 // They sit in an ACTIONS box rather than on the bottom edge: a "target: Mars"
 // flash overlays that edge and must not hide the keys that caused it.
-const bodyInfoLegend = "[h/l] prev/next body · [esc] back"
+const bodyInfoLegend = "[←/→] prev/next body · [esc] back"
 
 // Render displays the selected body's physical and orbital data inside the
 // shared form frame (B11 / G9 Q4): BODY, PHYSICAL (and STELLAR / MOONS when
@@ -113,6 +115,10 @@ func (b *BodyInfo) Render(w *sim.World, selectedIdx, cols, rows int) string {
 		"  [t] target  [H] transfer  [P] porkchop",
 	}, rw)...)
 
+	if cb.BodyType != "Star" {
+		right = append(right, formBox(b.theme, "COVERAGE", b.coverageRows(w, cb, rw), rw)...)
+	}
+
 	return formFrame(b.theme, joinBoxes(left, right, lw, 1), cols, rows, b.theme.Footer.Render(bodyInfoLegend))
 }
 
@@ -159,4 +165,47 @@ func bodyDensity(cb bodies.CelestialBody) string {
 		return fmt.Sprintf("%.3f g/cm³", m/(4.0/3.0*math.Pi*r*r*r)/1000)
 	}
 	return "--"
+}
+
+// coverageRows is the COVERAGE box: the share of the surface always / partly /
+// never linked over a lap, the worst gap and where, each point's hours.
+func (b *BodyInfo) coverageRows(w *sim.World, cb bodies.CelestialBody, rw int) []string {
+	if w.CoverageLapKey(cb.ID) == "" {
+		return []string{"  " + b.theme.Dim.Render("no relay at the "+cb.EnglishName)}
+	}
+	r := b.Lap[cb.ID]
+	if r == nil {
+		return []string{"  " + b.theme.Dim.Render("working…")}
+	}
+	rows := []string{
+		fmt.Sprintf("  always %.0f%%  part %.0f%%  never %.0f%%  (lap %s)", 100*r.Always, 100*r.Part, 100*r.Never, hm(r.LapS)),
+		fmt.Sprintf("  worst gap %s near %s", hm(r.WorstGapS), latLonShort(r.WorstLat, r.WorstLon)),
+	}
+	line := ""
+	for _, p := range r.Points {
+		item := fmt.Sprintf("%s %.1f h", p.Name, p.Hours)
+		if line != "" && len([]rune(line+"  "+item)) > rw-4 { // box inner (rw-2) less the 2-cell indent
+			rows, line = append(rows, "  "+line), ""
+		}
+		if line != "" {
+			line += "  "
+		}
+		line += item
+	}
+	if line != "" {
+		rows = append(rows, "  "+line)
+	}
+	return rows
+}
+
+// latLonShort reads a point as 62°S 172°W.
+func latLonShort(lat, lon float64) string {
+	ns, ew := "N", "E"
+	if lat < 0 {
+		ns, lat = "S", -lat
+	}
+	if lon < 0 {
+		ew, lon = "W", -lon
+	}
+	return fmt.Sprintf("%.0f°%s %.0f°%s", lat, ns, lon, ew)
 }

@@ -277,3 +277,34 @@ func TestDrawEllipseClassCachedTaggedBoundedAcrossManyCurveIDs(t *testing.T) {
 		t.Errorf("least-recently-drawn curveID %q is still resident after the sweep — eviction isn't LRU", leastRecent)
 	}
 }
+
+// TestDrawEllipseArcClassCachedTaggedWindow: a window draws fewer pixels than
+// the whole ellipse (but some), and moving the window end busts the cache entry.
+func TestDrawEllipseArcClassCachedTaggedWindow(t *testing.T) {
+	forceANSIColor(t)
+	el := testEllipse()
+	tag := CellTag{Color: "#00FF00", Owner: "test"}
+	whole := newCurveCacheTestCanvas()
+	whole.DrawEllipseClassCachedTagged("w", el, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 0, tag)
+	part := newCurveCacheTestCanvas()
+	part.DrawEllipseArcClassCachedTagged("w", el, -1.0, 0.6, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 0, tag)
+	nw, np := 0, 0
+	for y := 0; y < 40; y++ {
+		for x := 0; x < 40; x++ {
+			if part.dc.Get(x, y) {
+				np++
+			}
+			if whole.dc.Get(x, y) {
+				nw++
+			}
+		}
+	}
+	if np == 0 || np >= nw {
+		t.Fatalf("window lit %d px, whole %d: want 0 < window < whole", np, nw)
+	}
+	_, before := part.CurveCacheStats()
+	part.DrawEllipseArcClassCachedTagged("w", el, -1.0, 0.3, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 0, tag)
+	if _, after := part.CurveCacheStats(); after != before+1 {
+		t.Errorf("moving the window end recomputed %d times, want 1", after-before)
+	}
+}

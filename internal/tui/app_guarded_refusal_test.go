@@ -90,92 +90,6 @@ func TestEndFlightRefusesNoVessel(t *testing.T) {
 	}
 }
 
-// #282 review finding: [K] plan-rendezvous-nudge was originally fixed by
-// adding an `a.active != screenOrbit` guard alongside the (correct)
-// CraftVisibleHere() guard. That was wrong — on main, K carries no
-// `a.active == screenOrbit` check (unlike its sibling planning keys), and
-// the KeyMsg dispatcher only lets screenOrbit/screenBodyInfo/screenMissions
-// fall through to this switch (every other screen — Menu, Spawn, Settings,
-// Controls, VAB, Saves, Session, Maneuver, Help, Porkchop, Boss — early-
-// returns above it). So K has always worked from body-info and missions too;
-// the "orbit view only" refusal silently narrowed a working keybinding
-// instead of fixing a silent no-op. These tests pin that K still reaches
-// PlanRendezvousNudge (rather than being refused up front) from those two
-// screens — using a fresh world with no target, so the reachable code path
-// is proven by getting the domain error ("no vessel target") rather than
-// the screen-gate refusal.
-func TestPlanRendezvousReachesPlannerFromBodyInfo(t *testing.T) {
-	a, err := New(nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	a.active = screenBodyInfo
-
-	pressKey(a, 'K')
-
-	if a.statusMsg != "rendezvous: no vessel target — [t] to target it" {
-		t.Errorf("statusMsg = %q, want %q (K must reach PlanRendezvousNudge from body-info, not be screen-gated)", a.statusMsg, "rendezvous: no vessel target — [t] to target it")
-	}
-	if a.active != screenBodyInfo {
-		t.Errorf("active screen changed to %v", a.active)
-	}
-}
-
-func TestPlanRendezvousReachesPlannerFromMissions(t *testing.T) {
-	a, err := New(nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	a.active = screenMissions
-
-	pressKey(a, 'K')
-
-	if a.statusMsg != "rendezvous: no vessel target — [t] to target it" {
-		t.Errorf("statusMsg = %q, want %q (K must reach PlanRendezvousNudge from missions, not be screen-gated)", a.statusMsg, "rendezvous: no vessel target — [t] to target it")
-	}
-	if a.active != screenMissions {
-		t.Errorf("active screen changed to %v", a.active)
-	}
-}
-
-// TestPlanRendezvousRefusesCraftNotVisibleFromBodyInfoAndMissions pins that
-// the legitimate #282 guard (CraftVisibleHere) still applies uniformly no
-// matter which of the three reachable screens (orbit/body-info/missions) K
-// is pressed from — that guard was always load-bearing, unlike the removed
-// screen gate.
-func TestPlanRendezvousRefusesCraftNotVisibleFromBodyInfoAndMissions(t *testing.T) {
-	cases := []struct {
-		name   string
-		screen screenID
-	}{
-		{"body-info", screenBodyInfo},
-		{"missions", screenMissions},
-	}
-	for _, tc := range cases {
-		screen := tc.screen
-		t.Run(tc.name, func(t *testing.T) {
-			a, err := New(nil)
-			if err != nil {
-				t.Fatalf("New: %v", err)
-			}
-			if len(a.world.Systems) < 2 {
-				t.Skip("need a second loaded system to browse away from the craft's own")
-			}
-			a.world.CycleSystem() // browse away from the active craft's bound system
-			if a.world.CraftVisibleHere() {
-				t.Fatal("test setup: craft is still visible after CycleSystem")
-			}
-			a.active = screen
-
-			pressKey(a, 'K')
-
-			if a.statusMsg != "rendezvous: vessel not in this system" {
-				t.Errorf("statusMsg = %q, want %q", a.statusMsg, "rendezvous: vessel not in this system")
-			}
-		})
-	}
-}
-
 func TestPlanRendezvousRefusesCraftNotVisible(t *testing.T) {
 	a, err := New(nil)
 	if err != nil {
@@ -291,30 +205,6 @@ func TestPorkchopRefusesReasons(t *testing.T) {
 	})
 }
 
-// TestRendezvousRefusalLabelsOnce (see app_rendezvous_refusal_test.go)
-// already pins that a K refusal must carry the "rendezvous:" label exactly
-// once. Sanity-check here that the surviving visibility guard obeys the
-// same rule when triggered from a non-orbit screen (missions), not just
-// from orbit.
-func TestPlanRendezvousRefusalLabelStillSingular(t *testing.T) {
-	a, err := New(nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	if len(a.world.Systems) < 2 {
-		t.Skip("need a second loaded system to browse away from the craft's own")
-	}
-	a.world.CycleSystem()
-	if a.world.CraftVisibleHere() {
-		t.Fatal("test setup: craft is still visible after CycleSystem")
-	}
-	a.active = screenMissions
-	pressKey(a, 'K')
-	if n := strings.Count(a.statusMsg, "rendezvous:"); n != 1 {
-		t.Errorf("status %q carries the rendezvous label %d times, want exactly 1", a.statusMsg, n)
-	}
-}
-
 // item-3 UX batch (controls finding 10): [G] auto-warp
 // used to no-op silently when no burn was eligible. It must now refuse
 // out loud like every sibling guard.
@@ -382,10 +272,10 @@ func TestTiltAndYawRefuseOutsideTiltedView(t *testing.T) {
 		key  rune
 		want string
 	}{
-		{"TiltUp", '>', "tilt: only in the tilted view, [v] cycles"},
-		{"TiltDown", '<', "tilt: only in the tilted view, [v] cycles"},
-		{"YawLeft", '{', "yaw: only in the tilted view, [v] cycles"},
-		{"YawRight", '}', "yaw: only in the tilted view, [v] cycles"},
+		{"TiltUp", '>', "tilt: only in the follow or tilted view, [v] cycles"},
+		{"TiltDown", '<', "tilt: only in the follow or tilted view, [v] cycles"},
+		{"YawLeft", '{', "yaw: only in the follow or tilted view, [v] cycles"},
+		{"YawRight", '}', "yaw: only in the follow or tilted view, [v] cycles"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -421,6 +311,44 @@ func TestTiltWorksInTiltedView(t *testing.T) {
 
 	if !strings.HasPrefix(a.statusMsg, "view: Tilted") {
 		t.Errorf("statusMsg = %q, want a %q-prefixed tilt readout", a.statusMsg, "view: Tilted")
+	}
+}
+
+// In Follow, > and < raise and lower the camera above your orbit in 5 degree
+// steps from 35 (Jason, 2026-12-14: why can't I change the camera's
+// inclination?), and say where it is; Tilted's own angle is left alone.
+func TestTiltRaisesTheFollowCamera(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.world.ViewMode = sim.ViewFollow
+	theta := a.world.ViewTilt.Theta
+	pressRune(a, '>')
+	if got := a.world.FollowLiftDeg(); got != 40 {
+		t.Errorf("> in Follow: camera %g deg above the orbit, want 40", got)
+	}
+	if a.statusMsg != "view: Follow 40° above your orbit" {
+		t.Errorf("statusMsg = %q, want the Follow lift readout", a.statusMsg)
+	}
+	pressRune(a, '<')
+	pressRune(a, '<')
+	if got := a.world.FollowLiftDeg(); got != 30 {
+		t.Errorf("< < in Follow: camera %g deg, want 30", got)
+	}
+	// below the orbit too (Jason, 2026-12-15): 0 still reads above, then below
+	for i := 0; i < 6; i++ {
+		pressRune(a, '<')
+	}
+	if a.statusMsg != "view: Follow 0° above your orbit" {
+		t.Errorf("at 0: statusMsg = %q", a.statusMsg)
+	}
+	pressRune(a, '<')
+	if got := a.world.FollowLiftDeg(); got != -5 || a.statusMsg != "view: Follow 5° below your orbit" {
+		t.Errorf("one more <: lift %g, statusMsg %q, want -5 and 5° below", got, a.statusMsg)
+	}
+	if a.world.ViewTilt.Theta != theta {
+		t.Errorf("Follow's tilt moved Tilted's angle to %g", a.world.ViewTilt.Theta)
 	}
 }
 

@@ -305,6 +305,32 @@ func TestDeorbitOffTrackCap(t *testing.T) {
 	}
 }
 
+// A site inside the off-track cap from a low orbit, where the deorbit is small
+// and closing the miss across takes a steep tilt (playtest 2026-12-15: 70 km
+// over the Moon, "no solution"). -0.66 needs ~58 deg, which a secant on the
+// angle overshot; -0.74 needs ~60.2 deg, past the old 60 deg cap.
+func TestDeorbitOffTrackFromALowOrbit(t *testing.T) {
+	slowTest(t)
+	for _, off := range []float64{-0.74, -0.66, DeorbitMaxOffTrackDeg} {
+		w, c := deorbitWorld(t, 150, off)
+		r := c.Primary.RadiusMeters() + 70000
+		c.State.R = c.State.R.Unit().Scale(r)
+		c.State.V = c.State.V.Unit().Scale(math.Sqrt(c.Primary.GravitationalParameter() / r))
+		plan, err := w.PlanDeorbitOntoSite()
+		if err != nil {
+			t.Fatalf("70 km, %.2f deg off the track: %v, want a plant", off, err)
+		}
+		if plan.Impact || math.Abs(plan.LongM) > 100 || math.Abs(plan.CrossM) > 150 {
+			t.Errorf("%.2f deg off: plan = %+v, want a stop aim within 100 m / 150 m", off, plan)
+		}
+		long, cross, alt := flyDeorbit(t, w, c, 0, 0.9)
+		t.Logf("%.2f deg off: dv %.1f m/s tilt %.1f deg, stops %.0f m long %.0f m across at %.0f m up", off, plan.DV, plan.TiltDeg, long, cross, alt)
+		if math.Abs(long) > 1000 || math.Abs(cross) > 1000 {
+			t.Errorf("%.2f deg off: flown stop %.0f m long, %.0f m across: want within 1 km of the site", off, long, cross)
+		}
+	}
+}
+
 // Guard 18: an equatorial orbit never reaches a site at 12.5 N; a site at the
 // inclination's own latitude counts as reachable.
 func TestDeorbitOffTrackReachability(t *testing.T) {
@@ -508,7 +534,10 @@ func grazing(c *spacecraft.Spacecraft) {
 
 // ADR 0069 guard 2: on a body with no air the cue search is what it
 // was before the entry plan existed. The expected bits were captured from
-// origin/main 1d23710 before the change.
+// origin/main 1d23710 before the change. Re-captured when the Moon's lon 0 moved
+// to face Earth (#1142): the fixture's orbit is built from world axes through the
+// site, so the same site now gives a differently tilted orbit (cue about 0.2%
+// away). With the hook off (`render.LockedEpochOffsetDeg = nil`) the old bits return.
 func TestBurnAtCueAirlessIsUnchanged(t *testing.T) {
 	type fix struct {
 		name    string
@@ -518,8 +547,8 @@ func TestBurnAtCueAirlessIsUnchanged(t *testing.T) {
 		inBits  uint64
 	}
 	for _, f := range []fix{
-		{"moon 100 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); return c }, true, 0x40ede992f0dd21f4, 0x409667b455000000},
-		{"moon 50 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); atAltitude(c, 50); return c }, true, 0x40e83aa997e387d4, 0x4062417258000000},
+		{"moon 100 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); return c }, true, 0x40edf884a75923b4, 0x409659a0d1000000},
+		{"moon 50 km", func() *spacecraft.Spacecraft { _, c := deorbitWorld(t, 150, 0); atAltitude(c, 50); return c }, true, 0x40e845f857d89654, 0x4061cd2100000000},
 		// a light at the top cannot stop and nothing later is searched: no cue
 		{"mars without air", func() *spacecraft.Spacecraft {
 			_, c := entryWorld(t, "", "mars", "Ground-Station-Lander", 150e3, false)

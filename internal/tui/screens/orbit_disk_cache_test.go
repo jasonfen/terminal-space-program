@@ -497,3 +497,81 @@ func TestLinkedNowOverlay(t *testing.T) {
 		t.Errorf("after the disk moved on screen, the cached tint (%d cells) differs from the cache-dropped truth (%d)", len(moved), len(want))
 	}
 }
+
+// ADR 0078 decision 5: the lap tint. Three levels draw only on the row's
+// "over a lap" step; the row off or on "now" draws none of them; the two tints
+// never draw together; a new result recomputes, an identical frame does not.
+func TestLapTint(t *testing.T) {
+	w := linkedWorld(t, orbital.Vec3{X: 1})
+	if w.CoverageLapKey("earth") == "" {
+		t.Fatal("test world has no relay at Earth")
+	}
+	res := &sim.CoverageLap{BodyID: "earth"}
+	for r := range res.Level {
+		for k := range res.Level[r] {
+			res.Level[r][k] = uint8((k / 4) % 3) // bands of longitude, whichever side faces the camera
+		}
+	}
+	count := func(v *OrbitView) [3]int {
+		var n [3]int
+		for i, f := range lapTintFactors {
+			tint := render.Shade(render.ColorTarget, f)
+			for col := 0; col < 300; col++ {
+				for row := 0; row < 100; row++ {
+					if v.canvas.CellBackground(col, row) == tint {
+						n[i]++
+					}
+				}
+			}
+		}
+		return n
+	}
+	frame := func(v *OrbitView, lap, now bool) [3]int {
+		s := v.settings
+		s.CoverageLap = lap
+		s.SetChip(settings.ChipCoverageNow, now)
+		v.SetSettings(s)
+		v.Render(w, 0, 140, 40)
+		return count(v)
+	}
+	v := NewOrbitView(plainTheme())
+	v.Resize(140, 40)
+	v.LapCov = map[string]*sim.CoverageLap{"earth": res}
+
+	if got := frame(v, false, true); got[0] != 0 || got[1] != 0 {
+		t.Errorf("now step drew lap levels: %v", got)
+	}
+	if got := frame(v, false, false); got[0] != 0 || got[1] != 0 {
+		t.Errorf("off step drew lap levels: %v", got)
+	}
+	got := frame(v, true, false)
+	if got[0] == 0 || got[1] == 0 || got[2] == 0 {
+		t.Errorf("lap step drew %v cells of never/part/always, want all three", got)
+	}
+	if v.lapTintComputes != 1 {
+		t.Fatalf("computes %d after one lap frame, want 1", v.lapTintComputes)
+	}
+	frame(v, true, false)
+	if v.lapTintComputes != 1 {
+		t.Errorf("identical frame recomputed the tint (%d)", v.lapTintComputes)
+	}
+	v.LapCov["earth"] = &sim.CoverageLap{BodyID: "earth", Key: "new", Level: res.Level}
+	frame(v, true, false)
+	if v.lapTintComputes != 2 {
+		t.Errorf("new result: computes %d, want 2", v.lapTintComputes)
+	}
+	// Never both: a stale chip left on beside the lap step draws no now-tint.
+	s := v.settings
+	s.SetChip(settings.ChipCoverageNow, true)
+	v.SetSettings(s)
+	if v.linkedNowWanted(w, "earth") {
+		t.Error("now-tint wanted while the row is on the lap step")
+	}
+	// A body that lost its relays tints nothing though a result is cached.
+	for _, c := range w.Crafts {
+		c.Controllable = false
+	}
+	if got := frame(v, true, false); got[0] != 0 || got[1] != 0 {
+		t.Errorf("no relay left but the lap tint drew %v", got)
+	}
+}
