@@ -303,6 +303,9 @@ func New(scenario *sim.StartScenario) (*App, error) {
 		Title:   th.Title,
 	}
 	orbitView := screens.NewOrbitView(sth)
+	if scenario == nil {
+		orbitView.OpenAtScale(2 * 7 / 1e6) // Earth close: the scale bar reads 1000 km over 7 cells
+	}
 	// Per-Chip visibility preferences (ADR 0010). A missing settings.json
 	// yields all-on defaults, preserving pre-0010 behaviour; parse/IO
 	// warnings were already surfaced by main before bubbletea took the

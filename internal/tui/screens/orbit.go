@@ -85,6 +85,9 @@ type OrbitView struct {
 	// contextChanged guard in Render.
 	baseScale float64
 	userZoom  float64
+	// openScale, when set, is the scale (pixels per metre) the next
+	// Framing Event opens at instead of its fit; used once (OpenAtScale).
+	openScale float64
 
 	// zoomMemory persists the manual zoom multiplier the player last set
 	// at each focus target visited this session (ADR 0042). Keyed by
@@ -589,6 +592,11 @@ func (v *OrbitView) Resize(totalCols, totalRows int) {
 // restored rather than reset the next time the player returns to this
 // focus target. Clamped to a wide but finite range so a held key can't
 // drive the scale to a degenerate value.
+// OpenAtScale makes the next Framing Event open at pxPerMeter rather than
+// its fit, once, and remembers it as that focus's zoom (a new game's first
+// view).
+func (v *OrbitView) OpenAtScale(pxPerMeter float64) { v.openScale = pxPerMeter }
+
 func (v *OrbitView) ZoomIn()  { v.setUserZoom(v.userZoom * 1.25) }
 func (v *OrbitView) ZoomOut() { v.setUserZoom(v.userZoom / 1.25) }
 
@@ -894,6 +902,10 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// highlight across it would leave a flare on something the
 			// player is no longer looking for.
 			v.InspectClear()
+		}
+		if v.openScale > 0 {
+			v.setUserZoom(v.openScale / v.baseScale)
+			v.openScale = 0
 		}
 		// A Framing Event mid-burn re-frames once, then re-freezes: drop
 		// the frozen-center snapshot so the burn guard below re-captures
