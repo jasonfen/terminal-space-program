@@ -167,3 +167,39 @@ func clampF(v, lo, hi float64) float64 {
 	}
 	return v
 }
+
+// Add sums two "#RRGGBB" colours channel by channel, each capped at 255: c
+// lit by a coloured light. Malformed input returns c unchanged, as in Shade.
+func Add(c, light lipgloss.Color) lipgloss.Color {
+	a, b := string(c), string(light)
+	if len(a) != 7 || a[0] != '#' || len(b) != 7 || b[0] != '#' {
+		return c
+	}
+	const digits = "0123456789ABCDEF"
+	out := []byte("#000000")
+	for i := 1; i < 7; i++ {
+		x, y := nibble(a[i]), nibble(b[i])
+		if x < 0 || y < 0 {
+			return c
+		}
+		if i%2 == 0 {
+			continue
+		}
+		v := min(16*(x+y)+nibble(a[i+1])+nibble(b[i+1]), 255)
+		out[i], out[i+1] = digits[v>>4], digits[v&15]
+	}
+	return lipgloss.Color(out)
+}
+
+// nibble is a hex digit's value, -1 for any other byte.
+func nibble(c byte) int {
+	switch {
+	case c >= '0' && c <= '9':
+		return int(c - '0')
+	case c >= 'a' && c <= 'f':
+		return int(c-'a') + 10
+	case c >= 'A' && c <= 'F':
+		return int(c-'A') + 10
+	}
+	return -1
+}
