@@ -1161,8 +1161,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.chatOpen {
 			return a.handleChatKey(m)
 		}
-		// The target menu (ADR 0066) swallows every key but the warp keys.
-		if a.targetMenuOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {
+		// The target menu (ADR 0066) swallows every key but the warp keys (a name or point field takes those too).
+		if a.targetMenuOpen && (a.targetMenu.TypingField() || !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown)) { // `/` is the find line (ADR 0077); a field takes `.` as a decimal point
 			return a.handleTargetMenuKey(m)
 		}
 		if a.marksCardOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {
@@ -5339,6 +5339,13 @@ func (a *App) handleTargetMenuKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if r, ok := a.targetMenu.Row(); ok {
 			a.targetMenuOpen = false
 			a.commitTargetRow(r)
+		}
+	case screens.TargetMenuAddPoint:
+		if lat, lon, ok := a.targetMenu.PointLatLon(); ok {
+			if id, ok := a.world.AddPoint(lat, lon); ok {
+				a.targetMenu.Refresh(a.world)
+				a.targetMenu.SelectSite(id)
+			}
 		}
 	case screens.TargetMenuRename:
 		if r, ok := a.targetMenu.Row(); ok && a.world.RenameSite(r.SiteID, a.targetMenu.RenameText()) {

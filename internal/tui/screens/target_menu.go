@@ -2,7 +2,10 @@ package screens
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -16,14 +19,21 @@ type TargetMenu struct {
 	theme    Theme
 	body     string
 	rows     []sim.TargetRow
-	expanded bool        // the SITES `… N more` row was opened
-	cursor   int         // index into items()
-	lz       map[int]int // chosen LZ per row index (0 = auto), ADR 0068 decision 6
+	expanded bool         // the SITES `… N more` row was opened
+	cursor   int          // index into items()
+	lz       map[int]int  // chosen LZ per row index (0 = auto), ADR 0068 decision 6
 	unfolded map[int]bool // vessel rows whose ports show (folded by default), ADR 0074 Q2
 	// rename is the text field state; renaming is true while it is up.
 	renaming bool
 	renameID uint64
 	input    []rune
+	// finding is true while the `/` find line is up; find is its text (ADR 0077).
+	finding bool
+	find    []rune
+	now     func() time.Time // the highlighted name's marquee clock; tests pin it
+	// pointing is true while the `p` point field is up; point is its text (ADR 0078).
+	pointing bool
+	point    []rune
 }
 
 // TargetMenuAction is what a key asks the App to do.
@@ -32,11 +42,12 @@ type TargetMenuAction int
 const (
 	TargetMenuNone TargetMenuAction = iota
 	TargetMenuClose
-	TargetMenuCommit // aim at Row()
-	TargetMenuDelete // ask to delete Row() (an own site)
-	TargetMenuRename // rename Row()'s site to RenameText()
-	TargetMenuAddLZ  // add an LZ to Row()'s site (an own flag)
-	TargetMenuDropLZ // take Row()'s last LZ away
+	TargetMenuCommit   // aim at Row()
+	TargetMenuDelete   // ask to delete Row() (an own site)
+	TargetMenuRename   // rename Row()'s site to RenameText()
+	TargetMenuAddLZ    // add an LZ to Row()'s site (an own flag)
+	TargetMenuDropLZ   // take Row()'s last LZ away
+	TargetMenuAddPoint // add a point at PointLatLon()
 )
 
 const (
@@ -45,7 +56,7 @@ const (
 	targetMenuNameRunes = 24
 )
 
-func NewTargetMenu(th Theme) *TargetMenu { return &TargetMenu{theme: th} }
+func NewTargetMenu(th Theme) *TargetMenu { return &TargetMenu{theme: th, now: time.Now} }
 
 // Open fills the card from the World and puts the cursor on the opening row.
 func (m *TargetMenu) Open(w *sim.World) {
@@ -56,6 +67,8 @@ func (m *TargetMenu) Open(w *sim.World) {
 		m.body = strings.ToUpper(c.Primary.EnglishName)
 	}
 	m.expanded, m.renaming, m.input = false, false, nil
+	m.finding, m.find = false, nil
+	m.pointing, m.point = false, nil
 	m.lz = map[int]int{}
 	for i, r := range m.rows { // reopening shows the LZ already chosen
 		if r.Kind == sim.TargetSite && r.Target.SameAim(w.Target) {
@@ -151,11 +164,15 @@ type targetItem struct {
 func (m *TargetMenu) items() []targetItem {
 	var out []targetItem
 	sites := 0
+	fold := !m.expanded && len(m.find) == 0 // typed text lifts the sites fold (ADR 0077)
 	for i, r := range m.rows {
 		if r.IsPort && !m.unfolded[m.vesselOf(i)] {
 			continue
 		}
-		if r.Group == sim.GroupSites && !m.expanded {
+		if !m.matches(i) {
+			continue
+		}
+		if r.Group == sim.GroupSites && fold {
 			if sites == targetMenuSiteCap {
 				continue
 			}
@@ -163,7 +180,7 @@ func (m *TargetMenu) items() []targetItem {
 		}
 		out = append(out, targetItem{row: i, group: r.Group})
 	}
-	if !m.expanded {
+	if fold {
 		total := 0
 		last := -1
 		for i, r := range m.rows {
@@ -187,8 +204,32 @@ func (m *TargetMenu) items() []targetItem {
 	return out
 }
 
-// CapturingText is true while the rename field is up.
-func (m *TargetMenu) CapturingText() bool { return m.renaming }
+// matches is the find rule (ADR 0077 decision 2): the row's name contains the
+// text, capitals ignored, like the VAB's. A port row follows its vessel row.
+func (m *TargetMenu) matches(i int) bool {
+	if len(m.find) == 0 {
+		return true
+	}
+	return strings.Contains(strings.ToLower(m.rows[m.vesselOf(i)].Name), strings.ToLower(string(m.find)))
+}
+
+// firstSelectable puts the cursor on the first line the arrows can land on.
+func (m *TargetMenu) firstSelectable() {
+	m.cursor = 0
+	for i, it := range m.items() {
+		if it.more > 0 || selectable(m.rows[it.row]) {
+			m.cursor = i
+			return
+		}
+	}
+}
+
+// TypingField is true while a name or point field is up: `.` and `,` type there
+// (a decimal point), they do not warp. The find line leaves them warping (ADR 0077).
+func (m *TargetMenu) TypingField() bool { return m.renaming || m.pointing }
+
+// CapturingText is true while the rename field or the find line is up.
+func (m *TargetMenu) CapturingText() bool { return m.renaming || m.finding || m.pointing }
 
 // Row is the highlighted row, ok=false on a `… N more` item or an empty card.
 func (m *TargetMenu) Row() (sim.TargetRow, bool) {
@@ -203,7 +244,7 @@ func (m *TargetMenu) Row() (sim.TargetRow, bool) {
 
 // pickable is true on a site row with more than one LZ: the arrows act there.
 func pickable(r sim.TargetRow) bool {
-	return r.Kind == sim.TargetSite && !r.Wreck && r.LZs > 1
+	return r.Kind == sim.TargetSite && !r.Wreck && !r.Point && r.LZs > 1
 }
 
 // RenameText is the typed name.
@@ -235,8 +276,68 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		}
 		return TargetMenuNone
 	}
+	if m.pointing {
+		switch {
+		case s == "esc":
+			m.pointing, m.point = false, nil
+		case s == "enter":
+			if _, _, ok := m.PointLatLon(); ok {
+				m.pointing = false
+				return TargetMenuAddPoint
+			}
+		case s == "backspace":
+			if len(m.point) > 0 {
+				m.point = m.point[:len(m.point)-1]
+			}
+		case s == "space" || s == " ":
+			m.typePoint(' ')
+		case utf8.RuneCountInString(s) == 1:
+			r, _ := utf8.DecodeRuneInString(s)
+			m.typePoint(r)
+		}
+		return TargetMenuNone
+	}
+	if m.finding {
+		switch {
+		case s == "esc":
+			keep, had := -1, false // the full list comes back with the cursor still on its row
+			if it := m.items(); m.cursor >= 0 && m.cursor < len(it) && it[m.cursor].more == 0 {
+				keep, had = it[m.cursor].row, true
+			}
+			m.finding, m.find = false, nil
+			m.firstSelectable()
+			for i, it := range m.items() {
+				if had && it.more == 0 && it.row == keep {
+					m.cursor = i
+				}
+			}
+			return TargetMenuNone
+		case s == "enter":
+			if len(m.items()) == 0 {
+				return TargetMenuNone
+			}
+			return TargetMenuCommit
+		case s == "backspace":
+			if len(m.find) > 0 {
+				m.find = m.find[:len(m.find)-1]
+				m.firstSelectable()
+			}
+			return TargetMenuNone
+		case s == "space" || s == " ":
+			m.typeFind(' ')
+			return TargetMenuNone
+		case s != "up" && s != "down" && s != "left" && s != "right" && utf8.RuneCountInString(s) == 1:
+			r, _ := utf8.DecodeRuneInString(s)
+			m.typeFind(r)
+			return TargetMenuNone
+		}
+	}
 	n := len(m.items())
 	switch s {
+	case "p":
+		m.pointing, m.point = true, nil
+	case "/":
+		m.finding = true
 	case "esc":
 		return TargetMenuClose
 	case "up":
@@ -286,7 +387,7 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 		}
 		return TargetMenuCommit
 	case "+", "-":
-		if r, ok := m.Row(); ok && r.Own && r.Group == sim.GroupSites && !r.Wreck {
+		if r, ok := m.Row(); ok && r.Own && r.Group == sim.GroupSites && !r.Wreck && !r.Point {
 			if s == "+" {
 				return TargetMenuAddLZ
 			}
@@ -303,6 +404,46 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 	return TargetMenuNone
 }
 
+// PointLatLon parses the point field: two numbers, degrees, north and east
+// positive. ok=false for anything else or a latitude outside [-90, 90]; the
+// longitude is wrapped later by World.AddPoint.
+func (m *TargetMenu) PointLatLon() (lat, lon float64, ok bool) {
+	f := strings.Fields(string(m.point))
+	if len(f) != 2 {
+		return 0, 0, false
+	}
+	lat, e1 := strconv.ParseFloat(f[0], 64)
+	lon, e2 := strconv.ParseFloat(f[1], 64)
+	if e1 != nil || e2 != nil || math.IsNaN(lat) || math.IsNaN(lon) || math.IsInf(lon, 0) || lat < -90 || lat > 90 {
+		return 0, 0, false
+	}
+	return lat, lon, true
+}
+
+// SelectSite puts the cursor on a site's row (a point just made), opening the
+// sites fold if it hides it.
+func (m *TargetMenu) SelectSite(id uint64) {
+	m.expanded = true
+	for i, it := range m.items() {
+		if it.more == 0 && !m.rows[it.row].IsPort && m.rows[it.row].Kind == sim.TargetSite && m.rows[it.row].SiteID == id && m.rows[it.row].GhostOwner == "" {
+			m.cursor = i
+		}
+	}
+}
+
+func (m *TargetMenu) typePoint(r rune) {
+	if len(m.point) < targetMenuNameRunes && r >= ' ' {
+		m.point = append(m.point, r)
+	}
+}
+
+func (m *TargetMenu) typeFind(r rune) {
+	if len(m.find) < targetMenuNameRunes && r >= ' ' {
+		m.find = append(m.find, r)
+		m.firstSelectable()
+	}
+}
+
 func (m *TargetMenu) typeRune(r rune) {
 	if len(m.input) < targetMenuNameRunes && r >= ' ' {
 		m.input = append(m.input, r)
@@ -317,6 +458,8 @@ func targetGlyph(r sim.TargetRow) string {
 	switch {
 	case r.Kind == sim.TargetSite && r.Wreck:
 		return "☠"
+	case r.Kind == sim.TargetSite && r.Point:
+		return "⚐"
 	case r.Kind == sim.TargetSite:
 		return "⚑"
 	case r.Group == sim.GroupVessels:
@@ -410,9 +553,13 @@ func (m *TargetMenu) Render() string {
 			if n := m.lz[it.row]; n > 0 {
 				sel = fmt.Sprintf("LZ-%d", n)
 			}
-			name = padCells(name, 11) + " ◂ " + sel + " ▸"
+			name = marquee(name, 11, m.now()) + " ◂ " + sel + " ▸"
 		}
-		name = padCells(name, 20)
+		if i == m.cursor {
+			name = marquee(name, 20, m.now())
+		} else {
+			name = padCells(name, 20)
+		}
 		if i == m.cursor {
 			name = m.theme.Primary.Render(name)
 		} else if r.Group == sim.GroupPartners {
@@ -423,29 +570,40 @@ func (m *TargetMenu) Render() string {
 	}
 	if len(lines) == 0 {
 		lines = []string{"  " + m.theme.Dim.Render("no targets")}
+		if len(m.find) > 0 {
+			lines = []string{"  " + m.theme.Dim.Render(fmt.Sprintf("(no target matches %q)", string(m.find)))}
+		}
 	}
 	if len(lines) > targetMenuBodyLines {
 		top := curLine - targetMenuBodyLines/2
 		top = max(0, min(top, len(lines)-targetMenuBodyLines))
 		lines = lines[top : top+targetMenuBodyLines]
 	}
-	footer := "[↑/↓] pick  [enter] or [t] target"
+	footer := "[/] find [p] point [enter] target" // t still targets; / and p are the ones to tell (Jason 2026-12-14/15); ↑/↓ need no telling and do not fit
 	r, ok := m.Row()
+	title := "TARGET"
+	if m.finding {
+		title += "  find: " + string(m.find) + "▏"
+	}
 	switch {
 	case m.renaming:
 		footer = "name: " + string(m.input) + "▏"
+	case m.pointing:
+		footer = "point: " + string(m.point) + "▏"
+	case m.finding:
+		footer = "[↑/↓] [enter] target  [esc] clear"
 	case ok && r.Own && r.Group == sim.GroupSites && pickable(r):
 		footer = "[←/→] [+/-] LZ [r] rename [d] delete" // one line, Jason 2026-11-11: esc still closes
-	case ok && r.Own && r.Group == sim.GroupSites && !r.Wreck:
+	case ok && r.Own && r.Group == sim.GroupSites && !r.Wreck && !r.Point:
 		footer = "[+/-] LZ [r] rename [d] delete"
 	case ok && r.Own && r.Group == sim.GroupSites:
 		footer = "[r] rename [d] delete [esc] close"
 	case ok && pickable(r):
 		footer = "[↑/↓] pick [←/→] LZ [enter] target"
 	case ok && (r.Ports > 0 || r.IsPort):
-		footer = "[→/←] ports  [enter] or [t] target"
+		footer = "[→/←] ports [/] find [p] point"
 	}
 	body := append([]string{""}, lines...)
 	body = append(body, "", "  "+m.theme.Footer.Render(footer))
-	return strings.Join(formBox(m.theme, "  "+m.theme.Title.Render("TARGET"), body, CardW), "\n")
+	return strings.Join(formBox(m.theme, "  "+m.theme.Title.Render(title), body, CardW), "\n")
 }

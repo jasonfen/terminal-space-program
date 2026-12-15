@@ -98,7 +98,7 @@ type arcChord struct {
 //
 // minSpans lets a caller keep a floor on the coarse pass (the historical
 // fixed sample counts); the adaptive subdivision supplies everything above.
-func (c *Canvas) flattenEllipse(el orbital.Elements, offset orbital.Vec3, minSpans int, emit func(arcChord)) {
+func (c *Canvas) flattenEllipse(el orbital.Elements, offset orbital.Vec3, minSpans int, ea0, ea1 float64, emit func(arcChord)) {
 	if !(el.A > 0) || math.IsNaN(el.A) || math.IsInf(el.A, 0) ||
 		el.E < 0 || el.E >= 1 || math.IsNaN(el.E) {
 		return
@@ -113,14 +113,15 @@ func (c *Canvas) flattenEllipse(el orbital.Elements, offset orbital.Vec3, minSpa
 	at := func(ea float64) orbital.Vec3 {
 		return offset.Add(orbital.PositionAtTrueAnomaly(el, orbital.TrueAnomaly(ea, el.E)))
 	}
-	p0 := at(0)
+	width := ea1 - ea0 // 2π for the whole ellipse; a clipped arc passes its own window
+	p0 := at(ea0)
 	x0, y0 := c.projectPx(p0)
 	for i := 0; i < spans; i++ {
-		ea1 := 2 * math.Pi * float64(i+1) / float64(spans)
-		p1 := at(ea1)
+		u1 := ea0 + width*float64(i+1)/float64(spans)
+		p1 := at(u1)
 		x1, y1 := c.projectPx(p1)
-		ea0 := 2 * math.Pi * float64(i) / float64(spans)
-		c.flattenSpan(at, ea0, ea1, p0, x0, y0, p1, x1, y1, 0, emit)
+		u0 := ea0 + width*float64(i)/float64(spans)
+		c.flattenSpan(at, u0, u1, p0, x0, y0, p1, x1, y1, 0, emit)
 		p0, x0, y0 = p1, x1, y1
 	}
 }
@@ -230,7 +231,7 @@ func (c *Canvas) drawEllipseAdaptiveTagged(
 	bodyPxR int,
 	tag CellTag,
 ) {
-	c.drawEllipseAdaptiveTaggedRecording(el, offset, minSpans, nearSpacingPx, farSpacingPx, bodyPos, bodyPxR, tag, nil)
+	c.drawEllipseAdaptiveTaggedRecording(el, offset, minSpans, 0, 2*math.Pi, nearSpacingPx, farSpacingPx, bodyPos, bodyPxR, tag, nil)
 }
 
 // drawEllipseAdaptiveTaggedRecording is drawEllipseAdaptiveTagged with an
@@ -243,6 +244,7 @@ func (c *Canvas) drawEllipseAdaptiveTaggedRecording(
 	el orbital.Elements,
 	offset orbital.Vec3,
 	minSpans int,
+	ea0, ea1 float64,
 	nearSpacingPx, farSpacingPx int,
 	bodyPos orbital.Vec3,
 	bodyPxR int,
@@ -283,7 +285,7 @@ func (c *Canvas) drawEllipseAdaptiveTaggedRecording(
 		nearRec = func(px, py int) { record(px, py, nearTag.Sparse) }
 		farRec = func(px, py int) { record(px, py, farTag.Sparse) }
 	}
-	c.flattenEllipse(el, offset, minSpans, func(ch arcChord) {
+	c.flattenEllipse(el, offset, minSpans, ea0, ea1, func(ch arcChord) {
 		mid := ch.a.Add(ch.b).Scale(0.5).Sub(bodyPos)
 		depth := mid.X*depthAxis.X + mid.Y*depthAxis.Y + mid.Z*depthAxis.Z
 		if depth < behindThreshold {
