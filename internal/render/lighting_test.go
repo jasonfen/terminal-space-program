@@ -223,3 +223,18 @@ func TestNightSideStaysAboveFloor(t *testing.T) {
 		t.Errorf("a fully eclipsed pixel factor = %.3f, want the 10%% umbra floor (darker than night)", got)
 	}
 }
+
+// Add caps each channel at 255 (the equal case included) and leaves bad input alone.
+func TestAddSumsAndCaps(t *testing.T) {
+	for _, c := range []struct{ a, b, want lipgloss.Color }{
+		{"#6B8E4E", "#102030", "#7BAE7E"},
+		{"#F0F0F0", "#0F1000", "#FFFFF0"}, // F0+0F is exactly FF; F0+10 caps
+		{"#f0a0b0", "#010203", "#F1A2B3"},
+		{"#6B8E4E", "#10203G", "#6B8E4E"},
+		{"6B8E4E", "#102030", "6B8E4E"},
+	} {
+		if got := Add(c.a, c.b); got != c.want {
+			t.Errorf("Add(%s, %s) = %s, want %s", c.a, c.b, got, c.want)
+		}
+	}
+}
