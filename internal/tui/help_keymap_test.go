@@ -45,6 +45,8 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `⚐` | a point: shipped, or yours from `p` in the target menu (`F3` hides them) |",
 		"| `⚑` | a flag: where a vessel touched down",
 		"| `☠` | a wreck: where a vessel crashed",
+		"| `⊗` | impact: where a path meets the ground, on the map and in the surface view; the path stops there |",
+		"| `dim / red` | a dimmed marker is on the path without your burn; a red ⊗ (surface view) is a fall the stop burn cannot arrest |",
 		// ADR 0066 S9: the COVERAGE notice follows the target; the overlay row.
 		"| `COVERAGE` | The notice for the site or landed vessel you aimed at, or for the lunar coverage rung",
 		"tinted green where the ground is linked this instant (`F3` `c` switches it off)",

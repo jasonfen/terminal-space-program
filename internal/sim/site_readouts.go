@@ -272,6 +272,19 @@ func (w *World) solveImpact(c *spacecraft.Spacecraft) (ImpactPrediction, bool) {
 	return PredictImpact(c, DescentPredictHorizon)
 }
 
+// ActiveImpactPoint is where the active vessel's drag-included forecast meets
+// the ground, primary-relative inertial (the frame its elements are in): the
+// map ends the path there (ADR 0078 decision 3). ok is false with no craft or
+// no ground contact inside the horizon.
+func (w *World) ActiveImpactPoint() (orbital.Vec3, bool) {
+	c := w.ActiveCraft()
+	if c == nil {
+		return orbital.Vec3{}, false
+	}
+	imp, found := w.cachedImpact(c)
+	return imp.Point, found
+}
+
 // SitePass is a craft's next pass over a body-fixed surface point.
 type SitePass struct {
 	T       float64      // seconds from now
