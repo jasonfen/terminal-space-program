@@ -236,7 +236,7 @@ func TestV25SavesLoadAndLayOutAsBefore(t *testing.T) {
 		}
 		raw2, _ := os.ReadFile(out)
 		var again save.File
-		if err := json.Unmarshal(raw2, &again); err != nil || again.Version != 26 {
+		if err := json.Unmarshal(raw2, &again); err != nil || again.Version != save.SchemaVersion {
 			t.Fatalf("%s: resaved at version %d (%v)", p, again.Version, err)
 		}
 		// the load normalises a few things on its own (a vessel with no ID gets

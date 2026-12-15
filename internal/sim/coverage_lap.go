@@ -37,19 +37,18 @@ type CoveragePoint struct {
 	Lat, Lon float64
 }
 
-// coveragePoints are the points at a body in the viewed system (ADR 0078
-// decision 4): the shipped ones in table order, then the player's typed ones.
+// coveragePoints are the shipped points at a body. Until PR #1127's SiteFix
+// points land this is the Moon's three, by their ADR 0078 coordinates;
+// after the merge it should read World.ShippedPoints() instead.
 func (w *World) coveragePoints(bodyName string) []CoveragePoint {
-	var out []CoveragePoint
-	sys := w.System().Name
-	for _, list := range [][]Site{shippedPoints, w.Sites} {
-		for _, s := range list {
-			if s.Kind == SiteFix && s.Body == bodyName && s.System == sys {
-				out = append(out, CoveragePoint{s.Name, s.LatDeg, s.LonDeg})
-			}
-		}
+	if bodyName != "Moon" {
+		return nil
 	}
-	return out
+	return []CoveragePoint{
+		{"south pole", -90, 0},
+		{"north pole", 90, 0},
+		{"Von Kármán", -44.45, 176.25},
+	}
 }
 
 // PointHours is the covered time of one point over the lap.
@@ -84,6 +83,7 @@ type lapStep struct {
 	nodes   []commNode // stations and relays, no probe
 	occ     []physics.OccluderBody
 	bodyPos orbital.Vec3
+	live    []int // indices of nodes in the live network (prepare)
 }
 
 // CoverageLapJob is the snapshot a lap grid runs from.
@@ -94,6 +94,8 @@ type CoverageLapJob struct {
 	lapS   float64
 	steps  []lapStep
 	points []CoveragePoint
+
+	prepared bool
 }
 
 // CoverageLapKey is the key a result for primaryID is current under: the
@@ -108,8 +110,7 @@ func (w *World) CoverageLapKey(primaryID string) string {
 	if len(relays) == 0 {
 		return ""
 	}
-	body := sys.FindBody(primaryID)
-	return fmt.Sprintf("%s|%d|%s|%v", primaryID, len(w.GroundStations), w.relaySetKey(primaryID, relays), w.coveragePoints(body.EnglishName))
+	return fmt.Sprintf("%s|%d|%s", primaryID, len(w.GroundStations), w.relaySetKey(primaryID, relays))
 }
 
 // CoverageLapJob snapshots the relays, stations, body and clock at primaryID.
@@ -167,21 +168,47 @@ func (w *World) CoverageLapJob(primaryID string) (CoverageLapJob, bool) {
 	return job, true
 }
 
-// probe reports, per step, whether a ground point (lat, lon) links.
+// probe reports, per step, whether a ground point (lat, lon) links. The
+// point never forwards, so it links exactly when it has a direct link to a
+// member of the live network (a station, or a relay with a chain to one):
+// that set is the same for every point at a step, so it is solved once per
+// step (prepare) and each point tests only its own links.
 func (j *CoverageLapJob) probe(lat, lon float64) []bool {
+	j.prepare()
 	R := j.body.RadiusMeters()
 	out := make([]bool, len(j.steps))
-	var nodes []commNode
-	for i, st := range j.steps {
+	for i := range j.steps {
+		st := &j.steps[i]
 		dir := render.BodyFixedToWorld(j.body, lat, lon, st.t)
-		nodes = append(append(nodes[:0], st.nodes...), commNode{
+		p := commNode{
 			pos:    st.bodyPos.Add(orbital.Vec3{X: R * dir.X, Y: R * dir.Y, Z: R * dir.Z}),
 			rangeM: spacecraft.AntennaRangeDirectBasic, probe: true, craftID: siteProbeID,
 			bodyID: j.BodyID, landed: true,
-		})
-		out[i] = connectivityFull(nodes, st.occ).connected[siteProbeID]
+		}
+		for _, k := range st.live {
+			if commLinked(st.nodes[k], p, st.occ) {
+				out[i] = true
+				break
+			}
+		}
 	}
 	return out
+}
+
+// prepare solves each step's live network once.
+func (j *CoverageLapJob) prepare() {
+	if j.prepared {
+		return
+	}
+	j.prepared = true
+	for i := range j.steps {
+		st := &j.steps[i]
+		for k, in := range connectivityFull(st.nodes, st.occ).networked {
+			if in {
+				st.live = append(st.live, k)
+			}
+		}
+	}
 }
 
 // lapLevel classes a cell from its covered sample count: every sample is

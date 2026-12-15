@@ -3,6 +3,8 @@ package sim
 import (
 	"math"
 	"strings"
+
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 )
 
 // ViewMode selects the canvas projection — which world axes map to
@@ -30,8 +32,10 @@ type ViewMode int
 const (
 	// ViewFollow (ADR 0079) is the zero value, so a new World opens in it
 	// (bar the very first game, OpenFreshGame): the camera sits above the
-	// active vessel looking straight down at the ground. Screen-up is local
-	// east, north is screen-left, and the { } keys turn it (World.FollowYaw).
+	// active vessel, centred on it, looking down from 35 degrees above its orbit,
+	// riding round the body with it so the ground streams beneath it. The orbit runs
+	// left to right with its north side up, at the same angle all the way round
+	// (landed: north up, east right), and the { } keys turn it (World.FollowYaw).
 	// Camera Contract (ADR 0021): only the projection, never the centre or
 	// zoom. Falls back to the travel direction near a pole and to ViewTop's
 	// axes with no vessel.
@@ -223,6 +227,30 @@ func (w *World) CycleViewMode() {
 	}
 	anchor := w.baseProjection(w.ViewMode)
 	w.ViewMode = (anchor + 1) % ViewMode(len(ProjectionViewModes))
+	w.CentreOnYourVesselInFollow()
+}
+
+// CentreOnYourVesselInFollow puts the camera's centre on the active vessel
+// when the view is Follow: Follow follows your vessel (Jason, 2026-12-14). The
+// view's own choice is otherwise only the projection (ADR 0021); f / F still
+// move the focus once you are in it. Called on arriving in Follow and when a
+// session opens, which is always in Follow.
+func (w *World) CentreOnYourVesselInFollow() {
+	if w.ViewMode == ViewFollow && w.ActiveCraft() != nil {
+		w.Focus = Focus{Kind: FocusCraft}
+	}
+}
+
+// FollowAnchor is the direction from the active vessel's primary that
+// ViewFollow looks down along: straight above the vessel, wherever it is, so
+// the camera rides round the body with it and the ground streams beneath it
+// (ADR 0079 amendment 8). ok is false with no vessel or a vessel at the centre.
+func (w *World) FollowAnchor() (dir orbital.Vec3, ok bool) {
+	c := w.ActiveCraft()
+	if c == nil || c.State.R.Norm() == 0 {
+		return orbital.Vec3{}, false
+	}
+	return c.State.R.Unit(), true
 }
 
 // ViewTilt holds the polar tilt θ and yaw φ (degrees) that
@@ -285,6 +313,24 @@ func (w *World) NudgeViewTiltPhi(deltaDeg float64) float64 {
 		w.ViewTilt.Phi += 360
 	}
 	return w.ViewTilt.Phi
+}
+
+// FollowLiftDefaultDeg is how far ViewFollow's camera starts above the orbit
+// plane (ADR 0079 amendment 4): enough to open the ring into a curve.
+const FollowLiftDefaultDeg = 35
+
+// FollowLiftDeg is how far (degrees) ViewFollow's camera sits above the orbit
+// plane: 0 looks straight down at the ground under the vessel, 90 straight
+// down on the orbit, below 0 up from under it to -90.
+func (w *World) FollowLiftDeg() float64 { return FollowLiftDefaultDeg + w.FollowLift }
+
+// NudgeFollowLift raises (delta > 0) or lowers the follow camera by delta
+// degrees, held between -90 and 90 (Jason, 2026-12-14; below the orbit
+// 2026-12-15). Returns the new lift.
+func (w *World) NudgeFollowLift(deltaDeg float64) float64 {
+	lift := math.Max(-90, math.Min(90, w.FollowLiftDeg()+deltaDeg))
+	w.FollowLift = lift - FollowLiftDefaultDeg
+	return lift
 }
 
 // NudgeFollowYaw adds delta degrees to World.FollowYaw, the follow view's own

@@ -99,6 +99,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "glossary names COVERAGE", section: "READOUT GLOSSARY", token: "COVERAGE", has: []string{"covered", "gap in", "gap now", "no gap this lap", "relays at that body", "tinted green"}},
 		{name: "glossary boosters / core names the PROPELLANT row", section: "READOUT GLOSSARY", token: "boosters / core", has: []string{"PROPELLANT's fuel row"}},
 		{name: "glossary names MECO / BECO", section: "READOUT GLOSSARY", token: "MECO / BECO", has: []string{"recovery place", "landing reserve", "core", "side boosters", "T-", "space still drops it", "none burns to dry"}},
+		{name: "> < raise the follow camera", token: "> / <", has: []string{"follow view: the camera above or below your orbit, 90° to -90°, from 35°", "tilted view: the 3D tilt"}},
 		{name: "spawn form names the recover row", section: "SPAWN FORM (n)", token: "recover:", has: []string{"flies home", "LZ, ship or none", "next stage"}},
 		{name: "spawn form names the ship distance", section: "SPAWN FORM (n)", token: "recover: ship", has: []string{"km downrange", "launch heading", "landing reserve"}},
 		{name: "spawn form names ship auto", section: "SPAWN FORM (n)", token: "recover: ship auto", has: []string{"Falcon Heavy core", "250 km", "until the cutoff", "enter types a km"}},
@@ -115,7 +116,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "V draws the targeted flag", token: "V", has: []string{"targeted flag"}},
 		{name: "K re-solves the planner", section: "RENDEZVOUS PLANNER", token: "K", has: []string{"re-solve"}},
 		{name: "{ } turn follow and tilted", token: "{ / }", has: []string{"5° steps", "follow and tilted views", "each keeps its own angle"}},
-		{name: "v names the screen's views", token: "v", has: []string{"cycle view (" + strings.Join(views, " / ") + ")", "Follow looks straight down from above your vessel", "east up and north to the left", "every session opens in", "brand-new game, whose first screen is the Right view"}},
+		{name: "v names the screen's views", token: "v", has: []string{"cycle view (" + strings.Join(views, " / ") + ")", "Follow centres your vessel and looks down at it from 35° above its orbit (straight down once landed)", "your orbit running left to right at the same angle all the way round (landed: north up, east right)", "riding round the body with your vessel, so the ground streams beneath it", "every session opens in", "brand-new game, whose first screen is the Right view"}},
 		// ADR 0058 decision 14: c is a throttle row on MANUAL FLIGHT; C is documented under PLAN BURNS.
 		{name: "c throttle target", section: "MANUAL FLIGHT", token: "c", has: []string{"throttle target", "all / core / boosters", "one throttle"}},
 		{name: "no C on MANUAL FLIGHT", section: "MANUAL FLIGHT", token: "C", absent: true},

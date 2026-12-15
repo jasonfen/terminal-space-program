@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -29,6 +30,7 @@ type TargetMenu struct {
 	// finding is true while the `/` find line is up; find is its text (ADR 0077).
 	finding bool
 	find    []rune
+	now     func() time.Time // the highlighted name's marquee clock; tests pin it
 	// pointing is true while the `p` point field is up; point is its text (ADR 0078).
 	pointing bool
 	point    []rune
@@ -54,7 +56,7 @@ const (
 	targetMenuNameRunes = 24
 )
 
-func NewTargetMenu(th Theme) *TargetMenu { return &TargetMenu{theme: th} }
+func NewTargetMenu(th Theme) *TargetMenu { return &TargetMenu{theme: th, now: time.Now} }
 
 // Open fills the card from the World and puts the cursor on the opening row.
 func (m *TargetMenu) Open(w *sim.World) {
@@ -551,9 +553,13 @@ func (m *TargetMenu) Render() string {
 			if n := m.lz[it.row]; n > 0 {
 				sel = fmt.Sprintf("LZ-%d", n)
 			}
-			name = padCells(name, 11) + " ◂ " + sel + " ▸"
+			name = marquee(name, 11, m.now()) + " ◂ " + sel + " ▸"
 		}
-		name = padCells(name, 20)
+		if i == m.cursor {
+			name = marquee(name, 20, m.now())
+		} else {
+			name = padCells(name, 20)
+		}
 		if i == m.cursor {
 			name = m.theme.Primary.Render(name)
 		} else if r.Group == sim.GroupPartners {
@@ -573,7 +579,7 @@ func (m *TargetMenu) Render() string {
 		top = max(0, min(top, len(lines)-targetMenuBodyLines))
 		lines = lines[top : top+targetMenuBodyLines]
 	}
-	footer := "[↑/↓] pick  [enter] or [t] target"
+	footer := "[/] find [p] point [enter] target" // t still targets; / and p are the ones to tell (Jason 2026-12-14/15); ↑/↓ need no telling and do not fit
 	r, ok := m.Row()
 	title := "TARGET"
 	if m.finding {
@@ -595,7 +601,7 @@ func (m *TargetMenu) Render() string {
 	case ok && pickable(r):
 		footer = "[↑/↓] pick [←/→] LZ [enter] target"
 	case ok && (r.Ports > 0 || r.IsPort):
-		footer = "[→/←] ports  [enter] or [t] target"
+		footer = "[→/←] ports [/] find [p] point"
 	}
 	body := append([]string{""}, lines...)
 	body = append(body, "", "  "+m.theme.Footer.Render(footer))

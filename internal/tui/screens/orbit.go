@@ -517,26 +517,48 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	v.canvas.SetLook(canvasLook(s))
 }
 
-// vesselBlinkMs is how long the player's own vessel mark holds white, then
-// yellow, on the wall clock (so warp and pause do not change it).
-const vesselBlinkMs = 500
+// crossArmMasks are the pixels of your vessel's cross arms for a vessel on
+// canvas pixel (px, py): two pixels each, as thin as an orbit line. The side
+// arms run along the vessel's own pixel row and the up and down arms along its
+// own column, so they lie on the orbit line through it. Masks use the braille
+// bit layout (left column rows 0-3: 1, 2, 4, 0x40; right column 8, 0x10, 0x20, 0x80).
+func crossArmMasks(px, py int) (across, above, below uint8) {
+	bit := [2][4]uint8{{0x01, 0x02, 0x04, 0x40}, {0x08, 0x10, 0x20, 0x80}}
+	col, row := px%2, py%4
+	return bit[0][row] | bit[1][row], bit[col][2] | bit[col][3], bit[col][0] | bit[col][1]
+}
+
+// crossArmGlyph draws an arm the way the look draws your orbit line: braille
+// dots, or the solid look's block for the same pixels.
+func crossArmGlyph(look widgets.Look, mask uint8) rune {
+	if block := widgets.SolidBlock(look); block != nil {
+		r, _, _ := block(mask, "", "")
+		return r
+	}
+	return 0x2800 + rune(mask)
+}
+
+// vesselBlinkMs is how long the player's own vessel mark holds your orbit's
+// yellow, then pink, on the wall clock (so warp and pause do not change it).
+const vesselBlinkMs = 1000
 
 // SetBlinkClock replaces the wall clock behind the vessel blink; tests pass a
 // fixed one so the arrow holds a known colour.
 func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
 
-// blinkVesselColor is the vessel mark's colour this instant: white for half
-// a second, then yellow for half a second. Always the same yellow, whatever
-// colour the vessel carries: a near-white vessel would hardly blink otherwise.
+// blinkVesselColor is the vessel mark's colour this instant: your orbit
+// line's yellow for a second, then pink for a second (Jason, 2026-12-14), whatever
+// colour the vessel carries. On the yellow half the cross shape, not the colour,
+// sets it apart from its own orbit line.
 func (v *OrbitView) blinkVesselColor() lipgloss.Color {
 	if !v.blinkSecondHalf() {
-		return lipgloss.Color("#FFFFFF")
+		return render.ColorCurrentOrbit
 	}
-	return vesselBlinkYellow
+	return vesselBlinkPink
 }
 
-// blinkSecondHalf is true in the odd 500 ms slices of the wall clock, the
-// yellow half of the vessel blink. The navball's locked marker blinks on the
+// blinkSecondHalf is true in the odd 1 s slices of the wall clock, the
+// pink half of the vessel blink. The navball's locked marker blinks on the
 // same clock: the rung segment shows in this half, the marker in the other.
 func (v *OrbitView) blinkSecondHalf() bool {
 	now := time.Now
@@ -546,8 +568,11 @@ func (v *OrbitView) blinkSecondHalf() bool {
 	return now().UnixMilli()/vesselBlinkMs%2 != 0
 }
 
-// vesselBlinkYellow is the yellow half of the blink.
-const vesselBlinkYellow = lipgloss.Color("#FFD93D")
+// vesselBlinkPink is the pink half of the blink (Jason, 2026-12-14). A light
+// pink-magenta: it keeps 3:1 on every Landing View sky
+// (TestLandingSkyKeepsTheMarksAtThreeToOne; hot magenta fell to 1.6:1), and
+// its nearest map colour is the fourth player pink at dE 16.
+const vesselBlinkPink = lipgloss.Color("#FFA6FF")
 
 // canvasLook is the canvas Look a player's setting asks for.
 func canvasLook(s settings.Settings) widgets.Look {
@@ -1530,6 +1555,18 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// instead of flipping to the body's color when the marker
 				// overlaps a body disk (e.g. low orbit over Earth).
 				v.canvas.SetCellOverlayColored(craftInertial, g[0], activeColor)
+			}
+			// Arms around the arrow, blinking with it, so your vessel stands
+			// out at any zoom (Jason, 2026-12-14: a ring was too big). An arm
+			// never covers a mark already in its cell.
+			if px, py, ok := v.canvas.Project(craftInertial); ok {
+				across, above, below := crossArmMasks(px, py)
+				for _, arm := range []struct {
+					dCol, dRow int
+					mask       uint8
+				}{{-1, 0, across}, {1, 0, across}, {0, -1, above}, {0, 1, below}} {
+					v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), activeColor, true)
+				}
 			}
 		}
 	}
@@ -2997,32 +3034,53 @@ func viewBasis(w *sim.World) widgets.Basis {
 }
 
 // followBasis is ViewFollow's projection (ADR 0079, decision 2 as amended):
-// the camera sits above the vessel looking straight down at the ground, so
-// the depth axis is r-hat, the vessel's direction from its primary's centre.
-// Screen-up is local east (n x r-hat, n the primary's spin axis; the way a 0
-// degree orbit travels), screen-left is north, and a ground track runs at its
-// heading angle. Near a pole east is undefined (sin of the colatitude below
-// followDegenerateRel), so screen-up is the travel direction along the local
-// horizontal instead; Top's axes if that is degenerate too or there is no
+// the camera looks straight down at the ground, so the depth axis is r-hat,
+// the aim point's direction from the primary's centre (World.FollowAnchor:
+// held still while the vessel crosses beneath it, re-aimed over the vessel
+// when it nears the edge).
+// In orbit, screen-right is the way the orbit runs under the aim point and
+// screen-up its north side (ADR 0079 amendment 5), so the orbit lies at the same
+// angle wherever you are on it; for an equatorial prograde orbit that is east
+// right, north up. Landed (or with no trustworthy orbit plane) screen-right is
+// local east (n x r-hat, n the primary's spin axis), screen-up north, so it
+// reads like a map. Near a pole east is undefined (sin of the
+// colatitude below followDegenerateRel), so screen-right is the travel direction
+// along the local horizontal instead; Top's axes if that is degenerate too or there is no
 // vessel. The player's yaw (World.FollowYaw, the { } keys) turns it about the
 // depth axis.
 func followBasis(w *sim.World) widgets.Basis {
-	c := w.ActiveCraft()
-	if c == nil || c.State.R.Norm() == 0 {
+	up, ok := w.FollowAnchor()
+	if !ok {
 		return widgets.DefaultBasis()
 	}
-	up := c.State.R.Unit()
-	n := render.BodyRotationAxisWorld(c.Primary)
-	y := orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
-	if y.Norm() < followDegenerateRel {
+	c := w.ActiveCraft()
+	// Lift the camera FollowLiftDeg off the orbit plane toward the orbit's
+	// north side, so the ring reads as a curve and not an edge-on line, and
+	// lay the orbit left to right (h x up is the way it runs under the aim
+	// point), so it sits at the same angle wherever you are on it. A landed
+	// vessel has no ring to show and keeps looking straight down at the map;
+	// a near-radial velocity has no trustworthy orbit plane.
+	var x orbital.Vec3
+	if h := c.State.R.Cross(c.State.V); !c.Landed && h.Norm() > followDegenerateRel*c.State.R.Norm()*c.State.V.Norm() {
+		if hp := h.Sub(up.Scale(h.Dot(up))); hp.Norm() > followDegenerateRel*h.Norm() {
+			t := w.FollowLiftDeg() * math.Pi / 180
+			up = up.Scale(math.Cos(t)).Add(hp.Unit().Scale(math.Sin(t)))
+			x = h.Cross(up)
+		}
+	}
+	if x.Norm() == 0 {
+		n := render.BodyRotationAxisWorld(c.Primary)
+		x = orbital.Vec3{X: n.X, Y: n.Y, Z: n.Z}.Cross(up)
+	}
+	if x.Norm() < followDegenerateRel {
 		v := c.State.V
-		y = v.Sub(up.Scale(v.Dot(up)))
-		if v.Norm() == 0 || y.Norm() < followDegenerateRel*v.Norm() || y.Norm() < 1e-6 {
+		x = v.Sub(up.Scale(v.Dot(up)))
+		if v.Norm() == 0 || x.Norm() < followDegenerateRel*v.Norm() || x.Norm() < 1e-6 {
 			return widgets.DefaultBasis()
 		}
 	}
-	y = y.Unit()
-	x := y.Cross(up)
+	x = x.Unit()
+	y := up.Cross(x)
 	if phi := w.FollowYaw * math.Pi / 180; phi != 0 {
 		cs, sn := math.Cos(phi), math.Sin(phi)
 		x, y = x.Scale(cs).Sub(y.Scale(sn)), y.Scale(cs).Add(x.Scale(sn))
