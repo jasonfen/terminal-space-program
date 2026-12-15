@@ -271,3 +271,29 @@ func TestTargetMenuPlusMinusAddAndDropLZs(t *testing.T) {
 		t.Errorf("twenty - left %d LZs (menu open %v), want 1", got, a.targetMenuOpen)
 	}
 }
+
+// Jason 2026-12-15: i opens body info on the body your vessel is in the SOI
+// of, wherever the map cursor was; browsing another system it keeps the cursor.
+func TestBodyInfoOpensOnYourSOIBody(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	earth := bodyIdx(t, a, "earth")
+	a.selectedBody = bodyIdx(t, a, "mars")
+	pressKey(a, 'i')
+	if a.active != screenBodyInfo || a.selectedBody != earth {
+		t.Errorf("i: screen %d body %d, want body info on Earth (%d)", a.active, a.selectedBody, earth)
+	}
+	pressKey(a, 'l')
+	a.active = screenOrbit
+	a.world.CycleSystem()
+	if a.world.CraftVisibleHere() {
+		t.Skip("need a second system to browse")
+	}
+	a.selectedBody = 1
+	pressKey(a, 'i')
+	if a.selectedBody != 1 {
+		t.Errorf("i in another system moved the cursor to %d, want it kept at 1", a.selectedBody)
+	}
+}

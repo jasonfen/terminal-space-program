@@ -24,13 +24,12 @@ type BodyInfo struct {
 func NewBodyInfo(th Theme) *BodyInfo { return &BodyInfo{theme: th} }
 
 // bodyInfoLegend is the key legend on the frame's bottom edge.
-// h/l are the keys that actually step the body cursor here
-// (Keymap.PrevBody / NextBody). shift+←/→ pan the map behind this panel and
-// q is radial+, so neither belongs in this footer (#423). t/H/P act on
+// ←/→ step the body cursor here (h/l too, Keymap.PrevBody / NextBody); flight
+// keys do nothing on this screen (Jason, 2026-12-15). t/H/P act on
 // the body shown: t targets it directly, H and P plan to the Target (#495).
 // They sit in an ACTIONS box rather than on the bottom edge: a "target: Mars"
 // flash overlays that edge and must not hide the keys that caused it.
-const bodyInfoLegend = "[h/l] prev/next body · [esc] back"
+const bodyInfoLegend = "[←/→] prev/next body · [esc] back"
 
 // Render displays the selected body's physical and orbital data inside the
 // shared form frame (B11 / G9 Q4): BODY, PHYSICAL (and STELLAR / MOONS when

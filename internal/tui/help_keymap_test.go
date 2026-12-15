@@ -44,6 +44,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `▬` | a drone ship, coloured like a flag (`F3` hides them) |",
 		"| `⚐` | a point: shipped, or yours from `p` in the target menu (`F3` hides them) |",
 		"| `⚑` | a flag: where a vessel touched down",
+		"| `i` | Body info screen, opening on the body you are in the SOI of. There `←`/`→` step the body (`h`/`l` too); flight keys do nothing there or on the mission ladder |",
 		"| `☠` | a wreck: where a vessel crashed",
 		"| `⊗` | impact: where a path meets the ground, on the map and in the surface view; the path stops there |",
 		"| `dim / red` | a dimmed marker is on the path without your burn; a red ⊗ (surface view) is a fall the stop burn cannot arrest |",
