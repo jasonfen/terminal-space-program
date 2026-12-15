@@ -152,3 +152,22 @@ func clampF(v, lo, hi float64) float64 {
 	}
 	return v
 }
+
+// Add sums two "#RRGGBB" colours channel by channel, each capped at 255: c
+// lit by a coloured light. Malformed input returns c unchanged, as in Shade.
+func Add(c, light lipgloss.Color) lipgloss.Color {
+	a, b := string(c), string(light)
+	if len(a) != 7 || a[0] != '#' || len(b) != 7 || b[0] != '#' {
+		return c
+	}
+	var sum [3]uint64
+	for i := range sum {
+		x, errA := strconv.ParseUint(a[1+2*i:3+2*i], 16, 8)
+		y, errB := strconv.ParseUint(b[1+2*i:3+2*i], 16, 8)
+		if errA != nil || errB != nil {
+			return c
+		}
+		sum[i] = min(x+y, 255)
+	}
+	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", sum[0], sum[1], sum[2]))
+}

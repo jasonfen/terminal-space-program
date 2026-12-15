@@ -227,6 +227,9 @@ type Canvas struct {
 	// the uncoloured fast path and today's exact bytes).
 	cellBG []lipgloss.Color
 	hasBG  bool
+	// cellTint marks the cellBG entries set by SetCellTint, row-major like
+	// cellBG; nil when this frame set none.
+	cellTint []bool
 
 	// curveCache memoizes a drawn orbit LINE's flattened+projected pixel
 	// list (#367), the same predict-on-change discipline diskRasterCache
@@ -316,7 +319,7 @@ func (c *Canvas) Resize(cols, rows int) {
 	c.pixelTags.ensureSize(c.pxW, c.pxH)
 	c.dc.resize(cols, rows)
 	if len(c.cellBG) != c.cols*c.rows {
-		c.cellBG, c.hasBG = nil, false
+		c.cellBG, c.hasBG, c.cellTint = nil, false, nil
 	}
 }
 
@@ -330,6 +333,7 @@ func (c *Canvas) Clear() {
 	if c.hasBG {
 		clear(c.cellBG)
 		c.hasBG = false
+		c.cellTint = nil
 	}
 }
 
@@ -347,6 +351,20 @@ func (c *Canvas) SetCellBackground(col, row int, color lipgloss.Color) {
 	if color != "" {
 		c.hasBG = true
 	}
+}
+
+// SetCellTint is SetCellBackground for a light cast on a body (the coverage
+// tint): in a solid look, where a body's block covers the cell's background,
+// the tint lifts the body's colours instead (render.Add).
+func (c *Canvas) SetCellTint(col, row int, color lipgloss.Color) {
+	if col < 0 || row < 0 || col >= c.cols || row >= c.rows {
+		return
+	}
+	c.SetCellBackground(col, row, color)
+	if c.cellTint == nil {
+		c.cellTint = make([]bool, c.cols*c.rows)
+	}
+	c.cellTint[row*c.cols+col] = color != ""
 }
 
 // CellBackground is the background colour set on (col, row), "" when none.
@@ -2138,7 +2156,8 @@ func (c *Canvas) String() string {
 			cellSolid := false
 			if solid {
 				_, isOverlay := c.cellOverlays[[2]int{x, i}]
-				ch, fg, bg, hasColor, cellSolid = c.solidCell(ink, x, i, isOverlay, ch, fg, bg, hasColor)
+				tinted := c.cellTint != nil && c.cellTint[cellIdx]
+				ch, fg, bg, hasColor, cellSolid = c.solidCell(ink, x, i, isOverlay, tinted, ch, fg, bg, hasColor)
 			}
 			if !hasColor || (ch == ' ' && !cellSolid) {
 				fg = nil

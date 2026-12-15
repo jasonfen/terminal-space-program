@@ -264,6 +264,6 @@ func (v *OrbitView) drawLinkedNow(w *sim.World, b bodies.CelestialBody, pos orbi
 	}
 	tint := render.Shade(render.ColorTarget, linkedTintFactor)
 	for _, c := range e.cells {
-		v.canvas.SetCellBackground(c[0], c[1], tint)
+		v.canvas.SetCellTint(c[0], c[1], tint)
 	}
 }
