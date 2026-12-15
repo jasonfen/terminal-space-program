@@ -305,6 +305,32 @@ func TestDeorbitOffTrackCap(t *testing.T) {
 	}
 }
 
+// A site inside the off-track cap from a low orbit, where the deorbit is small
+// and closing the miss across takes a steep tilt (playtest 2026-12-15: 70 km
+// over the Moon, "no solution"). -0.66 needs ~58 deg, which a secant on the
+// angle overshot; -0.74 needs ~60.2 deg, past the old 60 deg cap.
+func TestDeorbitOffTrackFromALowOrbit(t *testing.T) {
+	slowTest(t)
+	for _, off := range []float64{-0.74, -0.66, DeorbitMaxOffTrackDeg} {
+		w, c := deorbitWorld(t, 150, off)
+		r := c.Primary.RadiusMeters() + 70000
+		c.State.R = c.State.R.Unit().Scale(r)
+		c.State.V = c.State.V.Unit().Scale(math.Sqrt(c.Primary.GravitationalParameter() / r))
+		plan, err := w.PlanDeorbitOntoSite()
+		if err != nil {
+			t.Fatalf("70 km, %.2f deg off the track: %v, want a plant", off, err)
+		}
+		if plan.Impact || math.Abs(plan.LongM) > 100 || math.Abs(plan.CrossM) > 150 {
+			t.Errorf("%.2f deg off: plan = %+v, want a stop aim within 100 m / 150 m", off, plan)
+		}
+		long, cross, alt := flyDeorbit(t, w, c, 0, 0.9)
+		t.Logf("%.2f deg off: dv %.1f m/s tilt %.1f deg, stops %.0f m long %.0f m across at %.0f m up", off, plan.DV, plan.TiltDeg, long, cross, alt)
+		if math.Abs(long) > 1000 || math.Abs(cross) > 1000 {
+			t.Errorf("%.2f deg off: flown stop %.0f m long, %.0f m across: want within 1 km of the site", off, long, cross)
+		}
+	}
+}
+
 // Guard 18: an equatorial orbit never reaches a site at 12.5 N; a site at the
 // inclination's own latitude counts as reachable.
 func TestDeorbitOffTrackReachability(t *testing.T) {
