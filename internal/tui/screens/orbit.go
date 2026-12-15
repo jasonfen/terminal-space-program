@@ -341,6 +341,9 @@ type OrbitView struct {
 	// real re-raster. diskRasterCacheHits / …Computes are test hooks.
 	// See orbit_disk_cache.go.
 	diskRasterCache         map[string]*diskRasterEntry
+	// navDisk memoizes the navball's ball (see cachedNavballPanelDisk).
+	navDisk         navballDiskMemo
+	navDiskComputes int
 	diskRasterCacheHits     int
 	diskRasterCacheComputes int
 	// linkedCache is the linked-now overlay's cell list per body (see
@@ -1695,10 +1698,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	// unless the player asked this second).
 	canvasStr = v.composeInspectChip(canvasStr, cCols, cRows)
 
-	canvasPanel := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(v.theme.Primary.GetForeground()).
-		Render(canvasStr)
+	canvasPanel := frameExact(canvasStr, cCols, v.theme.Primary.GetForeground())
 
 	// ADR 0051 decision 6: the map title always names the active vessel
 	// (retiring the VESSEL box), whatever the camera is looking at, the
@@ -2856,7 +2856,7 @@ func (v *OrbitView) composeNavballOverlay(w *sim.World, canvasStr string, cCols,
 		return canvasStr
 	}
 	subLat, subLon := v.stickyNavballSubObserver(rawLat, rawLon)
-	disk := navballPanelDisk(g, w, subLat, subLon, canvasLook(v.settings), v.blinkSecondHalf())
+	disk := v.cachedNavballPanelDisk(g, w, subLat, subLon, canvasLook(v.settings), v.blinkSecondHalf())
 	_, hdg, hdgOK := w.NavballNoseReading()
 	panel, boxes := v.buildNavballPanel(g, disk, w.NavMode, w.InstantSAS, w.RCSActive(), v.navballNoseLine(w), hdg, hdgOK)
 	atCol := cCols - g.panelW

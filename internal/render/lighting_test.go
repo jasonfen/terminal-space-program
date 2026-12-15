@@ -1,6 +1,7 @@
 package render
 
 import (
+	"fmt"
 	"math"
 	"math/rand"
 	"strconv"
@@ -221,5 +222,64 @@ func TestNightSideStaysAboveFloor(t *testing.T) {
 	eclipsed := &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: 0, EclipseFactor: 0.1}
 	if got := eclipsed.FactorAt(0, 0, 32, 0, 0, 0, 1); got > 0.15 {
 		t.Errorf("a fully eclipsed pixel factor = %.3f, want the 10%% umbra floor (darker than night)", got)
+	}
+}
+
+// shadeRef is Shade as it was before the by-hand hex path (strconv + fmt);
+// the optimised Shade must return the same string for every input.
+func shadeRef(c lipgloss.Color, f float64) lipgloss.Color {
+	f = clampF(f, 0, 1)
+	s := string(c)
+	if len(s) != 7 || s[0] != '#' {
+		return c
+	}
+	rv, errR := strconv.ParseUint(s[1:3], 16, 8)
+	gv, errG := strconv.ParseUint(s[3:5], 16, 8)
+	bv, errB := strconv.ParseUint(s[5:7], 16, 8)
+	if errR != nil || errG != nil || errB != nil {
+		return c
+	}
+	sc := func(v uint64) int {
+		out := int(math.Round(float64(v) * f)) // int(NaN) is 0 on arm64, MinInt64 on amd64; both clamp to 0
+		if out < 0 {
+			out = 0
+		} else if out > 255 {
+			out = 255
+		}
+		return out
+	}
+	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", sc(rv), sc(gv), sc(bv)))
+}
+
+func TestShadeMatchesReference(t *testing.T) {
+	factors := []float64{0, 1, 0.5, 0.25, 0.123456, 0.999999, 0.5000001, 1e-9, 2, -1, math.NaN(), math.Inf(1), math.Inf(-1)}
+	for i := 0; i < 1000; i++ {
+		factors = append(factors, float64(i)/999)
+	}
+	hexd := "0123456789abcdefABCDEF"
+	for v := 0; v < 256; v++ {
+		for _, tpl := range []string{"#%02X%02X%02X", "#%02x%02x%02x", "#%02X%02x%02X"} {
+			c := lipgloss.Color(fmt.Sprintf(tpl, v, 255-v, (v*7)%256))
+			for _, f := range factors {
+				if got, want := Shade(c, f), shadeRef(c, f); got != want {
+					t.Fatalf("Shade(%q, %v) = %q, want %q", c, f, got, want)
+				}
+			}
+		}
+	}
+	for _, c := range []lipgloss.Color{"", "#", "#12345", "#1234567", "123456", "#12345G", "#GG0000", "#12 456", "#+12345", "red", "#ﬀ1234"} {
+		for _, f := range factors {
+			if Shade(c, f) != shadeRef(c, f) {
+				t.Fatalf("malformed %q f=%v: %q vs %q", c, f, Shade(c, f), shadeRef(c, f))
+			}
+		}
+	}
+	for _, a := range hexd {
+		for _, b := range hexd {
+			c := lipgloss.Color("#" + string(a) + string(b) + "8080")
+			if Shade(c, 0.37) != shadeRef(c, 0.37) {
+				t.Fatalf("digit pair %c%c differs", a, b)
+			}
+		}
 	}
 }
