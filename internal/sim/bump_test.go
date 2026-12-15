@@ -1,7 +1,9 @@
 package sim
 
 import (
+	"fmt"
 	"math"
+	"math/rand"
 	"testing"
 	"time"
 
@@ -1046,5 +1048,154 @@ func TestSlowRamAtAJointBumpsOnce(t *testing.T) {
 		if bumps, _, _ := ramInto(t, 0, ang, 0.3, 3.0); bumps != 1 {
 			t.Errorf("%v deg: %d bumps, want 1", ang, bumps)
 		}
+	}
+}
+
+// #1145: the pair-scan prefilter. beyondReach may skip a pair only when the
+// full test could not have acted on it. Random pairs of different shapes (a
+// stack, a Gateway with free ports, a tug) at random attitudes and distances
+// swept across the 50 m ring and the 0.5 m port range: whenever it says
+// "beyond reach", the hull gap is past the ring and the port range past the gate.
+func TestBeyondReachNeverSkipsAPairTheFullTestWouldAct(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	earth := *w.Systems[0].FindBody("Earth")
+	gw, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Gateway", ParentBodyID: "earth", AltitudeM: 400e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := []func() *spacecraft.Spacecraft{
+		func() *spacecraft.Spacecraft { c := *gw; return &c },
+		func() *spacecraft.Spacecraft { return spacecraft.NewFromLoadout("S-IVB-1") },
+		func() *spacecraft.Spacecraft {
+			return spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "rcs-tug")})
+		},
+	}
+	rng := rand.New(rand.NewSource(1145))
+	randDir := func() orbital.Vec3 {
+		return orbital.Vec3{X: rng.NormFloat64(), Y: rng.NormFloat64(), Z: rng.NormFloat64()}.Unit()
+	}
+	skipped, kept := 0, 0
+	for n := 0; n < 3000; n++ {
+		a, b := mk[rng.Intn(len(mk))](), mk[rng.Intn(len(mk))]()
+		for _, c := range []*spacecraft.Spacecraft{a, b} {
+			c.Primary = earth
+			c.CurrentAttitudeDir = randDir()
+			c.State.V = orbital.Vec3{Y: 7600}
+		}
+		a.State.R = orbital.Vec3{X: earth.RadiusMeters() + 400e3}
+		b.State.R = a.State.R.Add(randDir().Scale(rng.Float64() * 140))
+		la, lb := layoutOf(a), layoutOf(b)
+		if beyondReach(a, b, la, lb, DockingDistM) {
+			skipped++
+			if gap := craftHullDistanceM(a, b); gap <= DockingDistM {
+				t.Fatalf("pair %d skipped at the ring but the hull gap is %.3f m", n, gap)
+			}
+		} else {
+			kept++
+		}
+		if beyondReach(a, b, la, lb, DockPortRangeM) {
+			if has, rangeM, _, _ := dockPairGate(a, b); has && rangeM <= DockPortRangeM {
+				t.Fatalf("pair %d skipped at the gate but the port range is %.3f m", n, rangeM)
+			}
+		}
+	}
+	if skipped == 0 || kept == 0 {
+		t.Fatalf("instrument cannot fail one way: skipped %d, kept %d", skipped, kept)
+	}
+}
+
+// The equal case: anchors exactly reachA+reachB+limit apart are not skipped,
+// and one metre past (beyond the float slack) is.
+func TestBeyondReachThresholdIsNotSkipped(t *testing.T) {
+	a := spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "rcs-tug")})
+	b := spacecraft.NewFromStages([]spacecraft.Stage{stageOf(t, "rcs-tug")})
+	a.CurrentAttitudeDir, b.CurrentAttitudeDir = orbital.Vec3{Y: 1}, orbital.Vec3{Y: 1}
+	a.State.R = orbital.Vec3{X: 7e6}
+	la, lb := layoutOf(a), layoutOf(b)
+	if la.reach <= 0 {
+		t.Fatal("no reach: instrument is blind")
+	}
+	for _, c := range []struct {
+		extra float64
+		skip  bool
+	}{{0, false}, {prefilterSlackM / 2, false}, {1, true}} {
+		b.State.R = a.State.R.Add(orbital.Vec3{X: la.reach + lb.reach + DockingDistM + c.extra})
+		if got := beyondReach(a, b, la, lb, DockingDistM); got != c.skip {
+			t.Errorf("anchors %.4g m past the bound: skipped=%v, want %v", c.extra, got, c.skip)
+		}
+	}
+}
+
+// BenchmarkTickFleet is World.Tick with n coasting vessels spread round LEO
+// (nothing near anything): the cost of the pair scans alone (#1145).
+func BenchmarkTickFleet(b *testing.B) {
+	for _, n := range []int{12, 60, 120} {
+		b.Run(fmt.Sprintf("vessels=%d", n), func(b *testing.B) {
+			w, err := NewWorld()
+			if err != nil {
+				b.Fatal(err)
+			}
+			sys := w.System()
+			e := *sys.FindBody("earth")
+			w.Crafts = nil
+			r := e.RadiusMeters() + 550e3
+			v := math.Sqrt(e.GravitationalParameter() / r)
+			inc := 53 * math.Pi / 180
+			for i := 0; i < n; i++ {
+				ph := 2*math.Pi*float64(i)/float64(n) + 0.3
+				node := 2*math.Pi*float64(i%6)/6 + 0.7123
+				p := orbital.Vec3{X: math.Cos(node), Y: math.Sin(node)}
+				q := orbital.Vec3{X: -math.Sin(node) * math.Cos(inc), Y: math.Cos(node) * math.Cos(inc), Z: math.Sin(inc)}
+				c := spacecraft.NewFromLoadout("Relay-Tug")
+				c.Primary = e
+				c.State.R = p.Scale(r * math.Cos(ph)).Add(q.Scale(r * math.Sin(ph)))
+				c.State.V = p.Scale(-v * math.Sin(ph)).Add(q.Scale(v * math.Cos(ph)))
+				w.Crafts = append(w.Crafts, c)
+			}
+			w.EnsureCraftIDs()
+			w.ActiveCraftIdx = 0
+			w.Tick()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				w.Tick()
+			}
+		})
+	}
+}
+
+// BenchmarkTickCluster is World.Tick just after a batch release: n vessels in
+// a row 3 m apart, all inside each other's ring (the prefilter cannot skip them).
+func BenchmarkTickCluster(b *testing.B) {
+	for _, n := range []int{12, 60} {
+		b.Run(fmt.Sprintf("vessels=%d", n), func(b *testing.B) {
+			w, err := NewWorld()
+			if err != nil {
+				b.Fatal(err)
+			}
+			sys := w.System()
+			e := *sys.FindBody("earth")
+			w.Crafts = nil
+			r := e.RadiusMeters() + 550e3
+			v := math.Sqrt(e.GravitationalParameter() / r)
+			for i := 0; i < n; i++ {
+				c := spacecraft.NewFromLoadout("Relay-Tug")
+				c.Primary = e
+				off := float64(i-n/2) * 3
+				c.State.R = orbital.Vec3{X: r, Z: off}
+				c.State.V = orbital.Vec3{Y: v, Z: off * 0.01}
+				c.CurrentAttitudeDir = orbital.Vec3{Y: 1}
+				w.Crafts = append(w.Crafts, c)
+			}
+			w.EnsureCraftIDs()
+			w.ActiveCraftIdx = 0
+			w.Tick()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				w.Tick()
+			}
+		})
 	}
 }

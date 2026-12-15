@@ -215,7 +215,11 @@ func segPairGap(a, b hullSeg) float64 {
 // hull whose shape is unknown (attitude uninitialised) falls back to the
 // anchor distance, the best that can be said.
 func HullDistanceM(aR orbital.Vec3, ga PortGeometry, bR orbital.Vec3, gb PortGeometry) float64 {
-	sa, sb := hullSegsOf(aR, ga), hullSegsOf(bR, gb)
+	return hullGapOf(aR, hullSegsOf(aR, ga), bR, hullSegsOf(bR, gb))
+}
+
+// hullGapOf is HullDistanceM for hulls already laid out (sa at aR, sb at bR).
+func hullGapOf(aR orbital.Vec3, sa []hullSeg, bR orbital.Vec3, sb []hullSeg) float64 {
 	if len(sa) == 0 || len(sb) == 0 {
 		return aR.Sub(bR).Norm()
 	}
@@ -482,6 +486,50 @@ func segmentEnd(p, p0, p1 orbital.Vec3) (isEnd, isP1 bool) {
 	return false, false
 }
 
+// hullLayout is one vessel's geometry laid out once for a whole pair scan
+// (#1145): the port geometry, the hull segments at the vessel's position, and
+// reach, how far any hull point (its half width included) or port is from the
+// anchor State.R. Threaded through the pair loops as an argument, never
+// memoised in a package variable (every seat's World shares the package).
+type hullLayout struct {
+	g     PortGeometry
+	segs  []hullSeg
+	reach float64
+}
+
+func layoutOf(c *spacecraft.Spacecraft) hullLayout {
+	g := VesselPortGeometry(c)
+	l := hullLayout{g: g, segs: hullSegsOf(c.State.R, g)}
+	for _, s := range l.segs {
+		l.reach = math.Max(l.reach, math.Max(s.p0.Sub(c.State.R).Norm(), s.p1.Sub(c.State.R).Norm())+s.w/2)
+	}
+	for i := range g.Ports {
+		l.reach = math.Max(l.reach, g.PortRel(i).Norm())
+	}
+	return l
+}
+
+func layoutsOf(cs []*spacecraft.Spacecraft) []hullLayout {
+	out := make([]hullLayout, len(cs))
+	for i, c := range cs {
+		if c != nil {
+			out[i] = layoutOf(c)
+		}
+	}
+	return out
+}
+
+// prefilterSlackM keeps the prefilter on the safe side of float rounding at
+// the threshold (anchors are ~1e7 m from the origin, a double resolves 2e-9 m).
+const prefilterSlackM = 1e-3
+
+// beyondReach reports that no hull point or port of the two vessels can be
+// within limit of each other: the anchors are further apart than limit plus
+// both reaches. Strict, so a pair exactly at the threshold is never skipped.
+func beyondReach(a, b *spacecraft.Spacecraft, la, lb hullLayout, limit float64) bool {
+	return a.State.R.Sub(b.State.R).Norm()-la.reach-lb.reach > limit+prefilterSlackM
+}
+
 // checkBumps runs the contact test over every pair of flying vessels inside
 // DockingDistM (hull to hull, HullDistanceM) and bumps the ones whose hulls touch
 // outside the gate. Edge-triggered through World.bumpOverlap: a pair bumps
@@ -490,6 +538,7 @@ func (w *World) checkBumps() {
 	if len(w.Crafts) < 2 {
 		return
 	}
+	lay := layoutsOf(w.Crafts)
 	for i := 0; i < len(w.Crafts); i++ {
 		a := w.Crafts[i]
 		if a == nil {
@@ -505,12 +554,19 @@ func (w *World) checkBumps() {
 			if a.Landed && b.Landed {
 				continue
 			}
-			if a.Landed {
-				w.bumpAgainstStanding(a, b) // locals only: a is the outer loop's vessel
-				continue
-			}
-			if b.Landed {
-				w.bumpAgainstStanding(b, a)
+			if a.Landed || b.Landed {
+				if beyondReach(a, b, lay[i], lay[j], DockingDistM) {
+					continue // bumpAgainstStanding would return on its own distance test
+				}
+				va, vb := a.State.V, b.State.V
+				if a.Landed {
+					w.bumpAgainstStanding(a, b) // locals only: a is the outer loop's vessel
+				} else {
+					w.bumpAgainstStanding(b, a)
+				}
+				if a.State.V != va || b.State.V != vb {
+					lay[i], lay[j] = layoutOf(a), layoutOf(b) // the side direction reads V
+				}
 				continue
 			}
 			if a.Role == spacecraft.RoleJettisonedStage && b.Role == spacecraft.RoleJettisonedStage {
@@ -518,14 +574,16 @@ func (w *World) checkBumps() {
 			}
 			key := bumpKey(a, b)
 			dr := a.State.R.Sub(b.State.R)
-			if craftHullDistanceM(a, b) > DockingDistM {
+			// Out of reach: the hull gap below is past the ring, same branch.
+			if beyondReach(a, b, lay[i], lay[j], DockingDistM) || hullGapOf(a.State.R, lay[i].segs, b.State.R, lay[j].segs) > DockingDistM {
 				delete(w.bumpOverlap, key)
 				continue
 			}
-			touch, nh, okH := vesselHullsTouch(a, b)
-			if !okH {
+			sa, sb := lay[i].segs, lay[j].segs
+			if len(sa) == 0 || len(sb) == 0 {
 				continue
 			}
+			touch, nh := segsTouch(sa, sb)
 			if !touch {
 				delete(w.bumpOverlap, key)
 				continue
@@ -554,6 +612,7 @@ func (w *World) checkBumps() {
 			kick := s + sp
 			a.State.V = a.State.V.Add(nh.Scale(kick * mB / (mA + mB)))
 			b.State.V = b.State.V.Sub(nh.Scale(kick * mA / (mA + mB)))
+			lay[i], lay[j] = layoutOf(a), layoutOf(b) // the side direction reads V
 			if w.bumpOverlap == nil {
 				w.bumpOverlap = map[[2]uint64]bool{}
 			}
