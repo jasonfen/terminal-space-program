@@ -1807,3 +1807,31 @@ func vShipSea(w *sim.World) bool {
 	st, ok := w.ProximityState()
 	return ok && st.Surface && shipSeaNear(landingOnShip(w), st.RangeM)
 }
+
+// frameExact is the rounded border lipgloss draws round a block whose lines
+// are all exactly innerCols cells wide (the canvas string: Canvas.String and
+// overlayStyledBlock both guarantee it), without measuring any of them.
+// lipgloss's Border().Render width-measures every cell through uniseg, which
+// was 47% of an idle orbit frame.
+func frameExact(content string, innerCols int, borderFg lipgloss.TerminalColor) string {
+	st := lipgloss.NewStyle().Foreground(borderFg)
+	edge := st.Render("│")
+	var b strings.Builder
+	b.Grow(len(content) + (strings.Count(content, "\n")+3)*(2*len(edge)+1) + 8*innerCols)
+	b.WriteString(st.Render("╭" + strings.Repeat("─", innerCols) + "╮"))
+	for len(content) > 0 || b.Len() == 0 {
+		line := content
+		if i := strings.IndexByte(content, '\n'); i >= 0 {
+			line, content = content[:i], content[i+1:]
+		} else {
+			content = ""
+		}
+		b.WriteByte('\n')
+		b.WriteString(edge)
+		b.WriteString(line)
+		b.WriteString(edge)
+	}
+	b.WriteByte('\n')
+	b.WriteString(st.Render("╰" + strings.Repeat("─", innerCols) + "╯"))
+	return b.String()
+}

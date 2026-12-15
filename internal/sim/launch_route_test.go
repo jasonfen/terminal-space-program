@@ -608,8 +608,8 @@ func TestLaunchRouteIgnoresViewLaunchAsPrevView(t *testing.T) {
 	if w.PrevViewMode == ViewLaunch {
 		t.Errorf("PrevViewMode = ViewLaunch — guard failed; a switch-end release would 'restore' back to ViewLaunch, a no-op")
 	}
-	if w.PrevViewMode != ViewTilted {
-		t.Errorf("PrevViewMode = %v, want ViewTilted (the zero-value fallback when guard suppresses the capture)", w.PrevViewMode)
+	if w.PrevViewMode != ViewFollow {
+		t.Errorf("PrevViewMode = %v, want ViewFollow (the zero-value fallback when guard suppresses the capture)", w.PrevViewMode)
 	}
 }
 

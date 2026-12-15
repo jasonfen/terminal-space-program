@@ -699,6 +699,7 @@ func (w *World) checkDocking() (int, int, bool) {
 	if w.dockMagnet != nil {
 		return w.stepDockMagnet()
 	}
+	lay := layoutsOf(w.Crafts) // nothing below moves a vessel until the magnet starts
 	for i := 0; i < len(w.Crafts); i++ {
 		a := w.Crafts[i]
 		if a == nil {
@@ -709,10 +710,14 @@ func (w *World) checkDocking() (int, int, bool) {
 			if b == nil || !dockPairEligible(a, b) {
 				continue
 			}
+			// No pair of ports can be inside the gate's range from here.
+			if beyondReach(a, b, lay[i], lay[j], DockPortRangeM) {
+				continue
+			}
 			// ADR 0053 decision 5: the port gate, not the old 50 m / 0.1 m/s
 			// click. Holding it starts the magnet; the dock is the magnet
 			// completing.
-			if !dockPairGateHolds(a, b) {
+			if !dockGateHolds(dockPairGateOf(a, b, lay[i].g, lay[j].g)) {
 				continue
 			}
 			// #343: a just-undocked (or otherwise latched) pair stays apart

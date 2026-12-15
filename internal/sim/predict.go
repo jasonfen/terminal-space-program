@@ -614,3 +614,77 @@ predict:
 	}
 	return segments, entries
 }
+
+// ClipSegmentsAtGround cuts a predicted path where it first meets the ground
+// (ADR 0078 decision 3): the first sample inside its owning primary's radius,
+// after the path is above the ground, ends it; the last kept point is the
+// chord's crossing put exactly on the surface, and later segments are dropped.
+// Samples below the ground before that (a vessel just under the radius at the
+// start of a segment, or a segment wholly under it) are not drawn, so a path
+// never runs through the body. hit is false when the path never goes from
+// above the ground to below it (segs then holds only the above-ground part).
+// Operates on the body-relative samples, so the cut is where the Local-to-Body
+// draw (SegmentDrawPoints) puts the last point too.
+func (w *World) ClipSegmentsAtGround(segs []SOISegment) (out []SOISegment, hit bool) {
+	for _, seg := range segs {
+		if len(seg.RelPoints) != len(seg.Points) || len(seg.RelPoints) < 2 {
+			out = append(out, seg)
+			continue
+		}
+		var radius float64
+		for _, b := range w.System().Bodies {
+			if b.ID == seg.PrimaryID {
+				radius = b.RadiusMeters()
+				break
+			}
+		}
+		if !(radius > 0) {
+			out = append(out, seg)
+			continue
+		}
+		start := 0
+		for start < len(seg.RelPoints) && seg.RelPoints[start].Norm() < radius {
+			start++
+		}
+		if start == len(seg.RelPoints) {
+			continue // wholly under the ground
+		}
+		if start > 0 {
+			seg.Points, seg.RelPoints = seg.Points[start:], seg.RelPoints[start:]
+		}
+		// Sample 0 is at or above the ground by construction. Norm() is not
+		// bit-stable between inlined call sites (FMA), so a sample ON the
+		// radius must never be re-judged here: start at 1 and clamp t.
+		for i := 1; i < len(seg.RelPoints); i++ {
+			r := seg.RelPoints[i]
+			// The predictor ends an impacting path on the surface, its last
+			// sample clamped to the radius; rounding puts that a hair under
+			// (arm64) or exactly on (amd64) it. A last sample on the radius is
+			// a landing; a mid-path sample on it is a graze.
+			if n := r.Norm(); !(n < radius) && !(i == len(seg.RelPoints)-1 && n <= radius*(1+1e-9)) {
+				continue
+			}
+			a, b := seg.RelPoints[i-1], r
+			na, nb := a.Norm(), b.Norm()
+			t := 0.0
+			if na > nb {
+				t = math.Max(0, math.Min(1, (na-radius)/(na-nb)))
+			}
+			rel := a.Add(b.Sub(a).Scale(t))
+			rel = rel.Scale(radius / rel.Norm())
+			pa, pb := seg.Points[i-1], seg.Points[i]
+			return append(out, seg.truncated(i, pa.Add(pb.Sub(pa).Scale(t)), rel)), true
+		}
+		out = append(out, seg)
+	}
+	return out, false
+}
+
+// truncated is the segment's first n samples plus one closing sample (the
+// ground crossing).
+func (s SOISegment) truncated(n int, point, rel orbital.Vec3) SOISegment {
+	c := s
+	c.Points = append(append(make([]orbital.Vec3, 0, n+1), s.Points[:n]...), point)
+	c.RelPoints = append(append(make([]orbital.Vec3, 0, n+1), s.RelPoints[:n]...), rel)
+	return c
+}

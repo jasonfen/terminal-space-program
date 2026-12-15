@@ -30,6 +30,7 @@ type TargetRow struct {
 	DistM float64
 	Own   bool
 	Wreck bool
+	Point bool // a SiteFix: a lat/lon with no LZs
 	Count int
 	LZs   int // the site's LZ count (site rows)
 	// Ports is the vessel's port-row count when it has more than one (the card
@@ -87,7 +88,7 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 			}
 			r, _ := surfacePointState(ac.Primary, s.LatDeg, s.LonDeg, w.Clock.SimTime)
 			rows = append(rows, TargetRow{Group: GroupSites, Target: Target{Kind: TargetSite, SiteID: s.ID},
-				Name: s.Name, LZs: s.LZs(), Own: s.Owner == "" && s.Kind != SiteZone, Wreck: s.Kind == SiteWreck,
+				Name: s.Name, LZs: s.LZs(), Own: s.Owner == "" && !s.Shipped(), Wreck: s.Kind == SiteWreck, Point: s.Kind == SiteFix,
 				DistM: w.BodyPosition(ac.Primary).Add(r).Sub(from).Norm()})
 		}
 	}
@@ -99,7 +100,7 @@ func (w *World) TargetMenu() (rows []TargetRow, open int) {
 			r, _ := surfacePointState(ac.Primary, p.LatDeg, p.LonDeg, w.Clock.SimTime)
 			rows = append(rows, TargetRow{Group: GroupPartners,
 				Target: Target{Kind: TargetSite, SiteID: p.ID, GhostOwner: p.Owner},
-				Name:   p.Handle + ": " + p.Name, LZs: p.LZs(), Wreck: p.Kind == SiteWreck,
+				Name:   p.Handle + ": " + p.Name, LZs: p.LZs(), Wreck: p.Kind == SiteWreck, Point: p.Kind == SiteFix,
 				DistM: w.BodyPosition(ac.Primary).Add(r).Sub(from).Norm()})
 		}
 	}

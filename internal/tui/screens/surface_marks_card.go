@@ -12,6 +12,8 @@ import (
 type SurfaceMarksCard struct {
 	theme  Theme
 	cursor int
+
+	coverageLap bool
 }
 
 type surfaceMarkRow struct {
@@ -25,6 +27,7 @@ var surfaceMarkRows = []surfaceMarkRow{
 	{settings.ChipMarksFlags, "flags", "f"},
 	{settings.ChipMarksWrecks, "wrecks", "w"},
 	{settings.ChipMarksShips, "ships", "s"},
+	{settings.ChipMarksPoints, "points", "o"},
 	{settings.ChipMarksPartners, "partners' marks", "p"},
 	{settings.ChipCoverageNow, "coverage now", "c"},
 }
@@ -56,15 +59,22 @@ func (c *SurfaceMarksCard) HandleKey(k string) (flip settings.Chip, ok, closeCar
 	return "", false, false
 }
 
+// SetCoverageLap says the coverage row is on its "over a lap" step: ticked,
+// and reading "coverage lap" (ADR 0078 decision 5).
+func (c *SurfaceMarksCard) SetCoverageLap(lap bool) { c.coverageLap = lap }
+
 // Render draws the card; on says whether a chip is currently shown.
 func (c *SurfaceMarksCard) Render(on func(settings.Chip) bool) string {
 	body := []string{""}
 	for i, r := range surfaceMarkRows {
 		cur, box := "  ", "[ ]"
-		if on(r.chip) {
+		label := r.label
+		if r.chip == settings.ChipCoverageNow && c.coverageLap {
+			box, label = "[x]", "coverage lap"
+		} else if on(r.chip) {
 			box = "[x]"
 		}
-		label := padCells(r.label, 18)
+		label = padCells(label, 18)
 		if i == c.cursor {
 			cur = c.theme.Primary.Render("▸") + " "
 			label = c.theme.Primary.Render(label)

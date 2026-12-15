@@ -181,7 +181,7 @@ func TestTiltAndYawMovedToAngleAndBraceKeys(t *testing.T) {
 	a.world.ViewMode = sim.ViewTop
 	a.statusMsg = ""
 	a.Update(keyRunes(">"))
-	if !strings.Contains(a.statusMsg, "tilt: only in the tilted view") {
+	if !strings.Contains(a.statusMsg, "tilt: only in the follow or tilted view") {
 		t.Errorf("> in ViewTop: statusMsg = %q, want the tilt refusal", a.statusMsg)
 	}
 }

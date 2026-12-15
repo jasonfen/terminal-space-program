@@ -110,6 +110,12 @@ func (w *World) siteRelays(primaryID string) []siteRelay {
 }
 
 func (w *World) siteCovKey(primaryID string, relays []siteRelay) string {
+	return fmt.Sprintf("%s|%d|%s", primaryID, w.Clock.SimTime.Unix()/int64(siteCovBucket/time.Second), w.relaySetKey(primaryID, relays))
+}
+
+// relaySetKey fingerprints the relays at a body by id and rounded elements
+// (no clock), the part of siteCovKey that says the network changed.
+func (w *World) relaySetKey(primaryID string, relays []siteRelay) string {
 	var parts []string
 	sys := w.System()
 	mu := sys.FindBody(primaryID).GravitationalParameter()
@@ -120,12 +126,23 @@ func (w *World) siteCovKey(primaryID string, relays []siteRelay) string {
 		}
 		el := orbital.ElementsFromState(c.state.R, c.state.V, mu)
 		d := 180 / math.Pi
+		// Tenths of a degree, with 360.0 folded onto 0.0: a node sitting on
+		// the wrap (every vessel the spawn form inclines) otherwise reads
+		// 0.0 and 360.0 by turns and the key never settles.
+		tenths := func(rad float64) float64 { return math.Mod(math.Round(rad*d*10), 3600) / 10 }
+		e, inc := math.Round(el.E*1000)/1000, math.Round(el.I*d*10)/10
+		node, arg := tenths(el.Omega), tenths(el.Arg)
+		if e == 0 {
+			arg = 0 // a round orbit has no periapsis to point anywhere
+		}
+		if inc == 0 || inc == 180 {
+			node = 0 // an unbanked orbit has no node
+		}
 		parts = append(parts, fmt.Sprintf("%s:%.0f/%.3f/%.1f/%.1f/%.1f", c.key,
-			math.Round(el.A/1000), math.Round(el.E*1000)/1000,
-			math.Round(el.I*d*10)/10, math.Round(el.Omega*d*10)/10, math.Round(el.Arg*d*10)/10))
+			math.Round(el.A/1000), e, inc, node, arg))
 	}
 	sort.Strings(parts)
-	return fmt.Sprintf("%s|%d|%s", primaryID, w.Clock.SimTime.Unix()/int64(siteCovBucket/time.Second), strings.Join(parts, ","))
+	return strings.Join(parts, ",")
 }
 
 // SiteCoverage samples whether the surface point (lat, lon) of primaryID is
@@ -145,7 +162,12 @@ func (w *World) SiteCoverage(primaryID string, latDeg, lonDeg, lapS, sampleS flo
 	relays := w.siteRelays(primaryID)
 	params := fmt.Sprintf("%s|%v|%v|%v|%v", primaryID, latDeg, lonDeg, lapS, sampleS)
 	key := w.siteCovKey(primaryID, relays)
+	// Two slots: the rung's evaluator and the notice for a targeted point ask
+	// with different laps in the same tick, and one slot made each evict the other.
 	m := &w.siteCov
+	if alt := &w.siteCovAlt; !(m.ok && m.params == params) && m.ok && (alt.params == params || !alt.ok || alt.at.Before(m.at)) {
+		m = alt
+	}
 	now := siteCovWallNow()
 	if m.ok && m.params == params {
 		if m.key == key || now.Sub(m.at) < siteCovMinWall {
@@ -213,7 +235,8 @@ func (w *World) SiteCoverage(primaryID string, latDeg, lonDeg, lapS, sampleS flo
 		})
 		memo.Covered[i] = connectivityFull(nodes, occ).connected[siteProbeID]
 	}
-	*m = siteCovMemo{key: key, params: params, at: now, memo: memo, ok: true, computes: m.computes + 1}
+	*m = siteCovMemo{key: key, params: params, at: now, memo: memo, ok: true, computes: m.computes}
+	w.siteCov.computes++
 	return memo, true
 }
 
@@ -272,7 +295,13 @@ func (w *World) TargetCoverage() (CoverageSubject, bool) {
 	if len(relays) == 0 {
 		return CoverageSubject{}, false
 	}
-	mu := body.GravitationalParameter()
+	s.LapS = relayLapS(relays, body.GravitationalParameter())
+	return s, true
+}
+
+// relayLapS is the lap the coverage samplers run: the longest relay period,
+// rounded up to the minute and capped at 48 h.
+func relayLapS(relays []siteRelay, mu float64) float64 {
 	lap := 0.0
 	for _, r := range relays {
 		if r.landed {
@@ -286,8 +315,7 @@ func (w *World) TargetCoverage() (CoverageSubject, bool) {
 	if lap == 0 {
 		lap = 24 * 3600 // only landed relays: they do not move, a day shows the body turning
 	}
-	s.LapS = math.Min(math.Ceil(lap/60)*60, coverageLapCapS)
-	return s, true
+	return math.Min(math.Ceil(lap/60)*60, coverageLapCapS)
 }
 
 // LinkedSource is one live-network member seen from a body, for the linked-now

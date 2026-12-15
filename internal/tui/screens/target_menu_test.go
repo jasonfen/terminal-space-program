@@ -3,6 +3,7 @@ package screens
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -131,6 +132,9 @@ func TestTargetMenuPlusMinusAndFooter(t *testing.T) {
 		{"own wreck", sim.TargetRow{Group: sim.GroupSites, Name: "w", Own: true, Wreck: true}, 0, 0, []string{"[r] rename [d] delete [esc] close"}},
 		{"shipped zone", sim.TargetRow{Group: sim.GroupSites, Target: sim.Target{Kind: sim.TargetSite, SiteID: 1 << 62}, Name: "LC-13", LZs: 2}, 0, 0, []string{"[←/→] LZ"}},
 		{"partner site", sim.TargetRow{Group: sim.GroupPartners, Target: sim.Target{Kind: sim.TargetSite, GhostOwner: "fp"}, Name: "ansi: B", LZs: 3}, 0, 0, []string{"[←/→] LZ"}},
+		// Jason 2026-12-14: the footer tells you / finds by name; 2026-12-15: and p makes a point.
+		{"body", sim.TargetRow{Group: sim.GroupBodies, Name: "Moon", DistM: 1}, 0, 0, []string{"[/] find [p] point [enter] target"}},
+		{"vessel with ports", sim.TargetRow{Group: sim.GroupVessels, Name: "Gateway-1", Ports: 2, DistM: 1}, 0, 0, []string{"[→/←] ports [/] find [p] point"}},
 	}
 	for _, c := range cases {
 		m := NewTargetMenu(Theme{})
@@ -304,6 +308,227 @@ func TestTargetMenuPortRowsOfASecondHaloAreNotCut(t *testing.T) {
 	for i, ln := range strings.Split(two, "\n") {
 		if w := lipgloss.Width(ln); w != CardW {
 			t.Errorf("line %d is %d cells, want %d: %q", i, w, CardW, ln)
+		}
+	}
+}
+
+func findMenu() *TargetMenu {
+	m := NewTargetMenu(Theme{})
+	m.body = "MOON"
+	site := func(id uint64, name string, d float64) sim.TargetRow {
+		return sim.TargetRow{Group: sim.GroupSites, Target: sim.Target{Kind: sim.TargetSite, SiteID: id}, Name: name, Own: true, DistM: d}
+	}
+	m.rows = []sim.TargetRow{
+		{Group: sim.GroupVessels, Target: sim.Target{Kind: sim.TargetCraft, CraftID: 1}, Name: "Starlink-3", Count: 24, DistM: 1, Ports: 2},
+		{Group: sim.GroupVessels, Name: "Axial 1", IsPort: true, DistM: 1},
+		{Group: sim.GroupVessels, Name: "Axial 2", IsPort: true, DistM: 1},
+		site(1, "south pole", 2), site(2, "Apollo 11", 3), site(3, "Apollo 12", 4), site(4, "Apollo 14", 5),
+		site(5, "Apollo 15", 6), site(6, "Apollo 16", 7), site(7, "Apollo 17", 8),
+		{Group: sim.GroupBodies, Name: "Earth", DistM: 9},
+	}
+	m.unfolded = map[int]bool{0: true}
+	return m
+}
+
+func menuKeys(m *TargetMenu, keys ...string) {
+	for _, k := range keys {
+		m.HandleKey(k)
+	}
+}
+
+func itemNames(m *TargetMenu) []string {
+	var out []string
+	for _, it := range m.items() {
+		if it.more > 0 {
+			out = append(out, "more")
+		} else {
+			out = append(out, m.rows[it.row].Name)
+		}
+	}
+	return out
+}
+
+// ADR 0077 trial 1-3: `/` opens the find line, typing narrows by "contains,
+// capitals ignored", the sites fold lifts, empty groups vanish, the cursor sits
+// on the first match; a port row follows its vessel; one exact match is the
+// equal case of the cursor reset.
+func TestTargetMenuFind(t *testing.T) {
+	m := findMenu()
+	if m.CapturingText() {
+		t.Fatal("capturing text before /")
+	}
+	if got := len(m.items()); got != 1+2+5+1+1 { // vessel, 2 ports, 5 sites, more, Earth
+		t.Fatalf("unfiltered: %d items, want 10 (folded)", got)
+	}
+	menuKeys(m, "/")
+	if !m.CapturingText() || !strings.Contains(m.Render(), "TARGET  find: ▏") {
+		t.Fatalf("find line not up:\n%s", m.Render())
+	}
+	menuKeys(m, "A", "p", "o")
+	if got := itemNames(m); strings.Join(got, ",") != "Apollo 11,Apollo 12,Apollo 14,Apollo 15,Apollo 16,Apollo 17" {
+		t.Errorf("'Apo': %v (fold must lift, 6 sites all listed, no more row)", got)
+	}
+	if out := m.Render(); strings.Contains(out, "more") || strings.Contains(out, "VESSELS") || strings.Contains(out, "BODIES") {
+		t.Errorf("fold or empty group showing:\n%s", out)
+	}
+	menuKeys(m, "down", "down")
+	menuKeys(m, "backspace", "backspace", "backspace", "s", "o", "u") // cursor resets after every keystroke
+	if r, ok := m.Row(); !ok || r.Name != "south pole" || len(m.items()) != 1 {
+		t.Errorf("'sou': row %q ok=%v items=%d, want the one south pole", r.Name, ok, len(m.items()))
+	}
+	menuKeys(m, "backspace", "backspace", "backspace", "s", "t", "a", "r")
+	if got := itemNames(m); strings.Join(got, ",") != "Starlink-3,Axial 1,Axial 2" {
+		t.Errorf("'star': %v, want the vessel with its ports", got)
+	}
+	menuKeys(m, "x") // (x24) decoration is not matched
+	menuKeys(m, "backspace", "backspace", "backspace", "backspace", "backspace", "(", "x")
+	if len(m.items()) != 0 || !strings.Contains(m.Render(), `(no target matches "(x")`) {
+		t.Errorf("decoration matched or empty row missing:\n%s", m.Render())
+	}
+	if m.HandleKey("enter") != TargetMenuNone {
+		t.Error("enter with no match committed")
+	}
+	if m.HandleKey("up") != TargetMenuNone || m.HandleKey("down") != TargetMenuNone {
+		t.Error("arrows on an empty list acted")
+	}
+}
+
+// ADR 0077 decision 4: with the find line up every printable key types
+// (t r d + - p /), backspace on empty does nothing, enter commits the
+// highlighted row, esc clears and keeps the card, the second esc closes it.
+func TestTargetMenuFindKeys(t *testing.T) {
+	m := findMenu()
+	menuKeys(m, "/", "backspace")
+	if !m.CapturingText() {
+		t.Error("backspace on empty text closed the find line")
+	}
+	menuKeys(m, "t", "r", "d", "+", "-", "p", "/", "space")
+	if got := m.HandleKey("enter"); got != TargetMenuNone {
+		t.Errorf("enter with no match = %v", got)
+	}
+	if !strings.Contains(m.Render(), `no target matches "trd+-p/ "`) {
+		t.Errorf("typed keys did not land in the find text:\n%s", m.Render())
+	}
+	menuKeys(m, "backspace", "backspace", "backspace", "backspace", "backspace", "backspace", "backspace", "backspace")
+	menuKeys(m, "s", "o", "u")
+	if !strings.Contains(m.Render(), "[↑/↓] [enter] target  [esc] clear") {
+		t.Errorf("find footer missing:\n%s", m.Render())
+	}
+	if m.HandleKey("enter") != TargetMenuCommit {
+		t.Fatal("enter did not commit")
+	}
+	if r, _ := m.Row(); r.Name != "south pole" {
+		t.Errorf("committed %q", r.Name)
+	}
+	if m.HandleKey("esc") != TargetMenuNone || m.CapturingText() {
+		t.Error("first esc did not clear and close the find line")
+	}
+	if r, _ := m.Row(); r.Name != "south pole" {
+		t.Errorf("esc moved the cursor off %q", r.Name)
+	}
+	if m.HandleKey("esc") != TargetMenuClose {
+		t.Error("second esc did not close the card")
+	}
+	// r and d act again once the find line is shut.
+	m.HandleKey("/")
+	m.HandleKey("esc")
+	if m.HandleKey("d") != TargetMenuDelete {
+		t.Error("d did nothing after esc")
+	}
+}
+
+// ADR 0078 decision 4: a point row carries ⚐, takes no LZ keys and no LZ
+// footer (+ and - do nothing on it), a shipped one has no r or d, an owned one does.
+func TestTargetMenuPointRow(t *testing.T) {
+	pt := func(own bool) sim.TargetRow {
+		return sim.TargetRow{Group: sim.GroupSites, Target: sim.Target{Kind: sim.TargetSite, SiteID: 9}, Name: "point -89.5 0", Point: true, LZs: 1, Own: own, DistM: 1}
+	}
+	for _, own := range []bool{true, false} {
+		m := NewTargetMenu(Theme{})
+		m.body = "MOON"
+		m.rows = []sim.TargetRow{pt(own)}
+		if m.HandleKey("+") != TargetMenuNone || m.HandleKey("-") != TargetMenuNone {
+			t.Errorf("own=%v: + or - acted on a point", own)
+		}
+		out := m.Render()
+		if !strings.Contains(out, "⚐") || strings.Contains(out, "⚑") || strings.Contains(out, "[+/-]") {
+			t.Errorf("own=%v: glyph or footer wrong:\n%s", own, out)
+		}
+		if own != (m.HandleKey("d") == TargetMenuDelete) {
+			t.Errorf("own=%v: d did the wrong thing", own)
+		}
+	}
+}
+
+// ADR 0078 decision 4: `p` opens `point: ▏`; two numbers (north and east
+// positive) and enter ask for a point; anything else (one number, a word,
+// latitude 91, the equal edge 90 aside) keeps the field open with its text;
+// esc drops the field and the card stays; while the find line is up `p` types.
+func TestTargetMenuPointField(t *testing.T) {
+	m := findMenu()
+	menuKeys(m, "p")
+	if !m.CapturingText() || !strings.Contains(m.Render(), "point: ▏") {
+		t.Fatalf("p did not open the field:\n%s", m.Render())
+	}
+	for _, bad := range []string{"-89.5", "north pole", "91 0", "-91 0", "1 2 3", "NaN 0", "0 Inf"} {
+		menuKeys(m, "esc", "p")
+		for _, r := range bad {
+			menuKeys(m, string(r))
+		}
+		menuKeys(m, "space") // trailing space must not matter for validity either
+		if got := m.HandleKey("enter"); got != TargetMenuNone || !m.CapturingText() || !strings.Contains(m.Render(), "point: "+bad+" ▏") {
+			t.Errorf("%q: enter = %v, field open %v:\n%s", bad, got, m.CapturingText(), m.Render())
+		}
+	}
+	menuKeys(m, "esc", "p", "-", "8", "9", ".", "5", "space", "0")
+	if got := m.HandleKey("enter"); got != TargetMenuAddPoint {
+		t.Fatalf("-89.5 0: enter = %v", got)
+	}
+	if lat, lon, ok := m.PointLatLon(); !ok || lat != -89.5 || lon != 0 || m.CapturingText() {
+		t.Errorf("point %v %v ok=%v capturing=%v", lat, lon, ok, m.CapturingText())
+	}
+	menuKeys(m, "p", "9", "0", "space", "1", "8", "0")
+	if m.HandleKey("enter") != TargetMenuAddPoint {
+		t.Error("90 180 (the edges) refused")
+	}
+	menuKeys(m, "p", "1", "esc")
+	if m.CapturingText() || m.HandleKey("esc") != TargetMenuClose {
+		t.Error("esc did not drop the field and leave the card")
+	}
+	menuKeys(m, "/", "p")
+	if m.pointing || !strings.Contains(m.Render(), "find: p▏") {
+		t.Errorf("p opened the point field while finding:\n%s", m.Render())
+	}
+}
+
+// A name too long for its column scrolls on the highlighted row instead of
+// being cut (Jason, 2026-12-14: marquee): it starts at its first letter, holds,
+// then slides along so its end shows; rows not highlighted keep the … cut.
+func TestTargetMenuLongNameScrollsWhenHighlighted(t *testing.T) {
+	long := "Tranquility Base Hotel and Casino"
+	m := NewTargetMenu(Theme{})
+	m.body = "MOON"
+	m.rows = []sim.TargetRow{
+		{Group: sim.GroupVessels, Name: long, DistM: 1},
+		{Group: sim.GroupVessels, Name: long + " II", DistM: 2},
+	}
+	at := func(ms int64) string {
+		m.now = func() time.Time { return time.UnixMilli(ms) }
+		return ansi.Strip(m.Render())
+	}
+	start, later := at(0), at(5000)
+	if !strings.Contains(start, "▸ Tranquility Base Hot") {
+		t.Errorf("at the start the highlighted name shows from its first letter:\n%s", start)
+	}
+	if !strings.Contains(later, "Casino") || strings.Contains(later, "▸ Tranquility Base Hot") {
+		t.Errorf("5 s on the highlighted name has not scrolled to its end:\n%s", later)
+	}
+	if !strings.Contains(later, "Tranquility Base Ho…") {
+		t.Errorf("the row not highlighted lost its … cut:\n%s", later)
+	}
+	for i, ln := range strings.Split(later, "\n") {
+		if w := lipgloss.Width(ln); w != CardW {
+			t.Errorf("line %d is %d cells while scrolling, want %d", i, w, CardW)
 		}
 	}
 }

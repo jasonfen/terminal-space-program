@@ -221,10 +221,7 @@ func (v *OrbitView) renderProximity(w *sim.World, totalCols, totalRows int) stri
 	canvasStr = v.composeChips(canvasStr, cCols, cRows, navballReserved, 1, 2, v.assembleChips(w))
 	canvasStr = v.composeInspectChip(canvasStr, cCols, cRows)
 
-	canvasPanel := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(v.theme.Primary.GetForeground()).
-		Render(canvasStr)
+	canvasPanel := frameExact(canvasStr, cCols, v.theme.Primary.GetForeground())
 
 	craftChip := ""
 	if n := len(w.Crafts); n > 1 {

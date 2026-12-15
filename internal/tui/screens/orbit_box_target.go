@@ -408,6 +408,9 @@ func (v *OrbitView) targetSiteCells(w *sim.World, c *spacecraft.Spacecraft) (str
 // before that it reads lead: as today).
 func landBesideLeadRow(cells targetBoxCells, lb sim.LandBeside) string {
 	if !lb.ImpactOK {
+		if lb.PassOK { // ADR 0078 decision 1: the dead lead: cell times the next pass
+			return chipRow2(targetCols, readout.LabelDeltaIncl, cells.deltaInclV, "TCA:", readout.Countdown(lb.PassT))
+		}
 		return chipRow2(targetCols, readout.LabelDeltaIncl, cells.deltaInclV, "lead:", cells.leadV)
 	}
 	lpd := "—"
@@ -429,7 +432,15 @@ func landMissRow(lb sim.LandBeside, c *spacecraft.Spacecraft) string {
 	if c != nil && c.Landing != nil && (c.Landing.AimAlongM != 0 || c.Landing.AimAcrossM != 0) {
 		aimLabel, aim = "aim:", targetAimLabel(c.Landing.AimAlongM, c.Landing.AimAcrossM)
 	}
-	return chipRow3(targetCols, "miss:", landMissLabel(lb), "cross:", landCrossLabel(lb), aimLabel, aim)
+	cross := landCrossLabel(lb)
+	if lb.PassOK && !lb.ImpactOK { // the pass offset, not an impact miss: miss: stays a dash
+		tag := " (pass)"
+		if aim != "" {
+			tag = "" // the aim cell needs the room; the TCA: cell above already says it is a pass
+		}
+		cross = crossWithTag(lb.PassCrossM, tag)
+	}
+	return chipRow3(targetCols, "miss:", landMissLabel(lb), "cross:", cross, aimLabel, aim)
 }
 
 // landMissLabel reads the impact point along the track: + beyond the site
@@ -494,12 +505,16 @@ func landCrossLabel(lb sim.LandBeside) string {
 	if !lb.MissOK {
 		return "—"
 	}
+	return crossWithTag(lb.CrossM, planTag(lb))
+}
+
+func crossWithTag(crossM float64, tag string) string {
 	switch {
-	case roundsToZero(lb.CrossM):
-	case lb.CrossM > 0:
-		return readout.Distance(lb.CrossM) + " R" + planTag(lb)
-	case lb.CrossM < 0:
-		return readout.Distance(-lb.CrossM) + " L" + planTag(lb)
+	case roundsToZero(crossM):
+	case crossM > 0:
+		return readout.Distance(crossM) + " R" + tag
+	case crossM < 0:
+		return readout.Distance(-crossM) + " L" + tag
 	}
-	return readout.Distance(0) + planTag(lb)
+	return readout.Distance(0) + tag
 }

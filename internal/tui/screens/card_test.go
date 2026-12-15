@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -300,5 +301,34 @@ func TestCardNoteHonoursAnExplicitBreak(t *testing.T) {
 	got := c.noteLines()
 	if len(got) != 2 || got[0] != "147 m/s · 5.0 kg argon" || got[1] != "8d01h at 0.17 N" {
 		t.Errorf("noteLines = %q", got)
+	}
+}
+
+// A card's highlighted choice too long for its column scrolls rather than
+// being cut, as on the t card (Jason, 2026-12-14); the others keep the cut.
+func TestCardLongChoiceScrollsWhenHighlighted(t *testing.T) {
+	long := "Falcon Heavy + Gateway (Artemis IV crew)"
+	c := NewCard(Theme{}, "Undock which vessel?", "", []CardRow{
+		{ID: "a", Label: long, Key: "1"},
+		{ID: "b", Label: long + " 2", Key: "2"},
+	}, 0).OneStep()
+	at := func(ms int64) string {
+		c.now = func() time.Time { return time.UnixMilli(ms) }
+		return ansi.Strip(c.Render())
+	}
+	start, later := at(0), at(6000)
+	if !strings.Contains(start, "▸ Falcon Heavy") {
+		t.Errorf("at the start the highlighted choice shows from its first letter:\n%s", start)
+	}
+	if !strings.Contains(later, "crew)") || strings.Contains(later, "▸ Falcon Heavy") {
+		t.Errorf("6 s on the highlighted choice has not scrolled to its end:\n%s", later)
+	}
+	if strings.Count(later, "Falcon Heavy + Gatew") != 1 {
+		t.Errorf("the choice not highlighted should keep its cut start:\n%s", later)
+	}
+	for i, ln := range strings.Split(later, "\n") {
+		if w := lipgloss.Width(ln); w != CardW {
+			t.Errorf("line %d is %d cells while scrolling, want %d", i, w, CardW)
+		}
 	}
 }

@@ -214,7 +214,7 @@ type World struct {
 	NavMode NavMode
 
 	// ViewMode selects the canvas projection basis. v0.6.4+; v0.10.6+
-	// prepended ViewTilted as the new zero-value default. Set per-
+	// ViewFollow became the zero-value default (ADR 0079). Set per-
 	// session via the `v` hot-key; not persisted to save (UI
 	// preference, not game state).
 	ViewMode ViewMode
@@ -248,12 +248,23 @@ type World struct {
 	// and therefore behaves the same as ViewTop.
 	ViewTilt ViewTilt
 
+	// FollowYaw (degrees) turns ViewFollow about its depth axis; the { } keys
+	// nudge it in follow view. Per-session UI state, not persisted, and not
+	// shared with ViewTilt.Phi.
+	FollowYaw float64
+
+	// FollowLift (degrees) is added to FollowLiftDefaultDeg for how far
+	// ViewFollow's camera sits above the orbit plane; the > < keys nudge it in
+	// follow view (World.NudgeFollowLift). Per-session UI state, not
+	// persisted, and not shared with ViewTilt.Theta.
+	FollowLift float64
+
 	// LaunchSessionActive is the v0.11.0+ ViewLaunch session sentinel.
 	// True between the per-tick route handler firing on an active-slot
 	// Landed-false→true transition and the manual `v` cycle out (or a
 	// switch onto a flying vessel — ADR 0021 D retired the apoapsis-
 	// floor auto-release). Distinguished from
-	// PrevViewMode because PrevViewMode's zero value (ViewTilted)
+	// PrevViewMode because PrevViewMode's zero value (ViewFollow)
 	// collides with "no session" — the boolean is the unambiguous
 	// signal that session-scoped state (PrevViewMode, LaunchT0,
 	// LaunchMaxQ, LaunchTrail, LaunchZoom) is meaningful. Per-session
@@ -528,7 +539,8 @@ type World struct {
 	CommGraph *CommGraph
 
 	// siteCov is the SiteCoverage memo (ADR 0065 decision 4). Transient.
-	siteCov siteCovMemo
+	siteCov    siteCovMemo
+	siteCovAlt siteCovMemo // second slot: a second lap's memo
 
 	// stagedThisSession latches once the player decouples a stage; it
 	// feeds the mission evaluator's outcome context (ADR 0025). Session
@@ -662,7 +674,7 @@ type rcsPuff struct {
 var FreshGameStart = time.Date(2000, time.February, 24, 10, 51, 43, 0, time.UTC)
 
 // OpenFreshGame puts a new default game on its first view: the Right view
-// at FreshGameStart. NewWorld stays at J2000 in the Tilted view so tests and
+// at FreshGameStart. NewWorld stays at J2000 in the Follow view so tests and
 // loaded games are unchanged; the app calls this for a brand-new game.
 func (w *World) OpenFreshGame() {
 	w.ViewMode = ViewRight
@@ -1015,7 +1027,6 @@ func (w *World) Tick() {
 		w.flushPendingRows() // a press while paused is stamped now, not at the first tick after resume
 		return
 	}
-
 	// v0.6.0: resolve any event-relative nodes against the live orbit
 	// before the warp-clamp + dispatch pass, so freshly-resolved
 	// trigger times participate in the finite-burn warp clamp below.
@@ -1053,22 +1064,12 @@ func (w *World) Tick() {
 	}
 	w.lastSimDelta = simDelta
 	w.Clock.SimTime = w.Clock.SimTime.Add(simDelta)
-	// v0.8.5.7+: advance RotationTime alongside SimTime, capped at
-	// RotationCapWarp so visible rotation stays smooth even at warp
-	// 100000×. World.Tick mutates SimTime directly (clamped to the
-	// next finite-burn trigger) instead of going through
-	// Clock.Advance, so the rotation-time update has to happen here
-	// too. Without this, RotationTime stays stuck at NewClock's
-	// initial value and planet textures never rotate.
-	rotEffWarp := effWarp
-	if rotEffWarp > RotationCapWarp {
-		rotEffWarp = RotationCapWarp
-	}
-	rotDelta := time.Duration(float64(simDelta) * rotEffWarp / effWarp)
-	if effWarp == 0 {
-		rotDelta = 0
-	}
-	w.Clock.RotationTime = w.Clock.RotationTime.Add(rotDelta)
+	// RotationTime is the drawn spin's clock. It moves with SimTime at every
+	// warp, so the ground drawn under a vessel is the ground the physics puts
+	// there (it used to be capped at 10000x and lag for the rest of the session).
+	// World.Tick mutates SimTime directly rather than through Clock.Advance, so
+	// it is advanced here too.
+	w.Clock.RotationTime = w.Clock.RotationTime.Add(simDelta)
 
 	if len(w.Crafts) > 0 {
 		// Integrate every craft in the slate. Each craft owns its

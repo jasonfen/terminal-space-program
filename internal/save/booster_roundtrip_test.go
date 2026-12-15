@@ -127,11 +127,11 @@ func TestEveryFixtureStillLoads(t *testing.T) {
 	}
 }
 
-// The writer stamps 26, so a v25 reader (accepts [1,25]) refuses the file;
-// a version past ours is refused here for the same reason.
-func TestWriterStampsV26AndNewerIsRefused(t *testing.T) {
-	if save.SchemaVersion != 26 {
-		t.Fatalf("SchemaVersion = %d, want 26", save.SchemaVersion)
+// The writer stamps 27 (typed points, SiteFix), so a v26 reader refuses the
+// file; a version past ours is refused here, and a v26 file still loads.
+func TestWriterStampsV27AndNewerIsRefused(t *testing.T) {
+	if save.SchemaVersion != 27 {
+		t.Fatalf("SchemaVersion = %d, want 27", save.SchemaVersion)
 	}
 	w, _ := slsSaveWorld(t)
 	path := filepath.Join(t.TempDir(), "save.json")
@@ -143,14 +143,23 @@ func TestWriterStampsV26AndNewerIsRefused(t *testing.T) {
 	if err := json.Unmarshal(raw, &f); err != nil {
 		t.Fatal(err)
 	}
-	if f.Version != 26 {
-		t.Errorf("written version = %d, want 26", f.Version)
+	if f.Version != 27 {
+		t.Errorf("written version = %d, want 27", f.Version)
 	}
-	f.Version = 27
-	raw, _ = json.Marshal(f)
-	_ = os.WriteFile(path, raw, 0o644)
-	if _, err := save.Load(path); !errors.Is(err, save.ErrSchemaMismatch) {
-		t.Errorf("v27 load = %v, want ErrSchemaMismatch", err)
+	if _, err := save.Load(path); err != nil {
+		t.Errorf("v27 load = %v", err)
+	}
+	for _, v := range []int{26, 28} {
+		f.Version = v
+		raw, _ = json.Marshal(f)
+		_ = os.WriteFile(path, raw, 0o644)
+		_, err := save.Load(path)
+		if v == 26 && err != nil {
+			t.Errorf("v26 load = %v, want it to load", err)
+		}
+		if v == 28 && !errors.Is(err, save.ErrSchemaMismatch) {
+			t.Errorf("v28 load = %v, want ErrSchemaMismatch", err)
+		}
 	}
 }
 
