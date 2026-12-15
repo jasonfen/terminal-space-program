@@ -93,7 +93,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "glossary names COVERAGE", section: "READOUT GLOSSARY", token: "COVERAGE", has: []string{"covered", "gap in", "gap now", "no gap this lap", "relays at that body", "tinted green"}},
 		{name: "glossary boosters / core names the PROPELLANT row", section: "READOUT GLOSSARY", token: "boosters / core", has: []string{"PROPELLANT's fuel row"}},
 		{name: "glossary names MECO / BECO", section: "READOUT GLOSSARY", token: "MECO / BECO", has: []string{"recovery place", "landing reserve", "core", "side boosters", "T-", "space still drops it", "none burns to dry"}},
-		{name: "> < raise the follow camera", token: "> / <", has: []string{"follow view: the camera above your orbit, 0° to 90°, from 35°", "tilted view: the 3D tilt"}},
+		{name: "> < raise the follow camera", token: "> / <", has: []string{"follow view: the camera above or below your orbit, 90° to -90°, from 35°", "tilted view: the 3D tilt"}},
 		{name: "spawn form names the recover row", section: "SPAWN FORM (n)", token: "recover:", has: []string{"flies home", "LZ, ship or none", "next stage"}},
 		{name: "spawn form names the ship distance", section: "SPAWN FORM (n)", token: "recover: ship", has: []string{"km downrange", "launch heading", "landing reserve"}},
 		{name: "spawn form names ship auto", section: "SPAWN FORM (n)", token: "recover: ship auto", has: []string{"Falcon Heavy core", "250 km", "until the cutoff", "enter types a km"}},

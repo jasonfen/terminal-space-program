@@ -446,6 +446,17 @@ func TestTiltRaisesTheFollowCamera(t *testing.T) {
 	if got := a.world.FollowLiftDeg(); got != 30 {
 		t.Errorf("< < in Follow: camera %g deg, want 30", got)
 	}
+	// below the orbit too (Jason, 2026-12-15): 0 still reads above, then below
+	for i := 0; i < 6; i++ {
+		pressRune(a, '<')
+	}
+	if a.statusMsg != "view: Follow 0° above your orbit" {
+		t.Errorf("at 0: statusMsg = %q", a.statusMsg)
+	}
+	pressRune(a, '<')
+	if got := a.world.FollowLiftDeg(); got != -5 || a.statusMsg != "view: Follow 5° below your orbit" {
+		t.Errorf("one more <: lift %g, statusMsg %q, want -5 and 5° below", got, a.statusMsg)
+	}
 	if a.world.ViewTilt.Theta != theta {
 		t.Errorf("Follow's tilt moved Tilted's angle to %g", a.world.ViewTilt.Theta)
 	}

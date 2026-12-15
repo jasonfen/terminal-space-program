@@ -321,13 +321,14 @@ const FollowLiftDefaultDeg = 35
 
 // FollowLiftDeg is how far (degrees) ViewFollow's camera sits above the orbit
 // plane: 0 looks straight down at the ground under the vessel, 90 straight
-// down on the orbit.
+// down on the orbit, below 0 up from under it to -90.
 func (w *World) FollowLiftDeg() float64 { return FollowLiftDefaultDeg + w.FollowLift }
 
 // NudgeFollowLift raises (delta > 0) or lowers the follow camera by delta
-// degrees, held between 0 and 90 (Jason, 2026-12-14). Returns the new lift.
+// degrees, held between -90 and 90 (Jason, 2026-12-14; below the orbit
+// 2026-12-15). Returns the new lift.
 func (w *World) NudgeFollowLift(deltaDeg float64) float64 {
-	lift := math.Max(0, math.Min(90, w.FollowLiftDeg()+deltaDeg))
+	lift := math.Max(-90, math.Min(90, w.FollowLiftDeg()+deltaDeg))
 	w.FollowLift = lift - FollowLiftDefaultDeg
 	return lift
 }

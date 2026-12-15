@@ -2510,8 +2510,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				delta = -sim.ViewTiltThetaStep
 			}
 			if a.world.ViewMode == sim.ViewFollow {
-				// Follow's own lift above the orbit (Jason, 2026-12-14).
-				a.flash(fmt.Sprintf("view: Follow %g° above your orbit", a.world.NudgeFollowLift(delta)))
+				// Follow's own lift above or below the orbit (Jason, 2026-12-14/15).
+				lift, side := a.world.NudgeFollowLift(delta), "above"
+				if lift < 0 {
+					lift, side = -lift, "below"
+				}
+				a.flash(fmt.Sprintf("view: Follow %g° %s your orbit", lift, side))
 				return a, nil
 			}
 			theta := a.world.NudgeViewTiltTheta(delta)

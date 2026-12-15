@@ -1403,6 +1403,16 @@ func TestFollowLiftMovesTheCamera(t *testing.T) {
 	if got := viewBasis(w).DepthAxis().Dot(c.State.R.Unit()); math.Abs(got-math.Cos(55*math.Pi/180)) > 1e-9 {
 		t.Errorf("lift 55: depth . up = %.9f, want cos 55", got)
 	}
+	// below the orbit the camera looks from the other side of the plane
+	h := c.State.R.Cross(c.State.V).Unit()
+	above := viewBasis(w).DepthAxis().Dot(h)
+	w.NudgeFollowLift(-75)
+	if got := viewBasis(w).DepthAxis().Dot(c.State.R.Unit()); math.Abs(got-math.Cos(20*math.Pi/180)) > 1e-9 {
+		t.Errorf("lift -20: depth . up = %.9f, want cos 20", got)
+	}
+	if below := viewBasis(w).DepthAxis().Dot(h); math.Abs(below+math.Sin(20*math.Pi/180)*above/math.Sin(55*math.Pi/180)) > 1e-9 {
+		t.Errorf("lift -20: depth . h = %.9f, want -sin 20 on the other side from lift 55's %.9f", below, above)
+	}
 }
 
 // TestViewFollowYawTurnsTheScreen: FollowYaw turns the view about the depth
