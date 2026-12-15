@@ -1446,6 +1446,26 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 		}
+		// Body info and the mission ladder are not flight views (Jason,
+		// 2026-12-15): only their own keys work there. On body info ←/→ step
+		// the body (h/l too), and t / H / P act on the body shown.
+		if a.active == screenBodyInfo || a.active == screenMissions {
+			if a.active == screenBodyInfo {
+				switch m.String() {
+				case "right":
+					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}}
+				case "left":
+					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}}
+				}
+			}
+			own := key.Matches(m, a.keys.Back, a.keys.Help, a.keys.Save, a.keys.Load)
+			if a.active == screenBodyInfo {
+				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanTransfer, a.keys.Porkchop)
+			}
+			if !own {
+				return a, nil
+			}
+		}
 		switch {
 		case key.Matches(m, a.keys.Help):
 			// Unreachable for Help itself (the block above and the
@@ -1785,15 +1805,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// system via CycleSystem) — a session host read the dead
 			// key as broken. That guard now says why.
 			//
-			// K is NOT screenOrbit-gated: on main the dispatcher above
-			// this switch early-returns for every screen except
-			// screenOrbit/screenBodyInfo/screenMissions, so those are
-			// the only three active values that ever reach this case —
-			// and K has always planted from all three (no
-			// `a.active == screenOrbit` guard, unlike its sibling
-			// planning keys). Adding one here would silently narrow a
-			// working keybinding rather than fix a silent no-op; see
-			// #282 review discussion.
+			// Only the map reaches K: body info and the mission ladder
+			// take only their own keys (Jason, 2026-12-15).
 			//
 			// ADR 0045 S6 (#399): K became modal — a close, near-matched
 			// pair still plants directly (unchanged from v0.10.2); a

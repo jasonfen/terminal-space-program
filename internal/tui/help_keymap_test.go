@@ -40,6 +40,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `F3` | **Surface marks** card: show or hide landed vessels (`v`), flags (`f`), wrecks (`w`), ships (`s`), partners' marks (`p`) and coverage now (`c`)",
 		"| `▬` | a drone ship, coloured like a flag (`F3` hides them) |",
 		"| `⚑` | a flag: where a vessel touched down",
+		"| `i` | Body info screen for the body under the map cursor. There `←`/`→` step the body (`h`/`l` too); flight keys do nothing there or on the mission ladder |",
 		"| `☠` | a wreck: where a vessel crashed",
 		// ADR 0066 S9: the COVERAGE notice follows the target; the overlay row.
 		"| `COVERAGE` | The notice for the site or landed vessel you aimed at, or for the lunar coverage rung",

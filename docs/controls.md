@@ -160,7 +160,7 @@ On the Keyboard layout screen `←` / `→`, `Space` or `Enter` cycle the layout
 | `F8` | Look: cycles every picture through dots (braille, the default), solid coarse (3 rows a cell) and solid fine (4 rows a cell); the solid looks draw planets, moons, hulls and the navball as filled squares with two colours a cell. Your own current orbit is solid all the way round (cut only where a planet or moon covers it); every other line stays dots. Your own choice, saved in settings; with none saved you start on solid fine in Ghostty, kitty, foot and Rex, and on dots everywhere else (tmux and screen included); a flash names the look. A terminal that cannot draw the squares shows boxes: press `F8` again, or use a font that has them (Cascadia Mono, Iosevka, JuliaMono) |
 | `` ` `` | **Boss key**: instantly swap the screen for a convincing fake developer shell. Type `exit`, `logout`, or `Ctrl+D` to come back where you left off. Left out of the `F1` overlay on purpose |
 | `Tab` | Switch star system (Sol first, then alphabetical: Alpha Centauri, Kepler-452, Lumen, TRAPPIST-1). A camera toggle only; vessels stay in the system they spawned in |
-| `i` | Body info screen for the body under the map cursor |
+| `i` | Body info screen for the body under the map cursor. There `←`/`→` step the body (`h`/`l` too); flight keys do nothing there or on the mission ladder |
 | `M` | Mission ladder: program and objective progress, the active mission's checklist, and locked rungs with what unlocks them. Same as the `[Missions]` button. Flight School (the tutorial) is **on unless switched off**; the Challenge ladder stays opt-in; enable it in `[Menu]` → Settings |
 | `O` | Session roster (multiplayer). See [Multiplayer](#multiplayer) |
 
