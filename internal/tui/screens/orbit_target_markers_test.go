@@ -359,7 +359,7 @@ func TestApsisMarkersRenderDimmedAtNarrowCanvas(t *testing.T) {
 func TestVesselWinsItsCellOverNodeMarker(t *testing.T) {
 	v := NewOrbitView(Theme{HUDBox: lipgloss.NewStyle()})
 	v.Resize(200, 60)
-	v.blinkNow = func() time.Time { return time.UnixMilli(500) } // own-colour half of the blink
+	v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // pink half of the blink
 	w := inclinedCircularEarthOrbitCraft(t, 45, 500e3)
 	w.ViewMode = sim.ViewTilted // draws the orbit as an ellipse; Follow looks straight down it (ADR 0079)
 	for i, b := range w.System().Bodies {
@@ -368,7 +368,7 @@ func TestVesselWinsItsCellOverNodeMarker(t *testing.T) {
 		}
 	}
 	c := w.ActiveCraft()
-	vesselColor := render.ColorCraftMarker
+	vesselColor := vesselBlinkPink
 
 	// Control: off the node, both markers and the vessel are drawn.
 	v.Render(w, 0, 200, 60)

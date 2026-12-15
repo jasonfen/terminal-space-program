@@ -253,6 +253,12 @@ type World struct {
 	// shared with ViewTilt.Phi.
 	FollowYaw float64
 
+	// FollowLift (degrees) is added to FollowLiftDefaultDeg for how far
+	// ViewFollow's camera sits above the orbit plane; the > < keys nudge it in
+	// follow view (World.NudgeFollowLift). Per-session UI state, not
+	// persisted, and not shared with ViewTilt.Theta.
+	FollowLift float64
+
 	// LaunchSessionActive is the v0.11.0+ ViewLaunch session sentinel.
 	// True between the per-tick route handler firing on an active-slot
 	// Landed-false→true transition and the manual `v` cycle out (or a
@@ -1021,7 +1027,6 @@ func (w *World) Tick() {
 		w.flushPendingRows() // a press while paused is stamped now, not at the first tick after resume
 		return
 	}
-
 	// v0.6.0: resolve any event-relative nodes against the live orbit
 	// before the warp-clamp + dispatch pass, so freshly-resolved
 	// trigger times participate in the finite-burn warp clamp below.

@@ -2,9 +2,11 @@ package screens
 
 import (
 	"math"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
@@ -766,7 +768,7 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 	for _, own := range []string{"#FFD93D", "#FF00FF"} {
 		v := NewOrbitView(ghostTestTheme())
 		v.Resize(200, 60)
-		v.blinkNow = func() time.Time { return time.UnixMilli(500) } // yellow half of the blink
+		v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // magenta half of the blink
 		w, ownR, _ := leoWorld(t)
 		a := w.ActiveCraft()
 		a.Color = "#FFD93D"
@@ -802,8 +804,8 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 		if n := v.canvas.CountColor(dim); n < 15 {
 			t.Errorf("after swap, %d dim cells: the first vessel should now be dim", n)
 		}
-		if v.canvas.CountOverlayColor(yellow) == 0 {
-			t.Errorf("after swap the flown vessel's arrow is not blink yellow")
+		if v.canvas.CountOverlayColor(vesselBlinkPink) == 0 {
+			t.Errorf("after swap the flown vessel's arrow is not blink pink")
 		}
 	}
 }
@@ -845,14 +847,14 @@ func TestInsetCanvasesFollowTheLookSetting(t *testing.T) {
 	}
 }
 
-// #1077: your own vessel's arrow is white for half a second, then yellow
-// (#FFD93D, whatever colour the vessel carries) for half a second, on the wall
+// #1077: your own vessel's arrow is white for half a second, then pink
+// (#FFA6FF, whatever colour the vessel carries; not the yellow of its own orbit) for half a second, on the wall
 // clock (the test holds the clock: no sleeping), and the frame that reaches the
 // terminal changes with it, so no cache on the way hides the blink. The
 // boundary instants are included. A near-white vessel (#E8E8E8, as F9-S1 and
 // the Side Boosters carry) blinks just the same, and an inspected vessel keeps
 // the inspect colour instead of blinking.
-func TestOwnVesselArrowBlinksWhiteAndYellowWhateverItsColour(t *testing.T) {
+func TestOwnVesselArrowBlinksYellowAndPinkWhateverItsColour(t *testing.T) {
 	ambient := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
@@ -863,32 +865,105 @@ func TestOwnVesselArrowBlinksWhiteAndYellowWhateverItsColour(t *testing.T) {
 		w, _, _ := leoWorld(t)
 		w.Clock.Paused = true
 		w.ActiveCraft().Color = carried
-		white, yellow := lipgloss.Color("#FFFFFF"), lipgloss.Color("#FFD93D")
+		yellow, magenta := render.ColorCurrentOrbit, vesselBlinkPink
+		const cross = 5 // the arrow and its four arms
 		base := time.Unix(1000, 0)
 		frames := map[time.Duration]string{}
 		for _, c := range []struct {
 			at       time.Duration
-			wantYel  int
+			wantMag  int
 			wantWhit int
 		}{
-			{0, 0, 1}, {499 * time.Millisecond, 0, 1}, {500 * time.Millisecond, 1, 0},
-			{999 * time.Millisecond, 1, 0}, {1000 * time.Millisecond, 0, 1},
+			{0, 0, cross}, {999 * time.Millisecond, 0, cross}, {1000 * time.Millisecond, cross, 0},
+			{1999 * time.Millisecond, cross, 0}, {2000 * time.Millisecond, 0, cross},
 		} {
 			now := base.Add(c.at)
 			v.blinkNow = func() time.Time { return now }
 			frames[c.at] = v.Render(w, 0, 200, 60)
-			if got := v.canvas.CountOverlayColor(yellow); got != c.wantYel {
-				t.Errorf("vessel colour %q t+%v: %d yellow arrows, want %d", carried, c.at, got, c.wantYel)
+			if got := v.canvas.CountOverlayColor(magenta); got != c.wantMag {
+				t.Errorf("vessel colour %q t+%v: %d pink cross cells, want %d", carried, c.at, got, c.wantMag)
 			}
-			if got := v.canvas.CountOverlayColor(white); got != c.wantWhit {
-				t.Errorf("vessel colour %q t+%v: %d white arrows, want %d", carried, c.at, got, c.wantWhit)
+			if got := v.canvas.CountOverlayColor(yellow); got != c.wantWhit {
+				t.Errorf("vessel colour %q t+%v: %d orbit-yellow cross cells, want %d", carried, c.at, got, c.wantWhit)
 			}
 		}
-		if frames[0] == frames[500*time.Millisecond] {
-			t.Errorf("vessel colour %q: the rendered frame did not change between the white and yellow phases", carried)
+		if frames[0] == frames[1000*time.Millisecond] {
+			t.Errorf("vessel colour %q: the rendered frame did not change between the yellow and pink phases", carried)
 		}
-		if frames[0] != frames[1000*time.Millisecond] {
+		if frames[0] != frames[2000*time.Millisecond] {
 			t.Errorf("vessel colour %q: the frame a full blink later differs from the first", carried)
+		}
+	}
+}
+
+// The cross's side arms run along the vessel's own dot row and its up and
+// down arms along its own dot column, so they sit on the orbit line through
+// the vessel, not a dot above it (Jason, 2026-12-14). Every row, both columns.
+func TestVesselCrossArmsSitOnTheVesselsDot(t *testing.T) {
+	rowBits := [4][2]uint8{{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}}
+	for py := 8; py < 12; py++ {
+		for px := 6; px < 8; px++ {
+			col, row := px%2, py%4
+			across, above, below := crossArmMasks(px, py)
+			if want := rowBits[row][0] | rowBits[row][1]; across != want {
+				t.Errorf("vessel dot (%d,%d): side arm %#x, want row %d (%#x)", px, py, across, row, want)
+			}
+			if want := rowBits[2][col] | rowBits[3][col]; above != want {
+				t.Errorf("vessel dot (%d,%d): arm above %#x, want column %d's lower half (%#x)", px, py, above, col, want)
+			}
+			if want := rowBits[0][col] | rowBits[1][col]; below != want {
+				t.Errorf("vessel dot (%d,%d): arm below %#x, want column %d's upper half (%#x)", px, py, below, col, want)
+			}
+		}
+	}
+}
+
+// Your vessel's cross arms are drawn the way the look draws your orbit line:
+// braille dots in the dots look, blocks in both solid looks (Jason,
+// 2026-12-14: braille made no sense in solid).
+func TestVesselCrossArmsFollowTheLook(t *testing.T) {
+	ambient := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
+	sgr := regexp.MustCompile(`^\x1b\[([0-9;]*)m`)
+	for _, look := range []widgets.Look{widgets.LookDots, widgets.LookSolidCoarse, widgets.LookSolidFine} {
+		v := NewOrbitView(ghostTestTheme())
+		v.Resize(200, 60)
+		v.canvas.SetLook(look)
+		v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // pink half
+		w, _, _ := leoWorld(t)
+		w.Clock.Paused = true
+		// the glyphs printed in the blink pink: the arrow and its four arms
+		var pink []rune
+		for _, line := range strings.Split(v.Render(w, 0, 200, 60), "\n") {
+			on := false
+			for len(line) > 0 {
+				if m := sgr.FindStringSubmatch(line); m != nil {
+					if strings.Contains(m[1], "38;2;") || m[1] == "" || m[1] == "0" || m[1] == "39" {
+						on = strings.Contains(m[1], "38;2;255;166;255")
+					}
+					line = line[len(m[0]):]
+					continue
+				}
+				r, n := utf8.DecodeRuneInString(line)
+				if on && r != ' ' {
+					pink = append(pink, r)
+				}
+				line = line[n:]
+			}
+		}
+		braille := 0
+		for _, g := range pink {
+			if g >= 0x2800 && g <= 0x28FF {
+				braille++
+			}
+		}
+		want := 0
+		if look == widgets.LookDots {
+			want = 4
+		}
+		if len(pink) != 5 || braille != want {
+			t.Errorf("look %v: pink cells %q, %d of them braille, want 5 cells with %d braille arms", look, string(pink), braille, want)
 		}
 	}
 }
@@ -907,7 +982,7 @@ func TestLookChangeWhilePausedMatchesAFreshViewInThatLook(t *testing.T) {
 		s := settings.Default()
 		s.SetLook(l)
 		v.SetSettings(s)
-		v.blinkNow = func() time.Time { return time.UnixMilli(500) }
+		v.blinkNow = func() time.Time { return time.UnixMilli(1000) }
 		return v.Render(w, 0, 200, 60)
 	}
 	w, _, _ := leoWorld(t)
@@ -1135,22 +1210,28 @@ func followScreen(b widgets.Basis, d orbital.Vec3) (x, y, z float64) {
 	return d.Dot(b.X), d.Dot(b.Y), d.Dot(b.DepthAxis())
 }
 
-// TestViewFollowBasis (ADR 0079 decision 2, amended): the camera is above the
-// vessel looking at the ground (depth = the vessel's direction from its
-// primary), screen-up is local east and north is screen-left. So an equatorial
-// prograde orbit runs straight up the screen, a 45 degree one at the node runs
-// 45 degrees left of up (northbound), and a vessel on the pad (the equal case,
-// a velocity that is only the spin) sees east up.
+// TestViewFollowBasis (ADR 0079 decision 2, amendments 2, 4, 5 and 6): the
+// camera looks down at the vessel from above its orbit plane, on the orbit's
+// north side (a landed vessel: straight down), 35 degrees whatever the orbit. Your orbit runs left to
+// right at the same angle wherever you are on it (amendment 5, Jason
+// 2026-12-14: a tilted orbit swung from climbing to level to falling as the
+// view moved on), with its north side up: so a 45 degree orbit travels straight
+// right at the node, at its most northerly point and on the way down, as an
+// equatorial one does. A vessel on the pad (the equal case, a velocity that is
+// only the spin) has no orbit and keeps the map: east right, north up.
 func TestViewFollowBasis(t *testing.T) {
-	s2 := math.Sqrt2 / 2
 	for _, tc := range []struct {
 		name         string
 		spec         sim.SpawnSpec
+		at           float64 // degrees past the ascending node, for a tilted orbit
 		wantX, wantY float64 // the velocity's unit direction on screen
 	}{
-		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 0, 1},
-		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, -s2, s2},
-		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 0, 1},
+		{"equatorial orbit", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3}, 0, 1, 0},
+		{"45 deg orbit at the ascending node", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 0, 1, 0},
+		{"45 deg orbit 60 deg on", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 60, 1, 0},
+		{"45 deg orbit at its most northerly point", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 90, 1, 0},
+		{"45 deg orbit heading south", sim.SpawnSpec{ParentBodyID: "earth", AltitudeM: 400e3, Inclination: 45}, 150, 1, 0},
+		{"landed", sim.SpawnSpec{ParentBodyID: "earth", Launchpad: true, Latitude: 28}, 0, 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, err := sim.NewWorld()
@@ -1163,19 +1244,33 @@ func TestViewFollowBasis(t *testing.T) {
 				t.Fatalf("SpawnCraft: %v", err)
 			}
 			if tc.spec.Inclination != 0 {
-				// The spawn is not at a node: move it to the ascending node
-				// (where the track is inclined to east by the full angle).
+				// Move the vessel tc.at degrees past the ascending node (at the
+				// node the track is inclined to east by the full angle, at 90
+				// it runs due east).
 				nn := render.BodyRotationAxisWorld(c.Primary)
 				axis := orbital.Vec3{X: nn.X, Y: nn.Y, Z: nn.Z}
 				h := c.State.R.Cross(c.State.V).Unit()
 				node := axis.Cross(h).Unit()
+				u := tc.at * math.Pi / 180
+				p := node.Scale(math.Cos(u)).Add(h.Cross(node).Scale(math.Sin(u)))
 				r, v := c.State.R.Norm(), c.State.V.Norm()
-				c.State.R, c.State.V = node.Scale(r), h.Cross(node).Scale(v)
+				c.State.R, c.State.V = p.Scale(r), h.Cross(p).Scale(v)
 			}
 			w.ViewMode = sim.ViewFollow
 			b := viewBasis(w)
-			if x, y, z := followScreen(b, c.State.R.Unit()); math.Abs(x) > 1e-9 || math.Abs(y) > 1e-9 || z < 1-1e-9 {
-				t.Errorf("up on screen = (%.6f, %.6f, %.6f), want (0, 0, 1): camera over the vessel", x, y, z)
+			lift := 35 * math.Pi / 180 // ADR 0079 amendment 4
+			if c.Landed {
+				lift = 0
+			}
+			d, h := b.DepthAxis(), c.State.R.Cross(c.State.V).Unit()
+			if got := d.Dot(c.State.R.Unit()); math.Abs(got-math.Cos(lift)) > 1e-9 {
+				t.Errorf("depth . up = %.9f, want %.9f", got, math.Cos(lift))
+			}
+			if got := d.Dot(h); math.Abs(got-math.Sin(lift)) > 1e-9 {
+				t.Errorf("depth . orbit normal = %.9f, want %.9f (camera on the orbit's north side)", got, math.Sin(lift))
+			}
+			if !c.Landed && b.Y.Dot(h) <= 0 {
+				t.Errorf("screen-up . orbit normal = %.9f, want > 0 (the orbit's north side up)", b.Y.Dot(h))
 			}
 			x, y, _ := followScreen(b, c.State.V.Unit())
 			if math.Abs(x-tc.wantX) > 1e-3 || math.Abs(y-tc.wantY) > 1e-3 {
@@ -1185,7 +1280,49 @@ func TestViewFollowBasis(t *testing.T) {
 	}
 }
 
-// TestViewFollowBasisPoleFallback: at a pole east is undefined, so screen-up is
+// TestFollowRidesRoundWithYourVessel (ADR 0079 amendment 8): Follow follows
+// your vessel round the body (Jason, 2026-12-14): wherever it is on its orbit
+// the camera looks down at it from 35 degrees above the orbit, so it is always
+// on the near side of the body and drawn. Every 30 degrees of a full orbit.
+func TestFollowRidesRoundWithYourVessel(t *testing.T) {
+	ambient := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
+	for _, tc := range []struct {
+		body string
+		altM float64
+	}{{"earth", 400e3}, {"moon", 50e3}} {
+		w, err := sim.NewWorld()
+		if err != nil {
+			t.Fatalf("NewWorld: %v", err)
+		}
+		c, err := w.SpawnCraft(sim.SpawnSpec{ParentBodyID: tc.body, AltitudeM: tc.altM, Inclination: 28})
+		if err != nil {
+			t.Fatalf("SpawnCraft: %v", err)
+		}
+		w.ViewMode = sim.ViewFollow
+		w.Tick() // a held aim (the old Follow) would be taken here
+		w.Clock.Paused = true
+		r0, v0 := c.State.R, c.State.V
+		h := r0.Cross(v0).Unit()
+		v := NewOrbitView(ghostTestTheme())
+		v.Resize(200, 60)
+		v.blinkNow = func() time.Time { return time.UnixMilli(1000) } // pink half
+		for deg := 0.0; deg < 360; deg += 30 {
+			c.State.R, c.State.V = orbital.Rotate(r0, h, deg*math.Pi/180), orbital.Rotate(v0, h, deg*math.Pi/180)
+			d := viewBasis(w).DepthAxis()
+			if got := d.Dot(c.State.R.Unit()); math.Abs(got-math.Cos(35*math.Pi/180)) > 1e-9 {
+				t.Errorf("%s %.0f km, %g deg on: depth . up = %.9f, want cos 35 (the camera rides over you)", tc.body, tc.altM/1e3, deg, got)
+			}
+			v.Render(w, 0, 200, 60)
+			if got := v.canvas.CountOverlayColor(vesselBlinkPink); got == 0 {
+				t.Errorf("%s %.0f km, %g deg on: your vessel is not drawn", tc.body, tc.altM/1e3, deg)
+			}
+		}
+	}
+}
+
+// TestViewFollowBasisPoleFallback: at a pole east is undefined, so screen-right is
 // the travel direction along the local horizontal; vertical motion there has no
 // direction at all and reads as Top. Perturbations of 1e-9 must not move it.
 func TestViewFollowBasisPoleFallback(t *testing.T) {
@@ -1210,11 +1347,11 @@ func TestViewFollowBasisPoleFallback(t *testing.T) {
 		b := viewBasis(w)
 		if i == 0 {
 			first = b
-			if y := b.Y.Dot(e1); y < 1-1e-9 {
-				t.Fatalf("pole: screen-up . travel = %.9f, want 1", y)
+			if x := b.X.Dot(e1); math.Abs(x) < 1-1e-9 {
+				t.Fatalf("pole: screen-right . travel = %.9f, want +-1 (travel runs across the screen)", x)
 			}
 		}
-		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 || b.DepthAxis().Dot(axis) < 1-1e-9 {
+		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 || b.DepthAxis().Dot(first.DepthAxis()) < 1-1e-9 {
 			t.Errorf("perturbation %d moved the pole basis: %+v vs %+v", i, b, first)
 		}
 	}
@@ -1250,6 +1387,31 @@ func TestViewFollowBasisSteadyOnRadialVelocity(t *testing.T) {
 		if b.X.Dot(first.X) < 1-1e-9 || b.Y.Dot(first.Y) < 1-1e-9 {
 			t.Errorf("perturbation %d: axes moved (X.X0 %.12f, Y.Y0 %.12f)", i, b.X.Dot(first.X), b.Y.Dot(first.Y))
 		}
+	}
+}
+
+// TestFollowLiftMovesTheCamera: the follow camera sits FollowLiftDeg above the
+// orbit, so raising it to 55 looks down at the vessel from 55.
+func TestFollowLiftMovesTheCamera(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.ViewMode = sim.ViewFollow
+	w.NudgeFollowLift(20)
+	c := w.ActiveCraft()
+	if got := viewBasis(w).DepthAxis().Dot(c.State.R.Unit()); math.Abs(got-math.Cos(55*math.Pi/180)) > 1e-9 {
+		t.Errorf("lift 55: depth . up = %.9f, want cos 55", got)
+	}
+	// below the orbit the camera looks from the other side of the plane
+	h := c.State.R.Cross(c.State.V).Unit()
+	above := viewBasis(w).DepthAxis().Dot(h)
+	w.NudgeFollowLift(-75)
+	if got := viewBasis(w).DepthAxis().Dot(c.State.R.Unit()); math.Abs(got-math.Cos(20*math.Pi/180)) > 1e-9 {
+		t.Errorf("lift -20: depth . up = %.9f, want cos 20", got)
+	}
+	if below := viewBasis(w).DepthAxis().Dot(h); math.Abs(below+math.Sin(20*math.Pi/180)*above/math.Sin(55*math.Pi/180)) > 1e-9 {
+		t.Errorf("lift -20: depth . h = %.9f, want -sin 20 on the other side from lift 55's %.9f", below, above)
 	}
 }
 

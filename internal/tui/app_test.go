@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -1309,62 +1310,33 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	}
 }
 
-// ADR 0077 trial 1: with the `t` card up `/` opens the find line and warp
-// holds; `.` still warps; the find line makes the card capture text.
-func TestTargetMenuSlashFindsAndKeepsWarp(t *testing.T) {
-	a, err := New(nil)
+// A session opens in Follow, and Follow follows your vessel: a game saved
+// while focused on a body opens centred on the vessel, from the start-up
+// resume and from the Load menu alike (Jason, 2026-12-14).
+func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
+	testStateDirs(t)
+	w, err := sim.NewWorld()
 	if err != nil {
-		t.Fatalf("New: %v", err)
+		t.Fatal(err)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
-	if !a.targetMenuOpen {
-		t.Fatal("t did not open the card")
-	}
-	a.world.Clock.WarpIdx = 4
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	if a.world.Clock.WarpIdx != 4 || !a.targetMenu.CapturingText() || !a.capturingText() {
-		t.Errorf("after /: warp %d, find up %v, app captures %v; want 4, true, true",
-			a.world.Clock.WarpIdx, a.targetMenu.CapturingText(), a.capturingText())
-	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
-	if a.world.Clock.WarpIdx == 4 {
-		t.Error("`.` stopped warping while finding")
-	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if !a.targetMenuOpen || a.targetMenu.CapturingText() {
-		t.Error("first esc should clear the find line and keep the card")
-	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if a.targetMenuOpen {
-		t.Error("second esc did not close the card")
-	}
-}
-
-// ADR 0078 decision 4: the point field takes `.` as a decimal point, so
-// `-89.5 0` types as written and the clock's warp does not move.
-func TestTargetMenuPointFieldTakesDecimalPoint(t *testing.T) {
-	a, err := New(nil)
+	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	a, err := NewWithWorld(w)
 	if err != nil {
-		t.Fatalf("New: %v", err)
+		t.Fatal(err)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
-	a.world.Clock.WarpIdx = 4
-	for _, r := range "p-89.5 0" {
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("resumed game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
 	}
-	if a.world.Clock.WarpIdx != 4 {
-		t.Errorf("a `.` in the point field moved warp to %d", a.world.Clock.WarpIdx)
+	a.world.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	info, err := save.WriteNamed(a.world, "Focused on a body")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if lat, lon, ok := a.targetMenu.PointLatLon(); !ok || lat != -89.5 || lon != 0 {
-		t.Errorf("field read %v %v ok=%v, want -89.5 0", lat, lon, ok)
+	if err := a.loadWorldByID(info.ID); err != nil {
+		t.Fatal(err)
 	}
-	n := len(a.world.Sites)
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if len(a.world.Sites) != n+1 || a.world.Sites[n].Name != "point -89.5 0" {
-		t.Errorf("enter did not make the point: %d sites, last %+v", len(a.world.Sites), a.world.Sites[len(a.world.Sites)-1])
-	}
-	if r, ok := a.targetMenu.Row(); !ok || r.Name != "point -89.5 0" {
-		t.Errorf("cursor not on the new point: %+v", r)
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("loaded game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
 	}
 }
 
@@ -1431,5 +1403,64 @@ func TestLapCoverageCmdIgnoresOutdatedKey(t *testing.T) {
 	a.Update(m3)
 	if a.lapCov["moon"] != m3.res {
 		t.Error("the current result after the outdated one was not stored")
+	}
+}
+
+// ADR 0077 trial 1: with the `t` card up `/` opens the find line and warp
+// holds; `.` still warps; the find line makes the card capture text.
+func TestTargetMenuSlashFindsAndKeepsWarp(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	if !a.targetMenuOpen {
+		t.Fatal("t did not open the card")
+	}
+	a.world.Clock.WarpIdx = 4
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	if a.world.Clock.WarpIdx != 4 || !a.targetMenu.CapturingText() || !a.capturingText() {
+		t.Errorf("after /: warp %d, find up %v, app captures %v; want 4, true, true",
+			a.world.Clock.WarpIdx, a.targetMenu.CapturingText(), a.capturingText())
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	if a.world.Clock.WarpIdx == 4 {
+		t.Error("`.` stopped warping while finding")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if !a.targetMenuOpen || a.targetMenu.CapturingText() {
+		t.Error("first esc should clear the find line and keep the card")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.targetMenuOpen {
+		t.Error("second esc did not close the card")
+	}
+}
+
+// ADR 0078 decision 4: the point field takes `.` as a decimal point, so
+// `-89.5 0` types as written and the clock's warp does not move.
+func TestTargetMenuPointFieldTakesDecimalPoint(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	a.world.Clock.WarpIdx = 4
+	for _, r := range "p-89.5 0" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if a.world.Clock.WarpIdx != 4 {
+		t.Errorf("a `.` in the point field moved warp to %d", a.world.Clock.WarpIdx)
+	}
+	if lat, lon, ok := a.targetMenu.PointLatLon(); !ok || lat != -89.5 || lon != 0 {
+		t.Errorf("field read %v %v ok=%v, want -89.5 0", lat, lon, ok)
+	}
+	n := len(a.world.Sites)
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if len(a.world.Sites) != n+1 || a.world.Sites[n].Name != "point -89.5 0" {
+		t.Errorf("enter did not make the point: %d sites, last %+v", len(a.world.Sites), a.world.Sites[len(a.world.Sites)-1])
+	}
+	if r, ok := a.targetMenu.Row(); !ok || r.Name != "point -89.5 0" {
+		t.Errorf("cursor not on the new point: %+v", r)
 	}
 }

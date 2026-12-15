@@ -181,14 +181,6 @@ func (s *SettingsScreen) Render(prefs settings.Settings, width, height int) stri
 		}
 		return "[ ] " + label
 	}
-	// chipBox is a chip's checkbox; coverage has three steps, so its lap step
-	// reads ticked with its own label rather than an unticked "now".
-	chipBox := func(c settings.Chip) string {
-		if c == settings.ChipCoverageNow && prefs.CoverageLap {
-			return checkbox(true, "Coverage over a lap")
-		}
-		return checkbox(prefs.ChipEnabled(c), c.Label())
-	}
 	// desc word-wraps a box's description to the box (it used to truncate
 	// with "…", cutting SAVES and DISPLAY off mid-word at 140x40). Rows
 	// below it are placed by len(lines), so click targets follow the wrap.
@@ -227,12 +219,12 @@ func (s *SettingsScreen) Render(prefs settings.Settings, width, height int) stri
 		chips = append(chips, marker(first > 0, "▲", first))
 		for i := first; i < last; i++ {
 			c := settings.AllChips[i]
-			chips = append(chips, row(i, 2+len(chips), 0, lw, chipBox(c)))
+			chips = append(chips, row(i, 2+len(chips), 0, lw, checkbox(prefs.ChipEnabled(c), c.Label())))
 		}
 		chips = append(chips, marker(last < len(settings.AllChips), "▼", len(settings.AllChips)-last))
 	} else {
 		for i, c := range settings.AllChips {
-			chips = append(chips, row(i, 2+len(chips), 0, lw, chipBox(c)))
+			chips = append(chips, row(i, 2+len(chips), 0, lw, checkbox(prefs.ChipEnabled(c), c.Label())))
 		}
 	}
 	left := formBox(s.theme, "CHIPS", chips, lw)
