@@ -392,8 +392,8 @@ func TestNewWorldDefaults(t *testing.T) {
 			if w.ViewTilt.Phi != 0 {
 				t.Errorf("Phi = %v, want 0", w.ViewTilt.Phi)
 			}
-			if w.ViewMode != ViewTilted {
-				t.Errorf("ViewMode = %v, want ViewTilted (the new zero-value default)", w.ViewMode)
+			if w.ViewMode != ViewFollow {
+				t.Errorf("ViewMode = %v, want ViewFollow (the new zero-value default)", w.ViewMode)
 			}
 		}},
 		// v0.6.1: the camera starts focused on the craft so the live orbit +

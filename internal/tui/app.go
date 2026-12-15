@@ -501,6 +501,7 @@ func NewWithWorld(w *sim.World) (*App, error) {
 	}
 	a.world, a.resumed = w, true
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))
+	a.world.CentreOnYourVesselInFollow()
 	return a, nil
 }
 
@@ -2515,13 +2516,22 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// review found the opposite: plain ↑ pans in every view, so
 			// the silence on shift+↑ reads as "the modifier is broken",
 			// not "not now". Refuse out loud like every sibling guard.
-			if a.world.ViewMode != sim.ViewTilted {
-				a.refuse("tilt", "only in the tilted view, [v] cycles")
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("tilt", "only in the follow or tilted view, [v] cycles")
 				return a, nil
 			}
 			delta := sim.ViewTiltThetaStep
 			if key.Matches(m, a.keys.TiltDown) {
 				delta = -sim.ViewTiltThetaStep
+			}
+			if a.world.ViewMode == sim.ViewFollow {
+				// Follow's own lift above or below the orbit (Jason, 2026-12-14/15).
+				lift, side := a.world.NudgeFollowLift(delta), "above"
+				if lift < 0 {
+					lift, side = -lift, "below"
+				}
+				a.flash(fmt.Sprintf("view: Follow %g° %s your orbit", lift, side))
+				return a, nil
 			}
 			theta := a.world.NudgeViewTiltTheta(delta)
 			a.flash(fmt.Sprintf("view: Tilted %g°", theta))
@@ -2533,15 +2543,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// item-3 UX batch: same fix as the tilt keys above — refuse
 			// out loud outside ViewTilted instead of the old silent
 			// no-op. (Keys moved to { } by ADR 0052.)
-			if a.world.ViewMode != sim.ViewTilted {
-				a.refuse("yaw", "only in the tilted view, [v] cycles")
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("yaw", "only in the follow or tilted view, [v] cycles")
 				return a, nil
 			}
 			delta := sim.ViewTiltPhiStep
 			if key.Matches(m, a.keys.YawLeft) {
 				delta = -sim.ViewTiltPhiStep
 			}
-			phi := a.world.NudgeViewTiltPhi(delta)
+			var phi float64
+			if a.world.ViewMode == sim.ViewFollow {
+				phi = a.world.NudgeFollowYaw(delta) // ADR 0079: its own offset
+			} else {
+				phi = a.world.NudgeViewTiltPhi(delta)
+			}
 			a.flash(fmt.Sprintf("view: yaw %g°", phi))
 			return a, nil
 		}
@@ -2658,6 +2673,7 @@ func (a *App) LoadSavePath(path string) error {
 
 func (a *App) adoptLoadedWorld(w *sim.World, id string) {
 	a.world, a.resumed = w, true
+	a.world.CentreOnYourVesselInFollow()
 	// The loaded world starts with the nil ("all enabled") default; re-apply
 	// the player's program toggles so a load respects them. v0.21 Slice 7.
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))

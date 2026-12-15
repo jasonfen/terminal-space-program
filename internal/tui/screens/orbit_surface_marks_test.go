@@ -222,6 +222,9 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	placeCraftNear(w2, w2.LZPlaces(zone)[0])
 	w2.ClearTarget()
 	w2.Focus = sim.Focus{Kind: sim.FocusCraft}
+	// Tilted: in Follow the camera is straight above this descending craft, so its
+	// impact ⊗ (stamped last, ADR 0078) covers LZ-1, which is right; this checks digits.
+	w2.ViewMode = sim.ViewTilted
 	if c, _ := lzMapCells(t, NewOrbitView(Theme{}), w2, zone, 0.5); c[1] == flagGlyph || c[1] == '1' {
 		t.Errorf("a shipped zone drew a glyph far out: %q", c[1])
 	}
@@ -229,6 +232,33 @@ func TestSurfaceMarksLZCircles(t *testing.T) {
 	_, base := lzMapCells(t, hidden, w2, zone, 2)
 	if c[1] != '1' || c[2] != '2' || newInk(ink[2], base[2]) < 4 {
 		t.Errorf("shipped zone near: LZ-1 %q LZ-2 %q ink %v", c[1], c[2], ink[2])
+	}
+}
+
+// TestSurfaceMarksLZCirclesInFollow: the follow view looks straight down at the
+// ground (ADR 0079, amended), so a landed vessel's LZ circles ink there the
+// same as in Tilted.
+func TestSurfaceMarksLZCirclesInFollow(t *testing.T) {
+	w := lzRingWorld(t, 7)
+	w.ViewMode = sim.ViewFollow
+	w.Focus = sim.Focus{Kind: sim.FocusCraft}
+	if d, up := viewBasis(w).DepthAxis(), w.ActiveCraft().State.R.Unit(); math.Abs(d.Dot(up)-math.Cos(35*math.Pi/180)) > 1e-9 {
+		t.Errorf("Follow: depth axis . up = %.9f, want cos 35 deg (looking down from above the orbit)", d.Dot(up))
+	}
+	s := w.Sites[0]
+	hidden := NewOrbitView(Theme{})
+	st := hidden.settings
+	st.SetChip(settings.ChipMarksFlags, false)
+	hidden.SetSettings(st)
+	w.ClearTarget()
+	_, base := lzMapCells(t, hidden, w, s, 2)
+	w.SetTargetSite(s.ID)
+	near, ink := lzMapCells(t, NewOrbitView(Theme{}), w, s, 2)
+	if near[1] != flagGlyph || near[2] != '2' || near[7] != '7' {
+		t.Errorf("Follow, twice the threshold: centres LZ-1 %q (want the flag) LZ-2 %q LZ-7 %q", near[1], near[2], near[7])
+	}
+	if a, b := newInk(ink[2], base[2]), newInk(ink[7], base[7]); a < 4 || b < 4 {
+		t.Errorf("Follow: circles not inked about their own centres: LZ-2 %d LZ-7 %d of 8 points", a, b)
 	}
 }
 

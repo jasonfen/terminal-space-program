@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -448,8 +449,31 @@ func TestYawKeysNudgePhi(t *testing.T) {
 	if a.world.ViewTilt.Phi != 355 {
 		t.Errorf("} in ViewTop mutated Phi to %v, want 355 (no-op)", a.world.ViewTilt.Phi)
 	}
-	if a.statusMsg != "yaw: only in the tilted view, [v] cycles" {
+	if a.statusMsg != "yaw: only in the follow or tilted view, [v] cycles" {
 		t.Errorf("statusMsg = %q, want the refusal", a.statusMsg)
+	}
+}
+
+// TestYawKeysTurnFollowView (ADR 0079): in the follow view { } turn it in 5
+// degree steps on World.FollowYaw, wrapping, flashing the yaw like Tilted, and
+// leave Tilted's own ViewTilt.Phi alone.
+func TestYawKeysTurnFollowView(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.world.ViewMode = sim.ViewFollow
+	pressRune(a, '}')
+	if a.world.FollowYaw != 5 || a.world.ViewTilt.Phi != 0 {
+		t.Errorf("after }: FollowYaw = %v, Phi = %v, want 5 and 0", a.world.FollowYaw, a.world.ViewTilt.Phi)
+	}
+	if a.statusMsg != "view: yaw 5°" {
+		t.Errorf("statusMsg = %q, want %q", a.statusMsg, "view: yaw 5°")
+	}
+	pressRune(a, '{')
+	pressRune(a, '{')
+	if a.world.FollowYaw != 355 {
+		t.Errorf("after { {: FollowYaw = %v, want 355 (wrap below zero)", a.world.FollowYaw)
 	}
 }
 
@@ -1030,15 +1054,15 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.world.ViewMode != sim.ViewTilted || !loaded.world.Clock.SimTime.Equal(t0) {
-		t.Errorf("a loaded game opened in view %v at %v, want Tilted at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
+	if loaded.world.ViewMode != sim.ViewFollow || !loaded.world.Clock.SimTime.Equal(t0) {
+		t.Errorf("a loaded game opened in view %v at %v, want Follow at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
 	}
 	custom, err := New(&sim.StartScenario{SystemName: "Lumen"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if custom.world.ViewMode != sim.ViewTilted || custom.world.Clock.SimTime.Equal(want) {
-		t.Errorf("a custom start opened in view %v at %v, want Tilted and not the fresh-game date", custom.world.ViewMode, custom.world.Clock.SimTime)
+	if custom.world.ViewMode != sim.ViewFollow || custom.world.Clock.SimTime.Equal(want) {
+		t.Errorf("a custom start opened in view %v at %v, want Follow and not the fresh-game date", custom.world.ViewMode, custom.world.Clock.SimTime)
 	}
 }
 
@@ -1283,6 +1307,36 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	a.Update(tea.KeyMsg{Type: tea.KeyF8})
 	if braille, block := count(); block <= braille {
 		t.Errorf("solid look: braille=%d block=%d in the planner, want blocks to dominate", braille, block)
+	}
+}
+
+// A session opens in Follow, and Follow follows your vessel: a game saved
+// while focused on a body opens centred on the vessel, from the start-up
+// resume and from the Load menu alike (Jason, 2026-12-14).
+func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
+	testStateDirs(t)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	a, err := NewWithWorld(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("resumed game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
+	}
+	a.world.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	info, err := save.WriteNamed(a.world, "Focused on a body")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.loadWorldByID(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("loaded game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
 	}
 }
 
