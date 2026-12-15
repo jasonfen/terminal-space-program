@@ -1020,32 +1020,13 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// v0.8.5.7+: compute view-aware sub-observer point per body
 		// per frame. Camera direction comes from the canvas's
 		// current ViewMode; body axis tilt + sim-time rotation
-		// drive the (lat, lon) at the visible center. For tidally-
-		// locked bodies we also pass the body→parent direction so
-		// the prime meridian (lon=0) tracks the parent — keeps
-		// Luna's near side facing Earth as it orbits, instead of
-		// being fixed in inertial frame.
-		primMer := render.Vec3{}
-		camDir := v.cameraDirForView(w.ViewMode)
-		if b.TidallyLocked {
-			if parent := sys.ParentOf(b); parent != nil && parent.ID != b.ID {
-				parentPos := w.BodyPosition(*parent)
-				rel := parentPos.Sub(pos)
-				primMer = render.Vec3{X: rel.X, Y: rel.Y, Z: rel.Z}
-				// Tidally-locked bodies always show their
-				// parent-facing side regardless of the canvas view
-				// mode — the player's mental model is "Luna always
-				// shows its near-side", and the iconic mare pattern
-				// matters more than geometric consistency with the
-				// canvas's projection. Free bodies still pick up
-				// the canvas view direction as expected.
-				camDir = primMer
-			}
-		}
-		subLat, subLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, camDir, primMer)
+		// drive the (lat, lon) at the visible center. Screen-up is
+		// body-north projected into the canvas basis (ADR 0003), the
+		// same for locked bodies (ADR 0079).
+		subLat, subLon, upX, upY := v.bodyFace(w, &sys, b, pos)
 		// v0.9.6: day/night terminator + eclipse dimming. The Sun is
 		// the light source (exempt). The sub-solar point reuses the
-		// exact projection path as the camera one — same primMer,
+		// exact projection path as the camera one — same model lon 0,
 		// same epoch offset — so the (lon − ssLon) difference in
 		// SolarLight.FactorAt stays frame-consistent. Sun sits at the
 		// inertial origin, so body→Sun is simply −pos;
@@ -1054,7 +1035,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		if b.BodyType != "Star" {
 			sunDir := render.Vec3{X: -pos.X, Y: -pos.Y, Z: -pos.Z}
 			if sunDir.X != 0 || sunDir.Y != 0 || sunDir.Z != 0 {
-				ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, sunDir, primMer)
+				ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, sunDir, render.Vec3{})
 				light = &render.SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1.0}
 				if v.canvas.Look() != widgets.LookDots {
 					light.NightFloor = render.NightFloorSolid
@@ -1068,44 +1049,6 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 						render.Vec3{X: pos.X, Y: pos.Y, Z: pos.Z},
 						render.Vec3{X: pPos.X, Y: pPos.Y, Z: pPos.Z},
 						b.RadiusMeters(), parent.RadiusMeters(), sunR)
-				}
-			}
-		}
-		// v0.11.2+ (ADR 0003): screen-up is the canvas-frame direction
-		// onto which body-local-north at the sub-observer projects.
-		// For free bodies it is the component of BodyRotationAxisWorld
-		// perpendicular to camDir, normalised, then expressed in the
-		// canvas (X, Y) basis. Tidally-locked bodies use the simplified
-		// (0, 1) — their texture orientation is already a fudge for
-		// near-side facing, and a small additional rotation from their
-		// (typically small) axial tilt isn't worth the extra geometry.
-		// Pole-on cases (n nearly parallel to camDir) collapse to
-		// (0, 1); the longitude is undefined at the pole anyway.
-		upX, upY := 0.0, 1.0
-		if !b.TidallyLocked {
-			n := render.BodyRotationAxisWorld(b)
-			nDotCam := n.X*camDir.X + n.Y*camDir.Y + n.Z*camDir.Z
-			nPerp := render.Vec3{
-				X: n.X - nDotCam*camDir.X,
-				Y: n.Y - nDotCam*camDir.Y,
-				Z: n.Z - nDotCam*camDir.Z,
-			}
-			mag := math.Sqrt(nPerp.X*nPerp.X + nPerp.Y*nPerp.Y + nPerp.Z*nPerp.Z)
-			if mag > 1e-6 {
-				inv := 1.0 / mag
-				bx := v.canvas.Basis().X
-				by := v.canvas.Basis().Y
-				upX = (nPerp.X*bx.X + nPerp.Y*bx.Y + nPerp.Z*bx.Z) * inv
-				upY = (nPerp.X*by.X + nPerp.Y*by.Y + nPerp.Z*by.Z) * inv
-				// Re-normalise inside the canvas plane (basis vectors
-				// are orthonormal so |(upX, upY)| should already be 1
-				// to FP precision, but guard against rounding).
-				m2 := math.Sqrt(upX*upX + upY*upY)
-				if m2 > 1e-9 {
-					upX /= m2
-					upY /= m2
-				} else {
-					upX, upY = 0, 1
 				}
 			}
 		}
@@ -2020,6 +1963,54 @@ func ringCurveIDsFor(bodyID string, numBands int) [][]string {
 	}
 	ringCurveIDCache[bodyID] = table
 	return table
+}
+
+// bodyFace is the face a body's disk shows: the sub-observer point and the
+// screen-up of body-north, both read off the view's camera direction. A
+// tidally locked body is drawn like any other (ADR 0079), from the model's own
+// lon 0 (the derived epoch offset faces the parent, #1142), the same one the
+// marks and landed vessels use, so texture and ground agree by construction.
+func (v *OrbitView) bodyFace(w *sim.World, sys *bodies.System, b bodies.CelestialBody, pos orbital.Vec3) (subLat, subLon, upX, upY float64) {
+	camDir := v.cameraDirForView(w.ViewMode)
+	// Looking exactly down the spin axis (the Moon in Top: no tilt), longitude
+	// and screen-up are both undefined. Lean the camera 0.1 deg away from the
+	// screen-up side so the axis projects to screen-up and the meridians agree
+	// with it, which the renderer's own pole-on fallback does not.
+	n := render.BodyRotationAxisWorld(b)
+	if d := n.X*camDir.X + n.Y*camDir.Y + n.Z*camDir.Z; 1-d*d < 1e-5 {
+		by, s := v.canvas.Basis().Y, math.Copysign(1.8e-3, d)
+		camDir = render.Vec3{X: camDir.X - s*by.X, Y: camDir.Y - s*by.Y, Z: camDir.Z - s*by.Z}
+	}
+	subLat, subLon = render.SubObserverPointDeg(b, w.Clock.RotationTime, camDir, render.Vec3{})
+	// Pole-on (n parallel to camDir) collapses to (0, 1): longitude is undefined there.
+	upX, upY = 0.0, 1.0
+	{
+		nDotCam := n.X*camDir.X + n.Y*camDir.Y + n.Z*camDir.Z
+		nPerp := render.Vec3{
+			X: n.X - nDotCam*camDir.X,
+			Y: n.Y - nDotCam*camDir.Y,
+			Z: n.Z - nDotCam*camDir.Z,
+		}
+		mag := math.Sqrt(nPerp.X*nPerp.X + nPerp.Y*nPerp.Y + nPerp.Z*nPerp.Z)
+		if mag > 1e-6 {
+			inv := 1.0 / mag
+			bx := v.canvas.Basis().X
+			by := v.canvas.Basis().Y
+			upX = (nPerp.X*bx.X + nPerp.Y*bx.Y + nPerp.Z*bx.Z) * inv
+			upY = (nPerp.X*by.X + nPerp.Y*by.Y + nPerp.Z*by.Z) * inv
+			// Re-normalise inside the canvas plane (basis vectors
+			// are orthonormal so |(upX, upY)| should already be 1
+			// to FP precision, but guard against rounding).
+			m2 := math.Sqrt(upX*upX + upY*upY)
+			if m2 > 1e-9 {
+				upX /= m2
+				upY /= m2
+			} else {
+				upX, upY = 0, 1
+			}
+		}
+	}
+	return subLat, subLon, upX, upY
 }
 
 // cameraDirForView maps a sim.ViewMode to the world-frame body-to-

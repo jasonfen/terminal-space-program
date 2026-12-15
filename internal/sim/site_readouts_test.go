@@ -183,7 +183,12 @@ func TestLandBesideCrossClosesUnderAHeldTrim(t *testing.T) {
 		if _, err := w.PlanDeorbitOntoSite(); err != nil {
 			t.Fatal(err)
 		}
-		w.Sites[0].LatDeg += 0.5 // crossrange for the trim to take out
+		// 0.13 deg (4 km) of crossrange for the trim to take out, to the +h side of the
+		// track (the side a +1 deg trim closes), whichever way north lies.
+		s := &w.Sites[0]
+		h := c.State.R.Cross(c.State.V).Unit()
+		q := siteVec(c, s.LatDeg, s.LonDeg, w.Clock.SimTime).Add(h.Scale(0.13 * rad)).Unit()
+		s.LatDeg, s.LonDeg = render.WorldToBodyFixed(c.Primary, unitV(q), w.Clock.SimTime)
 		w.Clock.BaseStep = time.Second
 		var xs []float64
 		n := 0
@@ -210,8 +215,8 @@ func TestLandBesideCrossClosesUnderAHeldTrim(t *testing.T) {
 	}
 	flat := series(0)
 	for i := 1; i < len(flat); i++ {
-		if math.Abs(flat[i]-flat[i-1]) > 1 {
-			t.Errorf("no trim, sample %d: cross moved %.0f -> %.0f, want unchanged within 1 m", i, flat[i-1], flat[i])
+		if math.Abs(flat[i]-flat[i-1]) > 3 { // a trim closes ~120 m a sample; the untrimmed second-order drift is 1-2 m
+			t.Errorf("no trim, sample %d: cross moved %.0f -> %.0f, want unchanged within 3 m", i, flat[i-1], flat[i])
 		}
 	}
 }
