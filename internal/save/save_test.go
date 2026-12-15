@@ -1713,3 +1713,41 @@ func TestV20WreckLoadsPinnedWithSite(t *testing.T) {
 		t.Errorf("second adopt left %d sites, want 1", len(got.Sites))
 	}
 }
+
+// ADR 0078 decision 4: typed points ride the existing Sites list; SiteFix is
+// stored as its integer (4) and comes back a SiteFix, name, lat and lon intact,
+// with no schema bump (SchemaVersion unchanged by this slice).
+func TestTypedPointRoundTrips(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id1, _ := w.AddPoint(-89.5, 0)
+	id2, _ := w.AddPoint(10.25, 190)
+	w.RenameSite(id2, "relay spot")
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := save.Save(w, path); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	if !strings.Contains(string(raw), `"kind": 4`) && !strings.Contains(string(raw), `"kind":4`) {
+		t.Errorf("save does not store the point kind as 4: %s", raw)
+	}
+	got, err := save.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Sites) != 2 {
+		t.Fatalf("%d sites back, want 2", len(got.Sites))
+	}
+	for i, want := range []struct {
+		id       uint64
+		name     string
+		lat, lon float64
+	}{{id1, "point -89.5 0", -89.5, 0}, {id2, "relay spot", 10.25, -170}} {
+		s := got.Sites[i]
+		if s.ID != want.id || s.Kind != sim.SiteFix || s.Name != want.name || s.LatDeg != want.lat || s.LonDeg != want.lon || s.Body != w.Sites[i].Body {
+			t.Errorf("site %d = %+v, want id %d %q %v %v a SiteFix", i, s, want.id, want.name, want.lat, want.lon)
+		}
+	}
+}

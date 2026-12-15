@@ -5,6 +5,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jasonfen/terminal-space-program/internal/recorder"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -188,6 +189,25 @@ func RenderFormTitleRow(th Theme, w *sim.World, screen, context string, cols int
 const frameInset = 1
 
 // padCells pads or clips s to exactly w display cells (ANSI-aware).
+// marquee fits s in w cells like padCells, but a longer s scrolls through the
+// window on the wall clock instead of being cut: it holds at its start, then
+// slides a cell a step and comes round again (Jason, 2026-12-14). For the
+// highlighted row only; the others keep padCells' … cut.
+func marquee(s string, w int, now time.Time) string {
+	n := lipgloss.Width(s)
+	if w <= 0 || n <= w {
+		return padCells(s, w)
+	}
+	const gap, stepMs, holdMs = 3, 250, 1500
+	t := now.UnixMilli() % int64(holdMs+(n+gap)*stepMs)
+	off := 0
+	if t >= holdMs {
+		off = int(t-holdMs) / stepMs
+	}
+	loop := s + strings.Repeat(" ", gap) + s
+	return padCells(ansi.Cut(loop, off, off+w), w)
+}
+
 func padCells(s string, w int) string {
 	if w <= 0 {
 		return ""

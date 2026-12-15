@@ -56,8 +56,8 @@ func TestTargetMenuGroupsSitesOnThisBodyAndMarksOwn(t *testing.T) {
 			t.Fatalf("groups out of order at %q", r.Name)
 		}
 		last = r.Group
-		if _, shipped := shippedZoneByID(r.SiteID); shipped {
-			continue // the Moon's own zones (ADR 0068 decision 9b)
+		if r.SiteID >= shippedZoneIDBase {
+			continue // the Moon's own zones and points (ADR 0068 decision 9b, ADR 0078)
 		}
 		if r.Group == GroupSites {
 			sites++
@@ -254,5 +254,35 @@ func TestTheAimFollowsTheVesselFlownAcrossASwitch(t *testing.T) {
 	}
 	if len(radial) != 1 || radial[0] != "side-a" {
 		t.Errorf("A docked on %v, want side-a (the port A chose)", radial)
+	}
+}
+
+// ADR 0078 decision 4 (shipped points): the Moon lists south pole, north pole
+// and Von Kármán under SITES as points: not Own (never renamed or deleted),
+// no LZ pick, aimable, and a body with none (Earth) lists none.
+func TestTargetMenuListsShippedPoints(t *testing.T) {
+	w, _, _ := siteWorld(t)
+	rows, _ := w.TargetMenu()
+	got := map[string]TargetRow{}
+	for _, r := range rows {
+		if r.Point {
+			got[r.Name] = r
+		}
+	}
+	for _, name := range []string{"south pole", "north pole", "Von Kármán"} {
+		r, ok := got[name]
+		if !ok || r.Own || r.Group != GroupSites || r.Wreck {
+			t.Errorf("%s: row %+v ok=%v, want a shipped (not Own) site-group point", name, r, ok)
+		}
+	}
+	if len(got) != 3 {
+		t.Errorf("%d point rows, want 3", len(got))
+	}
+	w.SetTargetSite(got["south pole"].SiteID)
+	if !w.TargetSiteResolves() {
+		t.Error("the south pole does not resolve as a target")
+	}
+	if w.AddLZ(got["south pole"].SiteID) || w.RemoveSite(got["south pole"].SiteID) || w.RenameSite(got["south pole"].SiteID, "x") {
+		t.Error("a shipped point was changed")
 	}
 }

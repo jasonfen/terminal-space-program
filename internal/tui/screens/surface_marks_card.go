@@ -25,6 +25,7 @@ var surfaceMarkRows = []surfaceMarkRow{
 	{settings.ChipMarksFlags, "flags", "f"},
 	{settings.ChipMarksWrecks, "wrecks", "w"},
 	{settings.ChipMarksShips, "ships", "s"},
+	{settings.ChipMarksPoints, "points", "o"},
 	{settings.ChipMarksPartners, "partners' marks", "p"},
 	{settings.ChipCoverageNow, "coverage now", "c"},
 }
