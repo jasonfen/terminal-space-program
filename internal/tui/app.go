@@ -156,6 +156,13 @@ type App struct {
 	// marksCard is the `y` surface-marks card (ADR 0066 decision 6).
 	marksCard     *screens.SurfaceMarksCard
 	marksCardOpen bool
+
+	// lapCov is the whole-body coverage results by body, shared with the body
+	// info page and the orbit view; lapPending/lapAt gate the requests (ADR
+	// 0078 decision 5). Written on the Update goroutine only.
+	lapCov     map[string]*sim.CoverageLap
+	lapPending map[string]string
+	lapAt      map[string]time.Time
 	// card is the one question on screen (ADR 0054, #633): the quit prompt
 	// or a flight ask (end flight, transpose, deploy, quickload), drawn
 	// over the dimmed screen. nil = no question is up.
@@ -317,7 +324,11 @@ func New(scenario *sim.StartScenario) (*App, error) {
 	if d, err := save.SavesDir(); err == nil {
 		recDir = filepath.Join(d, "recordings")
 	}
+	bodyInfo := screens.NewBodyInfo(sth)
+	lapCov := map[string]*sim.CoverageLap{}
+	bodyInfo.Lap, orbitView.LapCov = lapCov, lapCov
 	return &App{
+		lapCov:     lapCov,
 		recDir:     recDir,
 		recFolders: recDir != "",
 		world:      w,
@@ -327,7 +338,7 @@ func New(scenario *sim.StartScenario) (*App, error) {
 		active:     screenOrbit,
 		orbitView:  orbitView,
 		launchView: screens.NewLaunchView(sth, orbitView),
-		bodyInfo:   screens.NewBodyInfo(sth),
+		bodyInfo:   bodyInfo,
 		help:       screens.NewHelp(sth),
 		maneuver:   screens.NewManeuver(sth),
 		altBox:     screens.NewAltitudeBox(sth),
@@ -637,7 +648,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if len(burnMsgs) > 0 {
 			a.flashJoin(strings.Join(burnMsgs, " · "))
 		}
-		return a, sim.TickCmd(a.world.Clock.BaseStep)
+		return a, tea.Batch(sim.TickCmd(a.world.Clock.BaseStep), a.lapCoverageCmd())
+
+	case coverageLapMsg:
+		a.coverageLapLanded(m)
+		return a, nil
 
 	case tea.WindowSizeMsg:
 		a.width, a.height = m.Width, m.Height
@@ -1146,8 +1161,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.chatOpen {
 			return a.handleChatKey(m)
 		}
-		// The target menu (ADR 0066) swallows every key but the warp keys.
-		if a.targetMenuOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {
+		// The target menu (ADR 0066) swallows every key but the warp keys (a name or point field takes those too).
+		if a.targetMenuOpen && (a.targetMenu.TypingField() || !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown)) { // `/` is the find line (ADR 0077); a field takes `.` as a decimal point
 			return a.handleTargetMenuKey(m)
 		}
 		if a.marksCardOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {
@@ -4274,7 +4289,11 @@ func (a *App) Toast(msg string) { a.toast(msg) }
 // applied, so the toggle still takes visible effect this session.
 func (a *App) toggleChip(c settings.Chip) {
 	s := a.orbitView.Settings()
-	s.SetChip(c, !s.ChipEnabled(c))
+	if c == settings.ChipCoverageNow {
+		s.CycleCoverage() // now -> over a lap -> off (ADR 0078 decision 5)
+	} else {
+		s.SetChip(c, !s.ChipEnabled(c))
+	}
 	a.orbitView.SetSettings(s)
 	// A guest never writes settings.json: it is the host's file.
 	if a.guestSave != nil {
@@ -4721,6 +4740,7 @@ func (a *App) View() string {
 		base = a.cardOver(base, a.targetMenu.Render(), screens.CardW)
 	}
 	if a.marksCardOpen && a.card == nil {
+		a.marksCard.SetCoverageLap(a.orbitView.Settings().CoverageLap)
 		base = a.cardOver(base, a.marksCard.Render(a.orbitView.Settings().ChipEnabled), screens.CardW)
 	}
 	if a.card != nil {
@@ -5319,6 +5339,13 @@ func (a *App) handleTargetMenuKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if r, ok := a.targetMenu.Row(); ok {
 			a.targetMenuOpen = false
 			a.commitTargetRow(r)
+		}
+	case screens.TargetMenuAddPoint:
+		if lat, lon, ok := a.targetMenu.PointLatLon(); ok {
+			if id, ok := a.world.AddPoint(lat, lon); ok {
+				a.targetMenu.Refresh(a.world)
+				a.targetMenu.SelectSite(id)
+			}
 		}
 	case screens.TargetMenuRename:
 		if r, ok := a.targetMenu.Row(); ok && a.world.RenameSite(r.SiteID, a.targetMenu.RenameText()) {

@@ -228,3 +228,45 @@ func TestRemoveLZRefusesTheOnlyTheClaimedAndTheOccupied(t *testing.T) {
 		t.Error("- touched a shipped zone")
 	}
 }
+
+// ADR 0078 decision 4 (typed points): AddPoint keeps a latitude in [-90, 90]
+// (the equal edges included), wraps the longitude to (-180, 180], names the
+// point as typed, and refuses the rest.
+func TestAddPointValidatesWrapsAndNames(t *testing.T) {
+	w, _, _ := siteWorld(t)
+	for _, c := range []struct {
+		lat, lon         float64
+		wantLat, wantLon float64
+		name             string
+		ok               bool
+	}{
+		{-89.5, 0, -89.5, 0, "point -89.5 0", true},
+		{90, 180, 90, 180, "point 90 180", true},
+		{-90, -180, -90, 180, "point -90 180", true}, // -180 wraps to +180
+		{10, 190, 10, -170, "point 10 -170", true},
+		{10, 540, 10, 180, "point 10 180", true},
+		{-0.00001, 12.34567, 0, 12.3457, "point 0 12.3457", true},
+		{90.0001, 0, 0, 0, "", false},
+		{-90.0001, 0, 0, 0, "", false},
+		{math.NaN(), 0, 0, 0, "", false},
+		{0, math.Inf(1), 0, 0, "", false},
+	} {
+		n := len(w.Sites)
+		id, ok := w.AddPoint(c.lat, c.lon)
+		if ok != c.ok || (ok && len(w.Sites) != n+1) || (!ok && len(w.Sites) != n) {
+			t.Fatalf("AddPoint(%v, %v) ok=%v, sites %d->%d", c.lat, c.lon, ok, n, len(w.Sites))
+		}
+		if !ok {
+			continue
+		}
+		s, _ := w.siteByID(id)
+		if s.LatDeg != c.wantLat || s.LonDeg != c.wantLon || s.Name != c.name || s.Kind != SiteFix || s.Owner != "" || s.Body != "Moon" {
+			t.Errorf("AddPoint(%v, %v) = %+v, want %v %v %q a Moon SiteFix of yours", c.lat, c.lon, s, c.wantLat, c.wantLon, c.name)
+		}
+	}
+	// own and renamable, deletable, no LZ
+	id := w.Sites[len(w.Sites)-1].ID
+	if w.AddLZ(id) || !w.RenameSite(id, "pole watch") || !w.RemoveSite(id) {
+		t.Error("an own point must rename and delete but take no LZ")
+	}
+}

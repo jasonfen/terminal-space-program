@@ -672,3 +672,26 @@ func mustJSON(t *testing.T, s Settings) []byte {
 	}
 	return b
 }
+
+// ADR 0078 decision 5: the coverage row cycles now -> over a lap -> off ->
+// now, starts on now, and the lap step survives a save and load.
+func TestCycleCoverage(t *testing.T) {
+	s := Default()
+	if !s.ChipEnabled(ChipCoverageNow) || s.CoverageLap {
+		t.Fatalf("default is not the now step: %+v", s)
+	}
+	for i, want := range []struct{ now, lap bool }{{false, true}, {false, false}, {true, false}, {false, true}} {
+		s.CycleCoverage()
+		if s.ChipEnabled(ChipCoverageNow) != want.now || s.CoverageLap != want.lap {
+			t.Fatalf("press %d: now=%v lap=%v, want %v", i+1, s.ChipEnabled(ChipCoverageNow), s.CoverageLap, want)
+		}
+	}
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back Settings
+	if err := json.Unmarshal(b, &back); err != nil || !back.CoverageLap || back.ChipEnabled(ChipCoverageNow) {
+		t.Errorf("round trip lost the lap step: %+v (%v)", back, err)
+	}
+}

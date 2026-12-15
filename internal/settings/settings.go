@@ -70,6 +70,7 @@ const (
 	ChipMarksFlags    Chip = "marks.flags"
 	ChipMarksWrecks   Chip = "marks.wrecks"
 	ChipMarksShips    Chip = "marks.ships"
+	ChipMarksPoints   Chip = "marks.points" // ADR 0078: the ⚐ points
 	ChipMarksPartners Chip = "marks.partners"
 	ChipCoverageNow   Chip = "coverage.now" // wired by the coverage overlay slice
 )
@@ -106,6 +107,7 @@ var AllChips = []Chip{
 	ChipMarksPartners,
 	ChipCoverageNow,
 	ChipMarksShips, // appended: the list is append-only
+	ChipMarksPoints,
 }
 
 // chipLabels maps each Chip to the human-readable name the Settings
@@ -128,6 +130,7 @@ var chipLabels = map[Chip]string{
 	ChipMarksFlags:      "Flags",
 	ChipMarksWrecks:     "Wrecks",
 	ChipMarksShips:      "Ships",
+	ChipMarksPoints:     "Points",
 	ChipMarksPartners:   "Partners' marks",
 	ChipCoverageNow:     "Coverage now",
 }
@@ -201,6 +204,12 @@ type Settings struct {
 	// never fails the load; read through EmptyReadingsMode, which maps an
 	// absent or unknown value to the Tidy default.
 	EmptyReadings string `json:"emptyReadings,omitempty"`
+
+	// CoverageLap is the `y` card's coverage row on its "over a lap" step
+	// (ADR 0078 decision 5). The row cycles now, over a lap, off; "now" is the
+	// default and rides ChipCoverageNow, so this is set only while on the lap
+	// step (ChipCoverageNow is false then, so the two tints never draw at once).
+	CoverageLap bool `json:"coverageLap,omitempty"`
 
 	// LookName is the player's Look (ADR 0072): how the map turns pixels
 	// into characters. Raw string so a hand-edited or newer-build value
@@ -458,6 +467,20 @@ func (s Settings) ChipEnabled(c Chip) bool {
 		return true
 	}
 	return v
+}
+
+// CycleCoverage steps the coverage row now -> over a lap -> off -> now.
+func (s *Settings) CycleCoverage() {
+	switch {
+	case s.CoverageLap: // lap -> off
+		s.CoverageLap = false
+		s.SetChip(ChipCoverageNow, false)
+	case s.ChipEnabled(ChipCoverageNow): // now -> lap
+		s.CoverageLap = true
+		s.SetChip(ChipCoverageNow, false)
+	default: // off -> now
+		s.SetChip(ChipCoverageNow, true)
+	}
 }
 
 // SetChip records an explicit visibility for c, allocating the override

@@ -346,12 +346,21 @@ type OrbitView struct {
 	// linkedCache is the linked-now overlay's cell list per body (see
 	// orbit_disk_cache.go); …Hits / …Computes are test hooks.
 	linkedCache         map[string]*linkedEntry
+	// LapCov holds the whole-body lap results by body id (ADR 0078 decision
+	// 5); the App owns and fills it. lapTint caches the tint's cells.
+	LapCov              map[string]*sim.CoverageLap
+	lapTint             map[string]*lapTintEntry
+	lapTintComputes     int
 	linkedCacheHits     int
 	linkedCacheComputes int
 
 	// smallBodies lists the bodies drawn this frame at smallBodyMaxR dots or
 	// less, refilled every Render, so markers can step off them (GM Q2).
 	smallBodies []smallBodyDisk
+	// impactMarks are this frame's ⊗ (ADR 0078 decision 3), noted by the
+	// path draw sites and stamped last, so a node ◇/◆ or ✕ that lands in the
+	// same cell does not hide where the path ends.
+	impactMarks []impactMark
 
 	// rendezvousPicker holds the Rendezvous Planner picker's UI navigation state
 	// (ADR 0045 S6, #399): a walkable chip on the orbit map, not a
@@ -906,6 +915,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	// frame, so it is emptied here and refilled by the draw sites below.
 	v.resetInspectables()
 	v.smallBodies = v.smallBodies[:0]
+	v.impactMarks = v.impactMarks[:0]
 	v.canvas.SetBasis(viewBasis(w))
 	center := w.FocusPosition()
 	// Burn-frozen camera: hold the center steady while a burn is live so
@@ -1082,6 +1092,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				}, bodyTag)
 				if pxR >= render.BodyTextureMinRadius && v.linkedNowWanted(w, b.ID) {
 					v.drawLinkedNow(w, b, pos, pxR, subLat, subLon, upX, upY)
+				}
+				if pxR >= render.BodyTextureMinRadius && v.lapTintWanted(w, b.ID) {
+					v.drawLapTint(w, b, pos, pxR, subLat, subLon, upX, upY)
 				}
 			} else {
 				v.canvas.FillColoredDiskTagged(pos, r, bodyTag)
@@ -1318,14 +1331,21 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		if orbitVisible {
 			// Real class, bright (ADR 0041 §2): the active vessel's live
 			// orbit — solid, contiguous ink.
-			v.canvas.DrawEllipseClassCachedTagged(activeRef.OwnerKey(), el, primaryPos, 360, widgets.ClassReal, primaryPos, primaryPxR,
+			// A path that meets the ground ends there in ⊗ (ADR 0078
+			// decision 3): the below-ground rest of the ellipse is not drawn.
+			ea0, ea1, fallAt, falls := v.ownPathWindow(w, c, el, primaryPos)
+			v.canvas.DrawEllipseArcClassCachedTagged(activeRef.OwnerKey(), el, ea0, ea1, primaryPos, 360, widgets.ClassReal, primaryPos, primaryPxR,
 				widgets.CellTag{Color: v.inspectLineColor(activeRef, render.ColorCurrentOrbit), Owner: activeRef.OwnerKey(), OwnLine: true})
 			peri := primaryPos.Add(orbital.PositionAtTrueAnomaly(el, 0))
 			apo := primaryPos.Add(orbital.PositionAtTrueAnomaly(el, math.Pi))
+			if falls {
+				v.noteImpact(w, c.Primary.ID, fallAt, render.MarkerNominal)
+			}
 			// Unified single-glyph markers (ADR 0020): ▼ periapsis / ▲
 			// apoapsis in their type colours, replacing the chunky FillDisk
-			// blobs. Occlusion behind the primary still hides them.
-			if !v.canvas.IsBehindBody(peri, primaryPos, primaryPxR) {
+			// blobs. Occlusion behind the primary still hides them; a
+			// periapsis under the ground is not on the drawn path.
+			if !v.canvas.IsBehindBody(peri, primaryPos, primaryPxR) && el.Periapsis() >= c.Primary.RadiusMeters() {
 				v.drawMarkerClear(peri, render.MarkerPeriapsis, render.MarkerNominal, "", widgets.CellTag{})
 			}
 			if !v.canvas.IsBehindBody(apo, primaryPos, primaryPxR) {
@@ -1530,6 +1550,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// active craft's primary.
 		v.drawClosestApproachMarker(w)
 		v.drawTargetPlaneNodes(w)
+		for _, m := range v.impactMarks {
+			v.drawMarkerClear(m.pos, render.MarkerImpact, m.state, "", widgets.CellTag{})
+		}
 	}
 
 	// Stamp the active projection in the canvas's bottom-left corner
@@ -2098,6 +2121,10 @@ type soiDualArc struct {
 	planned        sim.SOIPass
 	plOK           bool
 	hasNodes       bool
+	// cfSegs is the counterfactual arc line (its SOI segments plus the in-SOI
+	// continuation) cut at the ground; cfHit marks that it ends there.
+	cfSegs []sim.SOISegment
+	cfHit  bool
 }
 
 // soiPassKey fingerprints what the dual-arc SOI Pass depends on: the active
@@ -2132,6 +2159,9 @@ func (v *OrbitView) cachedSOIPass(w *sim.World) soiDualArc {
 	var arc soiDualArc
 	arc.hasNodes = len(w.ActiveCraft().Nodes) > 0
 	arc.counterfactual, arc.cfOK = w.CounterfactualSOIPass()
+	if arc.cfOK {
+		arc.cfSegs, arc.cfHit = w.ClipSegmentsAtGround(append(append([]sim.SOISegment{}, arc.counterfactual.ArcSegments...), arc.counterfactual.OnwardSegments...))
+	}
 	if arc.hasNodes {
 		arc.planned, arc.plOK = w.PlannedSOIPass()
 	}
@@ -2203,6 +2233,9 @@ type predictLegDraw struct {
 	// apoapsisM > 0 ⇒ apply the minOrbitPixels zoom-skip at plot time;
 	// ≤ 0 (hyperbolic / a≤0 / non-finite) ⇒ always draw.
 	apoapsisM float64
+	// hit: the leg's last segment ends on the ground (World.ClipSegmentsAtGround),
+	// and plotPredictedLegs closes it with ⊗ (ADR 0078 decision 3).
+	hit bool
 }
 
 const (
@@ -2363,16 +2396,80 @@ func (v *OrbitView) computePredictedRender(w *sim.World) predictRenderData {
 		// Sample budget is adaptive (v0.10.3): ~96 points per orbital
 		// period the leg's horizon spans, so a long inter-node horizon at
 		// high warp no longer smears the dashed orbit.
+		// Densify foreign-SOI segments analytically so a sharp planted-leg
+		// perilune reads as a smooth curve, not equal-time facets (ADR 0023
+		// D); home/parent segments pass through unchanged. A leg that meets
+		// the ground stops there.
+		segs, hit := w.ClipSegmentsAtGround(w.DensifyForeignArcs(w.PredictedSegmentsFrom(leg.State, leg.Primary, leg.StartClock, leg.HorizonSecs, leg.Samples)))
 		data.legs = append(data.legs, predictLegDraw{
-			// Densify foreign-SOI segments analytically so a sharp planted-leg
-			// perilune reads as a smooth curve, not equal-time facets (ADR 0023
-			// D); home/parent segments pass through unchanged.
-			segs:      w.DensifyForeignArcs(w.PredictedSegmentsFrom(leg.State, leg.Primary, leg.StartClock, leg.HorizonSecs, leg.Samples)),
+			segs:      segs,
 			color:     render.ManeuverSegmentColor(leg.NodeIndex),
 			apoapsisM: apo,
+			hit:       hit,
 		})
 	}
 	return data
+}
+
+type impactMark struct {
+	pos   orbital.Vec3
+	state render.MarkerState
+}
+
+// noteImpact queues a ⊗ at pos, a point on the surface of body bodyID, unless
+// it is on the far side of the body's drawn disk (it would paint over the near
+// face).
+func (v *OrbitView) noteImpact(w *sim.World, bodyID string, pos orbital.Vec3, state render.MarkerState) {
+	if v.groundMarkerVisible(w, bodyID, pos) {
+		v.impactMarks = append(v.impactMarks, impactMark{pos, state})
+	}
+}
+
+// groundMarkerVisible is false when pos, a point on the surface of body
+// bodyID, is on the far side of its drawn disk: a ⊗ there would paint over
+// the near face. An unknown body is visible.
+func (v *OrbitView) groundMarkerVisible(w *sim.World, bodyID string, pos orbital.Vec3) bool {
+	for _, b := range w.System().Bodies {
+		if b.ID == bodyID {
+			reach := v.canvas.Cols()*2 + v.canvas.Rows()*4
+			// A point on the rim edge-on to the camera (an equatorial path seen
+			// from above) has depth 0 up to rounding, whose sign differs by
+			// arch (FMA): lift it half a pixel toward the camera, as the arc
+			// drawer's behind-threshold does, so only a point truly behind hides.
+			if sc := v.canvas.Scale(); sc > 0 {
+				pos = pos.Add(viewBasis(w).DepthAxis().Scale(0.5 / sc))
+			}
+			return !v.canvas.IsBehindBody(pos, w.BodyPosition(b), mapOcclusionPixelRadius(b, false, v.canvas.Scale(), reach))
+		}
+	}
+	return true
+}
+
+// ownPathWindow is the eccentric-anomaly window of the active vessel's own
+// ellipse that is drawn, and where its path meets the ground. A periapsis
+// under the surface ends the path at the ellipse's ground crossing; on a body
+// with air the drag-included forecast (World.ActiveImpactPoint) wins when
+// the orbit reaches the atmosphere, so the line stops where the mark is.
+// The whole 0..2π with falls == false when the path never meets the ground.
+func (v *OrbitView) ownPathWindow(w *sim.World, c *spacecraft.Spacecraft, el orbital.Elements, primaryPos orbital.Vec3) (ea0, ea1 float64, fallAt orbital.Vec3, falls bool) {
+	groundR := c.Primary.RadiusMeters()
+	span := orbital.EllipseGroundSpan(el, groundR)
+	ea0, ea1 = span.From, span.To
+	if span.Clipped {
+		fallAt, falls = primaryPos.Add(orbital.PositionAtTrueAnomaly(el, orbital.TrueAnomaly(span.To, el.E))), true
+	}
+	if atm := c.Primary.Atmosphere; atm != nil && el.Periapsis() < groundR+atm.CutoffAltitude {
+		if p, ok := w.ActiveImpactPoint(); ok {
+			end := orbital.EccentricAnomalyAt(el, p)
+			if span.Clipped {
+				ea1 = math.Max(span.From, math.Min(span.To, end))
+			} else {
+				ea0, ea1 = end-2*math.Pi, end
+			}
+			fallAt, falls = primaryPos.Add(p), true
+		}
+	}
+	return ea0, ea1, fallAt, falls
 }
 
 // frozenArcLine is one captured SOI-pass arc line: the segments, the
@@ -2474,7 +2571,7 @@ func (v *OrbitView) plotPredictedLegs(w *sim.World, legs []predictLegDraw) {
 		if leg.apoapsisM > 0 && leg.apoapsisM*scale < minOrbitPixels {
 			continue
 		}
-		for _, seg := range leg.segs {
+		for si, seg := range leg.segs {
 			// Every segment — home and foreign alike — inks as one
 			// phase-continuous DASHED polyline (Planned class, ADR 0041
 			// §2): a plan's before-it-fires consequence. The home transfer
@@ -2487,7 +2584,11 @@ func (v *OrbitView) plotPredictedLegs(w *sim.World, legs []predictLegDraw) {
 			// by making the leg unreadable when zoomed in. Fill stays
 			// within a segment, so an SOI transition is still never
 			// bridged.
-			v.canvas.PlotPolylineClass(w.PlannedSegmentDrawPoints(seg), leg.color, widgets.ClassPlanned)
+			pts := w.PlannedSegmentDrawPoints(seg)
+			v.canvas.PlotPolylineClass(pts, leg.color, widgets.ClassPlanned)
+			if leg.hit && si == len(leg.segs)-1 && len(pts) > 0 {
+				v.noteImpact(w, seg.PrimaryID, pts[len(pts)-1], render.MarkerNominal)
+			}
 		}
 	}
 }
@@ -2575,8 +2676,8 @@ func (v *OrbitView) drawSOIRing(w *sim.World, b bodies.CelestialBody) {
 
 // drawSOIPass renders the live trajectory's upcoming SOI Pass (ADR 0019):
 // the foreign-SOI arc as a single bright solid leg, plus a Perilune ⊕
-// marker at closest approach — or an Impact glyph (red+bright, the marker
-// system's alarm state) when perilune dips below the surface. Always-on and
+// marker at closest approach — or, when perilune dips below the surface,
+// the arc ends at the ground in an Impact ⊗ (ADR 0078 decision 3). Always-on and
 // independent of the Target slot; the apoapsis-reach guard inside the
 // cached predictor keeps a stable orbit that reaches no SOI free.
 func (v *OrbitView) drawSOIPass(w *sim.World) {
@@ -2645,18 +2746,23 @@ func (v *OrbitView) drawSOIPass(w *sim.World) {
 		// segments draw at their inertial samples. Captured as one frozen line
 		// so a burn replays the same geometry steady.
 		line := frozenArcLine{
-			segs:   append(append([]sim.SOISegment{}, arc.counterfactual.ArcSegments...), arc.counterfactual.OnwardSegments...),
+			segs:   arc.cfSegs,
 			anchor: homeID,
 			color:  arcColor,
 		}
 		v.plotArcLine(w, line)
 		v.burnFrozenArcs = append(v.burnFrozenArcs, line)
-		if arc.counterfactual.HasPerilunePt {
-			st := markerState
-			if arc.counterfactual.Impact {
-				st = render.MarkerAlarm // sub-surface perilune → Impact (red+bright even when counterfactual)
+		// A pass that meets the ground ends there in ⊗ (ADR 0078 decision 3),
+		// dim like the rest of the no-burn path; no ⊕ under the ground. At the
+		// craft's own primary the own path's ⊗ is that mark already.
+		if arc.cfHit && len(arc.cfSegs) > 0 && arc.counterfactual.Body.ID != w.ActiveCraft().Primary.ID {
+			last := arc.cfSegs[len(arc.cfSegs)-1]
+			if pts := w.SegmentDrawPoints(last, homeID); len(pts) > 0 {
+				v.noteImpact(w, last.PrimaryID, pts[len(pts)-1], markerState)
 			}
-			v.drawMarkerClear(w.PerilunePosition(arc.counterfactual), render.MarkerPerilune, st, "", widgets.CellTag{})
+		}
+		if arc.counterfactual.HasPerilunePt && !arc.counterfactual.Impact {
+			v.drawMarkerClear(w.PerilunePosition(arc.counterfactual), render.MarkerPerilune, markerState, "", widgets.CellTag{})
 		}
 		// SOI Entry / Exit glyphs at the arc's ring crossings (ADR 0021 C),
 		// in the same brightness=state vocabulary as the Perilune: dim when
@@ -2677,12 +2783,8 @@ func (v *OrbitView) drawSOIPass(w *sim.World) {
 	// 0019 D) — plus its own SOI Entry / Exit ring crossings. Drawn after
 	// the counterfactual so the bright planned glyph wins a shared cell.
 	if arc.plOK {
-		if arc.planned.HasPerilunePt {
-			st := render.MarkerNominal
-			if arc.planned.Impact {
-				st = render.MarkerAlarm
-			}
-			v.drawMarkerClear(w.PerilunePosition(arc.planned), render.MarkerPerilune, st, "", widgets.CellTag{})
+		if arc.planned.HasPerilunePt && !arc.planned.Impact {
+			v.drawMarkerClear(w.PerilunePosition(arc.planned), render.MarkerPerilune, render.MarkerNominal, "", widgets.CellTag{})
 		}
 		if arc.planned.HasEntry {
 			v.drawMarkerClear(w.EntryPosition(arc.planned), render.MarkerSOIEntry, render.MarkerNominal, "", widgets.CellTag{})
