@@ -58,7 +58,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "pitch trim both directions", token: "← / →", before: "back from", after: "toward your heading"},
 		{name: "heading trim both directions", section: "MANUAL FLIGHT", token: "↑ / ↓", before: "left", after: "right"},
 		{name: "nav mode skip rule", token: ";", hasFold: []string{"skip"}},
-		{name: "body info steps on arrows", section: "NAVIGATION", token: "i", has: []string{"←/→ step the body", "flight keys do nothing there or on the mission ladder"}},
+		{name: "body info steps on arrows", section: "NAVIGATION", token: "i", has: []string{"opening on the body you are in the SOI of", "←/→ step the body", "flight keys do nothing there or on the mission ladder"}},
 		{name: "U releases a batch in a fan, refused near the velocity", section: "VESSEL", token: "U (batch)", has: []string{"fan", "10°", "[q]"}},
 		// ADR 0059 decision 9: a released batch is one stop for [t]; the map stays quick to about 30 vessels per player.
 		{name: "batch is one row in the target menu, about 30 vessels", section: "VESSEL", token: "batch", has: []string{"one row in the target menu", "About 30 vessels per player"}},

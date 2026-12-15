@@ -74,6 +74,19 @@ const (
 	screenSession  // v0.27 S6 / ADR 0034: multiplayer roster + invites, on `O`.
 )
 
+// openBodyInfo opens body info on the body your vessel is in the SOI of
+// (Jason, 2026-12-15); browsing another system it keeps the map cursor.
+func (a *App) openBodyInfo() {
+	if c := a.world.ActiveCraft(); c != nil && a.world.CraftVisibleHere() {
+		for i, b := range a.world.System().Bodies {
+			if b.ID == c.Primary.ID {
+				a.selectedBody = i
+			}
+		}
+	}
+	a.active = screenBodyInfo
+}
+
 // UndockGuestMsg and TransferControlMsg are cross-player-docking intents the
 // App emits up to the serve reporting wrapper, which owns the dock ledger
 // (v0.28 S5). Same pattern as SessionHostMsg / SessionAdminMsg: the App can't
@@ -1018,7 +1031,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// which HUD section was clicked, just routes any
 				// HUD click to the info screen so the user has a
 				// pointer to the same view as `i`.
-				a.active = screenBodyInfo
+				a.openBodyInfo()
 			}
 		case screenPorkchop:
 			if depIdx, tofIdx, ok := a.porkchop.HitCell(m.X, m.Y); ok {
@@ -1496,7 +1509,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		case key.Matches(m, a.keys.BodyInfo):
 			if a.active == screenOrbit {
-				a.active = screenBodyInfo
+				a.openBodyInfo()
 			}
 			return a, nil
 		case key.Matches(m, a.keys.Maneuver):
