@@ -2,6 +2,24 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.75.0
+
+Surface targets, points, coverage and the Follow view (PRs `#1126`, `#1127`, `#1132`, `#1133`, `#1141`, `#1143`, `#1146` to `#1148`, `#1152` to `#1156`, `#1158`, `#1159`; closes `#875` to `#879`, `#1121`, `#1134`, `#1142`, `#1144`, `#1145`; tag `v0.75.0`). Save schema 27: a v0.74 build cannot open saves this one writes; this build opens v0.74 saves.
+
+- **Follow view**, the new default and first `v` stop: the camera rides with your vessel above your orbit, the ground streaming beneath. `>` / `<` raise and lower it from 90° above your orbit to 90° below, `{` / `}` turn it.
+- **New games open on Earth** at a 1000 km scale.
+- **TARGET on a surface site reads the time to your next pass over it and how far off your track it lies**; the map's ✕ follows the turning body.
+- **`t` card: `/` finds a target by name, and `p` adds a point** at any latitude and longitude (the Moon's poles and Von Kármán come built in). `r` renames and `d` deletes your own points. Long names scroll when highlighted.
+- **The path ends at the ground** in a ⊗ on the orbit map, planned legs too.
+- **Coverage**: body info (`i`, now opening on the body you are at, `←`/`→` step bodies) lists coverage for the sites and points; the map tints the ground green where a relay links it this instant, or in three shades over a lap. F7 (or F3 `c`) cycles now, over a lap, off; with nothing targeted it tints the body you are at. The tint shows in the solid looks too.
+- **Moons are drawn from the side you look at**, and the Moon's near side faces Earth, so Apollo sites see Earth overhead.
+- **Bodies spin at their true rate at every warp**, so the ground under a landed vessel matches the map after high warp.
+- **`N` plans a deorbit to a site off your track from a low orbit** that used to say "no solution".
+- **Docking at a station port you aimed at works when you arrive at another**; visitors at side ports draw solid; a fleet's tick cost is back under v0.72's.
+- **Spawn form: `↑`/`↓` walk the vessel list, `/` finds a vessel.**
+- **Body info and the mission ladder take only their own keys**: flight keys do nothing there.
+- Map frames are cheaper to draw (idle CPU lower).
+
 ### v0.74.0
 
 Real maps and a retuned solid look (PRs `#1111` to `#1114`, `#1116`, `#1117`; closes `#1094`, `#1101` to `#1104`, `#1108`; tag `v0.74.0`). Save schema 26, unchanged.
