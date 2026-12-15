@@ -209,12 +209,12 @@ func linkedSrcsKey(srcs []sim.LinkedSource) string {
 }
 
 // linkedNowWanted: the card row is on, F2 has not cleared the overlays, and
-// the notice is about this body.
+// this is the tint's body (CoverageSourceBody).
 func (v *OrbitView) linkedNowWanted(w *sim.World, bodyID string) bool {
 	if v.declutter || v.settings.CoverageLap || !v.settings.ChipEnabled(settings.ChipCoverageNow) {
 		return false
 	}
-	id, _, _, _, _, _, ok := coverageSource(w)
+	id, ok := CoverageSourceBody(w)
 	return ok && id == bodyID
 }
 
@@ -292,7 +292,7 @@ type lapTintEntry struct {
 }
 
 // lapTintWanted: the row is on "over a lap", F2 has not cleared the overlays,
-// the notice is about this body, it still has relays and a grid has landed.
+// this is the tint's body, it still has relays and a grid has landed.
 func (v *OrbitView) lapTintWanted(w *sim.World, bodyID string) bool {
 	if v.declutter || !v.settings.CoverageLap || v.LapCov[bodyID] == nil {
 		return false
@@ -339,6 +339,6 @@ func (v *OrbitView) drawLapTint(w *sim.World, b bodies.CelestialBody, pos orbita
 		tints[i] = render.Shade(render.ColorTarget, f)
 	}
 	for _, c := range e.cells {
-		v.canvas.SetCellBackground(c[0], c[1], tints[c[2]])
+		v.canvas.SetCellTint(c[0], c[1], tints[c[2]])
 	}
 }

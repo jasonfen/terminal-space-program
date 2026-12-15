@@ -1303,6 +1303,41 @@ func TestSettingsCoverageRowSharesTheLapCycle(t *testing.T) {
 	}
 }
 
+// F7 cycles the coverage tint now -> over a lap -> off straight from the
+// flight view, the same three steps as F3 `c`, names the step and saves it.
+func TestF7CyclesCoverageTintFromTheMap(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	state := func(s settings.Settings) [2]bool {
+		return [2]bool{s.ChipEnabled(settings.ChipCoverageNow), s.CoverageLap}
+	}
+	if got := state(a.orbitView.Settings()); got != [2]bool{true, false} {
+		t.Fatalf("fresh player coverage now,lap = %v, want now", got)
+	}
+	for i, step := range []struct {
+		want  [2]bool
+		flash string
+	}{{[2]bool{false, true}, "coverage: over a lap"}, {[2]bool{false, false}, "coverage: off"}, {[2]bool{true, false}, "coverage: now"}} {
+		a.Update(tea.KeyMsg{Type: tea.KeyF7})
+		if got := state(a.orbitView.Settings()); got != step.want {
+			t.Fatalf("F7 press %d: now,lap = %v, want %v", i+1, got, step.want)
+		}
+		if a.statusMsg != step.flash {
+			t.Errorf("F7 press %d: flash %q, want %q", i+1, a.statusMsg, step.flash)
+		}
+		if saved, _ := settings.Load(); state(saved) != step.want {
+			t.Errorf("F7 press %d: settings.json now,lap = %v, want %v", i+1, state(saved), step.want)
+		}
+	}
+	if a.marksCardOpen {
+		t.Error("F7 opened the F3 card")
+	}
+}
+
 // #1072: F8 on the maneuver planner changes its picture (block glyphs in a
 // solid look) through the App's own View, not just the screen's setter.
 func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {

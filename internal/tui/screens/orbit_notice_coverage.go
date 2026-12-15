@@ -12,10 +12,23 @@ import (
 // the lap and the next gap, read from the same World.SiteCoverage memo the
 // evaluator passes on (one source, so the row cannot disagree with the
 // pass). Nil otherwise, so it is gone the frame the objective passes.
-// CoverageSourceBody is the body the COVERAGE notice is about, if one is up.
+// CoverageSourceBody is the body the coverage tint draws on: the COVERAGE
+// notice's body if one is up, else the body your vessel is at when relays
+// cover it and no ground station does (a station links all of it: no news).
 func CoverageSourceBody(w *sim.World) (string, bool) {
-	id, _, _, _, _, _, ok := coverageSource(w)
-	return id, ok
+	if id, _, _, _, _, _, ok := coverageSource(w); ok {
+		return id, true
+	}
+	c := w.ActiveCraft()
+	if c == nil || !w.CraftVisibleHere() || w.CoverageLapKey(c.Primary.ID) == "" {
+		return "", false
+	}
+	for _, st := range w.GroundStations {
+		if st.BodyID == c.Primary.ID {
+			return "", false
+		}
+	}
+	return c.Primary.ID, true
 }
 
 // coverageSource is what the COVERAGE notice and the linked-now overlay read:

@@ -1898,6 +1898,17 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(m, a.keys.Look):
 			a.cycleLook()
 			return a, nil
+		case key.Matches(m, a.keys.Coverage):
+			a.toggleChip(settings.ChipCoverageNow)
+			switch s := a.orbitView.Settings(); {
+			case s.CoverageLap:
+				a.flash("coverage: over a lap")
+			case s.ChipEnabled(settings.ChipCoverageNow):
+				a.flash("coverage: now")
+			default:
+				a.flash("coverage: off")
+			}
+			return a, nil
 		case key.Matches(m, a.keys.Inspect):
 			// Inspect (ADR 0041 §3 / #346): step the identity highlight
 			// through what the map drew this frame. Orbit screen only —

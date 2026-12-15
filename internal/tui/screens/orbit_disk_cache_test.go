@@ -428,6 +428,26 @@ func TestLinkedNowOverlay(t *testing.T) {
 	}
 	v.SetDeclutter(false)
 
+	// No target and no rung: the tint falls back to the body your vessel is
+	// at, and the COVERAGE notice stays down.
+	nw := linkedWorld(t, axes[4])
+	coverageRung(t, nw).Status = missions.Passed
+	if _, _, _, _, _, _, ok := coverageSource(nw); ok {
+		t.Fatal("fixture still has a coverage source")
+	}
+	nv := NewOrbitView(plainTheme())
+	nv.Resize(140, 40)
+	frame(nv, nw)
+	if len(tintedCells(nv)) == 0 {
+		t.Error("no target and no rung: no tint on the body your vessel is at")
+	}
+	// ...unless that body has a ground station: linked everywhere, so no tint.
+	nw.GroundStations = []sim.GroundStationPreset{{BodyID: "earth"}}
+	frame(nv, nw)
+	if n := len(tintedCells(nv)); n != 0 {
+		t.Errorf("fallback onto a body with a ground station tinted %d cells", n)
+	}
+
 	// Cache: an identical frame hits; a source moving 0.01 deg stays a hit, 0.1 deg recomputes,
 	// and each result equals a fresh view's.
 	truth := func() map[[2]int]bool {
@@ -566,6 +586,11 @@ func TestLapTint(t *testing.T) {
 	v.SetSettings(s)
 	if v.linkedNowWanted(w, "earth") {
 		t.Error("now-tint wanted while the row is on the lap step")
+	}
+	// No target and no rung: the lap tint falls back to your vessel's body.
+	coverageRung(t, w).Status = missions.Passed
+	if !v.lapTintWanted(w, "earth") {
+		t.Error("no target and no rung: lap tint not wanted on the body your vessel is at")
 	}
 	// A body that lost its relays tints nothing though a result is cached.
 	for _, c := range w.Crafts {

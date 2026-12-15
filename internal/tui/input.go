@@ -375,6 +375,9 @@ type Keymap struct {
 	// Look (ADR 0072): flip how the map draws, dots and solid. The same key
 	// in every flight view (ADR 0052); the player's own, saved in settings.
 	Look key.Binding
+	// Coverage: the coverage tint's now / over a lap / off cycle (the F3
+	// card's `c` row) without opening the card.
+	Coverage key.Binding
 
 	// Inspect (ADR 0041 §3 / #346): step the on-demand identity
 	// highlight through everything the orbit map DREW this frame —
@@ -524,6 +527,7 @@ func DefaultKeymap() Keymap {
 		ProximityView:    key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "proximity view — close-range picture of your target (toggles)")),
 		Declutter:        key.NewBinding(key.WithKeys("f2"), key.WithHelp("F2", "declutter (hide overlays)")),
 		Look:             key.NewBinding(key.WithKeys("f8"), key.WithHelp("F8", "look (dots / solid coarse / solid fine)")),
+		Coverage:         key.NewBinding(key.WithKeys("f7"), key.WithHelp("F7", "coverage tint (now / over a lap / off)")),
 		Inspect:          key.NewBinding(key.WithKeys("j"), key.WithHelp("j", "inspect: step identity highlight (esc exits)")),
 		InspectCommit:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "inspect: commit inspected entity as target")),
 		BossKey:          key.NewBinding(key.WithKeys("`"), key.WithHelp("`", "")),
