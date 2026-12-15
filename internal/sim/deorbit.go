@@ -563,15 +563,22 @@ func (w *World) solveRetro(c *spacecraft.Spacecraft, st0 physics.StateVector, tS
 		return
 	}
 	if math.Abs(lastOff.cross) > deorbitCrossTolM {
-		// The secant runs on tan(tilt): the sideways part of the burn, per unit of
-		// the along-track part, which is what moves the aim across. On the angle
-		// itself a small burn's first step overshoots the cap (playtest 2026-12-15).
+		// A deorbit's secant runs on tan(tilt): the sideways part of the burn, per
+		// unit of the along-track part, which is what moves the aim across. On the
+		// angle itself a small burn's first step overshoots the cap (playtest
+		// 2026-12-15). A boostback keeps stepping in the angle, which its flown
+		// landings were tuned on.
+		fwd, inv := math.Tan, math.Atan
+		if boost != boostOff {
+			fwd = func(x float64) float64 { return x }
+			inv = fwd
+		}
 		u0, x0 := 0.0, lastOff.cross
-		u1 := math.Tan(0.5 * rad)
-		uMax := math.Tan(deorbitMaxTiltRad)
+		u1 := fwd(0.5 * rad)
+		uMax := fwd(deorbitMaxTiltRad)
 		converged := false
 		for i := 0; i < 8; i++ {
-			d1, ok1 := solveDv(math.Atan(u1), dv, true)
+			d1, ok1 := solveDv(inv(u1), dv, true)
 			if !ok1 {
 				return 0, 0, lastOff, noLandAlt, false
 			}
@@ -592,7 +599,7 @@ func (w *World) solveRetro(c *spacecraft.Spacecraft, st0 physics.StateVector, tS
 		if !converged {
 			return 0, 0, lastOff, noLandAlt, false
 		}
-		tilt = math.Atan(u1)
+		tilt = inv(u1)
 	}
 	return dv, tilt, lastOff, noLandAlt, true
 }
