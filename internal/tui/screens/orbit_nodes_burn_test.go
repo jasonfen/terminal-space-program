@@ -38,6 +38,7 @@ func TestNodeMarkersSuppressedDuringActiveBurn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	w.ViewMode = sim.ViewTilted // fixture predates the Follow default (ADR 0079)
 	c := w.ActiveCraft()
 	if c == nil {
 		t.Fatal("expected an active craft from NewWorld")

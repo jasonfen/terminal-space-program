@@ -168,7 +168,11 @@ import (
 // transform for those; the bump makes a v25 binary refuse the file instead of
 // silently flattening a station's side visitors to a chain. One transform:
 // migrateV25PayloadToV26 gives a Gateway already in a save HALO's new ports.
-const SchemaVersion = 26
+//
+// Schema 27 (ADR 0079, typed points): Site.kind gains 4, SiteFix, a typed
+// lat/lon with no LZs. No transform (a v26 save has no kind 4); the bump makes
+// a v26 binary refuse the file instead of reading a point as a landing base.
+const SchemaVersion = 27
 
 // LandingWire is spacecraft.LandingAutopilot on the wire (schema v22). Only
 // state that cannot be re-derived is saved: the brake's pitch-up, track plane
@@ -1031,12 +1035,8 @@ func worldFromPayload(p Payload, systems []bodies.System) (*sim.World, error) {
 	simT := time.Unix(0, p.SimTimeNano).UTC()
 	clock := &sim.Clock{
 		SimTime: simT,
-		// v0.8.5.7+: RotationTime drives planet-rotation animation
-		// (capped at RotationCapWarp). Old saves don't carry it;
-		// initialise to SimTime so the rotation phase looks right
-		// at load time. The cap-induced lag is forgotten on save /
-		// reload, which is fine — rotation is an aesthetic, not
-		// authoritative state.
+		// RotationTime is the drawn spin's clock; it always equals
+		// SimTime, so it is not saved.
 		RotationTime: simT,
 		WarpIdx:      warpIdx,
 		Paused:       p.Paused,

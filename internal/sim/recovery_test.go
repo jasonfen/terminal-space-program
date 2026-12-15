@@ -1894,3 +1894,24 @@ func TestRecoveryShipAutoForecastCommitsThreeEngines(t *testing.T) {
 		t.Errorf("core landed=%v %.1f m out, want inside %v m", core.Landed, d, SiteLZRadiusM)
 	}
 }
+
+// A typed point (SiteFix) is a lat/lon, not a landing base: a booster's LZ
+// choice at a pad with a point on it must not fly there. The control is the
+// same site as a flag, which the choice does pick (so the check can see it).
+func TestRecoveryLZNearSkipsTypedPoint(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	sys := w.System()
+	site := Site{ID: 90001, Body: "Earth", System: sys.Name, LatDeg: DefaultLaunchpadLatitude, LonDeg: DefaultLaunchpadLongitudeEast, Name: "spot"}
+	for _, c := range []struct {
+		kind   SiteKind
+		picked bool
+	}{{SiteFlag, true}, {SiteFix, false}} {
+		site.Kind = c.kind
+		w.Sites = []Site{site}
+		got, _ := w.RecoveryLZNear("earth", DefaultLaunchpadLatitude, DefaultLaunchpadLongitudeEast, 1)
+		if (got.ID == site.ID) != c.picked {
+			t.Errorf("kind %d: picked=%v, want %v", c.kind, got.ID == site.ID, c.picked)
+		}
+	}
+}

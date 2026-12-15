@@ -1,22 +1,25 @@
 package sim
 
 import (
+	"math"
 	"strings"
 	"testing"
+
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 )
 
-// TestCycleViewModeWraps: starts at the zero-value (ViewTilted,
-// v0.10.6+) and cycles forward through Tilted → Top → Right →
-// Bottom → Left → OrbitFlat → Tilted in canonical order — the six
+// TestCycleViewModeWraps: starts at the zero-value (ViewFollow, ADR
+// 0079) and cycles forward through Follow → Tilted → Top → Right →
+// Bottom → Left → OrbitFlat → Follow in canonical order: the seven
 // map projections only. Issue #348 §4 (ADR 0043) removed ViewLaunch
 // and ViewProximity from this cycle entirely: both are toggling jump
 // keys now (`V`, `o`), so the wrap never reaches either of them.
 func TestCycleViewModeWraps(t *testing.T) {
 	w := mustWorld(t)
-	if w.ViewMode != ViewTilted {
-		t.Fatalf("default ViewMode = %v, want ViewTilted", w.ViewMode)
+	if w.ViewMode != ViewFollow {
+		t.Fatalf("default ViewMode = %v, want ViewFollow (ADR 0079)", w.ViewMode)
 	}
-	want := []ViewMode{ViewTop, ViewRight, ViewBottom, ViewLeft, ViewOrbitFlat, ViewTilted}
+	want := []ViewMode{ViewTilted, ViewTop, ViewRight, ViewBottom, ViewLeft, ViewOrbitFlat, ViewFollow}
 	for i, expect := range want {
 		w.CycleViewMode()
 		if w.ViewMode != expect {
@@ -99,7 +102,7 @@ func TestNudgeViewTiltPhiWraps(t *testing.T) {
 // title-cased; String() stays lowercase because it is an identifier.
 func TestViewModeLabelIsTitleCased(t *testing.T) {
 	want := map[ViewMode]string{
-		ViewTilted: "Tilted", ViewTop: "Top", ViewRight: "Right",
+		ViewFollow: "Follow", ViewTilted: "Tilted", ViewTop: "Top", ViewRight: "Right",
 		ViewBottom: "Bottom", ViewLeft: "Left", ViewOrbitFlat: "Orbit-flat",
 		ViewLaunch: "Launch", ViewProximity: "Proximity",
 	}
@@ -109,6 +112,60 @@ func TestViewModeLabelIsTitleCased(t *testing.T) {
 		}
 		if m.String() != strings.ToLower(m.String()) {
 			t.Errorf("String() must stay lowercase, got %q", m.String())
+		}
+	}
+}
+
+// Follow follows your vessel (Jason, 2026-12-14): arriving in it centres the
+// vessel whatever was focused; leaving it keeps the focus as it is.
+func TestArrivingInFollowCentresYourVessel(t *testing.T) {
+	w := mustWorld(t)
+	w.ViewMode = ViewOrbitFlat
+	w.Focus = Focus{Kind: FocusBody, BodyIdx: 3}
+	w.CycleViewMode() // Orbit-flat wraps round to Follow
+	if w.ViewMode != ViewFollow {
+		t.Fatalf("cycle from Orbit-flat landed on %v, want Follow", w.ViewMode)
+	}
+	if w.Focus != (Focus{Kind: FocusCraft}) {
+		t.Errorf("arriving in Follow: focus %+v, want your vessel", w.Focus)
+	}
+	w.Focus = Focus{Kind: FocusBody, BodyIdx: 3} // f in Follow still moves it
+	w.CycleViewMode()                             // on to Tilted
+	if w.Focus != (Focus{Kind: FocusBody, BodyIdx: 3}) {
+		t.Errorf("leaving Follow changed the focus to %+v", w.Focus)
+	}
+}
+
+// TestFollowAnchorRidesWithYourVessel (ADR 0079 amendment 8): Follow follows
+// your vessel round the body (Jason, 2026-12-14), so its aim is straight above
+// the vessel wherever it is on its orbit, landed or flying.
+func TestFollowAnchorRidesWithYourVessel(t *testing.T) {
+	w := mustWorld(t)
+	c, err := w.SpawnCraft(SpawnSpec{ParentBodyID: "moon", AltitudeM: 50e3})
+	if err != nil {
+		t.Fatalf("SpawnCraft: %v", err)
+	}
+	w.Tick()
+	r0 := c.State.R
+	h := r0.Cross(c.State.V).Unit()
+	for _, deg := range []float64{0, 1, 30, 60, 179, 300} {
+		c.State.R = orbital.Rotate(r0, h, deg*math.Pi/180)
+		if got, _ := w.FollowAnchor(); got.Dot(c.State.R.Unit()) < 1-1e-12 {
+			t.Errorf("vessel %g deg along: aim not over it", deg)
+		}
+	}
+}
+
+// FollowLiftDeg starts at 35 and > / < step it 5 degrees, from straight down
+// at the ground (0) to straight down on the orbit (90), the ends included.
+func TestNudgeFollowLift(t *testing.T) {
+	w := mustWorld(t)
+	if got := w.FollowLiftDeg(); got != 35 {
+		t.Fatalf("default lift %g, want 35", got)
+	}
+	for _, step := range []struct{ delta, want float64 }{{5, 40}, {45, 85}, {5, 90}, {5, 90}, {-90, 0}, {-5, -5}, {-85, -90}, {-5, -90}, {125, 35}} {
+		if got := w.NudgeFollowLift(step.delta); got != step.want || w.FollowLiftDeg() != step.want {
+			t.Errorf("nudge %+g: lift %g (reads %g), want %g", step.delta, got, w.FollowLiftDeg(), step.want)
 		}
 	}
 }

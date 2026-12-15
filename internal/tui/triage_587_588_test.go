@@ -39,6 +39,8 @@ func triagePlanTotals(a *App) (n int, dv float64) {
 // fixtures were built on it.
 func oldOpening(a *App) {
 	a.world.ViewMode = sim.ViewTilted
+	a.world.Focus = sim.Focus{Kind: sim.FocusCraft}
+	a.orbitView.OpenAtScale(0)
 	t0 := time.Date(2000, time.January, 13, 4, 4, 0, 0, time.UTC)
 	a.world.Clock.SimTime, a.world.Clock.RotationTime = t0, t0
 }

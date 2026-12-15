@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -448,8 +449,31 @@ func TestYawKeysNudgePhi(t *testing.T) {
 	if a.world.ViewTilt.Phi != 355 {
 		t.Errorf("} in ViewTop mutated Phi to %v, want 355 (no-op)", a.world.ViewTilt.Phi)
 	}
-	if a.statusMsg != "yaw: only in the tilted view, [v] cycles" {
+	if a.statusMsg != "yaw: only in the follow or tilted view, [v] cycles" {
 		t.Errorf("statusMsg = %q, want the refusal", a.statusMsg)
+	}
+}
+
+// TestYawKeysTurnFollowView (ADR 0079): in the follow view { } turn it in 5
+// degree steps on World.FollowYaw, wrapping, flashing the yaw like Tilted, and
+// leave Tilted's own ViewTilt.Phi alone.
+func TestYawKeysTurnFollowView(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.world.ViewMode = sim.ViewFollow
+	pressRune(a, '}')
+	if a.world.FollowYaw != 5 || a.world.ViewTilt.Phi != 0 {
+		t.Errorf("after }: FollowYaw = %v, Phi = %v, want 5 and 0", a.world.FollowYaw, a.world.ViewTilt.Phi)
+	}
+	if a.statusMsg != "view: yaw 5°" {
+		t.Errorf("statusMsg = %q, want %q", a.statusMsg, "view: yaw 5°")
+	}
+	pressRune(a, '{')
+	pressRune(a, '{')
+	if a.world.FollowYaw != 355 {
+		t.Errorf("after { {: FollowYaw = %v, want 355 (wrap below zero)", a.world.FollowYaw)
 	}
 }
 
@@ -765,7 +789,6 @@ func TestEditedAdvisoryNudgeKeepsIdentityAndAutoWarpHonorsIt(t *testing.T) {
 	}
 }
 
-
 // ADR 0063 §1: `A` holds the nose where it points, main engine or RCS (in
 // RCS an inertial "pulse" has no direction, so it sets the hold and fires
 // nothing), and the GUIDANCE hold name reads Inertial in the ORBIT frame.
@@ -1022,6 +1045,26 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 	if !fresh.world.Clock.SimTime.Equal(want) || !fresh.world.Clock.RotationTime.Equal(want) {
 		t.Errorf("fresh game clock = %v / %v, want %v", fresh.world.Clock.SimTime, fresh.world.Clock.RotationTime, want)
 	}
+	// It centres on Earth, close: the scale bar reads 1000 km, and it still
+	// does after a look away and back (Zoom Memory keeps it).
+	if b, ok := fresh.world.FocusedBody(); !ok || b.EnglishName != "Earth" {
+		t.Errorf("fresh game focus = %+v, want Earth", fresh.world.Focus)
+	}
+	fresh.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	bar := func() bool { return strings.Contains(fresh.View(), "┤ 1000 km") }
+	if !bar() {
+		t.Errorf("fresh game scale bar does not read 1000 km")
+	}
+	earth := fresh.world.Focus
+	fresh.world.Focus = sim.Focus{Kind: sim.FocusCraft}
+	fresh.View()
+	if bar() {
+		t.Errorf("the 1000 km open leaked onto the vessel focus")
+	}
+	fresh.world.Focus = earth
+	if !bar() {
+		t.Errorf("back on Earth the scale bar no longer reads 1000 km")
+	}
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatal(err)
@@ -1031,15 +1074,18 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.world.ViewMode != sim.ViewTilted || !loaded.world.Clock.SimTime.Equal(t0) {
-		t.Errorf("a loaded game opened in view %v at %v, want Tilted at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
+	if _, ok := loaded.world.FocusedBody(); ok {
+		t.Errorf("a loaded game opened focused on a body: %+v", loaded.world.Focus)
+	}
+	if loaded.world.ViewMode != sim.ViewFollow || !loaded.world.Clock.SimTime.Equal(t0) {
+		t.Errorf("a loaded game opened in view %v at %v, want Follow at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
 	}
 	custom, err := New(&sim.StartScenario{SystemName: "Lumen"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if custom.world.ViewMode != sim.ViewTilted || custom.world.Clock.SimTime.Equal(want) {
-		t.Errorf("a custom start opened in view %v at %v, want Tilted and not the fresh-game date", custom.world.ViewMode, custom.world.Clock.SimTime)
+	if custom.world.ViewMode != sim.ViewFollow || custom.world.Clock.SimTime.Equal(want) {
+		t.Errorf("a custom start opened in view %v at %v, want Follow and not the fresh-game date", custom.world.ViewMode, custom.world.Clock.SimTime)
 	}
 }
 
@@ -1322,6 +1368,36 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	}
 }
 
+// A session opens in Follow, and Follow follows your vessel: a game saved
+// while focused on a body opens centred on the vessel, from the start-up
+// resume and from the Load menu alike (Jason, 2026-12-14).
+func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
+	testStateDirs(t)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	a, err := NewWithWorld(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("resumed game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
+	}
+	a.world.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	info, err := save.WriteNamed(a.world, "Focused on a body")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.loadWorldByID(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
+		t.Errorf("loaded game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
+	}
+}
+
 // ADR 0078 decision 5: the lap grid runs in a Cmd; a result computed for a
 // relay set that has since moved is dropped, the older result stays up, and a
 // body with no relay never starts one.
@@ -1385,5 +1461,64 @@ func TestLapCoverageCmdIgnoresOutdatedKey(t *testing.T) {
 	a.Update(m3)
 	if a.lapCov["moon"] != m3.res {
 		t.Error("the current result after the outdated one was not stored")
+	}
+}
+
+// ADR 0077 trial 1: with the `t` card up `/` opens the find line and warp
+// holds; `.` still warps; the find line makes the card capture text.
+func TestTargetMenuSlashFindsAndKeepsWarp(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	if !a.targetMenuOpen {
+		t.Fatal("t did not open the card")
+	}
+	a.world.Clock.WarpIdx = 4
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	if a.world.Clock.WarpIdx != 4 || !a.targetMenu.CapturingText() || !a.capturingText() {
+		t.Errorf("after /: warp %d, find up %v, app captures %v; want 4, true, true",
+			a.world.Clock.WarpIdx, a.targetMenu.CapturingText(), a.capturingText())
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	if a.world.Clock.WarpIdx == 4 {
+		t.Error("`.` stopped warping while finding")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if !a.targetMenuOpen || a.targetMenu.CapturingText() {
+		t.Error("first esc should clear the find line and keep the card")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.targetMenuOpen {
+		t.Error("second esc did not close the card")
+	}
+}
+
+// ADR 0078 decision 4: the point field takes `.` as a decimal point, so
+// `-89.5 0` types as written and the clock's warp does not move.
+func TestTargetMenuPointFieldTakesDecimalPoint(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	a.world.Clock.WarpIdx = 4
+	for _, r := range "p-89.5 0" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if a.world.Clock.WarpIdx != 4 {
+		t.Errorf("a `.` in the point field moved warp to %d", a.world.Clock.WarpIdx)
+	}
+	if lat, lon, ok := a.targetMenu.PointLatLon(); !ok || lat != -89.5 || lon != 0 {
+		t.Errorf("field read %v %v ok=%v, want -89.5 0", lat, lon, ok)
+	}
+	n := len(a.world.Sites)
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if len(a.world.Sites) != n+1 || a.world.Sites[n].Name != "point -89.5 0" {
+		t.Errorf("enter did not make the point: %d sites, last %+v", len(a.world.Sites), a.world.Sites[len(a.world.Sites)-1])
+	}
+	if r, ok := a.targetMenu.Row(); !ok || r.Name != "point -89.5 0" {
+		t.Errorf("cursor not on the new point: %+v", r)
 	}
 }

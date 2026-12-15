@@ -286,7 +286,7 @@ func (v *VAB) matchesFind(it vabPaletteItem) bool {
 		label = v.subByID[it.subassemblyID].Name() // the name, not the "[payload · 2 stages]" tag
 	} else if !it.isComponent {
 		if m, ok := spacecraft.StageCatalog[it.id]; ok {
-			label = m.Name
+			label = m.VABName() + " " + m.Name // either finds it: falcon, f9-s1
 		}
 	}
 	return strings.Contains(strings.ToLower(label+" "+it.id+" "+it.subassemblyID), strings.ToLower(v.find))
@@ -1272,8 +1272,8 @@ func (v *VAB) crackOpen() {
 	}
 	m, known := spacecraft.StageCatalog[vs.catalogPartID]
 	name := vs.catalogPartID
-	if known && m.Name != "" {
-		name = m.Name
+	if known && m.VABName() != "" {
+		name = m.VABName()
 	}
 	if !known || len(m.VabSeed) == 0 {
 		v.flash = fmt.Sprintf("%q has no decomposition", name)

@@ -170,16 +170,22 @@ func TestMissReadsTheComputersSiteLpdReadsTheFlag(t *testing.T) {
 	if !ok || !base.MissOK || !base.LPDOK {
 		t.Fatalf("setup: reading %+v", base)
 	}
-	c.Landing = &spacecraft.LandingAutopilot{NavSeeded: true, NavAlongM: 2000, NavAcrossM: -1000}
-	shifted, _ := w.LandBesideReading()
-	// the site is 2 km further along, so the stop is 2 km short of it, and 1 km to its right;
-	// the tolerance is the two definitions of along (the geodesic from the vessel here, the
-	// orbit plane's tangent at the site in the autopilot's forecast)
-	if d := shifted.MissM - base.MissM; math.Abs(d+2000) > 200 {
+	// One axis at a time: the autopilot's along is the orbit plane's tangent at the
+	// site and miss: measures along the geodesic from the vessel, so 2 km along bleeds
+	// a few hundred metres into cross:, by an amount the orbit's tilt to the site sets.
+	// The site is 2 km further along, so the stop is 2 km short of it (the two
+	// definitions of along are the tolerance) ...
+	c.Landing = &spacecraft.LandingAutopilot{NavSeeded: true, NavAlongM: 2000}
+	along, _ := w.LandBesideReading()
+	if d := along.MissM - base.MissM; math.Abs(d+2000) > 200 {
 		t.Errorf("miss moved %.0f m, want -2000 +- 200 for a computer's site 2 km long", d)
 	}
-	if d := shifted.CrossM - base.CrossM; math.Abs(d-1000) > 200 {
-		t.Errorf("cross moved %.0f m, want +1000 +- 200 for a computer's site 1 km left", d)
+	// ... and 1 km to its right.
+	c.Landing = &spacecraft.LandingAutopilot{NavSeeded: true, NavAcrossM: -1000}
+	across, _ := w.LandBesideReading()
+	shifted := across
+	if d := across.CrossM - base.CrossM; math.Abs(d-1000) > 100 {
+		t.Errorf("cross moved %.0f m, want +1000 +- 100 for a computer's site 1 km left", d)
 	}
 	if shifted.LPDDeg != base.LPDDeg {
 		t.Errorf("lpd moved from %.3f to %.3f with the offset, want the real flag's", base.LPDDeg, shifted.LPDDeg)

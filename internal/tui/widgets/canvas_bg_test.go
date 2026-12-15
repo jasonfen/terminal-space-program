@@ -435,3 +435,61 @@ func TestJointCellShowsOnlyTheLineDots(t *testing.T) {
 		t.Errorf("%d joint cells and %d hull cells drawn, want a line of cells and hull around it", green, red)
 	}
 }
+
+// A coverage tint (SetCellTint) over a body in a solid look lifts the body's
+// block colours by the tint, since the block covers the cell's background
+// there. A line over the body keeps its own colour, as it does in dots. A
+// plain background (the surface view's ground) is not a tint and leaves the
+// body alone. In dots a tint is just the cell's background.
+func TestTintLiftsSolidBodyBlocks(t *testing.T) {
+	trueColour(t)
+	lifted := rgb("#7BAE7E") // bodyHex #6B8E4E + bgA #102030
+	scene := func(l Look, tint bool) [][]styledCell {
+		c := planetScene(l)
+		for y := 0; y < 12; y++ {
+			for x := 0; x < 40; x++ {
+				if tint {
+					c.SetCellTint(x, y, bgA)
+				} else {
+					c.SetCellBackground(x, y, bgA)
+				}
+			}
+		}
+		return parseCells(c.String())
+	}
+	for _, l := range solidLooks {
+		var lift, plainBody, lineKept int
+		for _, row := range scene(l, true) {
+			for _, cell := range row {
+				if cell.fg == lifted || cell.bg == lifted {
+					lift++
+				}
+				if cell.fg == rgb(bodyHex) || cell.bg == rgb(bodyHex) {
+					plainBody++
+				}
+				if cell.fg == rgb(lineHex) && cell.bg == lifted {
+					lineKept++
+				}
+			}
+		}
+		if lift < 20 || plainBody != 0 || lineKept == 0 {
+			t.Errorf("look %d tinted: %d lifted body cells (want >= 20), %d untinted body cells (want 0), %d line-over-body cells keeping the line colour (want > 0)", l, lift, plainBody, lineKept)
+		}
+		for _, row := range scene(l, false) {
+			for _, cell := range row {
+				if cell.fg == lifted || cell.bg == lifted {
+					t.Fatalf("look %d: a plain background lifted the body", l)
+				}
+			}
+		}
+	}
+	dots := planetScene(LookDots)
+	plain := planetScene(LookDots)
+	for x := 0; x < 40; x++ {
+		dots.SetCellTint(x, 3, bgA)
+		plain.SetCellBackground(x, 3, bgA)
+	}
+	if dots.String() != plain.String() {
+		t.Error("dots: a tint must draw exactly as a background")
+	}
+}

@@ -94,8 +94,8 @@ func TestSpawnRowTailIsDim(t *testing.T) {
 	plain, raw := catalogPlainRows(t, th, 130)
 	checked := 0
 	for i, p := range plain {
-		if !strings.Contains(p, "Falcon 9") || strings.Contains(p, "Dragon") || strings.Contains(p, "Starlink") {
-			continue // the plain Falcon 9 row; the Dragon stacks carry 4 stages
+		if !strings.Contains(p, "Falcon 9") || strings.Contains(p, "Falcon 9 - ") {
+			continue // the plain Falcon 9 row; the - stacks (Crew, Cargo, Starlink) carry more stages
 		}
 		checked++
 		if !strings.Contains(p, "dry 29.60 t") { // ADR 0064 decision 3
@@ -166,12 +166,12 @@ func TestSpawnFormStarlinkRow(t *testing.T) {
 		if txt == "Satellites & Payloads" || txt == "Mission Stacks" || txt == "Landers & Capsules" || txt == "Launch Vehicles" {
 			group = txt
 		}
-		if strings.HasPrefix(strings.TrimLeft(txt, "▸ "), "Falcon 9 + Starlink x24 ") {
+		if strings.HasPrefix(strings.TrimLeft(txt, "▸ "), "Falcon 9 - Starlink x24 ") {
 			row, groupOfRow = txt, group
 		}
 	}
 	if row == "" {
-		t.Fatal("spawn form has no Falcon 9 + Starlink x24 row")
+		t.Fatal("spawn form has no Falcon 9 - Starlink x24 row")
 	}
 	if groupOfRow != "Satellites & Payloads" {
 		t.Errorf("row is under %q, want Satellites & Payloads", groupOfRow)

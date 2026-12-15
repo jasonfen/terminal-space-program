@@ -264,7 +264,7 @@ func (v *OrbitView) drawLinkedNow(w *sim.World, b bodies.CelestialBody, pos orbi
 	}
 	tint := render.Shade(render.ColorTarget, linkedTintFactor)
 	for _, c := range e.cells {
-		v.canvas.SetCellBackground(c[0], c[1], tint)
+		v.canvas.SetCellTint(c[0], c[1], tint)
 	}
 }
 
@@ -339,6 +339,6 @@ func (v *OrbitView) drawLapTint(w *sim.World, b bodies.CelestialBody, pos orbita
 		tints[i] = render.Shade(render.ColorTarget, f)
 	}
 	for _, c := range e.cells {
-		v.canvas.SetCellBackground(c[0], c[1], tints[c[2]])
+		v.canvas.SetCellTint(c[0], c[1], tints[c[2]])
 	}
 }

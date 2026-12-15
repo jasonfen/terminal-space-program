@@ -270,7 +270,7 @@
     },
     {
       "id": "Falcon-9-Dragon",
-      "name": "Falcon 9 + Dragon",
+      "name": "Falcon 9 - Crew Dragon",
       "role": "mission-stack",
       "category": "mission-stacks",
       "glyph": "➤",
@@ -292,7 +292,7 @@
     },
     {
       "id": "Falcon-9-Cargo-Dragon",
-      "name": "F9 + Cargo Dragon",
+      "name": "Falcon 9 - Cargo Dragon",
       "role": "mission-stack",
       "category": "mission-stacks",
       "glyph": "➤",
@@ -541,7 +541,7 @@
     },
     {
       "id": "Falcon-9-Starlink-24",
-      "name": "Falcon 9 + Starlink x24",
+      "name": "Falcon 9 - Starlink x24",
       "role": "carrier",
       "category": "satellites-payloads",
       "glyph": "➤",

@@ -8,19 +8,33 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
-// TestScaleHintNamesTheSystemFigure: scaleHint is the spawn list HEADER's
-// system-level line (#504; it used to be appended to every row). Real
-// reads ~9.4 km/s, stripped-back ~3.4 km/s, and an unset ScaleClass
-// normalizes to real.
-func TestScaleHintNamesTheSystemFigure(t *testing.T) {
-	if got := scaleHint(bodies.ScaleReal); !strings.Contains(got, "9.4 km/s") {
-		t.Errorf("real hint: %q", got)
-	}
-	if got := scaleHint(bodies.ScaleStrippedBack); !strings.Contains(got, "3.4 km/s") {
-		t.Errorf("stripped-back hint: %q", got)
-	}
-	if got := scaleHint(""); !strings.Contains(got, "9.4 km/s") || strings.Contains(got, "stripped-back") {
-		t.Errorf("unset ScaleClass should read real-scale: %q", got)
+// The vessel list opens with VESSEL TYPE and "/ to search" under it, and no
+// system lines (Jason, 2026-12-14: the scale and hidden-vessel notes went),
+// whether the list is filtered to the system or showing all.
+func TestSpawnListOpensWithTheSearchHint(t *testing.T) {
+	s := NewSpawnCraft(Theme{})
+	s.Reset(nil, "", nil, "", "", nil)
+	for _, all := range []bool{false, true} {
+		if all {
+			s.HandleKey("f")
+		}
+		lines := strings.Split(s.Render(DesignWidth, DesignHeight), "\n")
+		at := -1
+		for i, l := range lines {
+			if strings.Contains(l, "VESSEL TYPE") {
+				at = i
+				break
+			}
+		}
+		if at < 0 || at+1 >= len(lines) || !strings.Contains(lines[at+1], "/ to search") {
+			t.Errorf("show all %v: the line under VESSEL TYPE is not \"/ to search\":\n%s", all, strings.Join(lines[:min(len(lines), 8)], "\n"))
+		}
+		out := strings.Join(lines, "\n")
+		for _, gone := range []string{"this system", "km/s to orbit", "hidden", "showing all systems"} {
+			if strings.Contains(out, gone) {
+				t.Errorf("show all %v: the list still says %q", all, gone)
+			}
+		}
 	}
 }
 
@@ -306,23 +320,6 @@ func TestSpawnRenderShowsStackEditor(t *testing.T) {
 	}
 }
 
-// TestSpawnRowsDropSystemDvSuffixHeaderCarriesIt (#504): the system's
-// Δv-to-orbit is a property of the system, so it appears once in the list
-// header and never at the end of each vessel row.
-func TestSpawnRowsDropSystemDvSuffixHeaderCarriesIt(t *testing.T) {
-	s := NewSpawnCraft(Theme{})
-	s.Reset(nil, "", nil, bodies.ScaleReal, "", nil)
-	out := s.Render(140, 60)
-	if n := strings.Count(out, "km/s to orbit"); n != 1 {
-		t.Fatalf("want the Δv-to-orbit figure exactly once (header), got %d\n%s", n, out)
-	}
-	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "km/s to orbit") && strings.Contains(line, "Isp") {
-			t.Errorf("vessel row still carries the system figure: %q", line)
-		}
-	}
-}
-
 // TestSpawnSavedDesignRowCarriesMassAndThrust (#504): a saved-design row
 // reads like a catalog row: dry/fuel mass and thrust @ Isp.
 func TestSpawnSavedDesignRowCarriesMassAndThrust(t *testing.T) {
@@ -363,5 +360,92 @@ func TestSpawnUnresolvableDesignSaysWhy(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("render lacks %q", want)
 		}
+	}
+}
+
+// On VESSEL TYPE ↑/↓ walk the vessel list, as it reads top to bottom, and
+// the legend says so; tab still moves to the next field. On the stacked
+// fields to the right ↑/↓ still step field to field (Jason, 2026-12-14).
+func TestSpawnUpDownWalkTheVesselList(t *testing.T) {
+	s := NewSpawnCraft(Theme{})
+	s.Reset(nil, "", nil, "", "", nil)
+	if s.fieldIdx != 0 || s.loadoutIdx != 0 {
+		t.Fatalf("form opens on field %d, vessel %d; want VESSEL TYPE, the first vessel", s.fieldIdx, s.loadoutIdx)
+	}
+	s.HandleKey("down")
+	if s.fieldIdx != 0 || s.loadoutIdx != 1 {
+		t.Errorf("down on VESSEL TYPE: field %d, vessel %d; want field 0, vessel 1", s.fieldIdx, s.loadoutIdx)
+	}
+	s.HandleKey("up")
+	if s.fieldIdx != 0 || s.loadoutIdx != 0 {
+		t.Errorf("up on VESSEL TYPE: field %d, vessel %d; want field 0, vessel 0", s.fieldIdx, s.loadoutIdx)
+	}
+	if !strings.Contains(s.legend(), "[↑/↓] vessel") {
+		t.Errorf("legend on VESSEL TYPE = %q, want it to name [↑/↓] vessel", s.legend())
+	}
+	s.HandleKey("tab")
+	next := s.fieldIdx
+	if next == 0 {
+		t.Fatal("tab stayed on VESSEL TYPE")
+	}
+	if strings.Contains(s.legend(), "[↑/↓] vessel") {
+		t.Errorf("legend off VESSEL TYPE = %q still offers [↑/↓] vessel", s.legend())
+	}
+	s.HandleKey("down")
+	if s.fieldIdx == next || s.loadoutIdx != 0 {
+		t.Errorf("down off VESSEL TYPE: field %d (was %d), vessel %d; want the next field, vessel unchanged", s.fieldIdx, next, s.loadoutIdx)
+	}
+	s.HandleKey("up")
+	if s.fieldIdx != next {
+		t.Errorf("up: field %d, want back on %d", s.fieldIdx, next)
+	}
+}
+
+// The vessel list has the t card's find line (Jason, 2026-12-14): on VESSEL
+// TYPE `/` opens it, typing narrows the list to names that contain the text
+// and picks the first, ↑/↓ walk the matches only, enter keeps the pick and
+// closes the line, esc clears it with the pick kept. The legend says [/] find.
+func TestSpawnSlashFindsAVessel(t *testing.T) {
+	s := NewSpawnCraft(Theme{})
+	s.Reset(nil, "", nil, "", "", nil)
+	if !strings.Contains(s.legend(), "[/] find") {
+		t.Errorf("legend on VESSEL TYPE = %q, want [/] find", s.legend())
+	}
+	s.HandleKey("/")
+	if !s.CapturingText() {
+		t.Fatal("/ on VESSEL TYPE did not open the find line")
+	}
+	for _, r := range "heavy" {
+		s.HandleKey(string(r))
+	}
+	out := s.Render(DesignWidth, DesignHeight)
+	if got := s.SelectedLoadoutID(); !strings.Contains(strings.ToLower(spacecraft.Loadouts[got].Name), "heavy") {
+		t.Errorf("typed heavy: picked %q", spacecraft.Loadouts[got].Name)
+	}
+	if !strings.Contains(out, "find: heavy▏") || strings.Contains(out, "Saturn V") || !strings.Contains(out, "Falcon Heavy") {
+		t.Errorf("typed heavy: the list is not narrowed to Falcon Heavy rows:\n%s", out)
+	}
+	first := s.SelectedLoadoutID()
+	s.HandleKey("down")
+	if got := s.SelectedLoadoutID(); got == first || !strings.Contains(strings.ToLower(spacecraft.Loadouts[got].Name), "heavy") {
+		t.Errorf("down in find: picked %q, want the next heavy match", spacecraft.Loadouts[got].Name)
+	}
+	picked := s.SelectedLoadoutID()
+	if a := s.HandleKey("enter"); a != SpawnActionNone || s.CapturingText() || s.SelectedLoadoutID() != picked {
+		t.Errorf("enter in find: action %v, capturing %v, pick %q; want no spawn, line closed, pick kept", a, s.CapturingText(), s.SelectedLoadoutID())
+	}
+	if out := s.Render(DesignWidth, DesignHeight); !strings.Contains(out, "Saturn V") {
+		t.Error("after enter the full list did not come back")
+	}
+	s.HandleKey("/")
+	s.HandleKey("z")
+	s.HandleKey("esc")
+	if s.CapturingText() || s.SelectedLoadoutID() != picked {
+		t.Errorf("esc in find: capturing %v, pick %q; want the line closed and the pick kept", s.CapturingText(), s.SelectedLoadoutID())
+	}
+	s.HandleKey("tab")
+	s.HandleKey("/")
+	if s.CapturingText() {
+		t.Error("/ off VESSEL TYPE opened a find line")
 	}
 }

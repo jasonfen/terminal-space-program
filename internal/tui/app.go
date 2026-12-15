@@ -74,6 +74,19 @@ const (
 	screenSession  // v0.27 S6 / ADR 0034: multiplayer roster + invites, on `O`.
 )
 
+// openBodyInfo opens body info on the body your vessel is in the SOI of
+// (Jason, 2026-12-15); browsing another system it keeps the map cursor.
+func (a *App) openBodyInfo() {
+	if c := a.world.ActiveCraft(); c != nil && a.world.CraftVisibleHere() {
+		for i, b := range a.world.System().Bodies {
+			if b.ID == c.Primary.ID {
+				a.selectedBody = i
+			}
+		}
+	}
+	a.active = screenBodyInfo
+}
+
 // UndockGuestMsg and TransferControlMsg are cross-player-docking intents the
 // App emits up to the serve reporting wrapper, which owns the dock ledger
 // (v0.28 S5). Same pattern as SessionHostMsg / SessionAdminMsg: the App can't
@@ -310,6 +323,9 @@ func New(scenario *sim.StartScenario) (*App, error) {
 		Title:   th.Title,
 	}
 	orbitView := screens.NewOrbitView(sth)
+	if scenario == nil {
+		orbitView.OpenAtScale(2 * 7 / 1e6) // Earth close: the scale bar reads 1000 km over 7 cells
+	}
 	// Per-Chip visibility preferences (ADR 0010). A missing settings.json
 	// yields all-on defaults, preserving pre-0010 behaviour; parse/IO
 	// warnings were already surfaced by main before bubbletea took the
@@ -501,6 +517,7 @@ func NewWithWorld(w *sim.World) (*App, error) {
 	}
 	a.world, a.resumed = w, true
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))
+	a.world.CentreOnYourVesselInFollow()
 	return a, nil
 }
 
@@ -1033,7 +1050,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// which HUD section was clicked, just routes any
 				// HUD click to the info screen so the user has a
 				// pointer to the same view as `i`.
-				a.active = screenBodyInfo
+				a.openBodyInfo()
 			}
 		case screenPorkchop:
 			if depIdx, tofIdx, ok := a.porkchop.HitCell(m.X, m.Y); ok {
@@ -1161,8 +1178,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.chatOpen {
 			return a.handleChatKey(m)
 		}
-		// The target menu (ADR 0066) swallows every key but the warp keys.
-		if a.targetMenuOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {
+		// The target menu (ADR 0066) swallows every key but the warp keys (a name or point field takes those too).
+		if a.targetMenuOpen && (a.targetMenu.TypingField() || !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown)) { // `/` is the find line (ADR 0077); a field takes `.` as a decimal point
 			return a.handleTargetMenuKey(m)
 		}
 		if a.marksCardOpen && !key.Matches(m, a.keys.WarpUp, a.keys.WarpDown, a.keys.CancelWarp) {
@@ -1461,6 +1478,26 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 		}
+		// Body info and the mission ladder are not flight views (Jason,
+		// 2026-12-15): only their own keys work there. On body info ←/→ step
+		// the body (h/l too), and t / H / P act on the body shown.
+		if a.active == screenBodyInfo || a.active == screenMissions {
+			if a.active == screenBodyInfo {
+				switch m.String() {
+				case "right":
+					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}}
+				case "left":
+					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}}
+				}
+			}
+			own := key.Matches(m, a.keys.Back, a.keys.Help, a.keys.Save, a.keys.Load)
+			if a.active == screenBodyInfo {
+				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanTransfer, a.keys.Porkchop)
+			}
+			if !own {
+				return a, nil
+			}
+		}
 		switch {
 		case key.Matches(m, a.keys.Help):
 			// Unreachable for Help itself (the block above and the
@@ -1491,7 +1528,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		case key.Matches(m, a.keys.BodyInfo):
 			if a.active == screenOrbit {
-				a.active = screenBodyInfo
+				a.openBodyInfo()
 			}
 			return a, nil
 		case key.Matches(m, a.keys.Maneuver):
@@ -1800,15 +1837,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// system via CycleSystem) — a session host read the dead
 			// key as broken. That guard now says why.
 			//
-			// K is NOT screenOrbit-gated: on main the dispatcher above
-			// this switch early-returns for every screen except
-			// screenOrbit/screenBodyInfo/screenMissions, so those are
-			// the only three active values that ever reach this case —
-			// and K has always planted from all three (no
-			// `a.active == screenOrbit` guard, unlike its sibling
-			// planning keys). Adding one here would silently narrow a
-			// working keybinding rather than fix a silent no-op; see
-			// #282 review discussion.
+			// Only the map reaches K: body info and the mission ladder
+			// take only their own keys (Jason, 2026-12-15).
 			//
 			// ADR 0045 S6 (#399): K became modal — a close, near-matched
 			// pair still plants directly (unchanged from v0.10.2); a
@@ -2526,13 +2556,22 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// review found the opposite: plain ↑ pans in every view, so
 			// the silence on shift+↑ reads as "the modifier is broken",
 			// not "not now". Refuse out loud like every sibling guard.
-			if a.world.ViewMode != sim.ViewTilted {
-				a.refuse("tilt", "only in the tilted view, [v] cycles")
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("tilt", "only in the follow or tilted view, [v] cycles")
 				return a, nil
 			}
 			delta := sim.ViewTiltThetaStep
 			if key.Matches(m, a.keys.TiltDown) {
 				delta = -sim.ViewTiltThetaStep
+			}
+			if a.world.ViewMode == sim.ViewFollow {
+				// Follow's own lift above or below the orbit (Jason, 2026-12-14/15).
+				lift, side := a.world.NudgeFollowLift(delta), "above"
+				if lift < 0 {
+					lift, side = -lift, "below"
+				}
+				a.flash(fmt.Sprintf("view: Follow %g° %s your orbit", lift, side))
+				return a, nil
 			}
 			theta := a.world.NudgeViewTiltTheta(delta)
 			a.flash(fmt.Sprintf("view: Tilted %g°", theta))
@@ -2544,15 +2583,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// item-3 UX batch: same fix as the tilt keys above — refuse
 			// out loud outside ViewTilted instead of the old silent
 			// no-op. (Keys moved to { } by ADR 0052.)
-			if a.world.ViewMode != sim.ViewTilted {
-				a.refuse("yaw", "only in the tilted view, [v] cycles")
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("yaw", "only in the follow or tilted view, [v] cycles")
 				return a, nil
 			}
 			delta := sim.ViewTiltPhiStep
 			if key.Matches(m, a.keys.YawLeft) {
 				delta = -sim.ViewTiltPhiStep
 			}
-			phi := a.world.NudgeViewTiltPhi(delta)
+			var phi float64
+			if a.world.ViewMode == sim.ViewFollow {
+				phi = a.world.NudgeFollowYaw(delta) // ADR 0079: its own offset
+			} else {
+				phi = a.world.NudgeViewTiltPhi(delta)
+			}
 			a.flash(fmt.Sprintf("view: yaw %g°", phi))
 			return a, nil
 		}
@@ -2669,6 +2713,7 @@ func (a *App) LoadSavePath(path string) error {
 
 func (a *App) adoptLoadedWorld(w *sim.World, id string) {
 	a.world, a.resumed = w, true
+	a.world.CentreOnYourVesselInFollow()
 	// The loaded world starts with the nil ("all enabled") default; re-apply
 	// the player's program toggles so a load respects them. v0.21 Slice 7.
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))
@@ -5350,6 +5395,13 @@ func (a *App) handleTargetMenuKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if r, ok := a.targetMenu.Row(); ok {
 			a.targetMenuOpen = false
 			a.commitTargetRow(r)
+		}
+	case screens.TargetMenuAddPoint:
+		if lat, lon, ok := a.targetMenu.PointLatLon(); ok {
+			if id, ok := a.world.AddPoint(lat, lon); ok {
+				a.targetMenu.Refresh(a.world)
+				a.targetMenu.SelectSite(id)
+			}
 		}
 	case screens.TargetMenuRename:
 		if r, ok := a.targetMenu.Row(); ok && a.world.RenameSite(r.SiteID, a.targetMenu.RenameText()) {

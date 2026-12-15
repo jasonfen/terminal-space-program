@@ -9,6 +9,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -1545,4 +1546,27 @@ func TestLaunchViewCanvasFollowsTheLookSetting(t *testing.T) {
 			t.Errorf("%s: launch canvas look %d, want %d", set, got, want)
 		}
 	}
+}
+
+// frameExact must draw the same rounded border as lipgloss does round a block
+// whose lines are all innerCols wide, in every colour profile.
+func TestFrameExactMatchesLipgloss(t *testing.T) {
+	for _, prof := range []termenv.Profile{termenv.Ascii, termenv.ANSI256, termenv.TrueColor} {
+		lipgloss.SetColorProfile(prof)
+		for _, fg := range []lipgloss.TerminalColor{lipgloss.Color("4"), lipgloss.Color("#1F5F93"), lipgloss.NoColor{}} {
+			for _, rows := range []int{1, 3, 25} {
+				var lines []string
+				for r := 0; r < rows; r++ {
+					lines = append(lines, "⠀⣿"+lipgloss.NewStyle().Foreground(lipgloss.Color("#FFD93D")).Render("➤")+strings.Repeat("▚", 6)+string(rune(0x2800+r))+"│")
+				}
+				content := strings.Join(lines, "\n")
+				inner := lipgloss.Width(lines[0])
+				want := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(fg).Render(content)
+				if got := frameExact(content, inner, fg); got != want {
+					t.Fatalf("profile %v fg %v rows %d:\n got %q\nwant %q", prof, fg, rows, got, want)
+				}
+			}
+		}
+	}
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 }

@@ -4,6 +4,8 @@ import (
 	"math/bits"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // Look is how a Canvas turns a cell's 2x4 pixels into a character (ADR 0072).
@@ -95,8 +97,9 @@ var offDiscMask = func() (t [256]uint8) {
 //     way it looks over a body (#1077).
 //
 // Dotted and dashed ink still yields to a body. An overlay glyph (a marker, a
-// vessel mark) over a body takes the body's colour as its background.
-func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, fg lipgloss.TerminalColor, bg lipgloss.Color, hasColor bool) (rune, lipgloss.TerminalColor, lipgloss.Color, bool, bool) {
+// vessel mark) over a body takes the body's colour as its background. With
+// tinted, bg is a tint (SetCellTint) and the body's colours are lifted by it.
+func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch rune, fg lipgloss.TerminalColor, bg lipgloss.Color, hasColor bool) (rune, lipgloss.TerminalColor, lipgloss.Color, bool, bool) {
 	g := &c.pixelTags
 	var areaMask, strongMask, lineMask, ownMask uint8
 	var area, strong, line, own colorTally
@@ -172,11 +175,12 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 	}
 	var mask uint8
 	var f, k lipgloss.Color // foreground, background
+	fBody := true           // f is the body's colour, not a line's
 	empty := ^(areaMask | strongMask)
 	full := areaMask|strongMask == 0xFF
 	switch {
 	case strongMask != 0:
-		mask, f = strongMask, s.palette[strong.dominant(s.palette)]
+		mask, f, fBody = strongMask, s.palette[strong.dominant(s.palette)], false
 		if full || bits.OnesCount8(areaMask&^strongMask) >= bits.OnesCount8(empty) {
 			k = s.palette[a]
 		}
@@ -190,7 +194,7 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 			f = s.palette[edgeTally.dominant(s.palette)]
 		}
 	case lineMask != 0:
-		mask, f, k = lineMask, s.palette[line.dominant(s.palette)], s.palette[a]
+		mask, f, k, fBody = lineMask, s.palette[line.dominant(s.palette)], s.palette[a], false
 	case b == 0:
 		mask, f = 0xFF, s.palette[a]
 	default:
@@ -200,6 +204,14 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay bool, ch rune, f
 			}
 		}
 		f, k = s.palette[a], s.palette[b]
+	}
+	if tinted && bg != "" {
+		if fBody {
+			f = render.Add(f, bg)
+		}
+		if k != "" {
+			k = render.Add(k, bg)
+		}
 	}
 	var r rune
 	if c.look == LookSolidCoarse {

@@ -119,3 +119,40 @@ func TestSampleConicArcDegenerate(t *testing.T) {
 		t.Errorf("n=1 should return 2 points, got %d", len(pts))
 	}
 }
+
+// TestEllipseGroundSpan: the window's ends sit exactly on the ground radius,
+// the arc between them stays at or above it, a periapsis exactly at the ground
+// (a graze) and one above it leave the whole ellipse, and EccentricAnomalyAt
+// reads a window end back.
+func TestEllipseGroundSpan(t *testing.T) {
+	const R = 1.737e6
+	el := Elements{A: 4e6, E: 0.7, I: 0.4, Omega: 1.0, Arg: 0.5} // periapsis 1.2e6 < R
+	sp := EllipseGroundSpan(el, R)
+	if !sp.Clipped || !(sp.From > 0) || !(sp.To < 2*math.Pi) {
+		t.Fatalf("span = %+v, want clipped inside (0, 2π)", sp)
+	}
+	for _, ea := range []float64{sp.From, sp.To} {
+		r := PositionAtTrueAnomaly(el, TrueAnomaly(ea, el.E)).Norm()
+		if math.Abs(r-R) > 1 {
+			t.Errorf("window end E=%.4f at r=%.1f, want %.1f", ea, r, R)
+		}
+	}
+	for i := 0; i <= 200; i++ {
+		ea := sp.From + (sp.To-sp.From)*float64(i)/200
+		if r := PositionAtTrueAnomaly(el, TrueAnomaly(ea, el.E)).Norm(); r < R-1 {
+			t.Fatalf("E=%.4f inside the span is below the ground: r=%.1f", ea, r)
+		}
+	}
+	end := PositionAtTrueAnomaly(el, TrueAnomaly(sp.To, el.E))
+	if got := EccentricAnomalyAt(el, end); math.Abs(got-sp.To) > 1e-9 {
+		t.Errorf("EccentricAnomalyAt(window end) = %.9f, want %.9f", got, sp.To)
+	}
+	// equal case: periapsis exactly at the ground is drawn whole.
+	graze := Elements{A: 4e6, E: 0.5, I: 0.4} // periapsis exactly 2e6
+	if g := EllipseGroundSpan(graze, 2e6); g.Clipped || g.From != 0 || g.To != 2*math.Pi {
+		t.Errorf("graze span = %+v, want the whole ellipse", g)
+	}
+	if g := EllipseGroundSpan(Elements{A: 4e6, E: 0.2}, R); g.Clipped {
+		t.Errorf("high periapsis clipped: %+v", g)
+	}
+}

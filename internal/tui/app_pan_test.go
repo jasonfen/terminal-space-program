@@ -113,6 +113,52 @@ func TestBodyBrowseStillWorksOnHL(t *testing.T) {
 	}
 }
 
+// Body info and the mission ladder are not flight views (Jason, 2026-12-15):
+// on body info ←/→ step the body, and on both a flight key does nothing; on the
+// map the same keys still fly.
+func TestInfoScreensTakeOnlyTheirOwnKeys(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	n := len(a.world.System().Bodies)
+	a.active = screenBodyInfo
+	start := a.selectedBody
+	a.Update(tea.KeyMsg{Type: tea.KeyRight})
+	if want := (start + 1) % n; a.selectedBody != want {
+		t.Errorf("→ on body info: body %d, want %d", a.selectedBody, want)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	if a.selectedBody != start {
+		t.Errorf("← on body info: body %d, want %d", a.selectedBody, start)
+	}
+	flight := []tea.KeyMsg{
+		{Type: tea.KeyRunes, Runes: []rune{'.'}}, // warp up
+		{Type: tea.KeyRunes, Runes: []rune{'Z'}}, // throttle +10%
+		{Type: tea.KeyRunes, Runes: []rune{'s'}}, // hold retrograde
+		{Type: tea.KeyRunes, Runes: []rune{'K'}}, // plan a rendezvous (it used to reach the planner from both, #282)
+	}
+	for _, screen := range []screenID{screenBodyInfo, screenMissions} {
+		a.active = screen
+		c := a.world.ActiveCraft()
+		warp, throttle, hold := a.world.Clock.WarpIdx, c.Throttle, c.AttitudeMode
+		for _, k := range flight {
+			a.Update(k)
+		}
+		if a.world.Clock.WarpIdx != warp || c.Throttle != throttle || c.AttitudeMode != hold {
+			t.Errorf("screen %d: flight keys acted (warp %d->%d, throttle %v->%v, hold %v->%v)", screen, warp, a.world.Clock.WarpIdx, throttle, c.Throttle, hold, c.AttitudeMode)
+		}
+		if a.active != screen || a.statusMsg != "" {
+			t.Errorf("screen %d: a flight key left the screen for %d or flashed %q", screen, a.active, a.statusMsg)
+		}
+	}
+	a.active = screenOrbit
+	a.Update(flight[0])
+	if a.world.Clock.WarpIdx == 0 {
+		t.Error(". on the map no longer warps: the test's flight key is wrong")
+	}
+}
+
 // TestArrowKeysDispatchToOrbitViewPan is a smoke test for the app.go wiring:
 // the shift+arrow keys (and, harmlessly, the plain ones) must reach OrbitView.Pan* rather than being dropped
 // or misrouted. We can't reach into OrbitView's unexported panOffset from

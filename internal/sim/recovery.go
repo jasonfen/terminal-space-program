@@ -138,7 +138,7 @@ func (w *World) RecoveryLZNear(bodyID string, latDeg, lonDeg float64, need int) 
 	}
 	best, bestD := Site{}, RecoveryLZMaxM
 	for _, s := range w.AllSites() {
-		if s.Body != b.EnglishName || s.System != sys.Name || s.Kind == SiteWreck || s.Owner != "" {
+		if s.Body != b.EnglishName || s.System != sys.Name || s.Kind == SiteWreck || s.Kind == SiteFix || s.Owner != "" {
 			continue
 		}
 		if d := HaversineM(latDeg, lonDeg, s.LatDeg, s.LonDeg, b.RadiusMeters()); d <= bestD {
