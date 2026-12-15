@@ -30,8 +30,10 @@ jobs:
           - suite: race
             flags: -race
             pkgs: $(go list ./... | grep -v '/internal/sim$')
+          # sim runs 350-600 s on hosted runners (Dec 2026), at go test's default
+          # 10 min timeout; one v0.75 run hit it. 20 min leaves room.
           - suite: sim
-            flags: ''
+            flags: -timeout 20m
             pkgs: ./internal/sim
     steps:
       - name: Checkout
