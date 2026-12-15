@@ -1045,6 +1045,26 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 	if !fresh.world.Clock.SimTime.Equal(want) || !fresh.world.Clock.RotationTime.Equal(want) {
 		t.Errorf("fresh game clock = %v / %v, want %v", fresh.world.Clock.SimTime, fresh.world.Clock.RotationTime, want)
 	}
+	// It centres on Earth, close: the scale bar reads 1000 km, and it still
+	// does after a look away and back (Zoom Memory keeps it).
+	if b, ok := fresh.world.FocusedBody(); !ok || b.EnglishName != "Earth" {
+		t.Errorf("fresh game focus = %+v, want Earth", fresh.world.Focus)
+	}
+	fresh.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	bar := func() bool { return strings.Contains(fresh.View(), "┤ 1000 km") }
+	if !bar() {
+		t.Errorf("fresh game scale bar does not read 1000 km")
+	}
+	earth := fresh.world.Focus
+	fresh.world.Focus = sim.Focus{Kind: sim.FocusCraft}
+	fresh.View()
+	if bar() {
+		t.Errorf("the 1000 km open leaked onto the vessel focus")
+	}
+	fresh.world.Focus = earth
+	if !bar() {
+		t.Errorf("back on Earth the scale bar no longer reads 1000 km")
+	}
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatal(err)
@@ -1053,6 +1073,9 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 	loaded, err := NewWithWorld(w)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, ok := loaded.world.FocusedBody(); ok {
+		t.Errorf("a loaded game opened focused on a body: %+v", loaded.world.Focus)
 	}
 	if loaded.world.ViewMode != sim.ViewFollow || !loaded.world.Clock.SimTime.Equal(t0) {
 		t.Errorf("a loaded game opened in view %v at %v, want Follow at its own clock %v", loaded.world.ViewMode, loaded.world.Clock.SimTime, t0)
