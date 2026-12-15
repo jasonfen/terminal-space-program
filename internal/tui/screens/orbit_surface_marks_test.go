@@ -357,3 +357,26 @@ func TestSurfaceMarksShipGlyph(t *testing.T) {
 		}
 	}
 }
+
+// ADR 0078 decision 4: a point is drawn ⚐ (not the flag, not the ship's ▬), is
+// governed by its own `y` row, and the card row exists.
+func TestSurfaceMarksPointGlyph(t *testing.T) {
+	v := NewOrbitView(Theme{})
+	v.Resize(200, 60)
+	w := marksWorld(t, 0)
+	body, sys := w.ActiveCraft().Primary.EnglishName, w.System().Name
+	w.Sites = append(w.Sites, sim.Site{ID: 1, Body: body, System: sys, LonDeg: -60, LatDeg: 10, Kind: sim.SiteFix, Name: "point 10 -60"})
+	out := marksFrame(v, w)
+	if n := strings.Count(out, string(pointGlyph)); n != 1 || strings.Contains(out, string(flagGlyph)) || strings.Contains(out, string(shipGlyph)) {
+		t.Errorf("point frame: %d ⚐, want 1 and no flag or ship", n)
+	}
+	s := v.settings
+	s.SetChip(settings.ChipMarksPoints, false)
+	v.SetSettings(s)
+	if out = marksFrame(v, w); strings.Contains(out, string(pointGlyph)) {
+		t.Errorf("points row off still drew ⚐")
+	}
+	if chip, ok, _ := NewSurfaceMarksCard(Theme{}).HandleKey("o"); !ok || chip != settings.ChipMarksPoints {
+		t.Errorf("letter o flipped (%q, %v), want marks.points", chip, ok)
+	}
+}

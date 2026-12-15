@@ -365,7 +365,8 @@ func TestLandedTargetHasNoClosestApproachPrediction(t *testing.T) {
 		t.Fatal("TARGET box returned nil for a landed target")
 	}
 	joined := strings.Join(lines, "\n")
-	if regexp.MustCompile(`\bTCA:\s+[0-9T]`).MatchString(joined) || regexp.MustCompile(`\bapproach:\s+[0-9]`).MatchString(joined) {
+	// a TCA: beside a (pass) cross is the next pass over the ground point (ADR 0078), not a propagated approach
+	if (regexp.MustCompile(`\bTCA:\s+[0-9T]`).MatchString(joined) && !strings.Contains(joined, "(pass)")) || regexp.MustCompile(`\bapproach:\s+[0-9]`).MatchString(joined) {
 		t.Errorf("landed target's TARGET box still shows a real TCA/approach value (a propagated closest-approach prediction), want dash cells:\n%s", joined)
 	}
 	for _, want := range []string{"range:", "rel:", "close:"} {

@@ -183,7 +183,12 @@ func TestLandBesideCrossClosesUnderAHeldTrim(t *testing.T) {
 		if _, err := w.PlanDeorbitOntoSite(); err != nil {
 			t.Fatal(err)
 		}
-		w.Sites[0].LatDeg += 0.5 // crossrange for the trim to take out
+		// 0.13 deg (4 km) of crossrange for the trim to take out, to the +h side of the
+		// track (the side a +1 deg trim closes), whichever way north lies.
+		s := &w.Sites[0]
+		h := c.State.R.Cross(c.State.V).Unit()
+		q := siteVec(c, s.LatDeg, s.LonDeg, w.Clock.SimTime).Add(h.Scale(0.13 * rad)).Unit()
+		s.LatDeg, s.LonDeg = render.WorldToBodyFixed(c.Primary, unitV(q), w.Clock.SimTime)
 		w.Clock.BaseStep = time.Second
 		var xs []float64
 		n := 0
@@ -210,8 +215,8 @@ func TestLandBesideCrossClosesUnderAHeldTrim(t *testing.T) {
 	}
 	flat := series(0)
 	for i := 1; i < len(flat); i++ {
-		if math.Abs(flat[i]-flat[i-1]) > 1 {
-			t.Errorf("no trim, sample %d: cross moved %.0f -> %.0f, want unchanged within 1 m", i, flat[i-1], flat[i])
+		if math.Abs(flat[i]-flat[i-1]) > 3 { // a trim closes ~120 m a sample; the untrimmed second-order drift is 1-2 m
+			t.Errorf("no trim, sample %d: cross moved %.0f -> %.0f, want unchanged within 3 m", i, flat[i-1], flat[i])
 		}
 	}
 }
@@ -466,5 +471,137 @@ func TestLandBesideDropsTheForecastOnceTheTankIsDry(t *testing.T) {
 	})
 	if !dried {
 		t.Fatal("setup: never reached a brake tick with a forecast")
+	}
+}
+
+// ADR 0078 decision 4: a point at a pole reads sensible numbers, never NaN:
+// ground distance and bearing from orbit, from the Moon's other pole, and from
+// the point itself (the equal case has no bearing).
+func TestPolarPointReadingsAreFinite(t *testing.T) {
+	w, lander, _ := siteWorld(t)
+	lander.Landed = false
+	r := lander.Primary.RadiusMeters() + 100000
+	mu := lander.Primary.GravitationalParameter()
+	lander.State.R = orbital.Vec3{X: r}
+	lander.State.V = orbital.Vec3{Y: math.Sqrt(mu / r)}
+	for _, p := range shippedPoints {
+		w.SetTargetSite(p.ID)
+		lb, ok := w.LandBesideReading()
+		if !ok || math.IsNaN(lb.GroundM) || math.IsNaN(lb.BearingDeg) || lb.GroundM <= 0 || lb.BearingDeg < 0 || lb.BearingDeg >= 360 {
+			t.Errorf("%s: ground=%v bearing=%v ok=%v", p.Name, lb.GroundM, lb.BearingDeg, ok)
+		}
+	}
+	for _, c := range []struct{ la1, lo1, la2, lo2, want float64 }{
+		{-90, 0, 90, 0, math.Pi * moonR}, {-90, 0, 0, 77, math.Pi / 2 * moonR}, {90, 123, 90, -45, 0},
+	} {
+		if d := HaversineM(c.la1, c.lo1, c.la2, c.lo2, moonR); math.IsNaN(d) || math.Abs(d-c.want) > 1 {
+			t.Errorf("haversine %v: %v, want %v", c, d, c.want)
+		}
+		if az := ForwardAzimuthDeg(c.la1, c.lo1, c.la2, c.lo2); math.IsNaN(az) || az < 0 || az >= 360 {
+			t.Errorf("azimuth %v: %v", c, az)
+		}
+	}
+	if az := ForwardAzimuthDeg(-90, 0, 0, 90); math.Abs(az-90) > 1 { // from the south pole along lon 90 reads that meridian
+		t.Logf("azimuth south pole to (0,90): %.1f (measured, not asserted)", az)
+	}
+	// a point has no LZ circle: a landing beside it claims nothing
+	if _, _, _, ok := w.lzAt(lander, -90, 0); ok {
+		t.Error("lzAt found an LZ at the south pole point")
+	}
+}
+
+// #1121 probe (Moon, 100 km circular equatorial, equatorial site ahead): the
+// pass is straight overhead at 100 km; today's Kepler-propagated site read
+// 481/923/1185/1215 s.
+func TestNextSitePassFindsTheOverheadPass(t *testing.T) {
+	w, lander, _ := siteWorld(t)
+	b := lander.Primary
+	r := b.RadiusMeters() + 100000
+	mu := b.GravitationalParameter()
+	rr := orbital.Vec3{X: r}
+	vv := orbital.Vec3{Y: math.Sqrt(mu / r)}
+	lat0, lon0 := render.WorldToBodyFixed(b, unitV(rr), w.Clock.SimTime)
+	for _, c := range []struct{ ahead, wantT float64 }{{0.02, 0.4}, {0.2, 3.9}, {0.5, 9.8}, {1, 19.6}, {2, 39.3}, {30, 591}, {90, 1772}, {180, 3544}, {270, 5315}} {
+		lon := lon0 + c.ahead
+		p, ok := NextSitePass(b, rr, vv, lat0, lon, w.Clock.SimTime)
+		if !ok || math.Abs(p.T-c.wantT) > math.Max(3, c.wantT*0.01) || p.GroundM > 2000 {
+			t.Errorf("%v deg ahead: T=%.0f want about %.0f, ground %.0f m, ok=%v", c.ahead, p.T, c.wantT, p.GroundM, ok)
+		}
+	}
+}
+
+func TestNextSitePassOffTrackSignAndEqualCase(t *testing.T) {
+	w, lander, _ := siteWorld(t)
+	b := lander.Primary
+	r := b.RadiusMeters() + 100000
+	mu := b.GravitationalParameter()
+	rr, vv := orbital.Vec3{X: r}, orbital.Vec3{Y: math.Sqrt(mu / r)}
+	lat0, lon0 := render.WorldToBodyFixed(b, unitV(rr), w.Clock.SimTime)
+	_, lonLater := render.WorldToBodyFixed(b, unitV(orbital.Vec3{X: r * 0.9, Y: r * 0.4}), w.Clock.SimTime)
+	if lonLater <= lon0 {
+		t.Fatal("setup: the orbit is not eastbound")
+	}
+	north, ok1 := NextSitePass(b, rr, vv, lat0+1, lon0+90, w.Clock.SimTime)
+	south, ok2 := NextSitePass(b, rr, vv, lat0-1, lon0+90, w.Clock.SimTime)
+	want := b.RadiusMeters() * rad // 1 degree of latitude
+	if !ok1 || !ok2 || math.Abs(north.GroundM-want) > 500 || math.Abs(south.GroundM-want) > 500 {
+		t.Fatalf("off-track ground = %.0f / %.0f m, want about %.0f", north.GroundM, south.GroundM, want)
+	}
+	// the craft passes south of a site to the north: right of an eastbound track
+	if north.CrossM < want-500 || south.CrossM > -(want-500) {
+		t.Errorf("cross north=%.0f south=%.0f, want +%.0f and -%.0f", north.CrossM, south.CrossM, want, want)
+	}
+	// directly under the craft now: the pass is now (a pass up to 0.5 s behind reads as now)
+	under, ok := NextSitePass(b, rr, vv, lat0, lon0, w.Clock.SimTime)
+	if !ok || under.T > 1 || under.GroundM > 2000 {
+		t.Errorf("site under the craft now: T=%.1f ground=%.0f ok=%v, want T about 0", under.T, under.GroundM, ok)
+	}
+	// 2 s past it (site 0.06 deg behind): that pass is over, the next one is a lap away
+	behind, ok := NextSitePass(b, rr, vv, lat0, lon0-0.06, w.Clock.SimTime)
+	if !ok || behind.T < 6000 {
+		t.Errorf("site just behind: T=%.0f ok=%v, want the next lap (~7000 s)", behind.T, ok)
+	}
+	// an unbound path has no lap
+	if _, ok := NextSitePass(b, rr, vv.Scale(2), lat0, lon0, w.Clock.SimTime); ok {
+		t.Error("hyperbolic path returned a pass")
+	}
+}
+
+func TestNextTargetPassReadsTheAimedSite(t *testing.T) {
+	w, lander, _ := siteWorld(t)
+	lander.Landed = false
+	r := lander.Primary.RadiusMeters() + 100000
+	mu := lander.Primary.GravitationalParameter()
+	lander.State.R, lander.State.V = orbital.Vec3{X: r}, orbital.Vec3{Y: math.Sqrt(mu / r)}
+	if _, ok := w.NextTargetPass(); ok {
+		t.Fatal("no target yet, want no pass")
+	}
+	w.SetTargetSite(w.Sites[0].ID)
+	p, ok := w.NextTargetPass()
+	lb, _ := w.LandBesideReading()
+	if !ok || !lb.PassOK || math.Abs(lb.PassT.Seconds()-p.T) > 1e-6 {
+		t.Errorf("pass %+v ok=%v, TARGET reads %+v", p, ok, lb)
+	}
+}
+
+// A pole has no azimuth: the side must not depend on the longitude the point is stored at.
+func TestNextSitePassPoleCrossIgnoresStoredLongitude(t *testing.T) {
+	w, lander, _ := siteWorld(t)
+	b := lander.Primary
+	r := b.RadiusMeters() + 100000
+	mu := b.GravitationalParameter()
+	vc := math.Sqrt(mu / r)
+	rr, vv := orbital.Vec3{X: r}, orbital.Vec3{Y: vc * 0.5, Z: vc * math.Sqrt(3) / 2} // 60 deg inclined: passes 30 deg (909 km) from the pole
+	var first float64
+	for i, lon := range []float64{0, 90, 180, -90} {
+		p, ok := NextSitePass(b, rr, vv, 90, lon, w.Clock.SimTime)
+		if !ok || math.Abs(math.Abs(p.CrossM)-p.GroundM) > 0.02*p.GroundM || p.GroundM < 5e5 {
+			t.Fatalf("lon %v: cross %.0f ground %.0f ok=%v, want |cross| about ground (the pass is square to the track)", lon, p.CrossM, p.GroundM, ok)
+		}
+		if i == 0 {
+			first = p.CrossM
+		} else if math.Abs(p.CrossM-first) > 1000 {
+			t.Errorf("lon %v: cross %.0f, stored lon 0 gave %.0f", lon, p.CrossM, first)
+		}
 	}
 }

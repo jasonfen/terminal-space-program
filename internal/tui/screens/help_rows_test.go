@@ -66,7 +66,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "arrows choose an LZ in the target menu", section: "VESSEL", token: "←/→ (target menu)", has: []string{"more than one LZ", "N, B and enter use it", "a taken LZ can be chosen"}},
 		{name: "t opens the target menu", section: "VESSEL", token: "t / T", has: []string{"target menu", "sites here", "t again takes the row", "T clears"}},
 		// ADR 0066 decision 6: y filters the map's surface marks; the t menu keeps them all.
-		{name: "F3 filters surface marks", section: "CAMERA & VIEW", token: "F3", has: []string{"landed vessels [v]", "flags [f]", "wrecks [w]", "ships [s]", "partners' marks [p]", "coverage now [c]", "[t] still lists them all"}},
+		{name: "F3 filters surface marks", section: "CAMERA & VIEW", token: "F3", has: []string{"landed vessels [v]", "flags [f]", "wrecks [w]", "ships [s]", "points [o]", "partners' marks [p]", "coverage now [c]", "[c] cycles now, over a lap, off", "[t] still lists them all"}},
 		// ADR 0071: the landing burn's engine count and the tank's clock while no landing works.
 		{name: "eng: engines lit of nine", section: "READOUT GLOSSARY", token: "eng:", has: []string{"landing burn", "of the stage's nine", "3/9", "1/9"}},
 		{name: "DRY T- is the tank's clock", section: "READOUT GLOSSARY", token: "DRY T-", has: []string{"ship set", "no landing works", "empty tank"}},
@@ -74,14 +74,20 @@ func helpPhraseRows() []helpPhrase {
 		// #1020: other vessels draw dim grey (ADR 0041 d1).
 		{name: "➤ marker says other vessels dim", section: "MAP MARKERS", token: "➤", has: []string{"other vessels and ghosts dim grey"}},
 		{name: "flag and wreck markers", section: "MAP MARKERS", token: "⚑", has: []string{"where a vessel touched down", "[F3] hides"}},
+		// ADR 0078 decision 3: the path stops at the ground in a ⊗ on the map; red narrows to the surface view.
+		{name: "impact marker is on the map and ends the path", section: "MAP MARKERS", token: "⊗", has: []string{"on the map", "path stops there"}, not: []string{"(surface view)"}},
+		{name: "red marker narrowed to the stop burn", section: "MAP MARKERS", token: "dim / red", has: []string{"red ⊗", "surface view", "stop burn"}, not: []string{"below the surface"}},
 		{name: "landing stop marker", section: "MAP MARKERS", token: "⊙", has: []string{"landing view", "powered stop ends"}},
 		{name: "o opens the landing view on ground", section: "CAMERA & VIEW", token: "o (on ground)", has: []string{"landing view", "⊙", "LANDING chip", "cross: / lat vel:"}},
 		{name: "glossary names the landing rates", section: "READOUT GLOSSARY", token: "alt rate", has: []string{"LANDING", "- falling"}},
 		{name: "glossary names the ground speeds", section: "READOUT GLOSSARY", token: "fwd vel / lat vel", has: []string{"LANDING", "R or L"}},
 		{name: "glossary names aim", section: "READOUT GLOSSARY", token: "aim", has: []string{"LANDING", "+ long", "− short"}},
+		{name: "point marker", section: "MAP MARKERS", token: "⚐", has: []string{"a point", "shipped, or yours", "[F3] hides"}},
 		{name: "ship marker", section: "MAP MARKERS", token: "▬", has: []string{"drone ship", "coloured like a flag", "[F3] hides"}},
 		{name: "wreck marker", section: "MAP MARKERS", token: "☠", has: []string{"where a vessel crashed", "dim"}},
 		{name: "r and d act on your own site in the menu", section: "VESSEL", token: "r / d (target menu)", has: []string{"rename", "delete", "you own"}},
+		{name: "p makes a point in the target menu", section: "VESSEL", token: "p (target menu)", has: []string{"latitude then longitude", "north and east positive", "south pole", "Von Kármán"}},
+		{name: "slash finds in the target menu", section: "VESSEL", token: "/ (target menu)", has: []string{"find", "narrow", "esc clears"}},
 		// ADR 0059 decision 12: L orders an orbit altitude; a raise neither caps warp nor is chased by G.
 		{name: "L orders an orbit altitude, asks, again stops", section: "VESSEL", token: "L", has: []string{"altitude", "any warp", "asks first", "stop"}},
 		// ADR 0059 decision 5: on a released batch L spreads it; again on the carrier stops the spread.

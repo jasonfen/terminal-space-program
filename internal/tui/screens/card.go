@@ -2,6 +2,7 @@ package screens
 
 import (
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -55,6 +56,7 @@ type Card struct {
 	// oneStep makes every row act at once, with no `yes, <verb>` step: the
 	// quit flow's two cards (#699) are each their own question.
 	oneStep bool
+	now     func() time.Time // the highlighted choice's marquee clock; tests pin it
 }
 
 // NewCard returns a card on its first step with the ▸ on rows[open]. title is
@@ -64,7 +66,7 @@ func NewCard(th Theme, title, note string, rows []CardRow, open int) *Card {
 	if open < 0 || open >= len(rows) {
 		open = 0
 	}
-	return &Card{theme: th, title: title, note: note, rows: rows, cursor: open}
+	return &Card{theme: th, title: title, note: note, rows: rows, cursor: open, now: time.Now}
 }
 
 // OneStep makes the card's rows act at once (no second step) and returns it.
@@ -250,6 +252,9 @@ func (c *Card) Render() string {
 		label := truncWidth(r.Label, w-1)
 		if i == c.cursor {
 			cursor = c.theme.Primary.Render("▸") + " "
+			if lipgloss.Width(r.Label) > w-1 {
+				label = marquee(r.Label, w-1, c.now())
+			}
 			label = c.theme.Primary.Render(label)
 		}
 		lines = append(lines, "  "+cursor+padCells(label, w)+c.theme.Dim.Render(r.Key))

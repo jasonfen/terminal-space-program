@@ -110,6 +110,12 @@ func (w *World) siteRelays(primaryID string) []siteRelay {
 }
 
 func (w *World) siteCovKey(primaryID string, relays []siteRelay) string {
+	return fmt.Sprintf("%s|%d|%s", primaryID, w.Clock.SimTime.Unix()/int64(siteCovBucket/time.Second), w.relaySetKey(primaryID, relays))
+}
+
+// relaySetKey fingerprints the relays at a body by id and rounded elements
+// (no clock), the part of siteCovKey that says the network changed.
+func (w *World) relaySetKey(primaryID string, relays []siteRelay) string {
 	var parts []string
 	sys := w.System()
 	mu := sys.FindBody(primaryID).GravitationalParameter()
@@ -125,7 +131,7 @@ func (w *World) siteCovKey(primaryID string, relays []siteRelay) string {
 			math.Round(el.I*d*10)/10, math.Round(el.Omega*d*10)/10, math.Round(el.Arg*d*10)/10))
 	}
 	sort.Strings(parts)
-	return fmt.Sprintf("%s|%d|%s", primaryID, w.Clock.SimTime.Unix()/int64(siteCovBucket/time.Second), strings.Join(parts, ","))
+	return strings.Join(parts, ",")
 }
 
 // SiteCoverage samples whether the surface point (lat, lon) of primaryID is
@@ -272,7 +278,13 @@ func (w *World) TargetCoverage() (CoverageSubject, bool) {
 	if len(relays) == 0 {
 		return CoverageSubject{}, false
 	}
-	mu := body.GravitationalParameter()
+	s.LapS = relayLapS(relays, body.GravitationalParameter())
+	return s, true
+}
+
+// relayLapS is the lap the coverage samplers run: the longest relay period,
+// rounded up to the minute and capped at 48 h.
+func relayLapS(relays []siteRelay, mu float64) float64 {
 	lap := 0.0
 	for _, r := range relays {
 		if r.landed {
@@ -286,8 +298,7 @@ func (w *World) TargetCoverage() (CoverageSubject, bool) {
 	if lap == 0 {
 		lap = 24 * 3600 // only landed relays: they do not move, a day shows the body turning
 	}
-	s.LapS = math.Min(math.Ceil(lap/60)*60, coverageLapCapS)
-	return s, true
+	return math.Min(math.Ceil(lap/60)*60, coverageLapCapS)
 }
 
 // LinkedSource is one live-network member seen from a body, for the linked-now

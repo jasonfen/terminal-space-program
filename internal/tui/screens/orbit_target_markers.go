@@ -52,16 +52,30 @@ func (v *OrbitView) drawClosestApproachMarker(w *sim.World) {
 	if tc, _, ok := w.ResolveTargetCraft(); ok && !craftHasOrbit(tc) {
 		return
 	}
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
-	if !ok {
-		return
-	}
-	mu := c.Primary.GravitationalParameter()
-	active := orbital.Vec3State{R: c.State.R, V: c.State.V}
-	target := orbital.Vec3State{R: rT, V: vT}
-	tCA, _, posA, posB, err := planner.NextClosestApproachPositions(active, target, mu, closestApproachHorizonSec)
-	if err != nil || planner.ApproachBeyond(tCA, closestApproachHorizonSec) {
-		return // no ✕ for the gap at the search's far edge
+	var posA, posB orbital.Vec3
+	if w.Target.Kind == sim.TargetSite {
+		// #1121: a site turns with its body, so the pass is found on the ground,
+		// not by Kepler-propagating the site's (R, omega x R) state.
+		p, ok := w.NextTargetPass()
+		if !ok {
+			return
+		}
+		posA = p.R
+		posB = posA // unused: a site's end is not drawn (#882)
+	} else {
+		rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+		if !ok {
+			return
+		}
+		mu := c.Primary.GravitationalParameter()
+		active := orbital.Vec3State{R: c.State.R, V: c.State.V}
+		target := orbital.Vec3State{R: rT, V: vT}
+		var tCA float64
+		var err error
+		tCA, _, posA, posB, err = planner.NextClosestApproachPositions(active, target, mu, closestApproachHorizonSec)
+		if err != nil || planner.ApproachBeyond(tCA, closestApproachHorizonSec) {
+			return // no ✕ for the gap at the search's far edge
+		}
 	}
 	primaryPos := w.BodyPosition(c.Primary)
 	ownPos, targetPos := primaryPos.Add(posA), primaryPos.Add(posB)
@@ -83,10 +97,19 @@ func (v *OrbitView) drawClosestApproachMarker(w *sim.World) {
 		// has to resolve — anchored on the end the player can actually see.
 		v.registerDrawnOwner(caRef, inspectApproachName(w), targetPos, false)
 	}
-	v.drawMarkerClear(ownPos, render.MarkerClosestApproach, render.MarkerNominal, "", caTag)
 	// #882: the ✕ means nothing for a point on the ground, so a site target's
-	// ⚑/☠ keeps its cell; the craft's own end still draws.
+	// ⚑/☠ keeps its cell; the craft's own end still draws elsewhere. The pass is
+	// straight overhead, so from above the two share a cell (#1121).
 	groundTarget := w.Target.Kind == sim.TargetSite
+	hidesSite := false
+	if groundTarget {
+		if rT, _, ok := w.TargetStateRelativeToActivePrimary(); ok {
+			hidesSite = v.canvas.SameCell(ownPos, primaryPos.Add(rT))
+		}
+	}
+	if !hidesSite {
+		v.drawMarkerClear(ownPos, render.MarkerClosestApproach, render.MarkerNominal, "", caTag)
+	}
 	if !groundTarget {
 		v.drawMarkerClear(targetPos, render.MarkerClosestApproach, render.MarkerNominal, "", caTag)
 	}

@@ -593,3 +593,75 @@ func TestPredictStepIsKeplerWhileClearOfTheAir(t *testing.T) {
 		t.Error("a body with no air is never clear of it")
 	}
 }
+
+// TestClipSegmentsAtGround: a path that dips inside its primary's radius ends
+// on the surface (the last kept point is exactly radius from the body, later
+// samples and segments are gone); a path that only touches the surface, or
+// starts below it, is returned whole.
+func TestClipSegmentsAtGround(t *testing.T) {
+	w, err := NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	R := c.Primary.RadiusMeters()
+	// a vertical line through the body: sample radius = y.
+	vert := func(ys ...float64) SOISegment {
+		s := SOISegment{PrimaryID: c.Primary.ID}
+		for _, y := range ys {
+			p := orbital.Vec3{Y: y}
+			s.Points, s.RelPoints = append(s.Points, p), append(s.RelPoints, p)
+		}
+		return s
+	}
+	out, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R+2e5, R+1e5, R-1e5, R-2e5), vert(R+1e5)})
+	if !hit || len(out) != 1 {
+		t.Fatalf("falling path: hit=%v segments=%d, want hit and the later segment dropped", hit, len(out))
+	}
+	last := out[0].RelPoints[len(out[0].RelPoints)-1]
+	if len(out[0].RelPoints) != 3 || math.Abs(last.Norm()-R) > 1e-6*R {
+		t.Errorf("clipped path: %d samples, end radius %.3f, want 3 samples ending at %.3f", len(out[0].RelPoints), last.Norm(), R)
+	}
+	if len(out[0].Points) != len(out[0].RelPoints) {
+		t.Errorf("Points/RelPoints diverged: %d vs %d", len(out[0].Points), len(out[0].RelPoints))
+	}
+	// a slanted chord (not through the centre) still ends exactly on the surface.
+	a := orbital.Vec3{X: R + 1e5}
+	b := orbital.Vec3{X: (R - 1e5) * math.Cos(0.5), Y: (R - 1e5) * math.Sin(0.5)}
+	slant := SOISegment{PrimaryID: c.Primary.ID, Points: []orbital.Vec3{a, b}, RelPoints: []orbital.Vec3{a, b}}
+	if o, hit := w.ClipSegmentsAtGround([]SOISegment{slant}); !hit || math.Abs(o[0].RelPoints[1].Norm()-R) > 1e-6*R {
+		t.Errorf("slanted chord: hit=%v, end radius off the surface", hit)
+	}
+	// a segment that starts below the ground does not stop the clip of the
+	// path behind it: the later crossing still ends the path, and the
+	// below-ground leading segment is not drawn.
+	out, hit = w.ClipSegmentsAtGround([]SOISegment{vert(R-1e5, R-2e5), vert(R+2e5, R+1e5, R-1e5)})
+	if !hit || len(out) != 1 || len(out[0].RelPoints) != 3 || math.Abs(out[0].RelPoints[2].Norm()-R) > 1e-6*R {
+		t.Errorf("below-ground first segment: hit=%v out=%d segments, want the second segment clipped at the ground", hit, len(out))
+	}
+	// the below-ground prefix of a segment is dropped, then the next crossing clips.
+	out, hit = w.ClipSegmentsAtGround([]SOISegment{vert(R-10, R+1e5, R+2e5, R-1e5)})
+	if !hit || len(out) != 1 || len(out[0].RelPoints) != 3 || out[0].RelPoints[0].Norm() < R {
+		t.Errorf("below-ground prefix: hit=%v, want the path to start at the ground and end at the next crossing (%v)", hit, out)
+	}
+	// a path that starts exactly on the radius (the pad) and then dips is a
+	// fall from sample 0, not an index error (the worst-case frame test hit it).
+	if o, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R, R-1e5)}); !hit || len(o[0].RelPoints) != 2 || math.Abs(o[0].RelPoints[1].Norm()-R) > 1e-6*R {
+		t.Errorf("start on the radius then dip: hit=%v", hit)
+	}
+	// the predictor ends an impacting path ON the surface (last sample clamped to
+	// the radius; amd64 rounds it to exactly R where arm64 lands a hair under):
+	// that is a landing, not a graze.
+	for _, last := range []float64{R, R * (1 + 1e-12), R * (1 - 1e-12)} {
+		if o, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R+2e5, R+1e5, last)}); !hit || len(o[0].RelPoints) != 3 {
+			t.Errorf("a path ending at radius %.6f is not a landing: hit=%v", last, hit)
+		}
+	}
+	// equal case: the lowest sample exactly on the surface is not a fall.
+	if _, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R+1e5, R, R+1e5)}); hit {
+		t.Error("a path that only touches the surface was clipped")
+	}
+	if out, hit := w.ClipSegmentsAtGround([]SOISegment{vert(R-1e5, R-2e5)}); hit || len(out) != 0 {
+		t.Errorf("a path wholly below the surface: hit=%v, %d segments drawn, want none", hit, len(out))
+	}
+}
