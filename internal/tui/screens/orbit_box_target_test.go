@@ -247,10 +247,11 @@ func TestTargetBoxLandBesideRows(t *testing.T) {
 		wantNoLpd    bool
 		missCrossNum bool
 		wantPlanTag  bool // ADR 0066 decision 21: a planted deorbit reads its stop, tagged
+		wantPass     bool // ADR 0078 decision 1: TCA: and a (pass) cross offset, miss: a dash
 	}{
-		{"orbit: ground and bearing, miss/cross dash, lead kept", fall(false), "lead:", true, false, false},
-		{"falling: lpd, miss and cross read numbers", fall(true), "lpd:", false, true, false},
-		{"deorbit planted: the planned stop, tagged (plan), lead kept", moonSitePlanWorld, "lead:", true, true, true},
+		{"orbit: ground and bearing, TCA and the pass offset, miss dash", fall(false), "TCA:", true, false, false, true},
+		{"falling: lpd, miss and cross read numbers", fall(true), "lpd:", false, true, false, false},
+		{"deorbit planted: the planned stop, tagged (plan), lead kept", moonSitePlanWorld, "lead:", true, true, true, false},
 	}
 	for _, tc := range cases {
 		w := tc.build(t)
@@ -268,6 +269,17 @@ func TestTargetBoxLandBesideRows(t *testing.T) {
 		hasNum := !strings.Contains(m, "—")
 		if !strings.Contains(m, "miss:") || !strings.Contains(m, "cross:") || hasNum != tc.missCrossNum {
 			t.Errorf("%s: miss row = %q, numbers wanted=%v", tc.name, m, tc.missCrossNum)
+		}
+		if pass := strings.HasSuffix(strings.TrimRight(m, " "), "(pass)"); pass != tc.wantPass {
+			t.Errorf("%s: miss row = %q, (pass) suffix wanted=%v", tc.name, m, tc.wantPass)
+		}
+		if tc.wantPass && (!strings.Contains(ansi.Strip(lines[3]), "T-") || strings.Contains(m, "miss:  —") == false) {
+			t.Errorf("%s: TCA row %q / miss row %q, want a T- countdown and a dash miss:", tc.name, ansi.Strip(lines[3]), m)
+		}
+		for i, ln := range lines {
+			if lipgloss.Width(ln) > tierRightWidth {
+				t.Errorf("%s: row %d is %d cells, over the tier's %d (the box never grows)", tc.name, i, lipgloss.Width(ln), tierRightWidth)
+			}
 		}
 		if tagged := strings.HasSuffix(strings.TrimRight(m, " "), "(plan)"); tagged != tc.wantPlanTag {
 			t.Errorf("%s: miss row = %q, (plan) tag wanted=%v", tc.name, m, tc.wantPlanTag)
@@ -363,8 +375,8 @@ func TestHelpGlossaryMissSign(t *testing.T) {
 	for _, s := range helpSections {
 		for _, r := range s.rows {
 			if strings.HasPrefix(r[0], "ground / miss") {
-				if !strings.Contains(r[1], "+ is long, past the site; \u2212 is short of it") {
-					t.Errorf("F1 miss row lacks the sign meaning: %q", r[1])
+				if !strings.Contains(r[1], "+ is long, past the site; \u2212 is short of it") || !strings.Contains(r[1], "TCA: replaces lead:") || !strings.Contains(r[1], "tagged (pass)") {
+					t.Errorf("F1 miss row lacks the sign meaning or the TCA/(pass) cells: %q", r[1])
 				}
 				return
 			}
