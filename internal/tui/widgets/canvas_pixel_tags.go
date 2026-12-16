@@ -232,6 +232,13 @@ type areaPen struct {
 	zero  bool  // tag is the zero tag: set() writes nothing for it
 	guard bool  // set() leaves an OwnLine pixel alone for this tag
 	under bool  // setArea records this tag in the under layer
+	// seen remembers the index of colours this pen has written, by a hash of
+	// the colour: a shaded ground comes back to the same few hundred colours
+	// row after row, and g.tagLookup hashes the whole tag to find one.
+	seen [128]struct {
+		color lipgloss.Color
+		idx   int32
+	}
 }
 
 // areaPen starts a pen that writes tag.
@@ -250,6 +257,18 @@ func (p *areaPen) setColor(c lipgloss.Color) {
 	}
 	p.tag.Color, p.idx = c, 0
 	p.zero = p.tag == (CellTag{})
+	if e := &p.seen[colorSlot(c)]; e.idx != 0 && e.color == c {
+		p.idx = e.idx
+	}
+}
+
+// colorSlot spreads colour strings over areaPen.seen (FNV-1a).
+func colorSlot(c lipgloss.Color) uint32 {
+	h := uint32(2166136261)
+	for i := 0; i < len(c); i++ {
+		h = (h ^ uint32(c[i])) * 16777619
+	}
+	return h % 128
 }
 
 // put is g.setArea(px, py, p.tag) for a pixel on the grid.
@@ -262,6 +281,8 @@ func (p *areaPen) put(px, py int) {
 	if cur := g.tagIdx[i]; cur == 0 || !(p.guard && g.tags[cur-1].OwnLine) {
 		if p.idx == 0 {
 			p.idx = g.internTag(p.tag)
+			e := &p.seen[colorSlot(p.tag.Color)]
+			e.color, e.idx = p.tag.Color, p.idx
 		}
 		if cur == 0 {
 			g.touched = append(g.touched, int32(i))
