@@ -2,6 +2,12 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.75.2
+
+Zooming in close is smoother (PR `#1171`; closes `#1118`; tag `v0.75.2`). Save schema 27, unchanged. The picture is the same as v0.75.1.
+
+- **Drawing the map close up costs about half as much, in every look** (`F8`). At 140x40 on an M5 Mac with the view moving, a solid frame over a coast goes from 2.9 to 1.4 ms, and one near the day and night line from 7.7 to 3.7 ms. Dots go from 1.9 to 1.0 ms.
+
 ### v0.75.1
 
 The Nix package installs the game and nothing else (PR `#1170`; tag `v0.75.1`). Save schema 27, unchanged. The game itself is the same as v0.75.0.
