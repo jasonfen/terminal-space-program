@@ -57,3 +57,58 @@ func TestBodyHasTextureGate(t *testing.T) {
 		t.Error("Venus should not use texture (no texture block)")
 	}
 }
+
+// A lit pixel is its surface colour darkened by the light at that same pixel
+// (#1118: the shader places each pixel once and uses the place for both). The
+// two are compared pixel for pixel over map, shape and flat bodies, a disc and
+// the ground at surface zoom, and views that include the pole-on one, where the
+// longitude is undefined and the two halves must still agree on which pixel is
+// which.
+func TestLitShaderIsSurfaceThenLight(t *testing.T) {
+	venus := solCatalogBody(t, "venus") // no texture: the flat lit path
+	n, shaded := 0, 0
+	for _, id := range []string{"earth", "moon", "europa", "venus"} {
+		b := solCatalogBody(t, id)
+		for _, view := range [][4]float64{{0, 0, 0, 1}, {23.4, -30, 1, 0}, {-67, 170, 0.6, 0.8}, {90, 0, 0, 1}} {
+			subLat, subLon, upX, upY := view[0], view[1], view[2], view[3]
+			for _, light := range []*SolarLight{
+				{SubSolarLatDeg: subLat, SubSolarLonDeg: subLon, EclipseFactor: 1},
+				{SubSolarLatDeg: 10, SubSolarLonDeg: subLon + 88, EclipseFactor: 1, NightFloor: NightFloorSolid},
+				{SubSolarLatDeg: -20, SubSolarLonDeg: subLon + 180, EclipseFactor: 0.3},
+			} {
+				for _, r := range []int{0, BodyTextureMinRadius, 40, 3000} {
+					lit := DiskShader(b, r, subLat, subLon, upX, upY, light, true)
+					bare := TextureFor(b, r, subLat, subLon, upX, upY, nil)
+					if r < FlatLitMinRadius {
+						if lit != nil {
+							t.Fatalf("%s r=%d: a disk too small to light got a shader", id, r)
+						}
+						continue
+					}
+					for dy := -min(r, 70); dy <= min(r, 70); dy += 3 {
+						for dx := -min(r, 130); dx <= min(r, 130); dx += 3 {
+							surface := ColorFor(venus)
+							if haze := AtmosphereHazeColor(venus); id != "venus" {
+								surface = bare(dx, dy, r)
+							} else if haze != "" && inLimbRing(dx, dy, r) {
+								surface = haze
+							}
+							want := Shade(surface, light.FactorAt(dx, dy, r, subLat, subLon, upX, upY))
+							if got := lit(dx, dy, r); got != want {
+								t.Fatalf("%s r=%d view %v light %+v pixel (%d,%d): lit %q, surface %q then light gives %q", id, r, view, *light, dx, dy, got, surface, want)
+							}
+							n++
+							if want != surface {
+								shaded++
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// The comparison must have seen both lit-as-is and darkened pixels.
+	if n < 100000 || shaded < n/10 || shaded > n*9/10 {
+		t.Fatalf("compared %d pixels, %d darkened: the sample does not cover day and night", n, shaded)
+	}
+}

@@ -115,29 +115,37 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	if pxRadius < BodyTextureMinRadius {
 		return nil
 	}
-	base := bodyTextureBase(b, subLatDeg, subLonDeg, screenUpX, screenUpY)
+	ct := compileBodyTexture(b)
+	if ct == nil {
+		return nil
+	}
 	// Stars are the light source — exempt from day/night shading. The
 	// hardcoded "sun" stays; a data-driven body declaring a star kind
 	// (ADR 0024 PR3, e.g. Lumen) is exempt the same way.
 	isStar := b.ID == "sun" || (b.Texture != nil && b.Texture.Star != nil)
-	if base == nil || isStar || light == nil {
-		return base
+	if isStar || light == nil {
+		return func(dx, dy, r int) lipgloss.Color {
+			return ct.colorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY)
+		}
 	}
+	// One projection a pixel serves the surface colour and the light (#1118).
+	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
+	sun := light.sun()
 	return func(dx, dy, r int) lipgloss.Color {
-		return Shade(base(dx, dy, r), light.FactorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY))
+		lat, lon, ok := proj.latLon(dx, dy, r)
+		return Shade(ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok))
 	}
 }
 
-// bodyTextureBase returns the unlit per-pixel surface shader for a
-// body, or nil if the body has no texture. Split out of TextureFor so
-// the v0.9.6 lighting wrapper has a single base closure to darken.
+// compileBodyTexture is the body's surface data ready to shade, nil when it
+// has none.
 //
 // ADR 0024: textures are fully data-driven. A body carrying a Texture
 // spec (every textured body in the embedded catalog, plus user
 // overlays) is rendered by the generic engine; bodies with no spec
 // render as a flat solid disk. The pre-0024 hardcoded `switch b.ID`
 // dispatch to per-body Go shaders was retired in PR4.
-func bodyTextureBase(b bodies.CelestialBody, subLatDeg, subLonDeg, screenUpX, screenUpY float64) BodyTexture {
+func compileBodyTexture(b bodies.CelestialBody) *compiledTexture {
 	if b.Texture == nil {
 		return nil
 	}
@@ -147,9 +155,7 @@ func bodyTextureBase(b bodies.CelestialBody, subLatDeg, subLonDeg, screenUpX, sc
 		// shows its air: the haze colour, on the same outer ring (#1077).
 		ct.limbTint, ct.hasLimbTint = AtmosphereHazeColor(b), true
 	}
-	return func(dx, dy, r int) lipgloss.Color {
-		return ct.colorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY)
-	}
+	return ct
 }
 
 // BodyHasTexture reports whether TextureFor would return non-nil.
@@ -189,12 +195,14 @@ func DiskShader(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	if b.Texture != nil && b.Texture.LimbTint != "" && b.Atmosphere != nil {
 		haze = lipgloss.Color(b.Texture.LimbTint)
 	}
+	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
+	sun := light.sun()
 	return func(dx, dy, r int) lipgloss.Color {
 		c := base
 		// A small disk with air keeps its haze on the edge (#1077).
 		if haze != "" && inLimbRing(dx, dy, r) {
 			c = haze
 		}
-		return Shade(c, light.FactorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY))
+		return Shade(c, sun.factor(proj.latLon(dx, dy, r)))
 	}
 }
