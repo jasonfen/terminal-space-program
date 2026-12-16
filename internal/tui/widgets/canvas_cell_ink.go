@@ -102,28 +102,39 @@ type sgrWrap struct {
 // fg nil means no foreground (a blank cell that only carries a tint); bg ""
 // means no background, which is exactly styledRun.
 func (s *inkScratch) styledRunBG(fg lipgloss.TerminalColor, bg lipgloss.Color, text string) string {
-	style := func() lipgloss.Style {
-		st := lipgloss.NewStyle()
-		if fg != nil {
-			st = st.Foreground(fg)
-		}
-		if bg != "" {
-			st = st.Background(bg)
-		}
-		return st
+	if w := s.wrapFor(fg, bg); w.ok {
+		return w.prefix + text + w.suffix
 	}
+	return runStyle(fg, bg).Render(text)
+}
+
+// runStyle is the lipgloss style of a run: fg nil and bg "" are left unset.
+func runStyle(fg lipgloss.TerminalColor, bg lipgloss.Color) lipgloss.Style {
+	st := lipgloss.NewStyle()
+	if fg != nil {
+		st = st.Foreground(fg)
+	}
+	if bg != "" {
+		st = st.Background(bg)
+	}
+	return st
+}
+
+// wrapFor is the escape prefix and suffix lipgloss wraps a (fg, bg) run in,
+// learned once per pair; ok false means the caller renders through lipgloss.
+func (s *inkScratch) wrapFor(fg lipgloss.TerminalColor, bg lipgloss.Color) sgrWrap {
 	var col lipgloss.Color
 	if fg != nil {
 		var isPlain bool
 		if col, isPlain = fg.(lipgloss.Color); !isPlain {
-			return style().Render(text)
+			return sgrWrap{}
 		}
 	}
 	key := sgrKey{col, bg, int(lipgloss.ColorProfile())}
 	w, seen := s.sgr[key]
 	if !seen {
 		const sentinel = "x"
-		out := style().Render(sentinel)
+		out := runStyle(fg, bg).Render(sentinel)
 		if i := strings.Index(out, sentinel); i >= 0 && strings.Count(out, sentinel) == 1 {
 			w = sgrWrap{prefix: out[:i], suffix: out[i+len(sentinel):], ok: true}
 		}
@@ -132,10 +143,7 @@ func (s *inkScratch) styledRunBG(fg lipgloss.TerminalColor, bg lipgloss.Color, t
 		}
 		s.sgr[key] = w
 	}
-	if !w.ok {
-		return style().Render(text)
-	}
-	return w.prefix + text + w.suffix
+	return w
 }
 
 // colorAt is the resolved colour of the cell at idx, "" when unstyled.

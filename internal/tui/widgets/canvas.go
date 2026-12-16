@@ -2125,14 +2125,31 @@ func (c *Canvas) String() string {
 		if len(runBuf) == 0 {
 			return
 		}
+		// A styled run is styledRunBG's bytes, written straight out: a frame
+		// where every cell has its own colours is 5,000 runs (#1118).
+		w := sgrWrap{ok: !runStyled}
 		if runStyled {
-			b.WriteString(ink.styledRunBG(runFg, runBg, string(runBuf)))
-		} else {
+			if w = ink.wrapFor(runFg, runBg); !w.ok {
+				b.WriteString(ink.styledRunBG(runFg, runBg, string(runBuf)))
+			}
+		}
+		if w.ok {
+			b.WriteString(w.prefix)
 			for _, r := range runBuf {
 				b.WriteRune(r)
 			}
+			b.WriteString(w.suffix)
 		}
 		runBuf = runBuf[:0]
+	}
+	// overlaid marks the cells that hold an overlay glyph, so the loop below
+	// asks the overlay maps about those cells only, not three times about every
+	// cell. A pinned colour is only ever set together with a glyph.
+	overlaid := make([]bool, c.cols*c.rows)
+	for k := range c.cellOverlays {
+		if k[0] < c.cols && k[1] < c.rows { // Resize does not clear the overlays
+			overlaid[k[1]*c.cols+k[0]] = true
+		}
 	}
 	for i := 0; i < c.rows; i++ {
 		// Cell overlays (v0.5.12) replace the braille char with a
@@ -2142,8 +2159,12 @@ func (c *Canvas) String() string {
 			ch := 0x2800 + rune(c.dc.cells[i*c.dc.stride()+x])
 			cellIdx := i*c.cols + x
 			ch = ink.runeAt(cellIdx, ch)
-			if overlay, ok := c.cellOverlays[[2]int{x, i}]; ok {
-				ch = overlay
+			isOverlay := false
+			if overlaid[cellIdx] {
+				var overlay rune
+				if overlay, isOverlay = c.cellOverlays[[2]int{x, i}]; isOverlay {
+					ch = overlay
+				}
 			}
 			color := ink.colorAt(cellIdx)
 			hasColor := color != ""
@@ -2151,8 +2172,10 @@ func (c *Canvas) String() string {
 			// A pinned overlay color (SetCellLabelColored) wins over the
 			// pixelTag-derived cell color so labels render in the theme
 			// palette even on untagged background cells.
-			if oc, ok := c.cellOverlayColors[[2]int{x, i}]; ok {
-				fg, hasColor = oc, true
+			if overlaid[cellIdx] {
+				if oc, ok := c.cellOverlayColors[[2]int{x, i}]; ok {
+					fg, hasColor = oc, true
+				}
 			}
 			// A blank cell carries no foreground, but a backdrop tint
 			// (#639) still styles it: the run key is (fg, bg) together.
@@ -2165,7 +2188,6 @@ func (c *Canvas) String() string {
 			}
 			cellSolid := false
 			if solid {
-				_, isOverlay := c.cellOverlays[[2]int{x, i}]
 				tinted := c.cellTint != nil && c.cellTint[cellIdx]
 				ch, fg, bg, hasColor, cellSolid = c.solidCell(ink, x, i, isOverlay, tinted, ch, fg, bg, hasColor)
 			}
