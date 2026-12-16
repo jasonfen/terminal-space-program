@@ -16,6 +16,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/render"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 )
@@ -614,5 +615,106 @@ func TestCachedNavballDiskHitsWhenNothingMoved(t *testing.T) {
 	v.cachedNavballPanelDisk(g, w, 10, 25, widgets.LookSolidFine, false)
 	if v.navDiskComputes != 2 {
 		t.Errorf("a moved sub-observer must recompute: computes = %d", v.navDiskComputes)
+	}
+}
+
+// splitStyledCellsByRune is splitStyledCells as it stood before #1118: rune by
+// rune, every cell built from scratch. Kept as the reference for the test below.
+func splitStyledCellsByRune(s string) []string {
+	rs := []rune(s)
+	const sgrReset = "\x1b[0m"
+	// readCSI returns the full CSI sequence at rs[i] (ESC '[' … final
+	// byte @–~) and whether it's an SGR reset (`ESC[0m` / `ESC[m`).
+	readCSI := func(i int) (seq string, next int, isReset bool) {
+		j := i + 1
+		var b strings.Builder
+		b.WriteRune(rs[i])
+		if j < len(rs) && rs[j] == '[' {
+			b.WriteRune(rs[j])
+			j++
+		}
+		var params strings.Builder
+		for j < len(rs) {
+			c := rs[j]
+			b.WriteRune(c)
+			j++
+			if c >= '@' && c <= '~' {
+				reset := c == 'm' &&
+					(params.Len() == 0 || params.String() == "0")
+				return b.String(), j, reset
+			}
+			params.WriteRune(c)
+		}
+		return b.String(), j, false
+	}
+	var cells []string
+	var activeSGR strings.Builder
+	i := 0
+	for i < len(rs) {
+		if rs[i] == 0x1b {
+			seq, j, isReset := readCSI(i)
+			if isReset {
+				activeSGR.Reset()
+			} else {
+				activeSGR.WriteString(seq) // accumulate stacked styles
+			}
+			i = j
+			continue
+		}
+		if activeSGR.Len() == 0 {
+			cells = append(cells, string(rs[i]))
+		} else {
+			cells = append(cells, activeSGR.String()+string(rs[i])+sgrReset)
+		}
+		i++
+	}
+	return cells
+}
+
+// #1118: the byte-level splitStyledCells gives exactly the cells the rune by
+// rune one gave. Checked on whole frames as the game draws them (truecolor, the
+// game's theme, every look, over one-colour sea and on the day and night line,
+// where every cell has its own colours) and on hand cases for each path: no
+// style, a cell the line already holds whole, a run of one rune (the equal case
+// of the reuse check: "aa"; and "ab", "aba", which must not reuse), stacked
+// styles side by side and apart, both reset spellings, a reset that is not one
+// ("00"), a non-SGR sequence, an unfinished one, and a stray byte.
+func TestSplitStyledCellsMatchesRuneByRune(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	lines := []string{
+		"", "plain", "⣿⣿ █🚀e\u0301",
+		tRed + "a" + tReset, tRed + "aa" + tReset, tRed + "ab" + tReset, tRed + "aba" + tReset + "a",
+		tRed + "⣿⣿⣿" + tReset + tRed + "⣿" + tReset + "⣿",
+		"\x1b[1m" + tRed + "AB" + tReset + "c", "\x1b[1mA" + tRed + "B" + tReset + "c",
+		tRed + "a\x1b[mb", tRed + "a\x1b[00mb" + tReset, tRed + "a\x1b[2Kb" + tReset,
+		"a\x1b[38;2;1", "a\x1b", "\x1bmab", tRed + "a\xffb\xff\xff" + tReset + "\xff",
+	}
+	colours := map[string]int{}
+	for _, look := range settings.LookSteps {
+		for _, p := range []closeZoomPlace{closeZoomSea, closeZoomEdge} {
+			v, w := closeZoomFrame(t, look, p, 22)
+			lines = append(lines, strings.Split(v.Render(w, 0, 140, 40), "\n")...) // the HUD's own lines
+			canvas := v.canvas.String()                                            // what the HUD is spliced onto
+			lines = append(lines, strings.Split(canvas, "\n")...)
+			colours[p.name+"/"+string(look)] = strings.Count(canvas, "\x1b[")
+		}
+	}
+	for _, l := range lines {
+		got, want := splitStyledCells(l), splitStyledCellsByRune(l)
+		if len(got) != len(want) {
+			t.Fatalf("%q: %d cells, the rune by rune splitter gives %d", l, len(got), len(want))
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%q cell %d: %q, the rune by rune splitter gives %q", l, i, got[i], want[i])
+			}
+		}
+	}
+	// The frames must be what the comment says, or the comparison saw nothing:
+	// a solid canvas on the day and night line holds many times the escapes of
+	// one over one-colour sea.
+	if sea, edge := colours["sea-noon/solid-fine"], colours["sea-edge/solid-fine"]; sea < 100 || edge < 20*sea {
+		t.Fatalf("escapes in the canvas: sea at noon %d, the day and night line %d; want colour in both and at least 20 times as many on the line", sea, edge)
 	}
 }
