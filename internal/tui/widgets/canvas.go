@@ -1011,8 +1011,9 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 //
 // The horizon is the sphere's upper edge in each column, exactly the edge
 // FillHorizonBands walks, so it is flat for a low camera and curves for a
-// high one. A cell takes the ground colour when its pixel-centre row sits at
-// or below that edge, otherwise the sky. skyRamp runs from the horizon
+// high one. A cell takes the ground colour when its centre is on the sphere's
+// disk, so a camera zoomed out to the whole sphere sees it round underneath
+// too, otherwise the sky. skyRamp runs from the horizon
 // colour (index 0) to the colour at the top of the canvas (last index); the
 // sky colour of a cell is the ramp entry at its height fraction above that
 // column's horizon. A nil or empty ramp leaves the sky untinted (an airless
@@ -1033,17 +1034,13 @@ func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground
 		dx := float64(2*col) + 0.5 - float64(cx)
 		onSphere := dx*dx <= pxR2
 		ref := float64(cy) // equator row: the horizon of a column the disk never reaches
-		edgeRow := 0
 		if onSphere {
 			ref = float64(cy) - math.Sqrt(pxR2-dx*dx)
-			edgeRow = int(math.Round(ref))
 		}
 		for row := 0; row < c.rows; row++ {
 			mid := row*4 + 2
-			if onSphere && mid >= edgeRow {
-				if dy := float64(mid - cy); dy*dy <= pxR2 {
-					c.SetCellBackground(col, row, ground)
-				}
+			if dy := float64(mid - cy); dx*dx+dy*dy <= pxR2 {
+				c.SetCellBackground(col, row, ground)
 				continue
 			}
 			if last < 0 || ref <= 0 {
