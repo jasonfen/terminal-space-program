@@ -300,7 +300,7 @@ The visual foundation was lifted (with MIT attribution) from
 The surface maps of Earth, the Moon and Mars are redrawn in the game's own colours
 from public-domain imagery: Earth from NASA Earth Observatory's Blue Marble, the
 Moon from NASA SVS / LRO (CGI Moon Kit), Mars from the USGS Astrogeology Viking
-MDIM 2.1 colour mosaic. `go run ./tools/genmaps` regenerates them.
+MDIM 2.1 colour mosaic. `go run tools/genmaps/main.go` regenerates them.
 
 ## Star history
 
