@@ -86,6 +86,22 @@ func TestSolarLightNightFloorPerLook(t *testing.T) {
 	}
 }
 
+// The Sun's latitude counts (#1118): every case above has it over the equator.
+// The disk centre is the point under the camera, so the Sun's height there is
+// plain arithmetic: 90 degrees less the angle between the two latitudes.
+func TestSolarLightUsesTheSunsLatitude(t *testing.T) {
+	mid := nightFloor + (1-nightFloor)*0.5 // on the terminator exactly
+	for _, tc := range []struct{ sunLat, camLat, want float64 }{
+		{60, -30, mid}, {-60, 30, mid}, {20, -70, mid},
+		{60, 60, 1}, {60, -60, nightFloor}, {-60, 60, nightFloor},
+	} {
+		l := &SolarLight{SubSolarLatDeg: tc.sunLat, SubSolarLonDeg: 40}
+		if got := l.FactorAt(0, 0, 3000, tc.camLat, 40, 0, 1); math.Abs(got-tc.want) > 1e-9 {
+			t.Errorf("sun over %v, camera over %v: factor %v, want %v", tc.sunLat, tc.camLat, got, tc.want)
+		}
+	}
+}
+
 func TestSolarLightTerminatorMonotonic(t *testing.T) {
 	// Sub-solar at the +x limb (lon 90°). Sweeping dx from −r..+r at
 	// dy=0 walks lon −90°..+90°, i.e. night → day. Factor must be

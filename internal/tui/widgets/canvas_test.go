@@ -768,3 +768,17 @@ func pickDominantColor(counts map[lipgloss.Color]int) lipgloss.Color {
 	}
 	return best
 }
+
+// A label set before the canvas shrank is off it now: the next String skips it,
+// across and down, and keeps the one in the last cell (#1118).
+func TestStringSkipsLabelsLeftOutsideAShrunkenCanvas(t *testing.T) {
+	for _, cell := range [][2]int{{35, 9}, {20, 9}, {19, 10}, {35, 18}, {19, 9}} {
+		c := NewCanvas(40, 20)
+		c.SetCellLabel(cell[0], cell[1], "X")
+		c.Resize(20, 10)
+		inside := cell[0] < 20 && cell[1] < 10
+		if got := strings.Contains(c.String(), "X"); got != inside {
+			t.Errorf("label at %v on a 20x10 canvas drawn = %v, want %v", cell, got, inside)
+		}
+	}
+}
