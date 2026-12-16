@@ -104,11 +104,18 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 	var areaMask, strongMask, lineMask, ownMask uint8
 	var area, strong, line, own colorTally
 	var pxID [8]uint16
-	var pxBit [8]uint8
-	var edgeTally colorTally // area pixels with an empty neighbour (the disk's outline)
+	var pxBit, pxAt [8]uint8 // pxAt: the pixel's place in the cell, dy*2+dx
 	n := 0
 	lit := c.dc.cells[cy*c.dc.stride()+cx]
-	for dy := 0; dy < 4; dy++ {
+	// Most cells of a close-zoom canvas are one colour of one area with nothing
+	// drawn over them: what the loop below would find is 8 pixels of one id and
+	// no line, so it is skipped (#1118).
+	u, plain := g.plainAreaCell(cx, cy)
+	if plain = plain && int(u) <= len(s.tagColor); plain {
+		areaMask = 0xFF
+		area.id[0], area.cnt[0], area.n = s.tagColor[u-1], 8, 1
+	}
+	for dy := 0; dy < 4 && !plain; dy++ {
 		for dx := 0; dx < 2; dx++ {
 			bit := uint8(brailleDotBit[dy][dx])
 			px, py := cx*2+dx, cy*4+dy
@@ -120,10 +127,7 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 			if u >= 0 && int(u) < len(s.tagColor) {
 				areaMask |= bit
 				area.add(s.tagColor[u])
-				pxID[n], pxBit[n] = s.tagColor[u], bit
-				if g.areaEdge(px, py) {
-					edgeTally.add(s.tagColor[u])
-				}
+				pxID[n], pxBit[n], pxAt[n] = s.tagColor[u], bit, uint8(dy*2+dx)
 				n++
 			}
 			if isOverlay || lit&bit == 0 {
@@ -190,6 +194,12 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 		// The cell takes the colour of the pixels that touch its empty side, the
 		// disk's own outermost ones (#1077); the shape stays the area's.
 		mask, f = areaMask, s.palette[a]
+		var edgeTally colorTally // area pixels with an empty neighbour (the disk's outline)
+		for i := 0; i < n; i++ {
+			if g.areaEdge(cx*2+int(pxAt[i]&1), cy*4+int(pxAt[i]>>1)) {
+				edgeTally.add(pxID[i])
+			}
+		}
 		if edgeTally.n > 0 {
 			f = s.palette[edgeTally.dominant(s.palette)]
 		}
@@ -290,6 +300,23 @@ func coarseGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgl
 		}
 	}
 	return sextantRune(m), fg, bg
+}
+
+// plainAreaCell reports whether all 8 pixels of cell (cx, cy) hold one area tag
+// with no other ink over it, and that tag's 1-based index.
+func (g *pixelTagGrid) plainAreaCell(cx, cy int) (int32, bool) {
+	px, py := cx*2, cy*4
+	if px+1 >= g.w || py+3 >= g.h {
+		return 0, false
+	}
+	i := py*g.w + px
+	u := g.under[i]
+	for end := i + 4*g.w; u != 0 && i < end; i += g.w {
+		if g.under[i] != u || g.under[i+1] != u || g.tagIdx[i] != u || g.tagIdx[i+1] != u {
+			return 0, false
+		}
+	}
+	return u, u != 0
 }
 
 // areaEdge reports whether the area pixel (px, py) has a 4-neighbour that is not

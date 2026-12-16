@@ -67,13 +67,29 @@ const (
 //	lat    = asin(body_z)
 //	lon    = atan2(body_y, body_x)
 func projectPixelToLatLon(dx, dy, pxRadius int, subLatDeg, subLonDeg, screenUpX, screenUpY float64) (lat, absLon float64, ok bool) {
+	p := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
+	return p.latLon(dx, dy, pxRadius)
+}
+
+// pixelProj is projectPixelToLatLon for one view: the sub-observer point's sines
+// and cosines are worked out once, not for every pixel (#1118: they were 8 of the
+// 13 trig calls a lit pixel made).
+type pixelProj struct {
+	upX, upY, sP, cP, sL, cL float64
+}
+
+func newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY float64) pixelProj {
+	phi0 := subLatDeg * math.Pi / 180.0
+	lam0 := subLonDeg * math.Pi / 180.0
+	return pixelProj{upX: screenUpX, upY: screenUpY, sP: math.Sin(phi0), cP: math.Cos(phi0), sL: math.Sin(lam0), cL: math.Cos(lam0)}
+}
+
+// latLon is projectPixelToLatLon for this view.
+func (p *pixelProj) latLon(dx, dy, pxRadius int) (lat, absLon float64, ok bool) {
 	if pxRadius < 1 {
 		return 0, 0, false
 	}
-	if pxRadius < 1 {
-		return 0, 0, false
-	}
-	bodyX, bodyY, bodyZ := PixelBodyVec(float64(dx), float64(dy), pxRadius, subLatDeg, subLonDeg, screenUpX, screenUpY)
+	bodyX, bodyY, bodyZ := p.bodyVec(float64(dx), float64(dy), pxRadius)
 	return bodyVecToLatLon(bodyX, bodyY, bodyZ)
 }
 
@@ -106,6 +122,13 @@ func PixelBodyVec(dx, dy float64, pxRadius int, subLatDeg, subLonDeg, screenUpX,
 	if pxRadius < 1 {
 		return 0, 0, 0
 	}
+	p := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
+	return p.bodyVec(dx, dy, pxRadius)
+}
+
+// bodyVec is PixelBodyVec for this view; pxRadius is at least 1.
+func (p *pixelProj) bodyVec(dx, dy float64, pxRadius int) (bodyX, bodyY, bodyZ float64) {
+	screenUpX, screenUpY := p.upX, p.upY
 	nxCan := dx / float64(pxRadius)
 	nyCan := -dy / float64(pxRadius) // canvas is screen-Y-down
 	nx := nxCan*screenUpY - nyCan*screenUpX
@@ -119,10 +142,8 @@ func PixelBodyVec(dx, dy float64, pxRadius int, subLatDeg, subLonDeg, screenUpX,
 	}
 	z := math.Sqrt(1 - r2)
 
-	phi0 := subLatDeg * math.Pi / 180.0
-	lam0 := subLonDeg * math.Pi / 180.0
-	sP, cP := math.Sin(phi0), math.Cos(phi0)
-	sL, cL := math.Sin(lam0), math.Cos(lam0)
+	sP, cP := p.sP, p.cP
+	sL, cL := p.sL, p.cL
 
 	bodyZ = sP*z + cP*ny
 	bodyX = cP*cL*z - sL*nx - sP*cL*ny

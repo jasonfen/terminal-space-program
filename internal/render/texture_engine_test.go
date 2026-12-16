@@ -203,7 +203,7 @@ func TestStarExemptFromShading(t *testing.T) {
 	}
 }
 
-// TestBodyTextureBaseUsesEngine confirms the bodyTextureBase fallthrough
+// TestBodyTextureBaseUsesEngine confirms the unlit TextureFor fallthrough
 // routes a body carrying a Texture spec through the generic engine
 // (a non-Sol ID that would otherwise return nil).
 func TestBodyTextureBaseUsesEngine(t *testing.T) {
@@ -215,15 +215,15 @@ func TestBodyTextureBaseUsesEngine(t *testing.T) {
 			Continents: []bodies.TextureEllipse{{Lat: 0, Lon: 0, LatR: 30, LonR: 30, Color: "#5C8C4A"}},
 		},
 	}
-	tex := bodyTextureBase(b, 0, 0, 0, 1)
+	tex := TextureFor(b, BodyTextureMinRadius, 0, 0, 0, 1, nil)
 	if tex == nil {
-		t.Fatal("bodyTextureBase returned nil for a body with a Texture spec")
+		t.Fatal("TextureFor returned nil for a body with a Texture spec")
 	}
 	if got := tex(0, 0, 30); got != lipgloss.Color("#5C8C4A") {
 		t.Errorf("engine center: got %v, want continent #5C8C4A", got)
 	}
 	// A body without a texture and an unknown ID still returns nil.
-	if bodyTextureBase(bodies.CelestialBody{ID: "kern"}, 0, 0, 0, 1) != nil {
+	if TextureFor(bodies.CelestialBody{ID: "kern"}, BodyTextureMinRadius, 0, 0, 0, 1, nil) != nil {
 		t.Error("untextured unknown body should return nil")
 	}
 }
@@ -233,7 +233,7 @@ func TestBodyTextureBaseUsesEngine(t *testing.T) {
 func TestBodyWithAirAndNoLimbTintGetsTheAtmosphereHaze(t *testing.T) {
 	air := bodyWithAtm("#9DC8FF")
 	air.Texture = &bodies.Texture{Base: "#101010"}
-	px := bodyTextureBase(air, 0, 0, 0, 1)
+	px := TextureFor(air, BodyTextureMinRadius, 0, 0, 0, 1, nil)
 	if got := px(23, 4, 24); got != lipgloss.Color("#9DC8FF") {
 		t.Errorf("limb of a body with air and no tint: got %v, want its atmosphere colour", got)
 	}
@@ -246,7 +246,7 @@ func TestBodyWithAirAndNoLimbTintGetsTheAtmosphereHaze(t *testing.T) {
 	}
 	moon := bodyAirless()
 	moon.Texture = &bodies.Texture{Base: "#101010"}
-	if got := bodyTextureBase(moon, 0, 0, 0, 1)(23, 4, 24); got != lipgloss.Color("#101010") {
+	if got := TextureFor(moon, BodyTextureMinRadius, 0, 0, 0, 1, nil)(23, 4, 24); got != lipgloss.Color("#101010") {
 		t.Errorf("airless limb: got %v, want base", got)
 	}
 }

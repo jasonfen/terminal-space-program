@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -423,53 +424,69 @@ func headingStrip(w int, hdg float64) (ticks, labels string) {
 // multi-rune runs (a stray zero-width reset cell per run), inflating
 // the count and shoving right-edge cells off the splice — the
 // missing panel border bug.
+//
+// It works on the line's bytes and hands back pieces of the line itself where
+// it can (a plain cell always; a styled cell when the line already holds it as
+// `set, rune, reset`, which is how the canvas writes a cell whose colours
+// differ from its neighbours'). The HUD splices about 60 canvas rows a frame,
+// and building each cell from runes cost 23 microseconds a row when every cell
+// has its own colours (#1118).
 func splitStyledCells(s string) []string {
-	rs := []rune(s)
 	const sgrReset = "\x1b[0m"
-	// readCSI returns the full CSI sequence at rs[i] (ESC '[' … final
-	// byte @–~) and whether it's an SGR reset (`ESC[0m` / `ESC[m`).
-	readCSI := func(i int) (seq string, next int, isReset bool) {
-		j := i + 1
-		var b strings.Builder
-		b.WriteRune(rs[i])
-		if j < len(rs) && rs[j] == '[' {
-			b.WriteRune(rs[j])
-			j++
-		}
-		var params strings.Builder
-		for j < len(rs) {
-			c := rs[j]
-			b.WriteRune(c)
-			j++
-			if c >= '@' && c <= '~' {
-				reset := c == 'm' &&
-					(params.Len() == 0 || params.String() == "0")
-				return b.String(), j, reset
+	cells := make([]string, 0, min(len(s), 160)) // a line is rarely wider
+	// active is the SGR in force. While it is one unbroken piece of s it is
+	// s[activeAt:activeEnd]; activeEnd is -1 once it had to be joined up.
+	active, activeAt, activeEnd := "", 0, -1
+	// last is the cell built for the rune s[lastAt:lastEnd] under the SGR still
+	// in force: a run of one rune in one style (a filled row) is one string.
+	last, lastAt, lastEnd := "", -1, 0
+	for i := 0; i < len(s); {
+		if s[i] == 0x1b {
+			lastAt = -1
+			// One CSI sequence: ESC, '[', parameters, a final byte @ to ~.
+			j := i + 1
+			if j < len(s) && s[j] == '[' {
+				j++
 			}
-			params.WriteRune(c)
-		}
-		return b.String(), j, false
-	}
-	var cells []string
-	var activeSGR strings.Builder
-	i := 0
-	for i < len(rs) {
-		if rs[i] == 0x1b {
-			seq, j, isReset := readCSI(i)
-			if isReset {
-				activeSGR.Reset()
-			} else {
-				activeSGR.WriteString(seq) // accumulate stacked styles
+			params, isReset := j, false
+			for j < len(s) {
+				c := s[j]
+				j++
+				if c >= '@' && c <= '~' {
+					isReset = c == 'm' && (j-1 == params || s[params:j-1] == "0")
+					break
+				}
+			}
+			switch {
+			case isReset:
+				active, activeEnd = "", -1
+			case active == "":
+				active, activeAt, activeEnd = s[i:j], i, j
+			case activeEnd == i:
+				active, activeEnd = s[activeAt:j], j // stacked styles, side by side
+			default:
+				active, activeEnd = active+s[i:j], -1
 			}
 			i = j
 			continue
 		}
-		if activeSGR.Len() == 0 {
-			cells = append(cells, string(rs[i]))
-		} else {
-			cells = append(cells, activeSGR.String()+string(rs[i])+sgrReset)
+		r, size := utf8.DecodeRuneInString(s[i:])
+		cell := s[i : i+size]
+		if r == utf8.RuneError && size == 1 {
+			cell = string(utf8.RuneError) // a stray byte: one cell, as []rune made it
 		}
-		i++
+		switch {
+		case active == "":
+		case activeEnd == i && r != utf8.RuneError && strings.HasPrefix(s[i+size:], sgrReset):
+			cell = s[activeAt : i+size+len(sgrReset)]
+		case lastAt >= 0 && s[lastAt:lastEnd] == s[i:i+size]:
+			cell = last
+		default:
+			cell = active + cell + sgrReset
+			last, lastAt, lastEnd = cell, i, i+size
+		}
+		cells = append(cells, cell)
+		i += size
 	}
 	return cells
 }

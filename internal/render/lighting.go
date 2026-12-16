@@ -67,6 +67,27 @@ type SolarLight struct {
 // epoch offset cancels.
 func (s *SolarLight) FactorAt(dx, dy, r int, subLatDeg, subLonDeg, screenUpX, screenUpY float64) float64 {
 	lat, lon, ok := projectPixelToLatLon(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY)
+	sun := s.sun()
+	return sun.factor(lat, lon, ok)
+}
+
+// litSun is a SolarLight with the sub-solar point's sine and cosine worked out
+// once, for a shader that lights many pixels (#1118).
+type litSun struct {
+	light                  *SolarLight
+	sinLat, cosLat, ssLonR float64
+}
+
+func (s *SolarLight) sun() litSun {
+	ssLatR := s.SubSolarLatDeg * math.Pi / 180.0
+	return litSun{light: s, sinLat: math.Sin(ssLatR), cosLat: math.Cos(ssLatR), ssLonR: s.SubSolarLonDeg * math.Pi / 180.0}
+}
+
+// factor is FactorAt for a pixel already placed at (lat, lon, ok) by
+// projectPixelToLatLon, so a shader that needs the place for the surface colour
+// too projects each pixel once.
+func (l *litSun) factor(lat, lon float64, ok bool) float64 {
+	s := l.light
 	if !ok && (lat == 0 && lon == 0) {
 		// Degenerate radius (r < 1). No meaningful geometry — treat
 		// as fully lit so we never darken a body to nothing on a
@@ -78,16 +99,15 @@ func (s *SolarLight) FactorAt(dx, dy, r int, subLatDeg, subLonDeg, screenUpX, sc
 
 	latR := lat * math.Pi / 180.0
 	lonR := lon * math.Pi / 180.0
-	ssLatR := s.SubSolarLatDeg * math.Pi / 180.0
-	ssLonR := s.SubSolarLonDeg * math.Pi / 180.0
+	ssLonR := l.ssLonR
 
 	// Angular distance from the sub-solar point (spherical law of
 	// cosines). cosΘ: +1 = sub-solar (noon), 0 = terminator,
 	// −1 = anti-solar (midnight). The (lonR − ssLonR) difference
 	// cancels the per-body epoch longitude offset that
 	// SubObserverPointDeg bakes into both lon and ssLon.
-	cosTheta := math.Sin(latR)*math.Sin(ssLatR) +
-		math.Cos(latR)*math.Cos(ssLatR)*math.Cos(lonR-ssLonR)
+	cosTheta := math.Sin(latR)*l.sinLat +
+		math.Cos(latR)*l.cosLat*math.Cos(lonR-ssLonR)
 
 	// Smoothstep across the terminator band, then lift onto
 	// [nightFloor, 1].
@@ -116,7 +136,12 @@ func (s *SolarLight) eclipse() float64 {
 // non-hex input is returned unchanged — render-path code must never
 // panic, and an un-darkened pixel is a far better failure mode than a
 // crash mid-frame.
-func Shade(c lipgloss.Color, f float64) lipgloss.Color {
+func Shade(c lipgloss.Color, f float64) lipgloss.Color { return shadeReuse(c, f, "") }
+
+// shadeReuse is Shade that hands back prev itself when prev is the answer, so a
+// run of pixels that shade to one colour shares one string: nothing to allocate,
+// and the canvas sees the same colour again without comparing bytes (#1118).
+func shadeReuse(c lipgloss.Color, f float64, prev lipgloss.Color) lipgloss.Color {
 	f = clampF(f, 0, 1)
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
@@ -138,6 +163,9 @@ func Shade(c lipgloss.Color, f float64) lipgloss.Color {
 			v = 255
 		}
 		out[i], out[i+1] = hexUpper[v>>4], hexUpper[v&15]
+	}
+	if string(out[:]) == string(prev) {
+		return prev
 	}
 	return lipgloss.Color(out[:])
 }

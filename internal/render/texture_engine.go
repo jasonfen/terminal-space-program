@@ -12,7 +12,7 @@ import (
 
 // Data-driven body-texture engine (ADR 0024). A single generic shader
 // consumes a bodies.Texture spec, replacing the per-body Go functions
-// dispatched by `switch b.ID` in bodyTextureBase. PR1 renders the
+// dispatched by `switch b.ID` in the old bodyTextureBase. PR1 renders the
 // ellipse kinds (continents / craters / spots) and bands over a base
 // color; mask / limb-tint / star kinds are carried in the schema but
 // not yet drawn (ADR 0024 rollout PR3).
@@ -193,6 +193,12 @@ func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, s
 		return ct.star.colorAt(dx, dy, pxRadius, subLatDeg, subLonDeg, screenUpX, screenUpY)
 	}
 	lat, lon, ok := projectPixelToLatLon(dx, dy, pxRadius, subLatDeg, subLonDeg, screenUpX, screenUpY)
+	return ct.surfaceAt(lat, lon, ok, dx, dy, pxRadius)
+}
+
+// surfaceAt is colorAt for a pixel already placed at (lat, lon, ok) by
+// projectPixelToLatLon; not for a star, which colorAt handles itself.
+func (ct *compiledTexture) surfaceAt(lat, lon float64, ok bool, dx, dy, pxRadius int) lipgloss.Color {
 	color := ct.base
 	for _, b := range ct.bands {
 		if lat >= b.latMin && lat < b.latMax {

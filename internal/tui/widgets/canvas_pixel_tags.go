@@ -1,5 +1,7 @@
 package widgets
 
+import "github.com/charmbracelet/lipgloss"
+
 // #369: pixelTags used to be a map[[2]int]CellTag. The PR #368 pre-merge
 // review measured a cache HIT on the #367 curve-geometry cache still
 // costing ~19.4µs for a 475-point curve (~41 ns/point) with zero geometry
@@ -215,6 +217,81 @@ func (g *pixelTagGrid) setArea(px, py int, tag CellTag) {
 		return
 	}
 	g.under[py*g.w+px] = g.tagIdx[py*g.w+px]
+}
+
+// areaPen is setArea for the many pixels of one filled area (the ground, a
+// body's disk), whose tag differs from pixel to pixel only in its colour. What
+// setArea works out per pixel (is the tag the zero tag, is it the same tag as
+// last time, its index in the frame's table, does it yield to the player's own
+// line, does it mark the under layer) is worked out once per colour here; that
+// was a quarter of a close-zoom fill (#1118).
+type areaPen struct {
+	g     *pixelTagGrid
+	tag   CellTag
+	idx   int32 // tag's 1-based index in g.tags; 0 until a pixel takes it
+	zero  bool  // tag is the zero tag: set() writes nothing for it
+	guard bool  // set() leaves an OwnLine pixel alone for this tag
+	under bool  // setArea records this tag in the under layer
+	// seen remembers the index of colours this pen has written, by a hash of
+	// the colour: a shaded ground comes back to the same few hundred colours
+	// row after row, and g.tagLookup hashes the whole tag to find one.
+	seen [128]struct {
+		color lipgloss.Color
+		idx   int32
+	}
+}
+
+// areaPen starts a pen that writes tag.
+func (g *pixelTagGrid) areaPen(tag CellTag) areaPen {
+	return areaPen{
+		g: g, tag: tag, zero: tag == (CellTag{}),
+		guard: tag.Under || tag.Yield || g.under != nil && (tag.Backdrop || tag.Sparse),
+		under: g.under != nil && (tag.Backdrop || tag.Area),
+	}
+}
+
+// setColor changes the colour of the pixels put from here on.
+func (p *areaPen) setColor(c lipgloss.Color) {
+	if c == p.tag.Color {
+		return
+	}
+	p.tag.Color, p.idx = c, 0
+	p.zero = p.tag == (CellTag{})
+	if e := &p.seen[colorSlot(c)]; e.idx != 0 && e.color == c {
+		p.idx = e.idx
+	}
+}
+
+// colorSlot spreads colour strings over areaPen.seen (FNV-1a).
+func colorSlot(c lipgloss.Color) uint32 {
+	h := uint32(2166136261)
+	for i := 0; i < len(c); i++ {
+		h = (h ^ uint32(c[i])) * 16777619
+	}
+	return h % 128
+}
+
+// put is g.setArea(px, py, p.tag) for a pixel on the grid.
+func (p *areaPen) put(px, py int) {
+	if p.zero {
+		return
+	}
+	g := p.g
+	i := py*g.w + px
+	if cur := g.tagIdx[i]; cur == 0 || !(p.guard && g.tags[cur-1].OwnLine) {
+		if p.idx == 0 {
+			p.idx = g.internTag(p.tag)
+			e := &p.seen[colorSlot(p.tag.Color)]
+			e.color, e.idx = p.tag.Color, p.idx
+		}
+		if cur == 0 {
+			g.touched = append(g.touched, int32(i))
+		}
+		g.tagIdx[i] = p.idx
+	}
+	if p.under {
+		g.under[i] = g.tagIdx[i]
+	}
 }
 
 // trackUnder turns the under layer on or off. Turning it on starts empty:
