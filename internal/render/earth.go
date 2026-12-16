@@ -131,9 +131,11 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	// One projection a pixel serves the surface colour and the light (#1118).
 	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
 	sun := light.sun()
+	var last lipgloss.Color
 	return func(dx, dy, r int) lipgloss.Color {
 		lat, lon, ok := proj.latLon(dx, dy, r)
-		return Shade(ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok))
+		last = shadeReuse(ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok), last)
+		return last
 	}
 }
 
@@ -197,12 +199,14 @@ func DiskShader(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	}
 	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
 	sun := light.sun()
+	var last lipgloss.Color
 	return func(dx, dy, r int) lipgloss.Color {
 		c := base
 		// A small disk with air keeps its haze on the edge (#1077).
 		if haze != "" && inLimbRing(dx, dy, r) {
 			c = haze
 		}
-		return Shade(c, sun.factor(proj.latLon(dx, dy, r)))
+		last = shadeReuse(c, sun.factor(proj.latLon(dx, dy, r)), last)
+		return last
 	}
 }

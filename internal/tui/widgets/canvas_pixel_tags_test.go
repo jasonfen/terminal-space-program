@@ -1,6 +1,10 @@
 package widgets
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/charmbracelet/lipgloss"
+)
 
 // TestPixelTagGridSetGetRoundTrips confirms the basic map-replacement
 // contract: a set pixel reads back with ok=true and the exact tag; an
@@ -273,6 +277,79 @@ func TestPixelTagGridClearZeroesTheUnderLayer(t *testing.T) {
 	for i, u := range g.under {
 		if u != 0 {
 			t.Fatalf("under[%d] = %d after clear(), want 0", i, u)
+		}
+	}
+}
+
+// #1118: an areaPen leaves the grid exactly as setArea does, pixel for pixel:
+// the tag at every pixel, the under layer, and how many pixels are touched.
+// Over every kind of area tag, with and without the under layer, onto empty
+// pixels, the player's own line (which some tags must leave alone, and whose
+// index the under layer then records) and another line, with a colour that
+// repeats (the equal case: the pen keeps its index) and one that changes.
+func TestAreaPenMatchesSetArea(t *testing.T) {
+	const w, h = 12, 4
+	colors := []lipgloss.Color{"#111111", "#111111", "#222222", "", "#111111", "#333333"}
+	for _, under := range []bool{false, true} {
+		for name, tag := range map[string]CellTag{
+			"backdrop": {BodyID: "earth", Backdrop: true},
+			"area":     {Area: true, IsVessel: true},
+			"plain":    {Owner: "x"},
+			"under":    {Under: true},
+			"yield":    {Yield: true},
+			"sparse":   {Sparse: true},
+			"bare":     {}, // with an empty colour this is the zero tag: writes nothing
+		} {
+			build := func(usePen bool) *pixelTagGrid {
+				g := &pixelTagGrid{}
+				g.ensureSize(w, h)
+				g.trackUnder(under)
+				for py := 0; py < h; py++ {
+					g.set(1, py, CellTag{Color: "#00FF00", OwnLine: true})
+					g.set(2, py, CellTag{Color: "#FF00FF"})
+				}
+				pen := g.areaPen(tag)
+				for py := 0; py < h; py++ {
+					for px := 0; px < w; px++ {
+						c := colors[(px/2+py)%len(colors)]
+						if usePen {
+							pen.setColor(c)
+							pen.put(px, py)
+							continue
+						}
+						t := tag
+						t.Color = c
+						g.setArea(px, py, t)
+					}
+				}
+				return g
+			}
+			want, got := build(false), build(true)
+			if got.count() != want.count() {
+				t.Errorf("%s under=%v: pen touched %d pixels, setArea %d", name, under, got.count(), want.count())
+			}
+			for py := 0; py < h; py++ {
+				for px := 0; px < w; px++ {
+					wt, wok := want.get(px, py)
+					gt, gok := got.get(px, py)
+					if wt != gt || wok != gok {
+						t.Fatalf("%s under=%v pixel (%d,%d): pen %+v (%v), setArea %+v (%v)", name, under, px, py, gt, gok, wt, wok)
+					}
+					if !under {
+						continue
+					}
+					var wu, gu CellTag
+					if i := want.under[py*w+px]; i != 0 {
+						wu = want.tags[i-1]
+					}
+					if i := got.under[py*w+px]; i != 0 {
+						gu = got.tags[i-1]
+					}
+					if wu != gu {
+						t.Fatalf("%s pixel (%d,%d) under layer: pen %+v, setArea %+v", name, px, py, gu, wu)
+					}
+				}
+			}
 		}
 	}
 }

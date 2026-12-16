@@ -136,7 +136,12 @@ func (s *SolarLight) eclipse() float64 {
 // non-hex input is returned unchanged — render-path code must never
 // panic, and an un-darkened pixel is a far better failure mode than a
 // crash mid-frame.
-func Shade(c lipgloss.Color, f float64) lipgloss.Color {
+func Shade(c lipgloss.Color, f float64) lipgloss.Color { return shadeReuse(c, f, "") }
+
+// shadeReuse is Shade that hands back prev itself when prev is the answer, so a
+// run of pixels that shade to one colour shares one string: nothing to allocate,
+// and the canvas sees the same colour again without comparing bytes (#1118).
+func shadeReuse(c lipgloss.Color, f float64, prev lipgloss.Color) lipgloss.Color {
 	f = clampF(f, 0, 1)
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
@@ -158,6 +163,9 @@ func Shade(c lipgloss.Color, f float64) lipgloss.Color {
 			v = 255
 		}
 		out[i], out[i+1] = hexUpper[v>>4], hexUpper[v&15]
+	}
+	if string(out[:]) == string(prev) {
+		return prev
 	}
 	return lipgloss.Color(out[:])
 }

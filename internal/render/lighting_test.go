@@ -298,3 +298,28 @@ func TestShadeMatchesReference(t *testing.T) {
 		}
 	}
 }
+
+var shadeSink lipgloss.Color
+
+// #1118: shadeReuse is Shade whatever colour it is offered to reuse, and it
+// hands the offered string back, allocating nothing, exactly when that string
+// is the answer; offered any other colour it must make a new one.
+func TestShadeReuseIsShadeAndReusesOnlyTheAnswer(t *testing.T) {
+	for _, c := range []lipgloss.Color{"#1F5F94", "#c8a06a", "#FFFFFF", "bad"} {
+		for _, f := range []float64{0, 0.2, 0.5, 1} {
+			want := Shade(c, f)
+			for _, prev := range []lipgloss.Color{"", "#000000", want} {
+				if got := shadeReuse(c, f, prev); got != want {
+					t.Errorf("shadeReuse(%q, %v, %q) = %q, want Shade's %q", c, f, prev, got, want)
+				}
+			}
+		}
+	}
+	answer := Shade("#1F5F94", 0.5)
+	if n := testing.AllocsPerRun(200, func() { shadeSink = shadeReuse("#1F5F94", 0.5, answer) }); n != 0 {
+		t.Errorf("offered the answer, shadeReuse allocated %v times a call, want 0", n)
+	}
+	if n := testing.AllocsPerRun(200, func() { shadeSink = shadeReuse("#1F5F94", 0.5, "#0F2F49") }); n != 1 {
+		t.Errorf("offered another colour, shadeReuse allocated %v times a call, want 1 (the new string)", n)
+	}
+}
