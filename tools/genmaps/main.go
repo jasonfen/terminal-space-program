@@ -1,5 +1,8 @@
+//go:build ignore
+
 // genmaps regenerates the embedded surface maps (ADR 0076) from the public
-// source images. Run `go run ./tools/genmaps -h` for usage; sources:
+// source images. Run `go run tools/genmaps/main.go -h` for usage. The ignore tag
+// keeps packagers that build ./... (nixpkgs) from installing it. Sources:
 //
 //	earth: NASA Earth Observatory, Blue Marble (public domain, credit NASA)
 //	  https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg?width=4096
