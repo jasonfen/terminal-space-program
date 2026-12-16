@@ -2,6 +2,12 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.75.1
+
+The Nix package installs the game and nothing else (PR `#1170`; tag `v0.75.1`). Save schema 27, unchanged. The game itself is the same as v0.75.0.
+
+- **Nix installs no longer include `genmaps`**, the developer tool that turns the NASA and USGS images into the planet maps. It came along from v0.74.0 because the Nix recipe builds every program in the source. The maps in the game are unchanged.
+
 ### v0.75.0
 
 Surface targets, points, coverage and the Follow view (PRs `#1126`, `#1127`, `#1132`, `#1133`, `#1141`, `#1143`, `#1146` to `#1148`, `#1152` to `#1156`, `#1158`, `#1159`; closes `#875` to `#879`, `#1121`, `#1134`, `#1142`, `#1144`, `#1145`; tag `v0.75.0`). Save schema 27: a v0.74 build cannot open saves this one writes; this build opens v0.74 saves.
