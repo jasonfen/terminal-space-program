@@ -596,6 +596,25 @@ func TestSolarWingsShowTheirPanels(t *testing.T) {
 			t.Errorf("%d panels at %v m a dot: %d ribs, want %d", c.panels, c.mPerDot, got, c.want)
 		}
 	}
+	// Nearly edge on, a slanted wing under wingRibMinWide dots wide has none:
+	// they would run along it, not across.
+	narrow := func(chord float64) int {
+		h := turnedHull{plates: []hullPlate{{u: orbital.Vec3{X: 10, Z: 3}, v: orbital.Vec3{Y: chord}, color: "#1E2C5E", facesSun: true, panels: 5}}}
+		s := sideOnScene(0.25)
+		s.sun = orbital.Vec3{X: -3, Z: 10}.Unit()
+		n := 0
+		for _, row := range s.dots(&h) {
+			for _, c := range row {
+				if c == wingRibColor {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if at, under := narrow(wingRibMinWide*0.25/2), narrow(wingRibMinWide*0.25/2-0.01); at == 0 || under != 0 {
+		t.Errorf("a wing exactly %v dots wide has %d rib dots, one just under it %d; want some and none", wingRibMinWide, at, under)
+	}
 	_, h := hullOf(t, "Orion")
 	wings := 0
 	for _, p := range h.plates {

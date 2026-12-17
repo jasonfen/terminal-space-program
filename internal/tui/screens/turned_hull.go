@@ -452,6 +452,9 @@ func (s *screenPlate) rib(d orbital.Vec3) bool {
 const (
 	wingRibColor   = lipgloss.Color("#7F8DB8")
 	wingRibMinDots = 4.0
+	// wingRibMinWide is how wide the wing itself must look. Nearly edge on, its
+	// ribs would run along it, not across.
+	wingRibMinWide = 6.0
 )
 
 // sunwardChord turns a solar wing about its boom, as the real drives do, until
@@ -572,7 +575,8 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 		s.color = hullTones(p.color)[shade]
 		// How fast a point's place along the boom changes from dot to dot.
 		along := math.Hypot(s.u.X-s.u.Z*s.n.X/s.n.Z, s.u.Y-s.u.Z*s.n.Y/s.n.Z)
-		for g := float64(p.panels); g > 1; g /= 2 {
+		wide := 2 * u.Cross(v).Norm() * math.Abs(s.n.Z) / math.Max(math.Hypot(u.X, u.Y), math.Hypot(v.X, v.Y))
+		for g := float64(p.panels); g > 1 && wide >= wingRibMinWide-1e-9; g /= 2 {
 			if gap := 2 / (g * along); gap >= wingRibMinDots {
 				s.gaps, s.gap = g, gap
 				break
