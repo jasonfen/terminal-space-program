@@ -2658,6 +2658,9 @@ func (w *World) stepThrust(c *spacecraft.Spacecraft, mu, dt float64) {
 	// target Δv and always thrust the whole step.
 	thrustDt := dt
 	if c.ActiveBurn != nil {
+		if c.ActiveBurn.EndPeriodSec > 0 { // #1169: what the period still needs, not what was planned
+			c.ActiveBurn.DVRemaining = periodBurnDVLeft(c, c.ActiveBurn, mu)
+		}
 		if mass := c.TotalMass(); mass > 0 {
 			dvFull := (c.Thrust * throttle / mass) * dt
 			if dvFull > c.ActiveBurn.DVRemaining {

@@ -130,6 +130,15 @@ func TestEngineBoxNodeRowLiveBurnOutranksQueuedNode(t *testing.T) {
 	if strings.Contains(lines[3], "ignition in") {
 		t.Errorf("node row = %q, should not describe the queued node while a burn is live", lines[3])
 	}
+	// #1169: a burn that ends on the period reads the period now and its target.
+	c.ActiveBurn.Mode, c.ActiveBurn.EndPeriodSec = spacecraft.BurnRetrograde, 360000
+	row := v.buildEngineBox(w)[3]
+	if want := "Retrograde, period " + readout.Period(sim.OrbitPeriod(c)) + " → 100h00m00s"; !strings.Contains(row, want) {
+		t.Errorf("node row = %q, want %q", row, want)
+	}
+	if lipgloss.Width(row) > tierTopLeftWidth-2 {
+		t.Errorf("node row is %d cells, over the box's %d: %q", lipgloss.Width(row), tierTopLeftWidth-2, row)
+	}
 }
 
 // TestEngineBoxNodeRowBrakingStartOutranksQueuedNode: while descending

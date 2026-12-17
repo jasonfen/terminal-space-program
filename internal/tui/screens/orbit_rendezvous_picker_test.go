@@ -406,3 +406,44 @@ func TestRendezvousPickerChip_BurnAndWaitCountDown(t *testing.T) {
 		t.Errorf("past the burn the row should read burn T+1m00s:\n%s", past)
 	}
 }
+
+// #1169: the comsat spacing list is the same kind of chip. Its columns line up
+// on one- and two-digit laps and on a refused row, and it fits the bay.
+func TestSpacingPickerChip(t *testing.T) {
+	v := NewOrbitView(chipTestTheme())
+	if v.buildSpacingPickerChip() != nil {
+		t.Fatal("a closed list draws")
+	}
+	rows := []sim.SpacingRow{
+		{Laps: 1, PeriodSec: 7639.6, DV: 1271, Time: 7639600 * time.Millisecond, Reason: "unaffordable"},
+		{Laps: 3, PeriodSec: 6366.4, DV: 506, Time: 19099 * time.Second},
+		{Laps: 10, PeriodSec: 5921, DV: 163, Time: 59210 * time.Second},
+	}
+	v.OpenSpacingPicker(sim.SpacingList{Satellites: 3, PeriodSec: 5730, Rows: rows})
+	want := []string{
+		"COMSAT SPACING  period 1h35m30s",
+		"  ← 3 satellites, 120.0° apart →",
+		"  laps  phasing period        Δv     time",
+		"     1  2h07m19s         1271 m/s  (unaffordable)",
+		">    3  1h46m06s          506 m/s  5h18m",
+		"    10  1h38m41s          163 m/s  16h26m",
+		"  1012 m/s in all",
+	}
+	got := v.buildSpacingPickerChip()
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("chip:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	for _, l := range got {
+		if lipgloss.Width(l) > rendezvousPickerTextWidth {
+			t.Errorf("%d cells, over the bay's %d: %q", lipgloss.Width(l), rendezvousPickerTextWidth, l)
+		}
+	}
+	v.MoveSpacingRow(5)
+	if _, laps := v.SpacingSelection(); laps != 10 {
+		t.Errorf("↓ past the end selects %d laps, want 10", laps)
+	}
+	v.MoveSpacingRow(-5)
+	if _, laps := v.SpacingSelection(); laps != 1 {
+		t.Errorf("↑ past the top selects %d laps, want 1", laps)
+	}
+}

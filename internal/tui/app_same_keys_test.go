@@ -830,17 +830,74 @@ func drainText(w *sim.World) string {
 	return strings.Join(out, " | ")
 }
 
-// A chemical vessel is refused before any box: the flash says why.
-func TestLRefusedOnAChemicalVessel(t *testing.T) {
-	a, c := starlinkApp(t, 290e3)
+// #1169: L on an ordinary engine opens the comsat spacing list instead of the
+// altitude box. ←/→ changes the ring, ↑/↓ the laps, Enter plants both burns,
+// Esc plants none, and no flight key gets through while it is up.
+func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
+	a, c := starlinkApp(t, 550e3)
 	c.Stages = []spacecraft.Stage{spacecraft.NewFromLoadout("Falcon-9-Starlink-24").Stages[1]} // F9-S2
 	c.SyncFields()
+	c.State.M = c.TotalMass()
 	a.Update(keyRunes("L"))
-	if a.altBox.CapturingText() || a.card != nil {
-		t.Fatal("L opened a box or a card on a chemical vessel")
+	if a.altBox.CapturingText() || a.card != nil || !a.orbitView.SpacingPickerOpen() || !a.capturingText() {
+		t.Fatalf("L did not open the spacing list alone (flash %q)", a.statusMsg)
 	}
-	if a.statusMsg != "raise: thrust too high for a spiral" {
-		t.Errorf("flash = %q", a.statusMsg)
+	view := a.View()
+	for _, want := range []string{"COMSAT SPACING  period 1h35m30s", "← 3 satellites, 120.0° apart →", "1h46m06s", "506 m/s  5h18m"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("list lacks %q:\n%s", want, view)
+		}
+	}
+	throttle := c.Throttle
+	a.Update(keyRunes("x"))
+	a.Update(keyRunes("z"))
+	if c.Throttle != throttle {
+		t.Error("a flight key reached the engine through the open list")
+	}
+	for i := 0; i < 5; i++ {
+		a.Update(keyType(tea.KeyLeft))
+	}
+	if n, _ := a.orbitView.SpacingSelection(); n != 2 {
+		t.Errorf("← stops at %d satellites, want 2", n)
+	}
+	a.Update(keyType(tea.KeyRight))
+	a.Update(keyType(tea.KeyRight))
+	a.Update(keyType(tea.KeyDown))
+	a.Update(keyType(tea.KeyDown))
+	if n, laps := a.orbitView.SpacingSelection(); n != 4 || laps != 3 {
+		t.Errorf("selection = %d satellites, %d laps, want 4 and 3", n, laps)
+	}
+	a.Update(keyType(tea.KeyEsc))
+	if a.orbitView.SpacingPickerOpen() || len(c.Nodes) != 0 {
+		t.Fatal("esc left the list up or planted a burn")
+	}
+	a.Update(keyRunes("L"))
+	a.Update(keyType(tea.KeyEnter))
+	if a.orbitView.SpacingPickerOpen() || len(c.Nodes) != 2 {
+		t.Fatalf("enter planted %d burns (flash %q), want 2 and the list closed", len(c.Nodes), a.statusMsg)
+	}
+
+	// The list belongs to the vessel it was opened on.
+	a.Update(keyRunes("L"))
+	other := *c
+	other.ID = 99
+	a.world.Crafts = append(a.world.Crafts, &other)
+	a.world.SetActiveCraftIdx(1)
+	a.Update(sim.TickMsg{})
+	if a.orbitView.SpacingPickerOpen() {
+		t.Error("the list outlived a change of vessel")
+	}
+}
+
+// A vessel that cannot be spaced says why and opens nothing.
+func TestLSpacingRefusalFlashes(t *testing.T) {
+	a, c := starlinkApp(t, 550e3)
+	c.Stages = []spacecraft.Stage{spacecraft.NewFromLoadout("Falcon-9-Starlink-24").Stages[1]}
+	c.SyncFields()
+	c.State.V = c.State.V.Scale(1.05)
+	a.Update(keyRunes("L"))
+	if a.orbitView.SpacingPickerOpen() || a.altBox.CapturingText() || a.statusMsg != "spacing: orbit not round: circularize [C] first" {
+		t.Errorf("flash = %q, list open %v", a.statusMsg, a.orbitView.SpacingPickerOpen())
 	}
 }
 

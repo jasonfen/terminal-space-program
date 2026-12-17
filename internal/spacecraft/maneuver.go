@@ -210,6 +210,10 @@ type ManeuverNode struct {
 	RendezvousArrivalSec float64 `json:",omitempty"`
 	RendezvousOrbitLabel string  `json:",omitempty"`
 	RendezvousLaps       int     `json:",omitempty"`
+	// EndPeriodSec (#1169) ends a prograde or retrograde burn when the orbital
+	// period reaches this many seconds, instead of when DV is spent; DV is then
+	// the estimate the HUD and the projection read. Zero = ends on DV.
+	EndPeriodSec float64 `json:",omitempty"`
 	// RefusalNoticed (#294 review finding 2) mirrors ActiveBurn's field of
 	// the same name: marks that World has already stamped
 	// LastNodeTargetRefusal for this node refusing to fire (target-
@@ -371,6 +375,9 @@ type ActiveBurn struct {
 	// in-flight burn so the attitude/thrust path resolves the fixed
 	// BurnVector direction each tick. Zero for non-BurnVector burns.
 	BurnDirUnit orbital.Vec3 `json:",omitempty"`
+	// EndPeriodSec mirrors ManeuverNode.EndPeriodSec onto the running burn:
+	// stepThrust sets DVRemaining from it before every step.
+	EndPeriodSec float64 `json:",omitempty"`
 	// RefusalNoticed (#294 review finding 1) marks that World has already
 	// stamped LastNodeTargetRefusal for the CURRENT stretch of this burn
 	// being held for want of a resolvable target — so the HUD flash fires

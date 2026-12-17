@@ -377,6 +377,8 @@ type OrbitView struct {
 	// struct is pure navigation, never touches World itself. See
 	// orbit_rendezvous_picker.go.
 	rendezvousPicker rendezvousPickerState
+	// spacingPicker is L's comsat spacing list (#1169), kept the same way.
+	spacingPicker spacingPickerState
 }
 
 // navballSubObserverDeadbandDeg is the great-circle angle the nose

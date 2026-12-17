@@ -93,6 +93,9 @@ func helpPhraseRows() []helpPhrase {
 		{name: "L orders an orbit altitude, asks, again stops", section: "VESSEL", token: "L", has: []string{"altitude", "any warp", "asks first", "stop"}},
 		// ADR 0059 decision 5: on a released batch L spreads it; again on the carrier stops the spread.
 		{name: "L on a released batch spreads it", section: "VESSEL", token: "L", has: []string{"released batch", "spreads every satellite evenly", "stop the spread"}},
+		// #1169: on an ordinary engine L opens the comsat spacing list.
+		{name: "L on an ordinary engine spaces comsats", section: "VESSEL", token: "L", has: []string{"ordinary engine", "COMSAT SPACING"}},
+		{name: "comsat spacing enter plants both burns", section: "COMSAT SPACING", token: "enter", has: []string{"both burns", "period", "Y releases"}},
 		{name: "a raise never caps warp", section: "TIME & WARP", token: "warp caps", has: []string{"a raise never caps"}},
 		{name: "G chases burns, not a raise", token: "G", section: "TIME & WARP", has: []string{"not a raise"}},
 		{name: "G warps to the brake cue", token: "G", section: "TIME & WARP", has: []string{"brake cue", "brake at"}},
@@ -284,6 +287,7 @@ func TestHelpSectionOrder(t *testing.T) {
 		"NAVIGATION",
 		"PLAN BURNS",
 		"RENDEZVOUS PLANNER (map chip, opens from K)",
+		"COMSAT SPACING (map list, opens from L)", // #1169
 		"VESSEL",
 		"DOCKING (port to port)", // ADR 0053 slice F
 		"SPAWN FORM (n)",         // GK Q3, #589: the spawn form had no page

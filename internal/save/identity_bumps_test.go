@@ -51,11 +51,19 @@ func TestIdentityBumpsLoadUnchanged(t *testing.T) {
 	st.RecoverMode, st.RecoverSiteID, st.HeldKg, st.BoosterHalf = spacecraft.RecoverShipAuto, 3, 1250, true
 	st.ThrustVac, st.IspSL, st.IspVac = st.Thrust*1.1, st.Isp*0.9, st.Isp*1.1
 
+	c.DeployedBy = 5 // v28: the carrier, and burns that end on a period
+	c.Nodes = append(c.Nodes, sim.ManeuverNode{Mode: spacecraft.BurnRetrograde, DV: 253, TriggerTime: w.Clock.SimTime.Add(time.Hour), EndPeriodSec: 5730.5})
+	w.EnsureNodeIDs()
+	c.ActiveBurn = &sim.ActiveBurn{DVRemaining: 100, PlannedDV: 253, EndTime: w.Clock.SimTime.Add(time.Minute), EndPeriodSec: 6366.5}
+
 	path := filepath.Join(t.TempDir(), "save.json")
 	if err := Save(w, path); err != nil {
 		t.Fatal(err)
 	}
 	want := readFileForTest(t, path)
+	if k := want.Payload.Crafts[0]; k.DeployedBy != 5 || len(k.Nodes) != 1 || k.Nodes[0].EndPeriodSec != 5730.5 || k.ActiveBurn == nil || k.ActiveBurn.EndPeriodSec != 6366.5 {
+		t.Fatalf("setup: a v28 key is missing: carrier %d nodes %+v burn %+v", k.DeployedBy, k.Nodes, k.ActiveBurn)
+	}
 	if want.Payload.Crafts[0].BatchID != 9 || want.Payload.Crafts[0].LiftoffSimTimeNano == 0 || want.Payload.GameFolder == "" || want.Payload.NameCounters == nil ||
 		want.Payload.Crafts[0].RendezvousPlan == nil || want.Payload.Crafts[0].BoosterThrottle == nil ||
 		want.Payload.Crafts[0].HeadingTrim == 0 || want.Payload.Crafts[0].Target == nil ||
@@ -91,8 +99,12 @@ func TestIdentityBumpsLoadUnchanged(t *testing.T) {
 			k := &p.Crafts[0].DockedComponents[1]
 			k.Mate, k.DockedEnds, p.Crafts[0].Target.Port, p.Crafts[0].PortAim = nil, nil, "", ""
 		},
+		28: func(p *Payload) {
+			k := &p.Crafts[0]
+			k.DeployedBy, k.Nodes[0].EndPeriodSec, k.ActiveBurn.EndPeriodSec = 0, 0, 0
+		},
 	}
-	for _, bump := range []int{10, 11, 14, 16, 17, 18, 19, 20, 21, 24, 25, 26} {
+	for _, bump := range []int{10, 11, 14, 16, 17, 18, 19, 20, 21, 24, 25, 26, 28} {
 		roundTrip(t, want, bump, "keys present")
 		absent := want
 		absent.Payload = Payload{}

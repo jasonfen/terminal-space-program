@@ -38,6 +38,10 @@ type Spacecraft struct {
 	// Persisted.
 	Raise *RaiseOrder
 
+	// DeployedBy is the ID of the vessel that released this one with Y, 0 for
+	// any other (#1169): how L finds the ring its carrier is building. Persisted.
+	DeployedBy uint64
+
 	Name    string
 	DryMass float64 // kg
 	Fuel    float64 // kg

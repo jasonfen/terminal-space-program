@@ -127,11 +127,11 @@ func TestEveryFixtureStillLoads(t *testing.T) {
 	}
 }
 
-// The writer stamps 27 (typed points, SiteFix), so a v26 reader refuses the
-// file; a version past ours is refused here, and a v26 file still loads.
-func TestWriterStampsV27AndNewerIsRefused(t *testing.T) {
-	if save.SchemaVersion != 27 {
-		t.Fatalf("SchemaVersion = %d, want 27", save.SchemaVersion)
+// The writer stamps 28 (comsat spacing), so a v27 reader refuses the file; a
+// version past ours is refused here, and a v27 file still loads.
+func TestWriterStampsV28AndNewerIsRefused(t *testing.T) {
+	if save.SchemaVersion != 28 {
+		t.Fatalf("SchemaVersion = %d, want 28", save.SchemaVersion)
 	}
 	w, _ := slsSaveWorld(t)
 	path := filepath.Join(t.TempDir(), "save.json")
@@ -143,22 +143,22 @@ func TestWriterStampsV27AndNewerIsRefused(t *testing.T) {
 	if err := json.Unmarshal(raw, &f); err != nil {
 		t.Fatal(err)
 	}
-	if f.Version != 27 {
-		t.Errorf("written version = %d, want 27", f.Version)
+	if f.Version != 28 {
+		t.Errorf("written version = %d, want 28", f.Version)
 	}
 	if _, err := save.Load(path); err != nil {
-		t.Errorf("v27 load = %v", err)
+		t.Errorf("v28 load = %v", err)
 	}
-	for _, v := range []int{26, 28} {
+	for _, v := range []int{27, 29} {
 		f.Version = v
 		raw, _ = json.Marshal(f)
 		_ = os.WriteFile(path, raw, 0o644)
 		_, err := save.Load(path)
-		if v == 26 && err != nil {
-			t.Errorf("v26 load = %v, want it to load", err)
+		if v == 27 && err != nil {
+			t.Errorf("v27 load = %v, want it to load", err)
 		}
-		if v == 28 && !errors.Is(err, save.ErrSchemaMismatch) {
-			t.Errorf("v28 load = %v, want ErrSchemaMismatch", err)
+		if v == 29 && !errors.Is(err, save.ErrSchemaMismatch) {
+			t.Errorf("v29 load = %v, want ErrSchemaMismatch", err)
 		}
 	}
 }
@@ -282,11 +282,11 @@ func TestSaveLoadPutsNsAdvisoryNodesOnTheSuperDracos(t *testing.T) {
 	}
 }
 
-// ADR 0074 decision 8 (schema 26): a save from main (v25, a Gateway docked with
+// ADR 0074 decision 8 (schema 27): a save from main (v25, a Gateway docked with
 // a Dragon) loads as the legacy chain it always was, with no mate and no mark;
-// a composite with a mate and a mark that is saved keeps both. (Until schema 26
+// a composite with a mate and a mark that is saved keeps both. (Until schema 27
 // the mate was the one thing a reload lost, and this test pinned that.)
-func TestV25CompositeLoadsAsTheChainAndSchema26KeepsMates(t *testing.T) {
+func TestV25CompositeLoadsAsTheChainAndSchema27KeepsMates(t *testing.T) {
 	w, err := save.Load("testdata/v25_main_c9904a7.json")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -324,7 +324,7 @@ func TestV25CompositeLoadsAsTheChainAndSchema26KeepsMates(t *testing.T) {
 	}
 	m := r.DockedComponents[1].Mate
 	if m == nil || *m != *c.DockedComponents[1].Mate || len(r.DockedComponents[1].DockedEnds) != 1 {
-		t.Errorf("the mate and the mark did not survive a schema 26 save: %+v %v", m, r.DockedComponents[1].DockedEnds)
+		t.Errorf("the mate and the mark did not survive a schema 27 save: %+v %v", m, r.DockedComponents[1].DockedEnds)
 	}
 }
 

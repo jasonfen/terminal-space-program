@@ -39,7 +39,30 @@ The released batch is one row in the `t` target menu: `t t` takes the
 nearest member, and the carrier is its own row. To aim at one particular
 member, `j` to it and press `enter`, or fly it with `]` and target from there.
 
-The rest of this page is the manual way, one `Y` per comsat.
+## From an ordinary carrier
+
+A carrier with an ordinary engine (the Comsat Carrier x3) plans its own phasing
+burns with `L`. Three comsats on a round 550 km orbit over Earth, 3 laps a slot:
+
+| # | Time | Who | What happens |
+|---|---|---|---|
+| 1 | 0 h | You | `Y`: comsat 1 is released at 0° |
+| 2 | 0 h | You | `L`, pick 3 laps, `Enter`. This plants burns 1 and 2 |
+| 3 | 0.2 h | Carrier | Burn 1: prograde until the period reads 1h46m06s (about 253 m/s) |
+| 4 | 0.2 to 5.5 h | Carrier | Coasts 3 laps and slips 40° behind comsat 1 on each: 120° in all |
+| 5 | 5.5 h | Carrier | Burn 2: retrograde until the period is back to 1h35m30s |
+| 6 | 5.5 h | You | `Y`: comsat 2 is released at 120° |
+| 7 | 5.5 h | You | `L`, pick 3 laps, `Enter`. This plants burns 3 and 4 |
+| 8 | 5.7 h | Carrier | Burn 3: prograde until the period reads 1h46m06s |
+| 9 | 5.7 to 11 h | Carrier | Coasts 3 laps and slips 120° behind comsat 2 |
+| 10 | 11 h | Carrier | Burn 4: retrograde until the period is back to 1h35m30s |
+| 11 | 11 h | You | `Y`: comsat 3 is released at 240° |
+
+The carrier flies every burn; the comsats never burn. Fly the carrier to the
+ring's altitude and circularize it (`C`) first. The list and its refusals are in
+the [controls guide](controls.md#comsat-spacing-l).
+
+The rest of this page is the math behind it, and how to fly it by hand.
 
 ## The one mechanic that matters
 
@@ -213,8 +236,8 @@ what a comsat's own trim budget cares about.
   period; it reads to 0.1 km, and at a typical comsat orbit ~1 km of apoapsis is
   ~1 second of period (`dT/dr_apo = ¾·T/a`), so it's an even sharper lever. You'll
   rarely need it now that the period shows seconds.
-- There is currently **no automated constellation/phasing helper**; the whole
-  flow above is manual.
+- On a round orbit `L` plans these burns for you ([above](#from-an-ordinary-carrier)).
+  On an ellipse the flow is manual.
 
 ## On an ellipse
 
@@ -229,7 +252,7 @@ too, with perilune doing the phasing instead of a circular orbit's one point.
    insertion at perilune into those elements.
 2. **`Y` at apolune.** The relay comes out 75 m away at 0.15 m/s on your exact
    orbit, named `Lunar Relay-1`; the carrier stays active. `L` refuses on the
-   ellipse (`raise: orbit not round`); a relay's own RCS does small trims.
+   ellipse (`spacing: orbit not round: circularize [C] first`); a relay's own RCS does small trims.
 3. **Phase at perilune.** A prograde burn there lengthens the carrier's orbit;
    after one lap the first relay has moved on a slot. Burn back, `Y` again.
    Read the period on the ORBIT and PROJECTED ORBIT chips as above.
