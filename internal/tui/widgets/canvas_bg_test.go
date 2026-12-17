@@ -253,6 +253,34 @@ func TestBackdropHorizonCurvesAndColumnsOffTheDomeAreAllSky(t *testing.T) {
 	}
 }
 
+// Ground is the body's disk and nothing else. Zoomed out until the whole body
+// is on screen its underside is round too (it used to fill down to a flat
+// bottom as wide as the body), and near the surface no cell on the horizon is
+// left black between ground and sky.
+func TestBackdropGroundIsTheDiskAndSkyTheRest(t *testing.T) {
+	for _, tc := range []struct{ r, above, cy float64 }{
+		{12, 4, 56},        // whole body on screen
+		{999.6, 2.4, 1042}, // horizon 0.4 px below a cell's centre
+	} {
+		for _, ramp := range [][]lipgloss.Color{testRamp, nil} {
+			c := backdropCanvas(tc.r, tc.above)
+			c.FillHorizonBackdrop(orbital.Vec3{}, tc.r, "#203018", ramp)
+			for y := 0; y < 20; y++ {
+				for x := 0; x < 40; x++ {
+					d := math.Hypot(float64(2*x)+0.5-40, float64(4*y+2)-tc.cy)
+					got := c.CellBackground(x, y)
+					if (got == "#203018") != (d <= tc.r) {
+						t.Errorf("r %v: cell (%d,%d) at %.2f from the centre = %q", tc.r, x, y, d, got)
+					}
+					if d > tc.r && (got == "") != (ramp == nil) {
+						t.Errorf("r %v: cell (%d,%d) off the body = %q with a %d colour sky", tc.r, x, y, got, len(ramp))
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestBackdropWithoutARampLeavesTheSkyBlack(t *testing.T) {
 	c := backdropCanvas(1000, 8)
 	c.FillHorizonBackdrop(orbital.Vec3{}, 1000, "#203018", nil)
