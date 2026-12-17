@@ -545,6 +545,12 @@ func (v *LaunchView) renderScene(w *sim.World, craft *spacecraft.Spacecraft, cor
 		m := hull.middle()
 		centre = centre.Add(ax.Scale(m.X)).Add(side.Scale(m.Y))
 	}
+	if craft.Landed {
+		// On the ground the picture stands on a whole dot: at a half, the last
+		// decimal of the turning planet's position moved the horizon a dot and back.
+		up := centre.Dot(localUp) / scale
+		centre = centre.Add(localUp.Scale((math.Floor(up+0.5+1e-6) - up) * scale))
+	}
 	v.canvas.Center(centre)
 	sun := launchSun(w, craft, localUp)
 

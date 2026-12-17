@@ -1598,8 +1598,20 @@ func TestLaunchViewParkedSceneHoldsStill(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
 	for _, look := range settings.LookSteps {
-		for _, zoom := range []float64{0, 0.2} {
+		for _, tc := range []struct {
+			id   string
+			zoom float64
+		}{{"Falcon-Heavy", 0}, {"Falcon-Heavy", 0.2}, {"Falcon-9-Dragon", 0}, {"SLS-Orion", 0}} {
+			zoom := tc.zoom
 			w, v := fhOnPad(t, look, 1, false)
+			if tc.id != "Falcon-Heavy" { // the Falcon 9 puts the ground on exactly half a dot
+				w.Crafts = nil
+				if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: tc.id, ParentBodyID: "earth", Launchpad: true, Latitude: 28.6083, LongitudeOffset: -80.604}); err != nil {
+					t.Fatal(err)
+				}
+				w.SetActiveCraftIdx(0)
+				w.ViewMode = sim.ViewLaunch
+			}
 			v.hudSource.declutter = true
 			w.LaunchZoom = zoom
 			scene := func() string {
@@ -1613,7 +1625,7 @@ func TestLaunchViewParkedSceneHoldsStill(t *testing.T) {
 					a, b := strings.Split(first, "\n"), strings.Split(got, "\n")
 					for y := range a {
 						if a[y] != b[y] {
-							t.Fatalf("%s at zoom %v, tick %d: canvas row %d changed\n%s\n%s", look, zoom, i, y, a[y], b[y])
+							t.Fatalf("%s, %s at zoom %v, tick %d: canvas row %d changed\n%s\n%s", tc.id, look, zoom, i, y, a[y], b[y])
 						}
 					}
 				}

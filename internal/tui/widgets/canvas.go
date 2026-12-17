@@ -973,27 +973,25 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 		if dx2 > pxR2 {
 			continue // this column never reaches the sphere's edge
 		}
-		edge := float64(cy) - math.Sqrt(pxR2-dx2) // topmost "ground" row here
+		edge := float64(cy) - math.Sqrt(pxR2-dx2)
 
-		row := edge
-		for _, band := range ground {
+		// The last band runs on through the cell FillHorizonBackdrop gives to
+		// the sky, so no sky shows under it.
+		py, skyEnd := int(math.Round(edge)), horizonSkyRows(px/2, cx, cy, pxR2)*4
+		for n, band := range ground {
 			tag := CellTag{Color: band.Color, Backdrop: true}
-			for i := 0; i < band.Rows; i++ {
-				py := int(math.Round(row))
-				row++
-				if py < 0 || py >= c.pxH {
-					continue
+			for i := 0; i < band.Rows || n == len(ground)-1 && py < skyEnd; i++ {
+				if dy := float64(py - cy); py >= 0 && py < c.pxH && (dy <= 0 || dy*dy <= pxR2) {
+					c.dc.Set(px, py)
+					c.pixelTags.setArea(px, py, tag)
 				}
-				dy := float64(py) - float64(cy)
-				if dy*dy > pxR2 {
-					continue
+				if py++; py >= c.pxH {
+					break
 				}
-				c.dc.Set(px, py)
-				c.pixelTags.setArea(px, py, tag)
 			}
 		}
 
-		row = edge - 1
+		row := edge - 1
 		for _, band := range sky {
 			tag := CellTag{Color: band.Color, Backdrop: true}
 			for i := 0; i < band.Rows; i++ {
@@ -1009,6 +1007,19 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 	}
 }
 
+// horizonSkyRows is how many cell rows of a cell column show any sky above the
+// horizon of a sphere at (cx, cy), radius squared pxR2: rows 0 to n-1, the last
+// of them possibly part ground. FillHorizonBackdrop gives those cells the sky
+// behind their dots and FillHorizonBands inks the ground part.
+func horizonSkyRows(col, cx, cy int, pxR2 float64) int {
+	top := math.MinInt // the lower of the column's two edges: its first ground dot
+	for px := 2 * col; px < 2*col+2; px++ {
+		dx := float64(px - cx)
+		top = max(top, int(math.Round(float64(cy)-math.Sqrt(max(0, pxR2-dx*dx)))))
+	}
+	return int(math.Ceil(float64(top) / 4))
+}
+
 // FillHorizonBackdrop tints the whole canvas as a background layer: ground
 // from the sphere's horizon down to the bottom of the canvas (and only
 // inside its projected disk), sky from the horizon up to the TOP of the
@@ -1019,7 +1030,9 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 // FillHorizonBands walks, so it is flat for a low camera and curves for a
 // high one. A cell takes the ground colour when its centre is on the sphere's
 // disk, so a camera zoomed out to the whole sphere sees it round underneath
-// too, otherwise the sky. skyRamp runs from the horizon
+// too, and no dot of it is above the horizon; otherwise the sky. A cell the
+// horizon crosses is sky: ground behind its upper dots drew a black line that
+// came and went as the horizon moved. skyRamp runs from the horizon
 // colour (index 0) to the colour at the top of the canvas (last index); the
 // sky colour of a cell is the ramp entry at its height fraction above that
 // column's horizon. A nil or empty ramp leaves the sky untinted (an airless
@@ -1043,9 +1056,10 @@ func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground
 		if onSphere {
 			ref = float64(cy) - math.Sqrt(pxR2-dx*dx)
 		}
+		skyRows := horizonSkyRows(col, cx, cy, pxR2)
 		for row := 0; row < c.rows; row++ {
 			mid := row*4 + 2
-			if dy := float64(mid - cy); dx*dx+dy*dy <= pxR2 {
+			if dy := float64(mid - cy); dx*dx+dy*dy <= pxR2 && row >= skyRows {
 				c.SetCellBackground(col, row, ground)
 				continue
 			}
