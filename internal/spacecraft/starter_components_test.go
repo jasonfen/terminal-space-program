@@ -138,6 +138,7 @@ func TestProbeSatComposedFromComponents(t *testing.T) {
 		LaunchSpriteRowsPx:  6,
 		LaunchSpriteWidthPx: 2,
 		LaunchSpriteColor:   "#5BB3FF",
+		Shape:               ShapePlain,
 	}
 	def := LoadoutDef{ID: "Probe-Sat-Atomic", Name: "Probe Sat", Role: "probe", Glyph: VesselGlyph, Color: "#5BB3FF", Parts: []PartRef{{PartID: "probe-sat-atomic"}}}
 	atomicL := resolveLoadout(def, map[string]Part{"probe-sat-atomic": atomic})

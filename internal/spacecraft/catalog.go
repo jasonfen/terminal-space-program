@@ -29,7 +29,7 @@ import (
 // and need the catalog only at spawn time, so the loadout catalog is not
 // wired into BodyCatalogHash.
 
-//go:embed data/components.json data/parts.json data/loadouts.json data/subassemblies/*.json
+//go:embed data/components.json data/parts.json data/loadouts.json data/shapes.json data/subassemblies/*.json
 var catalogFS embed.FS
 
 // Part is a normalized, data-authored atomic stage — engine + tank +
@@ -83,9 +83,12 @@ type Part struct {
 	LaunchSpriteWidthPx int `json:"launch_sprite_width_px,omitempty"`
 	// DiameterM is the published hull diameter in metres (ADR 0061); 0 means
 	// the sprite rule (max(width px, 4) x 1.5 m).
-	DiameterM           float64 `json:"diameter_m,omitempty"`
-	LaunchSpriteColor   string  `json:"launch_sprite_color,omitempty"`
-	LaunchSpriteHasLegs bool    `json:"launch_sprite_has_legs,omitempty"`
+	DiameterM float64 `json:"diameter_m,omitempty"`
+	// Shape names the part's outside in PartShapes (ADR 0080); empty or
+	// ShapePlain is a plain cylinder.
+	Shape               string `json:"shape,omitempty"`
+	LaunchSpriteColor   string `json:"launch_sprite_color,omitempty"`
+	LaunchSpriteHasLegs bool   `json:"launch_sprite_has_legs,omitempty"`
 	// LaunchSpriteDerived is set by applyDerivedSprite when it fills any
 	// sprite field; never read from a catalog file.
 	LaunchSpriteDerived bool   `json:"-"`
@@ -294,6 +297,7 @@ func (p Part) ToStage() Stage {
 		LaunchSpriteRowsPx:   p.LaunchSpriteRowsPx,
 		LaunchSpriteWidthPx:  p.LaunchSpriteWidthPx,
 		DiameterM:            p.DiameterM,
+		Shape:                p.Shape,
 		LaunchSpriteColor:    p.LaunchSpriteColor,
 		LaunchSpriteDerived:  p.LaunchSpriteDerived,
 		FuelType:             p.FuelType,

@@ -2,6 +2,7 @@
   "parts": [
     {
       "id": "s-ic",
+      "shape": "s-ic",
       "vab_seed": ["f1-booster", "f1-booster", "f1-booster", "f1-booster", "f1-booster", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "adapter-tr2"],
       "name": "S-IC",
       "glyph": "➤",
@@ -24,6 +25,7 @@
     },
     {
       "id": "s-ii",
+      "shape": "s-ii",
       "vab_seed": ["j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k"],
       "name": "S-II",
       "glyph": "➤",
@@ -46,6 +48,7 @@
     },
     {
       "id": "s-ivb",
+      "shape": "s-ivb",
       "vab_seed": ["j2-upper", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k"],
       "name": "S-IVB",
       "glyph": "➤",
@@ -68,6 +71,7 @@
     },
     {
       "id": "icps",
+      "shape": "icps",
       "vab_seed": ["rl10-vac", "hydro-tank-25k"],
       "name": "ICPS",
       "glyph": "➤",
@@ -90,6 +94,7 @@
     },
     {
       "id": "srb",
+      "shape": "srb",
       "vab_seed": ["srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "srb-solid", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing", "solid-casing"],
       "name": "SRBs",
       "glyph": "➤",
@@ -111,6 +116,7 @@
     },
     {
       "id": "core-rs25",
+      "shape": "sls-core",
       "vab_seed": ["j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "j2-upper", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k", "hydro-tank-25k"],
       "name": "Core",
       "glyph": "➤",
@@ -133,6 +139,7 @@
     },
     {
       "id": "f9-s1",
+      "shape": "f9-s1",
       "vab_seed": ["merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k"],
       "name": "F9-S1",
       "full_name": "Falcon 9 Stage 1",
@@ -159,6 +166,7 @@
     },
     {
       "id": "fh-boosters",
+      "shape": "fh-booster",
       "vab_seed": ["merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "merlin-sustainer", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k", "kero-tank-100k"],
       "name": "Side Boosters",
       "glyph": "➤",
@@ -184,6 +192,7 @@
     },
     {
       "id": "f9-s2",
+      "shape": "f9-s2",
       "vab_seed": ["merlin-sustainer", "kero-tank-100k"],
       "name": "F9-S2",
       "full_name": "Falcon 9 Stage 2",
@@ -208,6 +217,7 @@
     },
     {
       "id": "lander",
+      "shape": "lm-descent",
       "name": "Lander",
       "glyph": "➤",
       "color": "#5FFF87",
@@ -230,6 +240,7 @@
     },
     {
       "id": "lander-descent",
+      "shape": "lm-descent",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 193.9,
       "name": "Descent",
@@ -254,6 +265,7 @@
     },
     {
       "id": "lander-ascent",
+      "shape": "lm-ascent",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 93.1,
       "antenna": {"kind": "direct", "range_m": 100000000},
@@ -279,6 +291,7 @@
     },
     {
       "id": "lander-ascent-crewed",
+      "shape": "lm-ascent",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 93.1,
       "nav_sigma_m": [2000, 1000],
@@ -306,6 +319,7 @@
     },
     {
       "id": "csm",
+      "shape": "csm",
       "antenna": {"kind": "direct", "range_m": 100000000},
       "ports": [{"end": "top"}],
       "vab_seed": ["sps-transfer", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "hyper-tank-15", "crew-capsule"],
@@ -331,6 +345,7 @@
     },
     {
       "id": "service-module",
+      "shape": "apollo-sm",
       "name": "SM",
       "glyph": "➤",
       "color": "#C8C8D0",
@@ -351,6 +366,7 @@
     },
     {
       "id": "command-module",
+      "shape": "apollo-cm",
       "antenna": {"kind": "direct", "range_m": 100000000},
       "ports": [{"end": "top"}],
       "name": "CM",
@@ -367,6 +383,7 @@
     },
     {
       "id": "csm-lm",
+      "shape": "csm",
       "antenna": {"kind": "direct", "range_m": 100000000},
       "ports": [{"end": "top"}],
       "name": "CSM+LM",
@@ -389,6 +406,7 @@
     },
     {
       "id": "capsule",
+      "shape": "apollo-cm",
       "ports": [{"end": "top"}],
       "name": "Capsule",
       "command_source": "crewed",
@@ -404,6 +422,7 @@
     },
     {
       "id": "dragon-crew",
+      "shape": "dragon",
       "ports": [{"end": "top"}],
       "name": "Dragon",
       "command_source": "crewed",
@@ -433,6 +452,7 @@
     },
     {
       "id": "dragon-cargo",
+      "shape": "dragon",
       "ports": [{"end": "top"}],
       "name": "Cargo Dragon",
       "command_source": "probe",
@@ -462,6 +482,7 @@
     },
     {
       "id": "dragon-trunk",
+      "shape": "dragon-trunk",
       "name": "Dragon Trunk",
       "glyph": "➤",
       "color": "#8A8F9C",
@@ -475,6 +496,7 @@
     },
     {
       "id": "ppe",
+      "shape": "ppe",
       "ports": [{"end": "top"}],
       "name": "PPE",
       "command_source": "probe",
@@ -499,6 +521,7 @@
     },
     {
       "id": "halo",
+      "shape": "halo",
       "ports": [{"end": "top"}, {"end": "bottom"}, {"end": "side-a"}, {"end": "side-b"}],
       "name": "HALO",
       "command_source": "probe",
@@ -515,6 +538,7 @@
     },
     {
       "id": "europa-clipper",
+      "shape": "europa-clipper",
       "name": "Europa Clipper",
       "command_source": "probe",
       "antenna": {"kind": "direct", "range_m": 200000000000000},
@@ -538,6 +562,7 @@
     },
     {
       "id": "rcs-tug",
+      "shape": "plain",
       "ports": [{"end": "top"}],
       "vab_seed": ["ballast-plate"],
       "name": "RCS Tug",
@@ -551,6 +576,7 @@
     },
     {
       "id": "s-ivb-1",
+      "shape": "s-ivb",
       "name": "S-IVB",
       "tier": "transfer",
       "glyph": "➤",
@@ -571,6 +597,7 @@
     },
     {
       "id": "s-ivb-tli",
+      "shape": "s-ivb",
       "name": "S-IVB",
       "tier": "transfer",
       "glyph": "➤",
@@ -591,6 +618,7 @@
     },
     {
       "id": "icps-1",
+      "shape": "icps",
       "name": "ICPS",
       "tier": "transfer",
       "glyph": "➤",
@@ -611,6 +639,7 @@
     },
     {
       "id": "orion-esm",
+      "shape": "orion-esm",
       "name": "ESM",
       "glyph": "➤",
       "color": "#C8D0DC",
@@ -632,6 +661,7 @@
     },
     {
       "id": "orion-cm",
+      "shape": "orion-cm",
       "ports": [{"end": "top"}],
       "name": "Orion",
       "command_source": "crewed",
@@ -648,6 +678,7 @@
     },
     {
       "id": "icps-sls",
+      "shape": "icps",
       "name": "ICPS",
       "tier": "transfer",
       "glyph": "➤",
@@ -669,6 +700,7 @@
     },
     {
       "id": "apollo-descent",
+      "shape": "lm-descent",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 193.9,
       "name": "Descent",
@@ -693,6 +725,7 @@
     },
     {
       "id": "apollo-ascent",
+      "shape": "lm-ascent",
       "rcs_thrust_n": 890,
       "monoprop_mass_kg": 93.1,
       "nav_sigma_m": [2000, 1000],
@@ -720,6 +753,7 @@
     },
     {
       "id": "apollo-sm",
+      "shape": "apollo-sm",
       "name": "SM",
       "tier": "payload",
       "glyph": "➤",
@@ -740,6 +774,7 @@
     },
     {
       "id": "kern-boost",
+      "shape": "s-ic",
       "name": "Boost",
       "tier": "booster",
       "glyph": "➤",
@@ -761,6 +796,7 @@
     },
     {
       "id": "kern-transfer",
+      "shape": "s-ivb",
       "name": "Transfer",
       "tier": "transfer",
       "glyph": "➤",
@@ -782,6 +818,7 @@
     },
     {
       "id": "kern-lander",
+      "shape": "lm-descent",
       "name": "Lander",
       "tier": "payload",
       "glyph": "➤",
@@ -804,6 +841,7 @@
     },
     {
       "id": "kern-pod",
+      "shape": "apollo-cm",
       "nav_sigma_m": [2000, 1000],
       "ports": [{"end": "top"}],
       "name": "Pod",
@@ -820,6 +858,7 @@
     },
     {
       "id": "ntr-tug",
+      "shape": "ntr-tug",
       "ports": [{"end": "top"}],
       "name": "NTR Tug",
       "glyph": "➤",
@@ -846,6 +885,7 @@
     },
     {
       "id": "ion-keeper",
+      "shape": "dawn",
       "ports": [{"end": "top"}],
       "name": "Ion Keeper",
       "glyph": "➤",
@@ -872,6 +912,7 @@
     },
     {
       "id": "deep-space-relay",
+      "shape": "tdrs",
       "ports": [{"end": "top"}],
       "name": "Deep-Space Relay",
       "glyph": "➤",
@@ -898,6 +939,7 @@
     },
     {
       "id": "relay-comsat",
+      "shape": "iridium-next",
       "name": "Relay Comsat",
       "glyph": "➤",
       "color": "#8CE0C0",
@@ -915,6 +957,7 @@
     },
     {
       "id": "starlink",
+      "shape": "starlink",
       "name": "Starlink",
       "glyph": "➤",
       "color": "#D8D8E8",
@@ -940,6 +983,7 @@
     },
     {
       "id": "lunar-relay",
+      "shape": "plain",
       "name": "Lunar Relay",
       "glyph": "➤",
       "color": "#C8D8FF",
@@ -965,6 +1009,7 @@
     },
     {
       "id": "science-probe",
+      "shape": "new-horizons",
       "name": "Science Probe",
       "glyph": "➤",
       "color": "#9BE0FF",
@@ -982,6 +1027,7 @@
     },
     {
       "id": "ground-station-lander",
+      "shape": "plain",
       "name": "Ground Station",
       "glyph": "➤",
       "color": "#C0E0A0",
@@ -1009,6 +1055,7 @@
     },
     {
       "id": "probe-sat-stage",
+      "shape": "plain",
       "ports": [{"end": "top"}],
       "name": "Probe Sat",
       "glyph": "➤",
@@ -1026,6 +1073,7 @@
     },
     {
       "id": "vector-1",
+      "shape": "s-ic",
       "name": "Vector-1",
       "glyph": "➤",
       "color": "#7BD3FF",
@@ -1047,6 +1095,7 @@
     },
     {
       "id": "vector-2",
+      "shape": "s-ii",
       "name": "Vector-2",
       "glyph": "➤",
       "color": "#9BE0FF",
@@ -1068,6 +1117,7 @@
     },
     {
       "id": "raster-srb",
+      "shape": "srb",
       "name": "Raster SRBs",
       "glyph": "➤",
       "color": "#B0C4DE",
@@ -1089,6 +1139,7 @@
     },
     {
       "id": "raster-core",
+      "shape": "sls-core",
       "name": "Raster Core",
       "glyph": "➤",
       "color": "#6FA8DC",
@@ -1110,6 +1161,7 @@
     },
     {
       "id": "packet-1",
+      "shape": "f9-s1",
       "name": "Packet-1",
       "glyph": "➤",
       "color": "#C8E0F0",
@@ -1134,6 +1186,7 @@
     },
     {
       "id": "packet-2",
+      "shape": "f9-s2",
       "name": "Packet-2",
       "glyph": "➤",
       "color": "#A0C8E8",
@@ -1156,6 +1209,7 @@
     },
     {
       "id": "buffer-stage",
+      "shape": "s-ivb",
       "name": "Buffer",
       "glyph": "➤",
       "color": "#8CC8E0",
@@ -1177,6 +1231,7 @@
     },
     {
       "id": "spool-stage",
+      "shape": "icps",
       "name": "Spool",
       "glyph": "➤",
       "color": "#7FB8D8",
@@ -1198,6 +1253,7 @@
     },
     {
       "id": "socket-descent",
+      "shape": "lm-descent",
       "name": "Descent",
       "glyph": "➤",
       "color": "#5FE0C0",
@@ -1221,6 +1277,7 @@
     },
     {
       "id": "socket-ascent",
+      "shape": "lm-ascent",
       "nav_sigma_m": [2000, 1000],
       "ports": [{"end": "top"}],
       "name": "Ascent",
@@ -1245,6 +1302,7 @@
     },
     {
       "id": "nudge-tug",
+      "shape": "plain",
       "ports": [{"end": "top"}],
       "name": "Nudge Tug",
       "glyph": "➤",
@@ -1257,6 +1315,7 @@
     },
     {
       "id": "thread-relay",
+      "shape": "ntr-tug",
       "ports": [{"end": "top"}],
       "name": "Thread Relay",
       "glyph": "➤",
@@ -1283,6 +1342,7 @@
     },
     {
       "id": "heartbeat-keeper",
+      "shape": "dawn",
       "ports": [{"end": "top"}],
       "name": "Heartbeat Keeper",
       "glyph": "➤",
@@ -1309,6 +1369,7 @@
     },
     {
       "id": "uplink-relay",
+      "shape": "tdrs",
       "ports": [{"end": "top"}],
       "name": "Uplink Relay",
       "glyph": "➤",
@@ -1335,6 +1396,7 @@
     },
     {
       "id": "relay-node",
+      "shape": "iridium-next",
       "name": "Relay Node",
       "glyph": "➤",
       "color": "#8CE0C0",
@@ -1352,6 +1414,7 @@
     },
     {
       "id": "endpoint-station",
+      "shape": "plain",
       "ports": [{"end": "top"}],
       "name": "Endpoint Station",
       "glyph": "➤",
@@ -1380,6 +1443,7 @@
     },
     {
       "id": "scalar-probe",
+      "shape": "new-horizons",
       "name": "Scalar Probe",
       "glyph": "➤",
       "color": "#9BE0FF",

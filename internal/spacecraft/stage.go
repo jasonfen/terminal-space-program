@@ -191,6 +191,10 @@ type Stage struct {
 	// Never saved; RestoreSprite puts it back on load.
 	DiameterM float64 `json:",omitempty"`
 
+	// Shape names the part's outside in PartShapes (ADR 0080). Never saved;
+	// RestoreSprite puts it back on load.
+	Shape string `json:",omitempty"`
+
 	// LaunchSpriteColor (v0.11.5-followup) overrides Color for the
 	// launch-sprite body / engine bell / inter-stage taper / landing
 	// legs. Decouples slate HUD identity (Color, glyph palette) from

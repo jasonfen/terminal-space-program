@@ -1,0 +1,207 @@
+{
+  "shapes": {
+    "plain": {
+      "source": "nothing published that can be drawn: a plain cylinder"
+    },
+    "s-ic": {
+      "source": "SA-504 flight manual (33 ft body, 63 ft across the fins); NASA 3D Resources model Saturn V (fairings, fin chord, engine ring)",
+      "outline": [[0.11, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.12, "r0_m": 1.85, "r1_m": 0.9, "color": "#3C3C44", "engine": true},
+        {"kind": "round", "count": 4, "az_deg": 45, "out_m": 4.66, "z0": 0, "z1": 0.12, "r0_m": 1.85, "r1_m": 0.9, "color": "#3C3C44", "engine": true},
+        {"kind": "round", "count": 4, "az_deg": 45, "out_m": 4.66, "z0": 0.05, "z1": 0.26, "r0_m": 2.3, "r1_m": 0.2, "color": "#E8E2D0"},
+        {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.12, "in_m": 5, "out_m": 9.6, "chord_m": 3.3, "color": "#E8E2D0"}
+      ]
+    },
+    "s-ii": {
+      "source": "SA-504 flight manual (four outer J-2s on a 17.5 ft circle); NASA 3D Resources model Saturn V (aft end); J-2 2.0 m across",
+      "outline": [[0.15, 0.66], [0.21, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.16, "r0_m": 1, "r1_m": 0.3, "color": "#3C3C44", "engine": true},
+        {"kind": "round", "count": 4, "az_deg": 45, "out_m": 2.67, "z0": 0, "z1": 0.16, "r0_m": 1, "r1_m": 0.3, "color": "#3C3C44", "engine": true}
+      ]
+    },
+    "s-ivb": {
+      "source": "NASA 3D Resources model Saturn V S-IVB (aft cone, nozzle); J-2 2.0 m across",
+      "outline": [[0.17, 0.2], [0.32, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.18, "r0_m": 1, "r1_m": 0.3, "color": "#3C3C44", "engine": true}
+      ]
+    },
+    "icps": {
+      "source": "DCSS (LH2 tank 5 m, LOX tank 3.2 m across); L3Harris RL10B-2 sheet (84.5 in nozzle, 163.5 in deployed) over a 13.7 m stage; LOX tank height from the 5 m DCSS propellant volume",
+      "outline": [[0.29, 0.64], [0.55, 0.64], [0.55, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.3, "r0_m": 1.07, "r1_m": 0.15, "color": "#3C3C44", "engine": true}
+      ]
+    },
+    "sls-core": {
+      "source": "NASA 3D Resources model SLS Block 1 (engine section); RS-25 2.4 m across",
+      "outline": [[0.055, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "count": 4, "az_deg": 45, "out_m": 3, "z0": 0, "z1": 0.06, "r0_m": 1.2, "r1_m": 0.5, "color": "#3C3C44", "engine": true}
+      ]
+    },
+    "srb": {
+      "source": "NASA 3D Resources model SLS Block 1 and the Artemis I pad photograph (nose cone, aft skirt)",
+      "outline": [[0, 1.3], [0.07, 1], [0.885, 1], [0.94, 0.6], [1, 0.06]]
+    },
+    "f9-s1": {
+      "source": "Wikimedia scale drawing Falcon 9 version comparison, Block 5 (bands, folded legs, grid fins, nozzles); Merlin 1D 0.92 m; legs about 60 ft across",
+      "outline": [[0.025, 1], [1, 1]],
+      "bands": [{"from": 0, "to": 0.1, "color": "#232327"}, {"from": 0.86, "to": 1, "color": "#232327"}],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.03, "r0_m": 0.46, "r1_m": 0.25, "color": "#3C3C44", "engine": true},
+        {"kind": "round", "count": 8, "out_m": 1.3, "z0": 0, "z1": 0.03, "r0_m": 0.46, "r1_m": 0.25, "color": "#3C3C44", "engine": true},
+        {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.83, "in_m": 1.83, "out_m": 3.6, "chord_m": 1.3, "across": true, "color": "#6A6A72"},
+        {"kind": "round", "count": 4, "out_m": 1.85, "z0": 0.04, "z1": 0.25, "r0_m": 0.5, "r1_m": 0.15, "color": "#232327"},
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.2, "out_m": 9, "z1": -0.05, "r0_m": 0.15, "r1_m": 0.15, "color": "#232327", "landed": true},
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.03, "out_m": 9, "z1": -0.05, "r0_m": 0.25, "r1_m": 0.15, "color": "#232327", "landed": true}
+      ]
+    },
+    "f9-s2": {
+      "source": "Falcon User's Guide (165:1 nozzle); nozzle area 4.9 m2; 2.7 m nozzle on a 13.8 m stage",
+      "bands": [{"from": 0, "to": 1, "color": "#E8E8EE"}],
+      "outline": [[0.18, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.19, "r0_m": 1.25, "r1_m": 0.3, "color": "#3C3C44", "engine": true}
+      ]
+    },
+    "lm-descent": {
+      "source": "NASA 3D Resources model Apollo Lunar Module, scaled to the 31 ft gear span; footpads 37 in",
+      "outline": [[0.4, 0.97], [0.97, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0.14, "z1": 0.42, "r0_m": 0.73, "r1_m": 0.3, "color": "#3C3C44", "engine": true},
+        {"kind": "strut", "count": 4, "in_m": 2.0, "z0": 0.9, "out_m": 4.2, "z1": 0.04, "r0_m": 0.1, "r1_m": 0.1, "color": "#C9A24A", "deploy": true},
+        {"kind": "strut", "count": 4, "in_m": 2.0, "z0": 0.42, "out_m": 3.75, "z1": 0.33, "r0_m": 0.07, "r1_m": 0.07, "color": "#4A4A50", "deploy": true},
+        {"kind": "round", "count": 4, "out_m": 4.26, "z0": 0, "z1": 0.05, "r0_m": 0.47, "r1_m": 0.47, "color": "#C9A24A", "deploy": true}
+      ]
+    },
+    "lm-ascent": {
+      "source": "NASA 3D Resources model Apollo Lunar Module",
+      "outline": [[0, 0.95], [0.08, 0.99], [0.55, 0.96], [0.68, 0.84], [0.95, 0.81], [0.95, 0.2], [1, 0.2]]
+    },
+    "apollo-sm": {
+      "source": "NASA 3D Resources models Apollo Soyuz and Saturn V; NASA key facts and Wikipedia (SPS nozzle 2.5 m across, RCS quads 0.67 x 0.82 m)",
+      "outline": [[0.3, 0.8], [0.345, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.31, "r0_m": 1.25, "r1_m": 0.35, "color": "#3C3C44", "engine": true},
+        {"kind": "round", "count": 4, "az_deg": 45, "out_m": 2.1, "z0": 0.76, "z1": 0.86, "r0_m": 0.2, "r1_m": 0.2, "color": "#3C3C44"}
+      ]
+    },
+    "apollo-cm": {
+      "source": "Smithsonian scan of the Apollo 11 command module",
+      "outline": [[0, 0.2], [0.04, 0.71], [0.08, 0.88], [0.12, 0.97], [0.2, 1], [0.77, 0.51], [0.77, 0.24], [1, 0.24]]
+    },
+    "dragon": {
+      "source": "Wikimedia scale drawing Spaceships, Dragon 2",
+      "outline": [[0, 0.97], [0.09, 1], [0.28, 0.955], [0.41, 0.885], [0.53, 0.78], [0.64, 0.68], [0.75, 0.61], [0.825, 0.535], [0.89, 0.46], [0.945, 0.35], [0.975, 0.265], [1, 0.1]]
+    },
+    "dragon-trunk": {
+      "source": "Wikimedia scale drawing Spaceships, Dragon 2 (fins 0.6 m out, over the lower part)",
+      "pieces": [
+        {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.3, "in_m": 1.9, "out_m": 2.6, "chord_m": 4.2, "color": "#E8E8EE"}
+      ]
+    },
+    "orion-cm": {
+      "source": "NASA 3D Resources model Orion Capsule",
+      "outline": [[0, 0.2], [0.04, 0.5], [0.08, 0.7], [0.12, 0.85], [0.165, 1], [0.24, 1], [0.79, 0.54], [0.79, 0.4], [0.88, 0.3], [0.9, 0.21], [1, 0.2]]
+    },
+    "orion-esm": {
+      "source": "Wikimedia scale drawing Spaceships, Orion; Artemis I Reference Guide (wings 7 m x 2 m, 19 m across); Artemis I photograph (wings at the aft edge)",
+      "outline": [[0.22, 1], [0.74, 1], [0.8, 1.118], [1, 1.118]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.23, "r0_m": 0.57, "r1_m": 0.3, "color": "#3C3C44", "engine": true},
+        {"kind": "strut", "count": 4, "az_deg": 45, "in_m": 2.2, "z0": 0.27, "out_m": 2.6, "z1": 0.27, "r0_m": 0.06, "r1_m": 0.06, "color": "#B8BCC4", "deploy": true},
+        {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.27, "in_m": 2.5, "out_m": 9.5, "chord_m": 2, "color": "#3557A8", "deploy": true}
+      ]
+    },
+    "ppe": {
+      "source": "NASA 3D Resources model Gateway Core (body, wings 18 m x 9 m)",
+      "outline": [[0, 0.7], [0.05, 1], [0.95, 1], [1, 0.9]],
+      "pieces": [
+        {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 1.3, "z0": 0.5, "out_m": 3.5, "z1": 0.5, "r0_m": 0.1, "r1_m": 0.1, "color": "#B8BCC4", "deploy": true},
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 3.4, "out_m": 21.5, "chord_m": 9, "color": "#3557A8", "deploy": true}
+      ]
+    },
+    "halo": {
+      "source": "NASA 3D Resources model Gateway Core",
+      "outline": [[0, 0.52], [0.035, 0.55], [0.065, 0.64], [0.1, 0.95], [0.13, 1], [0.87, 1], [0.9, 0.97], [0.935, 0.83], [0.97, 0.74], [1, 0.65]]
+    },
+    "europa-clipper": {
+      "source": "JPL press kit (wings 14.2 m x 4.1 m, 30.5 m across, 3 m dish) and NASA instrument diagram (where they sit)",
+      "outline": [[0, 0.38], [0.35, 0.38], [0.4, 0.6], [1, 0.6]],
+      "pieces": [
+        {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 0.7, "z0": 0.4, "out_m": 1.1, "z1": 0.4, "r0_m": 0.1, "r1_m": 0.1, "color": "#B8BCC4", "deploy": true},
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.4, "in_m": 1.05, "out_m": 15.25, "chord_m": 4.1, "color": "#3557A8", "deploy": true},
+        {"kind": "strut", "in_m": 1.2, "z0": 0.7, "out_m": 1.7, "z1": 0.7, "r0_m": 0.2, "r1_m": 1.5, "color": "#D8D8DC"}
+      ]
+    },
+    "ntr-tug": {
+      "source": "AIAA-2012-5144 (small nuclear engine: 1.87 m nozzle, 7 m long) under the 5 m tank",
+      "outline": [[0.3, 1], [1, 1]],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.31, "r0_m": 0.94, "r1_m": 0.25, "color": "#3C3C44", "engine": true}
+      ]
+    },
+    "dawn": {
+      "source": "JPL Dawn press kit (bus, wings 8.3 m x 2.3 m, 19.7 m across, 1.52 m dish); NASA 3D Resources model Dawn",
+      "outline": [[0, 0.65], [1, 0.65]],
+      "pieces": [
+        {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 0.7, "z0": 0.5, "out_m": 1.6, "z1": 0.5, "r0_m": 0.07, "r1_m": 0.07, "color": "#B8BCC4", "deploy": true},
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 1.55, "out_m": 9.85, "chord_m": 2.3, "color": "#3557A8", "deploy": true},
+        {"kind": "strut", "in_m": 0.7, "z0": 0.6, "out_m": 1.05, "z1": 0.6, "r0_m": 0.1, "r1_m": 0.76, "color": "#D8D8DC"}
+      ]
+    },
+    "tdrs": {
+      "source": "NASA 3D Resources model TDRS (B), second generation; 21 m across the wings, 13 m across the dishes",
+      "outline": [[0, 0.75], [1, 0.75]],
+      "pieces": [
+        {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 1.1, "z0": 0.5, "out_m": 2.3, "z1": 0.5, "r0_m": 0.07, "r1_m": 0.07, "color": "#B8BCC4", "deploy": true},
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 2.2, "out_m": 10.5, "chord_m": 2.3, "color": "#3557A8", "deploy": true},
+        {"kind": "strut", "count": 2, "in_m": 1.1, "z0": 0.7, "out_m": 4, "z1": 0.82, "r0_m": 0.08, "r1_m": 0.08, "color": "#B8BCC4", "deploy": true},
+        {"kind": "round", "count": 2, "out_m": 4, "z0": 0.82, "z1": 1, "r0_m": 0.3, "r1_m": 2.4, "color": "#C9A24A", "deploy": true}
+      ]
+    },
+    "iridium-next": {
+      "source": "eoPortal (stowed 3.1 x 2.4 x 1.5 m, 9.4 m across the wings); wing width from the published 2.7 kW",
+      "pieces": [
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 1.2, "out_m": 4.7, "chord_m": 1, "color": "#3557A8", "deploy": true}
+      ]
+    },
+    "starlink": {
+      "source": "published 30 m across two wings of 52.5 m2",
+      "pieces": [
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 2.05, "out_m": 15, "chord_m": 4.05, "color": "#3557A8", "deploy": true}
+      ]
+    },
+    "new-horizons": {
+      "source": "New Horizons model (Wikimedia, from NASA), scaled to the 2.1 m dish",
+      "outline": [[0, 0.39], [0.1, 0.39], [0.1, 0.89], [0.4, 0.89], [0.4, 0.4], [0.48, 0.4], [0.52, 0.55], [0.64, 0.78], [0.64, 0.14], [1, 0.02]],
+      "pieces": [
+        {"kind": "strut", "az_deg": 90, "in_m": 0.95, "z0": 0.24, "out_m": 2.05, "z1": 0.24, "r0_m": 0.2, "r1_m": 0.2, "color": "#3C3C44"}
+      ]
+    },
+    "fh-booster": {
+      "source": "Wikimedia scale drawing Falcon 9 version comparison, Block 5 (bands, folded legs, grid fins, nozzles); Merlin 1D 0.92 m; legs about 60 ft across; F9 and Heavy drawing (nose)",
+      "outline": [[0.025, 1], [0.905, 1], [0.95, 0.85], [0.98, 0.55], [1, 0.1]],
+      "bands": [{"from": 0, "to": 0.1, "color": "#232327"}],
+      "pieces": [
+        {"kind": "round", "z0": 0, "z1": 0.03, "r0_m": 0.46, "r1_m": 0.25, "color": "#3C3C44", "engine": true},
+        {"kind": "round", "count": 8, "out_m": 1.3, "z0": 0, "z1": 0.03, "r0_m": 0.46, "r1_m": 0.25, "color": "#3C3C44", "engine": true},
+        {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.83, "in_m": 1.83, "out_m": 3.6, "chord_m": 1.3, "across": true, "color": "#6A6A72"},
+        {"kind": "round", "count": 4, "out_m": 1.85, "z0": 0.04, "z1": 0.25, "r0_m": 0.5, "r1_m": 0.15, "color": "#232327"},
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.2, "out_m": 9, "z1": -0.05, "r0_m": 0.15, "r1_m": 0.15, "color": "#232327", "landed": true},
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.03, "out_m": 9, "z1": -0.05, "r0_m": 0.25, "r1_m": 0.15, "color": "#232327", "landed": true}
+      ]
+    },
+    "csm": {
+      "source": "the service and command modules, at their real share of 11 m",
+      "outline": [[0.207, 0.8], [0.238, 1], [0.69, 1], [0.752, 1], [0.9287, 0.51], [0.9287, 0.24], [1.0, 0.24]],
+      "pieces": [
+        {"kind": "round", "z0": 0.0, "z1": 0.2139, "r0_m": 1.25, "r1_m": 0.35, "color": "#3C3C44", "engine": true},
+        {"kind": "round", "count": 4, "az_deg": 45, "out_m": 2.1, "z0": 0.5244, "z1": 0.5934, "r0_m": 0.2, "r1_m": 0.2, "color": "#3C3C44"}
+      ]
+    }
+  }
+}

@@ -125,6 +125,8 @@ func TestMaxZoomReachesLZCircleScale(t *testing.T) {
 // draw about their LZs, and the ground fills the canvas under them (a full
 // block in every edge cell). Old landed cap: LC-13 stopped at 30 km a cell.
 func TestLandedVesselZoomsToLZCircles(t *testing.T) {
+	// The closest zoom goes on to the vessel itself (ADR 0080), past the circles.
+	const circleZoom = 2 // times the scale the circles appear at
 	for _, tc := range []struct{ zone, body string }{{"LC-13", "earth"}, {"Tranquility Base", "moon"}} {
 		w, err := sim.NewWorld()
 		if err != nil {
@@ -146,14 +148,14 @@ func TestLandedVesselZoomsToLZCircles(t *testing.T) {
 		st := hidden.settings
 		st.SetChip(settings.ChipMarksFlags, false)
 		hidden.SetSettings(st)
-		_, base := lzMapCells(t, hidden, w, zone, 1e9)
+		_, base := lzMapCells(t, hidden, w, zone, circleZoom)
 		v := NewOrbitView(Theme{})
-		_, ink := lzMapCells(t, v, w, zone, 1e9)
+		_, ink := lzMapCells(t, v, w, zone, circleZoom)
 		if m := 2 / v.canvas.Scale(); m > 21.5 {
-			t.Fatalf("%s: landed at max zoom is %.1f m a cell, want 21.5 or finer", tc.zone, m)
+			t.Fatalf("%s: landed at circle zoom is %.1f m a cell, want 21.5 or finer", tc.zone, m)
 		}
 		if a, b := newInk(ink[1], base[1]), newInk(ink[2], base[2]); a+b < 2 {
-			t.Errorf("%s: landed at max zoom, circles inked %d + %d points of 16", tc.zone, a, b)
+			t.Errorf("%s: landed at circle zoom, circles inked %d + %d points of 16", tc.zone, a, b)
 		}
 		rows := strings.Split(ansi.Strip(v.canvas.String()), "\n")
 		last := len(rows) - 1

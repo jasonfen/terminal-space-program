@@ -170,7 +170,7 @@ On the Keyboard layout screen `←` / `→`, `Space` or `Enter` cycle the layout
 | Key | Action |
 |---|---|
 | `shift+↑` `shift+↓` `shift+←` `shift+→` | Pan the map. The camera keeps following your focus, just displaced; `g` or any refocus snaps it back. The plain arrows are the flight trims (see Manual flight), in every flight view; a menu, the mission ladder, body info or the Rendezvous Planner picker keeps them while it is open |
-| `+` / `-` | Zoom in / out. Zoom is remembered per focus |
+| `+` / `-` | Zoom in / out. Zoom is remembered per focus. Close in on a vessel and its arrow becomes its hull, at true size and seen from your angle, down to 0.15 m a dot |
 | `f` / `F` | Cycle what the camera follows, forward / back (whole system → each body → your vessel). Focusing a body your trajectory passes fits the camera to its sphere of influence so the capture curve fills the canvas. Also the way back from spectating another player |
 | `g` | Snap a pan back onto what you're following; focus and zoom stay as they are |
 | `alt+s` | Reset the camera to the whole system (clears any pan) |

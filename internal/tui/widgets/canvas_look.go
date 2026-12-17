@@ -2,6 +2,8 @@ package widgets
 
 import (
 	"math/bits"
+	"strconv"
+	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -87,7 +89,8 @@ var offDiscMask = func() (t [256]uint8) {
 //     the background, no knockout;
 //   - a ring or atmosphere line over a cell that is all body: the line's
 //     pixels over the body;
-//   - a cell that is all body: its two commonest texture colours;
+//   - a cell that is all body: its two commonest texture colours, a third
+//     drawn as the closer of them;
 //   - a cell at a body's edge: the body's exact outline in one colour, rings
 //     and the atmosphere dropped;
 //   - a solid line through an edge cell: the line's pixels, and the body
@@ -209,7 +212,9 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 		mask, f = 0xFF, s.palette[a]
 	default:
 		for i := 0; i < n; i++ {
-			if pxID[i] == a {
+			// A third colour goes with the closer of the two (a hull's shaded
+			// side with the hull, not with the planet behind it).
+			if id := pxID[i]; id == a || id != b && nearer(s.palette[id], s.palette[a], s.palette[b]) {
 				mask |= pxBit[i]
 			}
 		}
@@ -235,6 +240,20 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 		bg = k
 	}
 	return r, f, bg, f != "", true
+}
+
+// nearer reports whether c is closer to a than to b ("#RRGGBB" colours).
+func nearer(c, a, b lipgloss.Color) bool {
+	dist := func(p, q lipgloss.Color) (d int64) {
+		x, _ := strconv.ParseInt(strings.TrimPrefix(string(p), "#"), 16, 64)
+		y, _ := strconv.ParseInt(strings.TrimPrefix(string(q), "#"), 16, 64)
+		for i := 0; i < 24; i += 8 {
+			e := x>>i&0xFF - y>>i&0xFF
+			d += e * e
+		}
+		return d
+	}
+	return dist(c, a) < dist(c, b)
 }
 
 // topTwo is the two most frequent colours of a tally (b is 0 if there is

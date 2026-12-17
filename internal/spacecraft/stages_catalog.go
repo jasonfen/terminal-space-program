@@ -57,6 +57,7 @@ type StageModule struct {
 	launchSpriteWidthPx int
 	// diameterM is the published hull diameter in metres (ADR 0061); 0 = sprite rule.
 	diameterM float64
+	shape     string
 	// launchSpriteColor (v0.11.5-followup) overrides Color for the
 	// silhouette body / engine bell / taper / legs. Empty falls back
 	// to Color. Apollo-Stack family ships unified-palette overrides
@@ -245,6 +246,7 @@ func (p Part) toStageModule() StageModule {
 		launchSpriteRowsPx:  p.LaunchSpriteRowsPx,
 		launchSpriteWidthPx: p.LaunchSpriteWidthPx,
 		diameterM:           p.DiameterM,
+		shape:               p.Shape,
 		launchSpriteColor:   p.LaunchSpriteColor,
 		fuelType:            p.FuelType,
 		launchSpriteHasLegs: p.LaunchSpriteHasLegs,
@@ -352,6 +354,7 @@ func BuildStage(id string) (Stage, bool) {
 		LaunchSpriteRowsPx:   m.launchSpriteRowsPx,
 		LaunchSpriteWidthPx:  m.launchSpriteWidthPx,
 		DiameterM:            m.diameterM,
+		Shape:                m.shape,
 		LaunchSpriteColor:    m.launchSpriteColor,
 		FuelType:             m.fuelType,
 		LaunchSpriteHasLegs:  m.launchSpriteHasLegs,

@@ -26,11 +26,11 @@ func TestStageSpriteSurvivesTheWire(t *testing.T) {
 				got.LaunchSpriteWidthPx != want.LaunchSpriteWidthPx ||
 				got.LaunchSpriteColor != want.LaunchSpriteColor ||
 				got.LaunchSpriteHasLegs != want.LaunchSpriteHasLegs ||
-				got.DiameterM != want.DiameterM {
-				t.Errorf("%s stage %d (%s): sprite %d x %d %q legs=%v diameter %v after the wire, want %d x %d %q legs=%v diameter %v",
+				got.DiameterM != want.DiameterM || got.Shape != want.Shape {
+				t.Errorf("%s stage %d (%s): sprite %d x %d %q legs=%v diameter %v shape %q after the wire, want %d x %d %q legs=%v diameter %v shape %q",
 					id, i, want.Name,
-					got.LaunchSpriteRowsPx, got.LaunchSpriteWidthPx, got.LaunchSpriteColor, got.LaunchSpriteHasLegs, got.DiameterM,
-					want.LaunchSpriteRowsPx, want.LaunchSpriteWidthPx, want.LaunchSpriteColor, want.LaunchSpriteHasLegs, want.DiameterM)
+					got.LaunchSpriteRowsPx, got.LaunchSpriteWidthPx, got.LaunchSpriteColor, got.LaunchSpriteHasLegs, got.DiameterM, got.Shape,
+					want.LaunchSpriteRowsPx, want.LaunchSpriteWidthPx, want.LaunchSpriteColor, want.LaunchSpriteHasLegs, want.DiameterM, want.Shape)
 			}
 		}
 	}
@@ -86,9 +86,9 @@ func TestCatalogModuleSpriteSurvivesTheWire(t *testing.T) {
 			continue
 		}
 		back := wireStagesToSim(simStagesToWire([]spacecraft.Stage{want}))[0]
-		if back.LaunchSpriteRowsPx != want.LaunchSpriteRowsPx || back.LaunchSpriteWidthPx != want.LaunchSpriteWidthPx || back.DiameterM != want.DiameterM {
-			t.Errorf("part %s (%s): %d x %d diameter %v after the wire, want %d x %d diameter %v", id, want.Name,
-				back.LaunchSpriteRowsPx, back.LaunchSpriteWidthPx, back.DiameterM, want.LaunchSpriteRowsPx, want.LaunchSpriteWidthPx, want.DiameterM)
+		if back.LaunchSpriteRowsPx != want.LaunchSpriteRowsPx || back.LaunchSpriteWidthPx != want.LaunchSpriteWidthPx || back.DiameterM != want.DiameterM || back.Shape != want.Shape {
+			t.Errorf("part %s (%s): %d x %d diameter %v shape %q after the wire, want %d x %d diameter %v shape %q", id, want.Name,
+				back.LaunchSpriteRowsPx, back.LaunchSpriteWidthPx, back.DiameterM, back.Shape, want.LaunchSpriteRowsPx, want.LaunchSpriteWidthPx, want.DiameterM, want.Shape)
 		}
 		n++
 	}
