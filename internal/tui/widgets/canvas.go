@@ -713,6 +713,16 @@ func (c *Canvas) FillTexturedDiskTagged(center orbital.Vec3, pxRadius int, textu
 	}
 }
 
+// SetAreaDot lights one dot of a filled area the caller shades dot by dot (a
+// turned hull). Dots off the canvas are dropped.
+func (c *Canvas) SetAreaDot(px, py int, tag CellTag) {
+	if px < 0 || py < 0 || px >= c.pxW || py >= c.pxH {
+		return
+	}
+	c.dc.Set(px, py)
+	c.pixelTags.setArea(px, py, tag)
+}
+
 // RingColoredOutline mirrors RingOutline but tags every set pixel
 // with the given color. Used for the system primary's hollow ring
 // and ring-system bodies (Saturn).

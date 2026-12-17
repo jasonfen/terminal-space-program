@@ -2,6 +2,8 @@ package widgets
 
 import (
 	"math/bits"
+	"strconv"
+	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -87,7 +89,10 @@ var offDiscMask = func() (t [256]uint8) {
 //     the background, no knockout;
 //   - a ring or atmosphere line over a cell that is all body: the line's
 //     pixels over the body;
-//   - a cell that is all body: its two commonest texture colours;
+//   - a cell of hull and body: each in its own commonest colour, so a hull's
+//     outline is exact and the body never shows through it (ADR 0080);
+//   - a cell that is all body: its two commonest texture colours, a third
+//     drawn as the closer of them;
 //   - a cell at a body's edge: the body's exact outline in one colour, rings
 //     and the atmosphere dropped;
 //   - a solid line through an edge cell: the line's pixels, and the body
@@ -101,7 +106,7 @@ var offDiscMask = func() (t [256]uint8) {
 // tinted, bg is a tint (SetCellTint) and the body's colours are lifted by it.
 func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch rune, fg lipgloss.TerminalColor, bg lipgloss.Color, hasColor bool) (rune, lipgloss.TerminalColor, lipgloss.Color, bool, bool) {
 	g := &c.pixelTags
-	var areaMask, strongMask, lineMask, ownMask uint8
+	var areaMask, hullMask, strongMask, lineMask, ownMask uint8
 	var area, strong, line, own colorTally
 	var pxID [8]uint16
 	var pxBit, pxAt [8]uint8 // pxAt: the pixel's place in the cell, dy*2+dx
@@ -126,6 +131,9 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 			u := g.under[pi] - 1
 			if u >= 0 && int(u) < len(s.tagColor) {
 				areaMask |= bit
+				if !s.tagBack[u] {
+					hullMask |= bit
+				}
 				area.add(s.tagColor[u])
 				pxID[n], pxBit[n], pxAt[n] = s.tagColor[u], bit, uint8(dy*2+dx)
 				n++
@@ -203,13 +211,24 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 		if edgeTally.n > 0 {
 			f = s.palette[edgeTally.dominant(s.palette)]
 		}
+	case hullMask != 0 && hullMask != 0xFF:
+		var hull, back colorTally
+		for i := 0; i < n; i++ {
+			if pxBit[i]&hullMask != 0 {
+				hull.add(pxID[i])
+			} else {
+				back.add(pxID[i])
+			}
+		}
+		mask, f, k = hullMask, s.palette[hull.dominant(s.palette)], s.palette[back.dominant(s.palette)]
 	case lineMask != 0:
 		mask, f, k, fBody = lineMask, s.palette[line.dominant(s.palette)], s.palette[a], false
 	case b == 0:
 		mask, f = 0xFF, s.palette[a]
 	default:
 		for i := 0; i < n; i++ {
-			if pxID[i] == a {
+			// A third colour goes with the closer of the two.
+			if id := pxID[i]; id == a || id != b && nearer(s.palette[id], s.palette[a], s.palette[b]) {
 				mask |= pxBit[i]
 			}
 		}
@@ -235,6 +254,20 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 		bg = k
 	}
 	return r, f, bg, f != "", true
+}
+
+// nearer reports whether c is closer to a than to b ("#RRGGBB" colours).
+func nearer(c, a, b lipgloss.Color) bool {
+	dist := func(p, q lipgloss.Color) (d int64) {
+		x, _ := strconv.ParseInt(strings.TrimPrefix(string(p), "#"), 16, 64)
+		y, _ := strconv.ParseInt(strings.TrimPrefix(string(q), "#"), 16, 64)
+		for i := 0; i < 24; i += 8 {
+			e := x>>i&0xFF - y>>i&0xFF
+			d += e * e
+		}
+		return d
+	}
+	return dist(c, a) < dist(c, b)
 }
 
 // topTwo is the two most frequent colours of a tally (b is 0 if there is

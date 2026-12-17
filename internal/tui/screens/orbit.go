@@ -85,6 +85,8 @@ type OrbitView struct {
 	// contextChanged guard in Render.
 	baseScale float64
 	userZoom  float64
+	// hulls draws the turned hulls (ADR 0080).
+	hulls hullPainter
 	// openScale, when set, is the scale (pixels per metre) the next
 	// Framing Event opens at instead of its fit; used once (OpenAtScale).
 	openScale float64
@@ -687,10 +689,18 @@ func (v *OrbitView) zoomMemoryFor(slot zoomMemoryKey) float64 {
 	return 1
 }
 
+// vesselClosestMPerDot is the map's closest zoom on a vessel, in metres a dot,
+// wherever its orbit put the opening fit (ADR 0080).
+const vesselClosestMPerDot = 0.15
+
 func (v *OrbitView) setUserZoom(z float64) {
 	// maxZoom 1e5 puts every rocky body at or under 21.5 m a cell (the LZ
 	// circle threshold, sim.LZCirclesOnMap): Earth is 106 m a cell at 1e4.
-	const minZoom, maxZoom = 1e-4, 1e5
+	const minZoom = 1e-4
+	maxZoom := 1e5
+	if !v.zoomSlot.proximity && v.zoomSlot.focus.Kind == sim.FocusCraft && v.baseScale > 0 {
+		maxZoom = 1 / (vesselClosestMPerDot * v.baseScale)
+	}
 	if z < minZoom {
 		z = minZoom
 	}
@@ -965,7 +975,20 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	// active craft — after end-flight clears the last vessel the orbit
 	// view still renders (a vessel-less system/home-body view), and
 	// FocusPosition() already falls through to a body/system center.
-	if c := w.ActiveCraft(); c != nil && c.ActiveBurn != nil {
+	// Not once the hull is drawn: at that zoom a held center loses the vessel
+	// in a second, so the camera rides along and centers the hull's middle.
+	hullCentred := false
+	if w.Focus.Kind == sim.FocusCraft && w.CraftVisibleHere() {
+		c := w.ActiveCraft()
+		if h, ok := turnedHullAt(c, v.baseScale*v.userZoom); ok {
+			if ax, side, _, ok := hullAxes(c); ok {
+				hullCentred = true
+				m := h.middle()
+				center = center.Add(ax.Scale(m.X)).Add(side.Scale(m.Y))
+			}
+		}
+	}
+	if c := w.ActiveCraft(); c != nil && c.ActiveBurn != nil && !hullCentred {
 		if v.burnFrozenCenter == nil {
 			snapshot := center
 			v.burnFrozenCenter = &snapshot
@@ -1416,7 +1439,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// SetCellOverlay covers a 2x4 sub-pixel cell, so a 5-px
 		// offset crosses the boundary regardless of velocity
 		// direction.
-		if c.ActiveBurn != nil || (c.ManualBurn != nil && c.EngineMode != spacecraft.EngineRCS && c.EffectiveThrottle() > 0) {
+		// A turned hull draws its own flame.
+		_, ownHull := turnedHullAt(c, scale)
+		if !ownHull && (c.ActiveBurn != nil || (c.ManualBurn != nil && c.EngineMode != spacecraft.EngineRCS && c.EffectiveThrottle() > 0)) {
 			vMag := c.State.V.Norm()
 			if vMag > 0 && scale > 0 {
 				vHat := c.State.V.Scale(1 / vMag)
@@ -1538,7 +1563,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 					}
 				}
 			}
-			if !v.canvas.IsBehindBody(otherInertial, otherPrimaryPos, otherPxR) {
+			if !v.canvas.IsBehindBody(otherInertial, otherPrimaryPos, otherPxR) && !v.drawTurnedHull(w, other, otherInertial, otherRef) {
 				v.canvas.PlotColoredTagged(otherInertial, widgets.CellTag{Color: otherColor, Owner: otherRef.OwnerKey()})
 				if other.Glyph != "" {
 					if g := []rune(other.Glyph); len(g) > 0 {
@@ -1557,7 +1582,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// its glyph landed in the same cell and the active vessel vanished
 		// under the dropped stage. The colored dot underneath also carries
 		// the click-on-vessel hit-test tag, so the active craft owns it too.
-		if !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) {
+		if !v.canvas.IsBehindBody(craftInertial, primaryPos, primaryPxR) && !v.drawTurnedHull(w, c, craftInertial, activeRef) {
 			activeColor := v.blinkVesselColor()
 			if v.isInspected(activeRef) {
 				activeColor = render.ColorInspect

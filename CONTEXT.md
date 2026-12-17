@@ -677,6 +677,15 @@ in tmux or screen, never solid coarse; a guest's look is on their roster row. A 
 boxes; the game does not detect this.
 _Avoid_: glyph set, render mode, theme, font.
 
+**Turned hull** (ADR 0080):
+A Vessel drawn as a solid shape at true size from the camera's angle: foreshortened, engines from
+behind, its sunlit side bright. It replaces the map's arrow once it is 6 dots long. Each part's
+outside (its outline and its big pieces: nozzles, wings, legs, fins) is data in `shapes.json`,
+taken from published figures; a part with none is a plain cylinder. Solar wings and legs stay
+folded while the part rides on another, and wings turn to the Sun. It moves nothing: docking ports,
+drag and masses come from the part, never from the picture. Ghosts are still arrows.
+_Avoid_: model, mesh, 3D vessel; Launch Sprite (the launch view's flat picture), Hull outline.
+
 **Line Class** (ADR 0041):
 Which of three families a drawn trajectory belongs to, carried by line
 style alone: **Real** (solid — a live orbit; bright for the active

@@ -21,7 +21,7 @@ import (
 type spriteDims struct {
 	rows, width   int
 	diameter      float64
-	color         string
+	color, shape  string
 	legs          bool
 	derived       bool
 	fuelType      string
@@ -31,7 +31,7 @@ type spriteDims struct {
 
 func spriteDimsOf(s Stage) spriteDims {
 	return spriteDims{
-		rows: s.LaunchSpriteRowsPx, width: s.LaunchSpriteWidthPx, diameter: s.DiameterM, color: s.LaunchSpriteColor,
+		rows: s.LaunchSpriteRowsPx, width: s.LaunchSpriteWidthPx, diameter: s.DiameterM, color: s.LaunchSpriteColor, shape: s.Shape,
 		legs: s.LaunchSpriteHasLegs, derived: s.LaunchSpriteDerived, fuelType: s.FuelType, thrust: s.Thrust, ispSL: s.IspSL, ispVac: s.IspVac,
 	}
 }
@@ -106,7 +106,7 @@ func (s *Stage) RestoreSprite() {
 			s.LaunchSpriteWidthPx = max(1, d.width/2)
 		}
 		s.LaunchSpriteHasLegs, s.LaunchSpriteDerived = d.legs, d.derived
-		s.DiameterM = d.diameter
+		s.DiameterM, s.Shape = d.diameter, d.shape
 		if s.FuelType == "" {
 			s.FuelType = d.fuelType
 		}

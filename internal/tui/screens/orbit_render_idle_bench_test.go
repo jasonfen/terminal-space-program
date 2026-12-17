@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -109,6 +110,41 @@ func BenchmarkOrbitViewRenderByView(b *testing.B) {
 					v.Render(w, 0, 140, 40)
 				}
 			})
+		}
+	}
+}
+
+// BenchmarkOrbitViewRenderHull is the frame with a turned hull on it and the
+// view moving (ADR 0080 budget: 5 ms at 140x40): a vessel that fills the frame,
+// and the same one at the closest zoom, where every dot is hull.
+func BenchmarkOrbitViewRenderHull(b *testing.B) {
+	for _, look := range []settings.Look{settings.LookSteps[0], settings.LookSteps[len(settings.LookSteps)-1]} {
+		for _, id := range []string{spacecraft.LoadoutSaturnVID, "Falcon-Heavy", "Gateway"} {
+			for _, m := range []float64{0, 0.4, vesselClosestMPerDot} {
+				b.Run(fmt.Sprintf("%s/%s/%v", look, id, m), func(b *testing.B) {
+					v := NewOrbitView(plainTheme())
+					v.SetSettings(settings.Settings{LookName: string(look)})
+					v.Resize(140, 40)
+					w, err := sim.NewWorld()
+					if err != nil {
+						b.Fatalf("NewWorld: %v", err)
+					}
+					if _, err := w.SpawnCraft(sim.SpawnSpec{LoadoutID: id, ParentBodyID: "earth", AltitudeM: 400e3}); err != nil {
+						b.Fatalf("SpawnCraft: %v", err)
+					}
+					w.ViewMode = sim.ViewFollow
+					w.CentreOnYourVesselInFollow()
+					v.Render(w, 0, 140, 40)
+					if m > 0 { // 0 is the opening view, with no hull: the cost to compare with
+						v.setUserZoom(1 / m / v.baseScale)
+					}
+					b.ResetTimer()
+					for i := 0; i < b.N; i++ {
+						w.Tick()
+						v.Render(w, 0, 140, 40)
+					}
+				})
+			}
 		}
 	}
 }
