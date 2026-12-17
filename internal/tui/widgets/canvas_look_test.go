@@ -1252,6 +1252,39 @@ func TestSolidLookThirdColourTakesTheCloserOfTwo(t *testing.T) {
 	}
 }
 
+// A hull's dot never shows the planet behind it, nor the planet's dot the hull,
+// whatever tones share the cell (#1175: blue gaps in a grey Falcon over the sea,
+// where dark grey is closer to blue than to light grey).
+func TestSolidLookHullNeverShowsThePlanetThroughIt(t *testing.T) {
+	trueColour(t)
+	const sea = "#1F5F95"
+	tones := []string{"#141416", "#555555", "#9A9AA0", "#E8E8EE"}
+	for shape := 1; shape < 255; shape++ { // which of the 8 dots are hull; neither none nor all
+		for shift := range 16 {
+			c := NewCanvas(4, 4)
+			c.SetLook(LookSolidFine)
+			c.Clear()
+			want := uint8(0)
+			for i := range 8 {
+				tag := CellTag{Color: sea, Backdrop: true}
+				if shape>>i&1 != 0 {
+					tag = CellTag{Color: lipgloss.Color(tones[(shift+i*(1+shift/4))%4]), Area: true}
+					want |= uint8(brailleDotBit[i/2][i%2])
+				}
+				c.SetAreaDot(i%2, i/2, tag)
+			}
+			cell := parseCells(c.String())[0][0]
+			hull, seaSide := cell.r == octantRune[want], cell.bg
+			if !hull && cell.r == octantRune[^want] { // drawn the other way round
+				hull, seaSide = true, cell.fg
+			}
+			if !hull || seaSide != rgb(sea) {
+				t.Fatalf("hull dots %08b, tones %d: the cell is %U with %v on %v, want the hull's outline %U over the sea", want, shift, cell.r, cell.fg, cell.bg, octantRune[want])
+			}
+		}
+	}
+}
+
 // Guard (#1071): a ring or atmosphere line over an all-body cell draws its
 // pixels over the body (decision 3 rule 2). Red when the `lineMask` branch of
 // solidCell is deleted.
