@@ -708,7 +708,7 @@ COMSAT SPACING  period 1h35m30s
 >    3  1h46m06s          506 m/s  5h18m
      5  1h41m52s          316 m/s  8h29m
     10  1h38m41s          163 m/s  16h26m
-  1012 m/s in all
+  1013 m/s in all
 ```
 
 A row is one slot: the period the first burn goes to, the Δv of both burns, and
