@@ -679,7 +679,7 @@ _Avoid_: glyph set, render mode, theme, font.
 
 **Turned hull** (ADR 0080):
 A Vessel drawn as a solid shape at true size from the camera's angle: foreshortened, engines from
-behind, its sunlit side bright. The map, the **Proximity View** and the launch view all draw it, in
+behind, its sunlit side bright. The map, the **Proximity View**, the launch view and the **Chase view** all draw it, in
 place of the arrow or glyph once it is 6 dots long (3 cells in the Proximity View). Each part's
 outside (its outline and its big pieces: nozzles, wings, legs, fins) is data in `shapes.json`,
 taken from published figures; a part with none is a plain cylinder. Solar wings and legs stay
@@ -739,6 +739,16 @@ keyed by Target rather than Focus (ADR 0043) — its camera is pinned to
 the Target, and separate slots are what let the jump out and back restore
 the map's own multiplier untouched. The Proximity slot zooms the side
 picture only; the **Centerline scope** has no zoom.
+
+**Chase view** (ADR 0080):
+The perspective scene behind and above your Vessel, looking along its travel: over the ground when
+low, round the orbit when high, and along its heading on the pad. It keeps the way it last went through
+a hover or a touchdown. The ground runs to a curved horizon under the body's own air; your own orbit
+runs ahead until the ground hides it; other Vessels round the same body stand where they are, each at
+the size its distance gives it. Toggled by `F4`; `{ }` swing the camera, `> <` raise and lower it,
+`+ -` move it. A ViewMode and a scene like the **Proximity View**, with its own **Zoom Memory** slot
+per Vessel: boxes, navball and flight keys are the map's.
+_Avoid_: chase-cam (the launch view's old nickname), follow view (a map projection).
 
 **Proximity View** (ADR 0043):
 The target-relative close-range ViewMode: the frame is pinned to the
@@ -3629,18 +3639,19 @@ Frame]] — see Flagged ambiguities.
 **ViewMode**:
 The world-level projection selector — which canvas projection the
 orbit and maneuver screens use to flatten 3D geometry onto the
-braille canvas. Eight values, two shapes (issue #348 §4, ADR 0043).
-Six are pure projections, cycled via `v` in this order: **ViewTilted**
-(the default — 3D-style perspective using the active Vessel's
+braille canvas. Ten values, two shapes (issue #348 §4, ADR 0043).
+Seven are pure projections, cycled via `v` in this order: **ViewFollow**
+(the default, ADR 0079), **ViewTilted**
+( 3D-style perspective using the active Vessel's
 perifocal basis with a player-tunable polar tilt and yaw),
 **ViewTop** (drop world Z), **ViewRight** (look from +X),
 **ViewBottom** (Top with Y inverted), **ViewLeft** (Right mirrored),
 **ViewOrbitFlat** (project onto the active Vessel's orbit plane) —
-per the **Camera Contract** (ADR 0021), none of these six ever picks
-the camera's center or zoom, only which projection. The other two —
+per the **Camera Contract** (ADR 0021), none of these ever picks
+the camera's center or zoom, only which projection. The other three —
 **ViewLaunch** (the chase-cam, auto-routed on pad launch, or
-player-jumped) and **Proximity View** — are scenes, not cycle stops:
-each is its own toggling jump key (`V`, `o`) that re-centres and
+player-jumped), **Proximity View** and the **Chase view** — are scenes, not cycle stops:
+each is its own toggling jump key (`V`, `o`, `F4`) that re-centres and
 re-scales the camera on entry as its own Framing Event, and pressing
 the key again returns to the map exactly as it was left. The v0.17.3
 **ViewTarget** and v0.18.0 **ViewSOIPass** modes — which also set

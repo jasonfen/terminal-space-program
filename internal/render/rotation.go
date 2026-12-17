@@ -205,6 +205,15 @@ func SubObserverPointDeg(b bodies.CelestialBody, simTime time.Time, camDir Vec3,
 	return subLatDeg, subLonDeg
 }
 
+// BodyAxesWorld is body b's own frame at simTime as world unit vectors: toward
+// lon 0 on the equator, toward lon 90 E, and the north pole. A direction's place
+// in it is the (lat, lon) SubObserverPointDeg gives it.
+func BodyAxesWorld(b bodies.CelestialBody, simTime time.Time) (x, y, pole Vec3) {
+	pole = BodyRotationAxisWorld(b)
+	x = bodyXAxisAtPhase(b, pole, rotationPhaseRad(b, simTime)-epochOffsetDeg(b)*math.Pi/180)
+	return x, cross(pole, x), pole
+}
+
 // bodyXAxisAtPhase returns the body x-axis (lon=0 meridian) in
 // world frame for a given rotation phase θ — used when the caller
 // hasn't supplied a primary-meridian direction. The reference

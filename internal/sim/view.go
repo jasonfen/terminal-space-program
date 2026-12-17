@@ -108,6 +108,11 @@ const (
 	// (issue #348 §4; see ProjectionViewModes). Placed after ViewLaunch
 	// so ViewFollow stays the zero-value default.
 	ViewProximity
+	// ViewChase (ADR 0080 decision 4) is the perspective scene behind and above
+	// the active vessel, looking along its travel: the ground runs to a curved
+	// horizon, with your own orbit ahead and the other vessels in it. Entered and
+	// left by F4 only, like the two scenes above.
+	ViewChase
 )
 
 // String returns a short human label for the view mode.
@@ -131,6 +136,8 @@ func (m ViewMode) String() string {
 		return "launch"
 	case ViewProximity:
 		return "proximity"
+	case ViewChase:
+		return "chase"
 	}
 	return "?"
 }
@@ -160,6 +167,7 @@ var AllViewModes = [...]ViewMode{
 	ViewOrbitFlat,
 	ViewLaunch,
 	ViewProximity,
+	ViewChase,
 }
 
 // ProjectionViewModes enumerates the SEVEN map projections the `v` key
@@ -205,11 +213,89 @@ func (w *World) baseProjection(m ViewMode) ViewMode {
 			m = w.PrevViewMode
 		case ViewProximity:
 			m = w.ProxReturnView
+		case ViewChase:
+			m = w.ChaseReturnView
 		default:
 			return m
 		}
 	}
 	return ViewFollow
+}
+
+// sceneReturn is the view the jump key of a scene entered now goes back to: the
+// current one, or the map under it when the current one would itself come back
+// here. Two scenes that were each other's way out would trap the player between
+// their keys.
+func (w *World) sceneReturn(entering ViewMode) ViewMode {
+	for m, i := w.ViewMode, 0; i < 4; i++ {
+		switch m {
+		case entering:
+			return w.baseProjection(w.ViewMode)
+		case ViewProximity:
+			m = w.ProxReturnView
+		case ViewChase:
+			m = w.ChaseReturnView
+		default: // the launch view only ever returns to a map
+			return w.ViewMode
+		}
+	}
+	return w.baseProjection(w.ViewMode)
+}
+
+// leaveScene puts the view back to back, a scene's return address.
+func (w *World) leaveScene(back ViewMode) {
+	if back == ViewLaunch && !w.LaunchSessionActive {
+		// The chase-cam we jumped from has since been released (an
+		// active-vessel switch onto a flying vessel, or a `v` cycle out
+		// of the stack). Restoring ViewLaunch anyway would drop the
+		// player into a scene with no session behind it — T+ frozen at
+		// zero, no trail, no max-Q — which reads as a broken view
+		// rather than a return. Fall through to the map underneath it.
+		back = w.baseProjection(ViewLaunch)
+	}
+	w.ViewMode = back
+}
+
+// ToggleChaseView is F4: into the chase view, and back to the view it was
+// pressed in. refusal is non-empty only when entry was refused.
+func (w *World) ToggleChaseView() (entered bool, refusal string) {
+	if w.ViewMode == ViewChase {
+		w.leaveScene(w.ChaseReturnView)
+		w.recordRow("chase: off")
+		return false, ""
+	}
+	if w.ActiveCraft() == nil {
+		return false, "no vessel to follow"
+	}
+	if !w.CraftVisibleHere() {
+		return false, "your vessel is in another system"
+	}
+	w.ChaseReturnView = w.sceneReturn(ViewChase)
+	w.ViewMode = ViewChase
+	w.recordRow("chase: on")
+	return true, ""
+}
+
+// ChaseLiftDefaultDeg is how far above the vessel the chase camera starts.
+const ChaseLiftDefaultDeg = 14
+
+// ChaseLiftDeg is how far (degrees) the chase camera sits above the vessel's own
+// level: 90 straight overhead, below 0 under it.
+func (w *World) ChaseLiftDeg() float64 { return ChaseLiftDefaultDeg + w.ChaseLift }
+
+// NudgeChaseLift raises (delta > 0) or lowers the chase camera by delta degrees,
+// held between -90 and 90. Returns the new lift.
+func (w *World) NudgeChaseLift(deltaDeg float64) float64 {
+	lift := math.Max(-90, math.Min(90, w.ChaseLiftDeg()+deltaDeg))
+	w.ChaseLift = lift - ChaseLiftDefaultDeg
+	return lift
+}
+
+// NudgeChaseYaw swings the chase camera round the vessel by delta degrees,
+// wrapping into [0, 360). Returns the new value.
+func (w *World) NudgeChaseYaw(deltaDeg float64) float64 {
+	w.ChaseYaw = math.Mod(w.ChaseYaw+deltaDeg+360, 360)
+	return w.ChaseYaw
 }
 
 // CycleViewMode advances ViewMode to the next of the seven map

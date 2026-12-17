@@ -638,22 +638,22 @@ func (v *LaunchView) renderScene(w *sim.World, craft *spacecraft.Spacecraft, cor
 	// just OrbitView. Same renderer shape as orbit.go — bright-white
 	// origin + dim-grey tip — but translated from world-inertial to
 	// the LaunchView's body-relative frame (body at origin).
-	v.drawRCSPuffs(w, craft, bodyCentre, scale)
+	drawRCSPuffs(v.canvas, w, craft, bodyCentre)
 }
 
 // drawRCSPuffs paints the active world's recent RCS puffs into the
-// chase-cam scene as a bright-white origin pixel + dim-grey tip,
+// launch and chase scenes as a bright-white origin pixel + dim-grey tip,
 // matching the OrbitView render. Puff.Inertial sits in world-inertial
 // coords (primary's BodyPosition + craft.State.R); the LaunchView's
 // canvas is body-relative (body at orbital.Vec3{}), so we subtract
 // the primary's BodyPosition to land each puff in the right frame.
 // v0.11.5 sub-scope 5.
-func (v *LaunchView) drawRCSPuffs(w *sim.World, active *spacecraft.Spacecraft, bodyPos orbital.Vec3, scaleMPerPx float64) {
-	if scaleMPerPx <= 0 {
+func drawRCSPuffs(cv *widgets.Canvas, w *sim.World, active *spacecraft.Spacecraft, bodyPos orbital.Vec3) {
+	if cv.Scale() <= 0 {
 		return
 	}
 	primaryWorld := w.BodyPosition(active.Primary)
-	puffStep := 5.0 * scaleMPerPx
+	puffStep := 5.0 / cv.Scale()
 	for _, p := range w.RCSPuffs() {
 		if p.AgeFrac >= 0.75 {
 			continue
@@ -661,8 +661,8 @@ func (v *LaunchView) drawRCSPuffs(w *sim.World, active *spacecraft.Spacecraft, b
 		bodyRel := p.Inertial.Sub(primaryWorld).Add(bodyPos)
 		origin := bodyRel.Add(p.Exhaust.Scale(puffStep))
 		tip := bodyRel.Add(p.Exhaust.Scale(2 * puffStep))
-		v.canvas.PlotColored(origin, render.ColorRCSPuffOrigin)
-		v.canvas.PlotColored(tip, render.ColorRCSPuffTip)
+		cv.PlotColored(origin, render.ColorRCSPuffOrigin)
+		cv.PlotColored(tip, render.ColorRCSPuffTip)
 	}
 }
 
@@ -687,9 +687,14 @@ func launchFlamePulse() float64 {
 // launchSun is the direction the hulls are lit from. The picture's sky is
 // always a day sky, so the Sun never stands lower than launchSunMinUp.
 func launchSun(w *sim.World, c *spacecraft.Spacecraft, up orbital.Vec3) orbital.Vec3 {
-	sun := w.BodyPosition(c.Primary).Add(c.State.R).Scale(-1).Unit()
-	if low := launchSunMinUp - sun.Dot(up); low > 0 {
-		sun = sun.Add(up.Scale(low)).Unit()
+	return sunToward(w.BodyPosition(c.Primary).Add(c.State.R).Scale(-1).Unit(), up)
+}
+
+// sunToward is sun, turned until it stands at least launchSunMinUp toward dir,
+// so a hull is never all shadow there.
+func sunToward(sun, dir orbital.Vec3) orbital.Vec3 {
+	if low := launchSunMinUp - sun.Dot(dir); low > 0 && dir != (orbital.Vec3{}) {
+		sun = sun.Add(dir.Scale(low)).Unit()
 	}
 	return sun
 }

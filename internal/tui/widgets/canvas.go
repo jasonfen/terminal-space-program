@@ -625,57 +625,53 @@ const groundBlock = 16
 func (c *Canvas) FillGroundTexturedTagged(center orbital.Vec3, pxRadius float64, tag CellTag, texture func(dx, dy int) lipgloss.Color) {
 	cx, cy, _ := c.Project(center)
 	r2 := pxRadius * pxRadius
-	nx := c.pxW/groundBlock + 2
-	corner := func(i, j int) (lipgloss.Color, bool) {
-		dx, dy := i*groundBlock-cx, j*groundBlock-cy
+	c.FillShadedTagged(tag, func(px, py int) lipgloss.Color {
+		dx, dy := px-cx, py-cy
 		if float64(dx)*float64(dx)+float64(dy)*float64(dy) > r2 {
-			return "", false
+			return ""
 		}
-		return texture(dx, dy), true
-	}
+		return texture(dx, dy)
+	})
+}
+
+// FillShadedTagged fills the dots shade has a colour for ("" for none). Only the
+// colour of tag changes from dot to dot. Blocks go as FillGroundTexturedTagged
+// says, so an edge must be near enough straight across one.
+func (c *Canvas) FillShadedTagged(tag CellTag, shade func(px, py int) lipgloss.Color) {
+	nx := c.pxW/groundBlock + 2
 	// Two lattice rows of corners, reused as the blocks walk down the canvas.
 	top := make([]lipgloss.Color, nx)
 	bot := make([]lipgloss.Color, nx)
-	topOK := make([]bool, nx)
-	botOK := make([]bool, nx)
 	pen := c.pixelTags.areaPen(tag)
 	for j := 0; j*groundBlock < c.pxH; j++ {
 		for i := 0; i < nx; i++ {
 			if j == 0 {
-				top[i], topOK[i] = corner(i, 0)
+				top[i] = shade(i*groundBlock, 0)
 			}
-			bot[i], botOK[i] = corner(i, j+1)
+			bot[i] = shade(i*groundBlock, (j+1)*groundBlock)
 		}
 		py0, py1 := j*groundBlock, min((j+1)*groundBlock, c.pxH)
 		for i := 0; i*groundBlock < c.pxW; i++ {
 			px0, px1 := i*groundBlock, min((i+1)*groundBlock, c.pxW)
-			uniform := topOK[i] && topOK[i+1] && botOK[i] && botOK[i+1] &&
-				top[i] == top[i+1] && top[i] == bot[i] && top[i] == bot[i+1]
-			if uniform { // the disk is convex: four corners inside means the block is
+			uniform := top[i] != "" && top[i] == top[i+1] && top[i] == bot[i] && top[i] == bot[i+1]
+			if uniform {
 				pen.setColor(top[i])
-				for py := py0; py < py1; py++ {
-					for px := px0; px < px1; px++ {
-						c.dc.Set(px, py)
-						pen.put(px, py)
-					}
-				}
-				continue
 			}
 			for py := py0; py < py1; py++ {
-				dy := py - cy
 				for px := px0; px < px1; px++ {
-					dx := px - cx
-					if float64(dx)*float64(dx)+float64(dy)*float64(dy) > r2 {
-						continue
+					if !uniform {
+						col := shade(px, py)
+						if col == "" {
+							continue
+						}
+						pen.setColor(col)
 					}
-					pen.setColor(texture(dx, dy))
 					c.dc.Set(px, py)
 					pen.put(px, py)
 				}
 			}
 		}
 		top, bot = bot, top
-		topOK, botOK = botOK, topOK
 	}
 }
 

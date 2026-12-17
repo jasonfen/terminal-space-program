@@ -368,6 +368,9 @@ type hullPainter struct {
 	rounds []screenRound
 	plates []screenPlate
 	drawn  dotBox // where the last hull drawn can be: see covers
+	// fill is a side the light must reach at least a little (sunToward), zero
+	// for the plain Sun. Shading only: solar wings still turn to the Sun.
+	fill orbital.Vec3
 }
 
 // seamInCell reports whether dot (x, y) shares its cell with a dock joint,
@@ -499,7 +502,7 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 	}
 	// Dot (px, py) is the point (px, -py) here, as Canvas.Project rounds it.
 	origin := cam(pos.Sub(cv.CenterWorld())).Scale(scale).Add(orbital.Vec3{X: float64(w/2) - hullSampleX, Y: -float64(ht/2) - hullSampleY})
-	light := cam(sun)
+	light := cam(sunToward(sun, hp.fill))
 
 	all := dotBox{w, 0, ht, 0}
 	box := func(ex, ey float64, ps ...orbital.Vec3) (dotBox, bool) {

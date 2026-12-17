@@ -481,6 +481,9 @@ func lifecycleCases() []lifecycleCase {
 			w.ToggleProximityView()
 			return w
 		}, func(t *testing.T, w *World) { w.ToggleProximityView() }, "proximity: off"},
+		{"chase on", mustWorld, func(t *testing.T, w *World) { w.ToggleChaseView() }, "chase: on"},
+		{"chase off", func(t *testing.T) *World { w := mustWorld(t); w.ToggleChaseView(); return w },
+			func(t *testing.T, w *World) { w.ToggleChaseView() }, "chase: off"},
 		{"undock", func(t *testing.T) *World {
 			w := newPortPair(t, "rcs-tug", "ntr-tug", 0.3, 0, 0).w
 			w.DockCrafts(0, 1)

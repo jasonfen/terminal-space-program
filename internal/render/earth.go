@@ -1,6 +1,9 @@
 package render
 
 import (
+	"math"
+	"time"
+
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
@@ -135,6 +138,32 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	return func(dx, dy, r int) lipgloss.Color {
 		lat, lon, ok := proj.latLon(dx, dy, r)
 		last = shadeReuse(ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok), last)
+		return last
+	}
+}
+
+// SurfaceShader colours body b's ground by place, for a camera that is not
+// looking at a disk: n is the unit vector in the world frame from the body's
+// middle to the point. The same surface and light as DiskShader, without the
+// haze on the disk's edge.
+func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight) func(n Vec3) lipgloss.Color {
+	ct := compileBodyTexture(b)
+	if light == nil || ct != nil && ct.star != nil {
+		return func(Vec3) lipgloss.Color { return ColorFor(b) }
+	}
+	ax, ay, az := BodyAxesWorld(b, simTime)
+	lat, lon := light.SubSolarLatDeg*math.Pi/180, light.SubSolarLonDeg*math.Pi/180
+	toSun := add(add(scale(ax, math.Cos(lat)*math.Cos(lon)), scale(ay, math.Cos(lat)*math.Sin(lon))), scale(az, math.Sin(lat)))
+	sun := light.sun()
+	base := ColorFor(b)
+	var last lipgloss.Color
+	return func(n Vec3) lipgloss.Color {
+		c := base
+		if ct != nil {
+			lat, lon, ok := bodyVecToLatLon(dot(n, ax), dot(n, ay), dot(n, az))
+			c = ct.surfaceAt(lat, lon, ok, 0, 0, 1)
+		}
+		last = shadeReuse(c, sun.at(dot(n, toSun)), last)
 		return last
 	}
 }

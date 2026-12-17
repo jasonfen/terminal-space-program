@@ -366,6 +366,11 @@ type Keymap struct {
 	// return before the global switch, so they never collide.
 	ProximityView key.Binding
 
+	// ChaseView (ADR 0080 decision 5): toggling jump into and out of the
+	// perspective scene behind and above the active vessel. F4 for now; on the
+	// session roster, its own screen, F4 restarts the server.
+	ChaseView key.Binding
+
 	// Declutter (v0.13+, ADR 0010): toggle the momentary "hide all
 	// overlays" view — suppresses every Chip and the navball to expose a
 	// clean orbit map. F2 matches the KSP "toggle UI" convention.
@@ -525,6 +530,7 @@ func DefaultKeymap() Keymap {
 		EndFlight:        key.NewBinding(key.WithKeys("E"), key.WithHelp("E", "end flight (Crashed vessel)")),
 		JumpToLaunchView: key.NewBinding(key.WithKeys("V"), key.WithHelp("V", "launch/surface view — chase-cam on your active vessel (toggles)")),
 		ProximityView:    key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "proximity view — close-range picture of your target (toggles)")),
+		ChaseView:        key.NewBinding(key.WithKeys("f4"), key.WithHelp("F4", "chase view (toggles)")),
 		Declutter:        key.NewBinding(key.WithKeys("f2"), key.WithHelp("F2", "declutter (hide overlays)")),
 		Look:             key.NewBinding(key.WithKeys("f8"), key.WithHelp("F8", "look (dots / solid coarse / solid fine)")),
 		Coverage:         key.NewBinding(key.WithKeys("f7"), key.WithHelp("F7", "coverage tint (now / over a lap / off)")),

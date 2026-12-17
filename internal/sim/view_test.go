@@ -104,7 +104,7 @@ func TestViewModeLabelIsTitleCased(t *testing.T) {
 	want := map[ViewMode]string{
 		ViewFollow: "Follow", ViewTilted: "Tilted", ViewTop: "Top", ViewRight: "Right",
 		ViewBottom: "Bottom", ViewLeft: "Left", ViewOrbitFlat: "Orbit-flat",
-		ViewLaunch: "Launch", ViewProximity: "Proximity",
+		ViewLaunch: "Launch", ViewProximity: "Proximity", ViewChase: "Chase",
 	}
 	for _, m := range AllViewModes {
 		if got := m.Label(); got != want[m] {
