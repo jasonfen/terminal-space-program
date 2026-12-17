@@ -22,6 +22,11 @@ const hullMinDots = 6
 // Falcon Heavy cores span a published 12.2 m.
 const boosterGapM = 0.6
 
+// jointMinGapDots is how many dots the gap between docked hulls must cover
+// before its green joint wins every cell it touches. Under that it would cost
+// more hull than the gap it marks.
+const jointMinGapDots = 1.4
+
 // hullRound is a cylinder or cone. Positions are in the vessel's own frame, in
 // metres from the vessel position: X along the nose, Y toward side-a, Z across.
 type hullRound struct {
@@ -29,7 +34,7 @@ type hullRound struct {
 	lenM, r0, r1 float64
 	color        lipgloss.Color
 	mouth        lipgloss.Color // the r0 end's own colour (a nozzle seen from behind); "" = color
-	glow         bool           // a flame: no shading
+	glow         bool           // a flame or a dock joint: no shading
 	thin         bool           // never narrower than a dot (a leg)
 }
 
@@ -68,11 +73,20 @@ func (b hullBlock) out(az float64) orbital.Vec3 {
 
 // buildTurnedHull lays the vessel's parts out where the sim has them: the same
 // rows the docking port is measured on, and DockLayout for a docked vessel.
-func buildTurnedHull(c *spacecraft.Spacecraft) turnedHull {
+func buildTurnedHull(c *spacecraft.Spacecraft) turnedHull { return buildBurningHull(c, 1) }
+
+// buildBurningHull is buildTurnedHull with the flames at a share of their length.
+func buildBurningHull(c *spacecraft.Spacecraft, flame float64) turnedHull {
 	var h turnedHull
 	inf := math.Inf(1)
 	h.lo, h.hi = orbital.Vec3{X: inf, Y: inf}, orbital.Vec3{X: -inf, Y: -inf}
 	throttle := stageFlames(c)
+	for i := range throttle {
+		throttle[i] *= flame
+	}
+	if c.ChuteState == spacecraft.ChuteDeployed {
+		h.addCanopy(c.Stages)
+	}
 	lay, docked := sim.DockLayout(c)
 	if !docked {
 		h.addStack(c, c.Stages, 0, hullBlock{orbital.Vec3{X: -sim.DockPortTipInsetM()}, orbital.Vec3{X: 1}, orbital.Vec3{Y: 1}}, false, throttle)
@@ -90,8 +104,8 @@ func buildTurnedHull(c *spacecraft.Spacecraft) turnedHull {
 	}
 	for _, s := range sim.DockSeamPlaces(c, lay) {
 		ax := orbital.Vec3{X: s.FaceU, Y: s.FaceL}
-		r := s.WidthM / 4
-		h.rounds = append(h.rounds, hullRound{base: orbital.Vec3{X: s.PointU, Y: s.PointL}.Sub(ax.Scale(sim.DockSeamGapM / 2)), axis: ax, lenM: sim.DockSeamGapM, r0: r, r1: r, color: dockSeamColor()})
+		r := s.WidthM / 2 // right across the hull: the joint has to show
+		h.rounds = append(h.rounds, hullRound{base: orbital.Vec3{X: s.PointU, Y: s.PointL}.Sub(ax.Scale(sim.DockSeamGapM / 2)), axis: ax, lenM: sim.DockSeamGapM, r0: r, r1: r, color: dockSeamColor(), glow: true})
 	}
 	return h
 }
@@ -278,6 +292,26 @@ func (h *turnedHull) addPart(c *spacecraft.Spacecraft, s spacecraft.Stage, b hul
 	}
 }
 
+// addCanopy puts an open parachute over the top of the stack, in the launch
+// view's canopy sizes.
+func (h *turnedHull) addCanopy(stages []spacecraft.Stage) {
+	if len(stages) == 0 {
+		return
+	}
+	topR := stageHullWidthM(stages[len(stages)-1]) / 2
+	top := float64(composedStackRows(stages))*vesselSubPixelM - sim.DockPortTipInsetM()
+	skirt := top + canopyGapRows*vesselSubPixelM
+	r := math.Max(canopyMinWidth, math.Min(canopyMaxWidth, 4*topR/vesselSubPixelM+3)) * vesselSubPixelM / 2
+	for i, k := range [canopyRows][2]float64{{1, 0.9}, {0.9, 0.65}, {0.65, 0.2}} {
+		h.rounds = append(h.rounds, hullRound{base: orbital.Vec3{X: skirt + float64(i)*vesselSubPixelM}, axis: orbital.Vec3{X: 1}, lenM: vesselSubPixelM, r0: k[0] * r, r1: k[1] * r, color: canopyColor})
+	}
+	for _, side := range []orbital.Vec3{{Y: 1}, {Y: -1}, {Z: 1}, {Z: -1}} {
+		from := orbital.Vec3{X: top}.Add(side.Scale(topR / 2))
+		d := orbital.Vec3{X: skirt}.Add(side.Scale(r)).Sub(from)
+		h.rounds = append(h.rounds, hullRound{base: from, axis: d.Unit(), lenM: d.Norm(), color: canopyColor, thin: true})
+	}
+}
+
 // hullAxes is the vessel's frame in world directions: the nose, side-a (the
 // direction the sim's side ports use), and across. ok is false when the vessel
 // has no direction at all.
@@ -295,31 +329,24 @@ func hullAxes(c *spacecraft.Spacecraft) (ax, side, across orbital.Vec3, ok bool)
 }
 
 // turnedHullAt is the vessel's hull when it is at least hullMinDots long at
-// scale (dots per metre); ok is false while it is still an arrow.
-func turnedHullAt(c *spacecraft.Spacecraft, scale float64) (h turnedHull, ok bool) {
+// scale (dots per metre), its flames at the given share of their length; ok is
+// false while it is still an arrow.
+func turnedHullAt(c *spacecraft.Spacecraft, scale, flame float64) (h turnedHull, ok bool) {
 	// The stacked length is never shorter than the laid-out one: the cheap test first.
 	if c == nil || float64(composedStackRows(c.Stages))*vesselSubPixelM*scale < hullMinDots {
 		return h, false
 	}
-	h = buildTurnedHull(c)
+	h = buildBurningHull(c, flame)
 	return h, h.lengthM()*scale >= hullMinDots
 }
 
 // drawTurnedHull draws c at pos on the map as a hull. False when it is too
 // small there, or has no direction to point: the arrow stays.
 func (v *OrbitView) drawTurnedHull(w *sim.World, c *spacecraft.Spacecraft, pos orbital.Vec3, ref InspectRef) bool {
-	h, ok := turnedHullAt(c, v.canvas.Scale())
-	if !ok {
-		return false
-	}
-	ax, side, across, ok := hullAxes(c)
-	if !ok {
-		return false
-	}
+	h, ok := turnedHullAt(c, v.canvas.Scale(), 1)
 	// The star sits at the origin, so the way to it is simply -pos.
-	v.hulls.draw(v.canvas, &h, pos, ax, side, across, pos.Scale(-1).Unit(),
+	return ok && v.hulls.vessel(v.canvas, &h, c, pos, pos.Scale(-1),
 		widgets.CellTag{IsVessel: c == w.ActiveCraft(), Owner: ref.OwnerKey(), Area: true})
-	return true
 }
 
 // Sampling each dot slightly off its middle keeps a joint that falls exactly on
@@ -339,6 +366,32 @@ type hullPainter struct {
 	color  []lipgloss.Color
 	rounds []screenRound
 	plates []screenPlate
+	drawn  dotBox // where the last hull drawn can be: see covers
+}
+
+// covers reports whether the last hull drawn has a dot in canvas row row,
+// columns col0 to col1.
+func (hp *hullPainter) covers(cv *widgets.Canvas, row, col0, col1 int) bool {
+	b := hp.drawn
+	for y := max(b.y0, row*4); y < min(b.y1, row*4+4); y++ {
+		for x := max(b.x0, col0*2); x < min(b.x1, col1*2+2); x++ {
+			if !math.IsInf(hp.depth[y*cv.Cols()*2+x], -1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// vessel draws c's hull h at pos, lit from the direction sun. False when the
+// vessel has no direction to point.
+func (hp *hullPainter) vessel(cv *widgets.Canvas, h *turnedHull, c *spacecraft.Spacecraft, pos, sun orbital.Vec3, tag widgets.CellTag) bool {
+	ax, side, across, ok := hullAxes(c)
+	if !ok {
+		return false
+	}
+	hp.draw(cv, h, pos, ax, side, across, sun.Unit(), tag)
+	return true
 }
 
 // dotBox is the dots a piece can touch: x0 <= px < x1, y0 <= py < y1.
@@ -476,6 +529,7 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 		hp.plates = append(hp.plates, s)
 	}
 
+	hp.drawn = all
 	for y := all.y0; y < all.y1; y++ {
 		for x := all.x0; x < all.x1; x++ {
 			hp.depth[y*w+x] = math.Inf(-1)
@@ -496,10 +550,12 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 			}
 		}
 	}
+	joints := sim.DockSeamGapM*scale >= jointMinGapDots
 	for y := all.y0; y < all.y1; y++ {
 		for x := all.x0; x < all.x1; x++ {
 			if !math.IsInf(hp.depth[y*w+x], -1) {
 				tag.Color = hp.color[y*w+x]
+				tag.Joint = joints && tag.Color == dockSeamColor()
 				cv.SetAreaDot(x, y, tag)
 			}
 		}

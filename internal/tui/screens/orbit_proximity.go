@@ -516,7 +516,7 @@ func proximityGateRingCentre(st sim.ProximityState) orbital.Vec3 {
 		// The newest seam as the own sprite draws it (the same screen-plane
 		// projection the port marks use), not the raw 3-D axis.
 		basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
-		c := proximityPortWorld(st.CraftWorld, st.Own.Axis, basis, st.SeamOffsetM)
+		c := st.CraftWorld.Add(st.Own.Axis.Scale(st.SeamOffsetM))
 		if st.SeamSideM != 0 { // a side seam: the same projection of the hull's side
 			sx, sy := st.Own.Side.Dot(basis.X), st.Own.Side.Dot(basis.Y)
 			if m := math.Hypot(sx, sy); m > 1e-9 {
@@ -659,24 +659,6 @@ func proximitySpriteHeightCells(stages []spacecraft.Stage, scale float64) float6
 	return heightPx / canvasCellPxH
 }
 
-// proximityTargetHullInputs resolves what the TARGET side of the
-// hull-sprite draw has to work with. A local vessel target carries its
-// own Stages + CurrentAttitudeDir, exactly like any other craft the
-// launch screen already composes (drawSOICraft's own precedent — a
-// sibling vessel in view gets its own sprite, not a shared one). A
-// multiplayer ghost carries neither: Ghost (ghost.go) is a name, a
-// glyph and a Kepler-propagated state — nothing about how the vessel is
-// built — so it falls back to the diamond-glyph path below rather than
-// invent a class-default silhouette this slice has no data to justify
-// (see the PR body for the explicit call).
-func proximityTargetHullInputs(w *sim.World) ([]spacecraft.Stage, orbital.Vec3) {
-	c, _, ok := w.ResolveTargetCraft()
-	if !ok || c == nil {
-		return nil, orbital.Vec3{}
-	}
-	return c.Stages, c.CurrentAttitudeDir
-}
-
 // stageHullWidthM is one stage's hull width in metres: its part's published
 // diameter (ADR 0061), else the launch view's floored sprite px at one sprite
 // row of metres, so the fallback matches sim.StackWidthM exactly.
@@ -687,110 +669,18 @@ func stageHullWidthM(s spacecraft.Stage) float64 {
 	return float64(stageSpriteWidthPx(s)) * vesselSubPixelM
 }
 
-// hullRect is one filled rectangle of a Proximity hull in metres: tailM..headM
-// along the stack axis (from the vessel position), widthM wide, its centre
-// acrossM off the axis (booster columns only).
-type hullRect struct {
-	tailM, headM, widthM, acrossM float64
-	color                         lipgloss.Color
-	joint                         bool // the dock seam's line
-}
-
-// proximityHullRects lays a stack out at true metres from launchStackLayout:
-// the same rects, rows and docked flips the launch view composes, with each
-// stage at its hull width instead of the sprite lattice. Tapers and
-// separators take the lower stage's width; a booster column sits against the
-// core with one sprite column (vesselSubPixelM) of gap.
-func proximityHullRects(stages []spacecraft.Stage, seams []int) []hullRect {
-	var out []hullRect
-	for _, r := range flipDockedBlocks(launchStackLayout(stages), seams) {
-		tail := r.tailRows()*vesselSubPixelM - sim.DockPortTipInsetM()
-		h := hullRect{tailM: tail, headM: tail + float64(r.rows)*vesselSubPixelM, widthM: stageHullWidthM(stages[r.stage]), color: r.color}
-		if r.kind == rectSeam { // the joint: a zero-length line, one dot thick at any zoom
-			h.tailM = r.seamLineRow() * vesselSubPixelM // a dot row, so no half-row edge inset
-			h.headM = h.tailM
-			h.joint = true
-		}
-		if r.kind == rectSide {
-			if st := stages[r.stage]; st.DiameterM <= 0 {
-				h.widthM = float64(boosterColumnWidthPx(st)) * vesselSubPixelM // the px rule, no 4-px floor
-			}
-			sign := 1.0
-			if r.xOffset < 0 {
-				sign = -1
-			}
-			h.acrossM = sign * (stageHullWidthM(stages[r.stage+1])/2 + h.widthM/2 + vesselSubPixelM)
-		}
-		out = append(out, h)
+// drawProximityHull draws c as its turned hull (ADR 0080) at anchor, at true
+// size and as seen from the camera's side. shown is the caller's per-vessel
+// hysteresis latch; returns false, latch cleared, when the hull is too small
+// and the caller draws the glyph.
+func (v *OrbitView) drawProximityHull(shown *bool, c *spacecraft.Spacecraft, anchor orbital.Vec3) bool {
+	*shown = proximitySpriteVisible(*shown, proximitySpriteHeightCells(c.Stages, v.canvas.Scale()))
+	if *shown {
+		h := buildTurnedHull(c)
+		// Tagged IsVessel: a click anywhere on the hull is a click on the vessel.
+		*shown = v.hulls.vessel(v.canvas, &h, c, anchor, anchor.Scale(-1), widgets.CellTag{IsVessel: true, Area: true})
 	}
-	return out
-}
-
-// drawProximityHull attempts the composed-from-stages silhouette at
-// anchorWorld, in the target-centred LVLH basis (screen-right =
-// AlongTrack, screen-down = −RadialOut) that renderProximity already
-// pinned as the canvas basis for this frame.
-//
-// True relative scale: ComposeLaunchSprite's per-dot stride is the
-// FIXED real-world vesselSubPixelM (launch_sprite.go's own precedent —
-// "the composed geometry is real metres, and it is the canvas's zoom
-// that turns those metres into screen pixels"). Proximity's canvas
-// already carries the LVLH pixels-per-metre scale the Framing Event
-// fitted (renderProximity / proximityFitRadius), so reusing the launch
-// composers here needs no scale translation of its own: a true 10 m
-// vessel composes to true 10 m of canvas real-estate, whatever that
-// happens to project to at the current zoom.
-//
-// Orientation: attitudeDir is projected into the screen plane exactly
-// as the launch screen's gravity-turn lean already does
-// (stackDirScreen, inside the Compose* functions) — a genuine
-// continuous lean within the LVLH plane, not a snap to a fixed pose.
-// What it can NOT do is rotate out of that plane: any attitude
-// component along the frame's CrossTrack axis (toward/away from the
-// camera) has no representation in a flat sprite, so a hull banking on
-// that axis renders at its in-plane projection — the nearest pose the
-// machinery supports, the same limitation the launch screen already
-// lives with. Full 3-D rotation is deferred, not built here (ADR 0043
-// §2: port-alignment gameplay, the feature that would actually need
-// it, is visibility-only for now).
-//
-// shown is the caller's per-vessel hysteresis latch (proximitySpriteVisible);
-// this updates it in place. Returns false — *shown left cleared —
-// whenever there's nothing to compose or it doesn't clear the
-// hysteresis band, so the caller's existing glyph fallback runs
-// unchanged.
-func (v *OrbitView) drawProximityHull(shown *bool, stages []spacecraft.Stage, attitudeDir orbital.Vec3, anchorWorld orbital.Vec3, frame orbital.LVLHFrame, seams ...int) bool {
-	heightCells := proximitySpriteHeightCells(stages, v.canvas.Scale())
-	*shown = proximitySpriteVisible(*shown, heightCells)
-	if !*shown {
-		return false
-	}
-	rects := proximityHullRects(stages, seams)
-	if len(rects) == 0 {
-		// Defensive: composedStackRows and launchStackLayout agree on what
-		// counts as "no sprite", so heightCells should already have been 0
-		// and *shown false above; this only guards a future drift.
-		*shown = false
-		return false
-	}
-	basis := widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut}
-	sx, sy := stackDirScreen(attitudeDir, basis)
-	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
-	across := basis.X.Scale(-sy).Add(basis.Y.Scale(sx))
-	// Tagged IsVessel (not plain PlotColored): Proximity's click routing
-	// resolves a vessel hit through HitAt/IsVessel (app.go), so the hull is
-	// clickable across its whole silhouette. No bell, legs, flame or canopy:
-	// the bell and legs were sized off the 4-px lattice throat and left the
-	// view with it (ADR 0061 decision 3).
-	drawJoints := jointShows(v.canvas.Scale())
-	for _, r := range rects {
-		if r.joint && !drawJoints {
-			continue
-		}
-		v.fillHullRect(anchorWorld.Add(across.Scale(r.acrossM)), along, across, r.tailM, r.headM, r.widthM,
-			widgets.CellTag{Color: r.color, IsVessel: true, Joint: r.joint})
-	}
-	return true
+	return *shown
 }
 
 // drawProximityVessels stamps the two vessels: the target dead centre
@@ -815,11 +705,11 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		if proximityHullBoxed(st) {
 			drew = v.drawProximityHullBox(&v.proxTargetSpriteShown, ghostHullHeightCells(g, v.canvas.Scale()), st.TargetWorld, g.Attitude, st.Frame, st.Target, render.ColorDim)
 		} else {
-			drew = v.drawProximityGhostHull(&v.proxTargetSpriteShown, g, st.TargetWorld, st.Frame)
+			drew = v.drawProximityGhostHull(&v.proxTargetSpriteShown, g, st.TargetWorld)
 		}
 		if drew {
 			if st.Target.HasPort() {
-				v.drawProximityPortMarks(st.TargetWorld, st.Target, g.Attitude, st.Frame, st.TargetPort, render.ColorTarget)
+				v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, render.ColorTarget)
 			}
 		} else {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
@@ -827,25 +717,18 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', render.ColorTarget)
 		}
 	} else {
-		targetStages, targetAttitude := proximityTargetHullInputs(w)
-		var targetSeams []int
-		if tc, _, ok := w.ResolveTargetCraft(); ok {
-			targetSeams = sim.DockSeams(tc)
-		}
 		drew := false
-		if proximityHullBoxed(st) {
-			drew = v.drawProximityHullBox(&v.proxTargetSpriteShown, proximitySpriteHeightCells(targetStages, v.canvas.Scale()), st.TargetWorld, targetAttitude, st.Frame, st.Target, render.ColorTarget)
-		} else if tc, _, ok := w.ResolveTargetCraft(); ok && sim.HasMates(tc) {
-			drew = v.drawProximityMated(&v.proxTargetSpriteShown, tc, st.Target.Side, st.TargetWorld, st.Frame)
-		} else {
-			drew = v.drawProximityHull(&v.proxTargetSpriteShown, targetStages, targetAttitude, st.TargetWorld, st.Frame, targetSeams...)
+		if tc, _, ok := w.ResolveTargetCraft(); ok && proximityHullBoxed(st) {
+			drew = v.drawProximityHullBox(&v.proxTargetSpriteShown, proximitySpriteHeightCells(tc.Stages, v.canvas.Scale()), st.TargetWorld, tc.CurrentAttitudeDir, st.Frame, st.Target, render.ColorTarget)
+		} else if ok {
+			drew = v.drawProximityHull(&v.proxTargetSpriteShown, tc, st.TargetWorld)
 		}
 		if !drew {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
 			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', render.ColorTarget)
 		} else if st.Target.HasPort() {
-			v.drawProximityPortMarks(st.TargetWorld, st.Target, targetAttitude, st.Frame, st.TargetPort, render.ColorTarget)
+			v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, render.ColorTarget)
 		}
 	}
 
@@ -869,21 +752,9 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 	}
 	_, _, onCanvas := v.canvasCell(st.CraftWorld)
 	if onCanvas || (active != nil && v.hullReachesFrame(st.CraftWorld, active.Stages)) {
-		var ownStages []spacecraft.Stage
-		var ownAttitude orbital.Vec3
-		if active != nil {
-			ownStages = active.Stages
-			ownAttitude = active.CurrentAttitudeDir
-		}
-		drawn := false
-		if sim.HasMates(active) {
-			drawn = v.drawProximityMated(&v.proxOwnSpriteShown, active, st.Own.Side, st.CraftWorld, st.Frame)
-		} else {
-			drawn = v.drawProximityHull(&v.proxOwnSpriteShown, ownStages, ownAttitude, st.CraftWorld, st.Frame, sim.DockSeams(active)...)
-		}
-		if drawn {
+		if active != nil && v.drawProximityHull(&v.proxOwnSpriteShown, active, st.CraftWorld) {
 			if st.Own.HasPort() {
-				v.drawProximityPortMarks(st.CraftWorld, st.Own, ownAttitude, st.Frame, st.OwnPort, activeColor)
+				v.drawProximityPortMarks(st.CraftWorld, st.Own, st.OwnPort, activeColor)
 			}
 			return
 		}

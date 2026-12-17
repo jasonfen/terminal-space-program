@@ -65,6 +65,9 @@ type LaunchView struct {
 	hAxisValue     orbital.Vec3
 	hAxisWasLanded bool
 
+	// hulls draws the vessels and the tower as turned hulls (ADR 0080).
+	hulls hullPainter
+
 	// burnColStart/burnColEnd track this screen's OWN [»Burn] button
 	// (#456 fix): PR #445 added the button's rendering here but never
 	// gave the click a hit-test of its own, so app.go's mouse dispatch
@@ -534,7 +537,16 @@ func (v *LaunchView) renderScene(w *sim.World, craft *spacecraft.Spacecraft, cor
 	// orbit screen's behaviour, and the body fills the right cell-band.
 	v.canvas.SetScale(1.0 / scale)
 
-	v.canvas.Center(camWorld)
+	// The middle of the hull is the middle of the picture: a tall rocket fits
+	// the opening zoom, and the closest zoom is not all engine and ground.
+	hull, isHull := turnedHullAt(craft, v.canvas.Scale(), launchFlamePulse())
+	centre := camWorld
+	if ax, side, _, ok := hullAxes(craft); ok && isHull {
+		m := hull.middle()
+		centre = centre.Add(ax.Scale(m.X)).Add(side.Scale(m.Y))
+	}
+	v.canvas.Center(centre)
+	sun := launchSun(w, craft, localUp)
 
 	// Horizon band + two-step sky above (v0.40 / #424).
 	v.drawHorizonAndFill(body, bodyCentre, altitudeM, vShipSea(w))
@@ -565,24 +577,13 @@ func (v *LaunchView) renderScene(w *sim.World, craft *spacecraft.Spacecraft, cor
 		v.drawAscentArc(bodyCentre, ascent.Arc)
 	}
 
-	// The air scale (ADR 0051 decision 8, slice 4 item 3): only on
-	// worlds with an atmosphere, only while still below its top, exactly
-	// ascent.HasQBand's own gate, the same one the retired
-	// ATMOSPHERE box used (an airless-body ascent gets the arc and the
-	// attitude markers but has no air column to chart). Drawn onto the
-	// canvas here, before composeChips runs, so a box painted afterward
-	// always wins any column it happens to share.
-	if ascending && ascent.HasQBand {
-		col := v.airScaleColumnBound(w, v.canvas.Cols())
-		v.drawAscentAirScale(ascent.QBand, col, 1, v.airScaleLabelLeftBound(w))
-	}
-
 	// Pad marker at the active craft's launch site, depth-culled.
-	v.drawPadMarker(w, craft, bodyCentre, camFromBody)
+	if towerHeightM/scale < padMarkerTowerDots {
+		v.drawPadMarker(w, craft, bodyCentre, camFromBody)
+	}
 	v.drawTargetSiteMarks(w, bodyCentre, camFromBody)
 
-	// Launch tower (Slice 2): body-fixed multi-cell sprite at the pad.
-	v.drawLaunchTower(w, craft, bodyCentre, camFromBody, scale)
+	v.drawLaunchTower(w, craft, bodyCentre, sun)
 
 	// Breadcrumb trail: each TrailPoint re-projected via
 	// BodyFixedToWorld so the trace rotates with the body.
@@ -592,14 +593,27 @@ func (v *LaunchView) renderScene(w *sim.World, craft *spacecraft.Spacecraft, cor
 	// stages, sister crafts, anything sharing the primary. Drawn
 	// after the trail so an exact-overlap stage glyph wins over a
 	// trail dot.
-	v.drawSOICraft(w, craft, bodyCentre, camFromBody, basis, scale)
+	v.drawSOICraft(w, craft, bodyCentre, camFromBody, sun)
 
-	// Active vessel at the camera centre. v0.11.3 (Slice 4):
-	// composed-from-stages sprite + amber pulsed flame below
-	// Stages[0]. Falls back to the legacy single-glyph render
-	// when no stage carries a LaunchSprite (custom NewFromStages
-	// crafts or sprite-less catalog overlays).
-	if !v.drawComposedRocket(craft, camWorld, basis, scale) {
+	// Your vessel: its turned hull (ADR 0080), or its glyph while that is too
+	// small or nothing in the stack is drawn.
+	v.hulls.drawn = dotBox{}
+	isHull = isHull && v.drawHull(&hull, craft, camWorld, sun)
+
+	// The air scale (ADR 0051 decision 8, slice 4 item 3): only on
+	// worlds with an atmosphere, only while still below its top, exactly
+	// ascent.HasQBand's own gate, the same one the retired
+	// ATMOSPHERE box used (an airless-body ascent gets the arc and the
+	// attitude markers but has no air column to chart). Drawn onto the
+	// canvas here, before composeChips runs, so a box painted afterward
+	// always wins any column it happens to share. After the hull, which it
+	// is left out behind.
+	if ascending && ascent.HasQBand {
+		col := v.airScaleColumnBound(w, v.canvas.Cols())
+		v.drawAscentAirScale(ascent.QBand, col, 1, v.airScaleLabelLeftBound(w))
+	}
+
+	if !isHull {
 		glyph := '+'
 		if craft.Glyph != "" {
 			for _, r := range craft.Glyph {
@@ -652,7 +666,39 @@ func (v *LaunchView) drawRCSPuffs(w *sim.World, active *spacecraft.Spacecraft, b
 	}
 }
 
-// drawComposedRocket plots a vessel's composed-from-stages launch
+// drawHull draws c's hull h with its tail at pos, so it stands on the ground. A
+// stack is laid out from half a sprite row under the vessel's position, where
+// the docking ports are measured from; at 0.2 m a dot that is 4 dots of rocket
+// in the ground.
+func (v *LaunchView) drawHull(h *turnedHull, c *spacecraft.Spacecraft, pos, sun orbital.Vec3) bool {
+	tail := c.CurrentAttitudeDir.Unit().Scale(sim.DockPortTipInsetM())
+	return v.hulls.vessel(v.canvas, h, c, pos.Add(tail), sun, widgets.CellTag{Area: true})
+}
+
+// launchFlamePulse is the flames' length this frame: two steps that swap every
+// flameFrameMs of real time, so warp does not change the beat.
+func launchFlamePulse() float64 {
+	if time.Now().UnixMilli()/flameFrameMs%2 == 0 {
+		return 1
+	}
+	return 0.88
+}
+
+// launchSun is the direction the hulls are lit from. The picture's sky is
+// always a day sky, so the Sun never stands lower than launchSunMinUp.
+func launchSun(w *sim.World, c *spacecraft.Spacecraft, up orbital.Vec3) orbital.Vec3 {
+	sun := w.BodyPosition(c.Primary).Add(c.State.R).Scale(-1).Unit()
+	if low := launchSunMinUp - sun.Dot(up); low > 0 {
+		sun = sun.Add(up.Scale(low)).Unit()
+	}
+	return sun
+}
+
+const launchSunMinUp = 0.3
+
+// drawComposedRocket is the flat picture the turned hull replaced (ADR 0080
+// decision 3), kept with the Compose functions until the hull has been flown.
+// It plots a vessel's composed-from-stages launch
 // sprite + flame at anchorWorld via the launch-render basis and
 // scale (v0.11.3 Slice 4). Returns false when no stage carries a
 // LaunchSprite — caller falls back to the legacy single-glyph
@@ -1377,7 +1423,10 @@ func (v *LaunchView) drawAscentAirScale(qb sim.AscentQBand, markerCol, topRow, l
 		if label != "" {
 			label = fitAirScaleLabel(label, markerCol, leftBound)
 		}
-		if label != "" {
+		if v.hulls.covers(v.canvas, row, markerCol, markerCol) {
+			continue
+		}
+		if label != "" && !v.hulls.covers(v.canvas, row, markerCol-lipgloss.Width(label), markerCol) {
 			v.canvas.SetCellLabel(markerCol-lipgloss.Width(label), row, label)
 		}
 		v.canvas.SetCellLabel(markerCol, row, glyph)
@@ -1432,18 +1481,6 @@ func (v *LaunchView) drawPadMarker(w *sim.World, craft *spacecraft.Spacecraft, b
 	v.canvas.SetCellOverlay(padWorld, '+')
 }
 
-// LUT silhouette dimensions in real-world metres. Stylised at half
-// the real LC-39A LUT (~135 m crawler-tower height); chose 60 m
-// total so the tower reads tall-but-finite at pad zoom and shrinks
-// smoothly as the autoscale zooms out. 9-row sprite has 8 above-base
-// rows × 7.5 m = 60 m total height. Width is 2 cols × 4 m = 8 m
-// (real LC-39A MLP is ~50 m square but the silhouette is stylised
-// narrower). Fixed regardless of zoom — see drawLaunchTower comment.
-const (
-	lutRowHeightM = 7.5
-	lutColWidthM  = 4.0
-)
-
 // vesselSubPixelM (v0.11.5-followup) pins the launch-sprite sub-pixel
 // stride to a real-world metre value, so the rocket / bell / legs /
 // flame shrink on screen as the chase-cam autozoom grows — same
@@ -1460,97 +1497,54 @@ const (
 // (px/m = 1 / scale) so the rocket gets smaller as altitude grows.
 const vesselSubPixelM = 1.5
 
-// lutSprite is the v0.11.1 Slice 2 generic mobile-launcher silhouette.
-// 2 cells wide; bottom row is the MLP base, top row is the crown
-// (swing-arm hint). Row 0 = top, last row = base; each pair is
-// (left-column, right-column). A zero rune ('\x00') means "no glyph
-// at this cell" — used to draw a sparse outline at the crown row
-// (the swing-arm sits in the right column only).
-// launchTowerColor (issue #424 / ADR 0048 §4) is the mobile-launcher
-// silhouette's colour — a cool structural slate distinct in HUE (not
-// just brightness) from every vehicle body tone, so the tower reads
-// as its own thing rather than blending into "dim grey" wherever a
-// stage happens to render dim too. Deliberately its own constant
-// rather than reusing render.ColorDim (kept for the trail / distant-
-// craft fallback dot, and now for the stage separator row — see
-// stageSeparatorColor in launch_sprite.go).
+// launchTowerColor is the launch tower's: a cool slate, apart in hue from every
+// vessel body (issue #424 / ADR 0048 section 4).
 const launchTowerColor = lipgloss.Color("#6E7C8C")
 
-var lutSprite = [][2]rune{
-	{'╤', 0},
-	{'║', '╤'},
-	{'║', '║'},
-	{'║', '║'},
-	{'║', '║'},
-	{'║', '║'},
-	{'║', '║'},
-	{'╤', '╤'},
-	{'█', '█'},
-}
+// The tower's size: the stylised 60 m by 8 m it has always had (half the real
+// LC-39A's height), now standing towerGapM east of the pad, clear of a Saturn
+// V's 9.6 m fins.
+const (
+	towerHeightM = 60.0
+	towerWidthM  = 8.0
+	towerGapM    = 12.0
+	towerDeckM   = 7.5
+	// padMarkerTowerDots is how small the tower gets before the pad's cross
+	// takes over: two cells.
+	padMarkerTowerDots = 8.0
+)
 
-// drawLaunchTower stamps the generic mobile-launcher sprite at the
-// active craft's launch site. The base row coincides with the pad's
-// world position; rows step upward by one terminal-cell of screen
-// along the pad's local-up; the second column steps east by one
-// terminal-cell. Both axes are body-fixed (independent of the
-// chase-cam's hAxis) so the tower's two columns stay geographically
-// anchored even as the camera swings during the gravity turn.
-//
-// World-units-per-screen-cell: `scaleMPerPx` here is the live
-// `renderScene` scalar (output of launchAutoScale / LaunchZoom; named
-// m/cell in the plan but functionally m/px because renderScene passes
-// `1/scale` straight into Canvas.SetScale which expects px/m). Each
-// terminal cell is `canvasCellPxH` × `canvasCellPxW` braille pixels,
-// so the per-cell world stride is `scaleMPerPx · canvasCellPx{H,W}`.
-// Slice-2-as-shipped omitted the pixel-to-cell correction and the
-// 9-row sprite collapsed into ~2 screen cells at altitude > a few m.
-//
-// Each glyph cell is depth-culled by the same isNearHemisphere check
-// the pad marker uses, so when the body rotates the launch site to
-// the far hemisphere the tower vanishes.
-func (v *LaunchView) drawLaunchTower(w *sim.World, craft *spacecraft.Spacecraft, bodyPos, camFromBody orbital.Vec3, scaleMPerPx float64) {
-	body := craft.Primary
-	dir := render.BodyFixedToWorld(body, craft.LaunchLatDeg, craft.LaunchLonDeg, w.Clock.SimTime)
-	padFromBody := orbital.Vec3{X: dir.X, Y: dir.Y, Z: dir.Z}.Scale(body.RadiusMeters())
-
-	padUp := orbital.Vec3{X: dir.X, Y: dir.Y, Z: dir.Z}
-	east := render.BodyFrameEast(body, render.Vec3{X: padFromBody.X, Y: padFromBody.Y, Z: padFromBody.Z})
-	padEast := orbital.Vec3{X: east.X, Y: east.Y, Z: east.Z}
-
-	// Per-cell stride is FIXED real-world metres, not zoom-scaled.
-	// The original v0.11.1 cut used `scaleMPerPx · canvasCellPx{H,W}`,
-	// which meant the LUT's world height grew with the chase-cam
-	// autozoom: as the rocket gained altitude, scaleMPerPx grew
-	// proportionally to altitude, so LUT-top-altitude = (4/3) ×
-	// rocket-altitude — the rocket could never clear the LUT.
-	// Fixing per-row stride to a real-world value (stylised at
-	// ~7 m/row → ~60 m total tower height, half the real LC-39A
-	// LUT) means the LUT shrinks on screen as the autozoom grows,
-	// which is the correct perspective behaviour. _ = scaleMPerPx
-	// retains the parameter signature for caller compatibility.
-	_ = scaleMPerPx
-	cellWorldY := lutRowHeightM
-	cellWorldX := lutColWidthM
-
-	rows := len(lutSprite)
-	for r := 0; r < rows; r++ {
-		rowAbove := float64(rows - 1 - r) // base at row 0 world height
-		for col := 0; col < 2; col++ {
-			glyph := lutSprite[r][col]
-			if glyph == 0 {
-				continue
-			}
-			cellFromBody := padFromBody.
-				Add(padUp.Scale(rowAbove * cellWorldY)).
-				Add(padEast.Scale(float64(col) * cellWorldX))
-			if !isNearHemisphere(cellFromBody, camFromBody) {
-				continue
-			}
-			cellWorld := bodyPos.Add(cellFromBody)
-			v.canvas.PlotColored(cellWorld, launchTowerColor)
-			v.canvas.SetCellOverlay(cellWorld, glyph)
+// launchTower is the tower as a frame of two legs, a deck every towerDeckM and a
+// cross brace between decks, so the sky shows through. X is up, Y east.
+var launchTower = func() (h turnedHull) {
+	bar := func(x0, y0, x1, y1 float64) {
+		a := orbital.Vec3{X: x0, Y: towerGapM + y0}
+		d := orbital.Vec3{X: x1, Y: towerGapM + y1}.Sub(a)
+		h.rounds = append(h.rounds, hullRound{base: a, axis: d.Unit(), lenM: d.Norm(), r0: 0.3, r1: 0.3, color: launchTowerColor, thin: true})
+	}
+	bar(0, 0, towerHeightM, 0)
+	bar(0, towerWidthM, towerHeightM, towerWidthM)
+	for x, left := 0.0, true; x < towerHeightM; x, left = x+towerDeckM, !left {
+		bar(x+towerDeckM, 0, x+towerDeckM, towerWidthM)
+		if left {
+			bar(x, 0, x+towerDeckM, towerWidthM)
+		} else {
+			bar(x, towerWidthM, x+towerDeckM, 0)
 		}
 	}
+	return h
+}()
+
+// drawLaunchTower draws the tower beside the active vessel's launch site, fixed
+// to the ground.
+func (v *LaunchView) drawLaunchTower(w *sim.World, craft *spacecraft.Spacecraft, bodyPos, sun orbital.Vec3) {
+	body := craft.Primary
+	dir := render.BodyFixedToWorld(body, craft.LaunchLatDeg, craft.LaunchLonDeg, w.Clock.SimTime)
+	up := orbital.Vec3{X: dir.X, Y: dir.Y, Z: dir.Z}
+	pad := up.Scale(body.RadiusMeters())
+	e := render.BodyFrameEast(body, render.Vec3{X: pad.X, Y: pad.Y, Z: pad.Z})
+	east := orbital.Vec3{X: e.X, Y: e.Y, Z: e.Z}
+	v.hulls.draw(v.canvas, &launchTower, bodyPos.Add(pad), up, east, up.Cross(east), sun, widgets.CellTag{Area: true})
 }
 
 // Canvas cell pixel dimensions — mirrors widgets.Canvas.Resize, which
@@ -1571,11 +1565,10 @@ const (
 // bounds handle the off-frame case via Project's ok=false return inside
 // SetCellOverlay. No age or distance cull (Slice 2 grill resolution).
 //
-// v0.11.3 Slice 4: dropped stages render via the same composed-sprite
-// path as the active vessel (now single-stage stacks) and inherit their
-// CurrentAttitudeDir from the parent at decouple time. Falls back to
-// the single-glyph render for crafts with no LaunchSprite.
-func (v *LaunchView) drawSOICraft(w *sim.World, active *spacecraft.Spacecraft, bodyPos, camFromBody orbital.Vec3, basis widgets.Basis, scaleMPerPx float64) {
+// Each is its turned hull like your own vessel, or its glyph while that is too
+// small. Your Target keeps a green glyph over its nose, so it still reads in
+// TARGET green (playtest 2026-10-07).
+func (v *LaunchView) drawSOICraft(w *sim.World, active *spacecraft.Spacecraft, bodyPos, camFromBody, sun orbital.Vec3) {
 	targetIdx := -1
 	if _, idx, ok := w.ResolveTargetCraft(); ok {
 		targetIdx = idx
@@ -1599,21 +1592,26 @@ func (v *LaunchView) drawSOICraft(w *sim.World, active *spacecraft.Spacecraft, b
 			glyph = r
 			break
 		}
-		if i == targetIdx {
-			// Your Target reads in TARGET green, as on the map (playtest
-			// 2026-10-07: the targeted vessel showed as plain white here).
-			// Its glyph, not a sprite, so the colour carries at any scale.
-			v.canvas.PlotColored(cellWorld, render.ColorTarget)
-			v.canvas.SetCellOverlayColored(cellWorld, glyph, render.ColorTarget)
+		if h, ok := turnedHullAt(c, v.canvas.Scale(), launchFlamePulse()); ok && v.drawHull(&h, c, cellWorld, sun) {
+			if i == targetIdx {
+				ax, side, _, _ := hullAxes(c)
+				nose := cellWorld.Add(ax.Scale(h.hi.X + targetGlyphGapDots/v.canvas.Scale())).Add(side.Scale(h.middle().Y))
+				v.canvas.SetCellOverlayColored(nose, glyph, render.ColorTarget)
+			}
 			continue
 		}
-		if v.drawComposedRocket(c, cellWorld, basis, scaleMPerPx) {
+		if i == targetIdx {
+			v.canvas.PlotColored(cellWorld, render.ColorTarget)
+			v.canvas.SetCellOverlayColored(cellWorld, glyph, render.ColorTarget)
 			continue
 		}
 		v.canvas.PlotColored(cellWorld, render.ColorDim)
 		v.canvas.SetCellOverlay(cellWorld, glyph)
 	}
 }
+
+// targetGlyphGapDots is how far over its nose a Target's green glyph stands.
+const targetGlyphGapDots = 6
 
 // drawTrail re-projects each TrailPoint via BodyFixedToWorld at the
 // CURRENT sim-time so the trail visibly rotates with the body. Same

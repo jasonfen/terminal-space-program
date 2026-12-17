@@ -29,7 +29,7 @@ import (
 // column lands on the same canvas px). It does NOT catch a row-gap
 // aliasing where the intended column is right but rows in between two
 // samples are simply dark — see
-// TestRealLaunchView_SII_EveryRowInSpanIsLit for that.
+// TestRealLaunchView_EveryRowOfTheRocketIsLit for that.
 func TestRealLaunchView_SIC_ColumnsAreSolid(t *testing.T) {
 	w, c := spawnSaturnVOnPad(t)
 	for i := 0; i < 5; i++ {
@@ -97,24 +97,11 @@ func TestRealLaunchView_SIC_ColumnsAreSolid(t *testing.T) {
 	}
 }
 
-// TestRealLaunchView_SII_EveryRowInSpanIsLit is the row-gap counterpart
-// to TestRealLaunchView_SIC_ColumnsAreSolid: it doesn't just check that
-// samples land on a consistent column, it checks that EVERY sub-pixel
-// ROW within the stage's vertical span has a lit pixel in the stage's
-// column band — the exact property that failed on the after2 capture
-// (rows 3-16, cols 70-73 alternating a fully-lit cell row with a sparse
-// one: ComposeLaunchSprite samples every vesselSubPixelM = 1.5 m, but
-// the chase-cam's actual sub-pixel pitch on the pad is FINER than that,
-// so a single point per sample left every other sub-pixel row dark).
-//
-// Checked on S-II (Stages[1]), not S-IC: S-IC's base sits right at pad
-// level, close enough to the ground-band fill (issue #424 item 5) that
-// a naive "is ANY pixel lit in this row" check could pass by
-// coincidence from the UNRELATED ground fill rather than the sprite
-// itself. S-II sits a full S-IC (24 rows x 1.5 m = 36 m) above that,
-// comfortably clear of the ground band, so a lit pixel there can only
-// be the rocket.
-func TestRealLaunchView_SII_EveryRowInSpanIsLit(t *testing.T) {
+// TestRealLaunchView_EveryRowOfTheRocketIsLit is the row-gap counterpart to
+// TestRealLaunchView_SIC_ColumnsAreSolid: every row from nozzles to nose has a
+// lit dot in the middle of the rocket. The old sprite left dark stripes when
+// the picture was finer than its 1.5 m samples (#424).
+func TestRealLaunchView_EveryRowOfTheRocketIsLit(t *testing.T) {
 	w, c := spawnSaturnVOnPad(t)
 	for i := 0; i < 5; i++ {
 		w.Tick()
@@ -124,51 +111,14 @@ func TestRealLaunchView_SII_EveryRowInSpanIsLit(t *testing.T) {
 	v := NewLaunchView(th, NewOrbitView(th))
 	v.Render(w, 140, 40)
 
-	basis := v.canvas.Basis()
-	anchorWorld := v.canvas.CenterWorld()
-	cmd := c.CurrentAttitudeDir
-
-	sii := c.Stages[1]
-	if sii.Name != "S-II" {
-		t.Fatalf("Stages[1] = %q, want S-II", sii.Name)
+	// The hull's middle is the middle of the picture, and the nose points up.
+	h := buildTurnedHull(c)
+	half := (h.hi.X - h.lo.X) / 2 * v.canvas.Scale()
+	minPx, maxPx := v.canvas.Cols()-2, v.canvas.Cols()+2
+	minPy, maxPy := v.canvas.Rows()*2-int(half)+1, v.canvas.Rows()*2+int(half)-1
+	if minPy < 0 || maxPy-minPy < 80 {
+		t.Fatalf("setup: the rocket spans rows %d..%d, want all of it on the canvas", minPy, maxPy)
 	}
-	siiColor := stageSpriteColor(sii)
-
-	// Compose the FULL stack (not S-II alone) so S-II's samples land at
-	// the same rowOffset the real render placed them at — S-IC's rows
-	// plus whatever taper/separator rows sit between S-IC and S-II.
-	full := ComposeLaunchSprite(c.Stages, cmd, basis, vesselSubPixelM)
-
-	var siiSamples []SpritePixel
-	for _, p := range full {
-		if p.Color == siiColor {
-			siiSamples = append(siiSamples, p)
-		}
-	}
-	if len(siiSamples) == 0 {
-		t.Fatal("no S-II-coloured samples found in the composed stack")
-	}
-
-	minPx, maxPx, minPy, maxPy := 1<<30, -(1 << 30), 1<<30, -(1 << 30)
-	for _, p := range siiSamples {
-		px, py, ok := v.canvas.ProjectAnchored(anchorWorld, p.OffsetWorld)
-		if !ok {
-			t.Fatalf("S-II sample projected off-canvas (px=%d py=%d)", px, py)
-		}
-		if px < minPx {
-			minPx = px
-		}
-		if px > maxPx {
-			maxPx = px
-		}
-		if py < minPy {
-			minPy = py
-		}
-		if py > maxPy {
-			maxPy = py
-		}
-	}
-	t.Logf("S-II real column band: px[%d..%d] py[%d..%d] (%d samples)", minPx, maxPx, minPy, maxPy, len(siiSamples))
 
 	darkRows := 0
 	for py := minPy; py <= maxPy; py++ {
@@ -181,10 +131,10 @@ func TestRealLaunchView_SII_EveryRowInSpanIsLit(t *testing.T) {
 		}
 		if !lit {
 			darkRows++
-			t.Errorf("REAL PATH row py=%d is completely DARK across S-II's own column band (px %d..%d) — a stripe of the #424 follow-up row-gap aliasing", py, minPx, maxPx)
+			t.Errorf("REAL PATH row py=%d is completely DARK across the rocket's middle (px %d..%d)", py, minPx, maxPx)
 		}
 	}
 	if darkRows == 0 {
-		t.Logf("every sub-pixel row in S-II's span (py %d..%d) has a lit pixel — no row-gap striping on the real chase-cam path", minPy, maxPy)
+		t.Logf("every row of the rocket (py %d..%d) has a lit pixel", minPy, maxPy)
 	}
 }

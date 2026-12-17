@@ -239,13 +239,17 @@ func (w *World) updateLaunchMaxQ() {
 	}
 }
 
+// LaunchClosestMPerDot is the launch view's closest zoom, in metres a dot
+// (#1162). The pad opens at 1.0.
+const LaunchClosestMPerDot = 0.2
+
 // NudgeLaunchZoom adjusts the player-pinned chase-cam scale in
 // response to a `+/-` press. dir > 0 zooms in (×0.8), dir < 0 zooms
 // out (×1.25), dir == 0 is a no-op. The first press from auto
 // (LaunchZoom == 0) pins LaunchZoom to currentAutoScale BEFORE
 // applying the multiplicative step — caller supplies the auto-scale
 // because canvas-row knowledge lives in the screen layer, not the
-// sim. Floor: 1.0 m/cell. No-op when there's no active craft.
+// sim. Floor: LaunchClosestMPerDot. No-op when there's no active craft.
 // v0.11.0+ Slice 1.
 func (w *World) NudgeLaunchZoom(dir int, currentAutoScale float64) {
 	if w.ActiveCraft() == nil || dir == 0 {
@@ -263,8 +267,8 @@ func (w *World) NudgeLaunchZoom(dir int, currentAutoScale float64) {
 	} else {
 		w.LaunchZoom *= 1.25
 	}
-	if w.LaunchZoom < 1.0 {
-		w.LaunchZoom = 1.0
+	if w.LaunchZoom < LaunchClosestMPerDot {
+		w.LaunchZoom = LaunchClosestMPerDot
 	}
 }
 

@@ -252,8 +252,7 @@ func TestDockPortNoseRowsMatchDrawnSprite(t *testing.T) {
 		}
 	}
 	// Across dock seams (0.6 m gaps): the sim length is the drawn sprite's
-	// extent, bottom edge to nose edge, and the Proximity hull rects span the
-	// same length. Every single split and one two-seam split of each loadout.
+	// extent, bottom edge to nose edge. Every single split and one two-seam split of each loadout.
 	checkSeams := func(name string, stages []spacecraft.Stage, seams ...int) {
 		t.Helper()
 		minRow, maxRow := math.Inf(1), math.Inf(-1)
@@ -263,13 +262,6 @@ func TestDockPortNoseRowsMatchDrawnSprite(t *testing.T) {
 		}
 		if got, want := sim.StackLengthM(stages, seams), maxRow-minRow+vesselSubPixelM; math.Abs(got-want) > 1e-9 {
 			t.Errorf("%s seams %v: sim.StackLengthM = %.4f m, drawn sprite is %.4f m", name, seams, got, want)
-		}
-		lo, hi := math.Inf(1), math.Inf(-1)
-		for _, r := range proximityHullRects(stages, seams) {
-			lo, hi = math.Min(lo, r.tailM), math.Max(hi, r.headM)
-		}
-		if got, want := sim.StackLengthM(stages, seams), hi-lo; math.Abs(got-want) > 1e-9 {
-			t.Errorf("%s seams %v: sim.StackLengthM = %.4f m, Proximity hull rects span %.4f m", name, seams, got, want)
 		}
 	}
 	for id, l := range spacecraft.Loadouts {
@@ -359,7 +351,7 @@ func checkPortMark(t *testing.T, basis widgets.Basis, stack []spacecraft.Stage, 
 		// cell beyond the extreme dots, at both ends.
 		drawnTop := maxAlong + vesselSubPixelM/2
 		drawnBottom := minAlong - vesselSubPixelM/2
-		got := proximityPortWorld(orbital.Vec3{}, att, basis, g.Ports[0].OffsetM).Dot(axis)
+		got := proximityPortAt(orbital.Vec3{}, sim.PortGeometryOf(stack, att, seams...), 0).Dot(axis)
 		if math.Abs(got-drawnTop) > 1e-6 {
 			t.Errorf("seams %v attitude %g deg: port drawn at %.3f m along the axis, sprite's nose edge is at %.3f m", seams, deg, got, drawnTop)
 		}
@@ -616,15 +608,8 @@ func TestProximityApproachFollowsTheAimedPort(t *testing.T) {
 
 		// The dashed port line, drawn from the canvas: cells lit along the straight
 		// segment own port -> aimed port, against own port -> port 0.
-		basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
-		sx, sy := stackDirScreen(st.Target.Axis, basis)
-		along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
-		across := basis.X.Scale(st.Target.Side.Dot(basis.X)).Add(basis.Y.Scale(st.Target.Side.Dot(basis.Y))).Unit()
-		at := func(i int) orbital.Vec3 {
-			p := st.Target.Ports[i]
-			return st.TargetWorld.Add(along.Scale(p.OffsetM)).Add(across.Scale(p.LateralM))
-		}
-		own := proximityPortWorld(st.CraftWorld, w.ActiveCraft().CurrentAttitudeDir, basis, st.Own.Ports[0].OffsetM)
+		at := func(i int) orbital.Vec3 { return st.Target.PortPoint(st.TargetWorld, i) }
+		own := st.Own.PortPoint(st.CraftWorld, 0)
 		lit := func(b orbital.Vec3) (n, tot int) {
 			for k := 1; k < 60; k++ {
 				p := own.Add(b.Sub(own).Scale(float64(k) / 60))
@@ -661,10 +646,9 @@ func TestProximityRingsEveryOpenPortAndBrightensTheAimedOne(t *testing.T) {
 			if !ok || !st.HasPort || len(st.Target.Ports) != 3 {
 				t.Fatalf("ghost=%v %s: want a pair against a Gateway with 3 open ports", ghost, key)
 			}
-			basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
 			cells := map[[2]int]bool{}
 			for i, p := range st.Target.Ports {
-				at := proximityPortAt(st.TargetWorld, st.Target, st.Target.Axis, basis, i)
+				at := proximityPortAt(st.TargetWorld, st.Target, i)
 				col, row, on := v.canvasCell(at)
 				if !on {
 					t.Fatalf("ghost=%v aim %s: port %s is off the canvas", ghost, key, p.Key)
@@ -699,6 +683,51 @@ func TestProximityRingsEveryOpenPortAndBrightensTheAimedOne(t *testing.T) {
 				if got != want {
 					t.Errorf("ghost=%v aim %s: port %s is %q, want %q", ghost, key, p.Key, got, want)
 				}
+			}
+		}
+	}
+}
+
+// Tilted 60 degrees out of the picture's plane a hull is drawn half as long, for
+// your own vessel, a friend's reported one and the dotted box, and the port mark stays on
+// its drawn nose (ADR 0080 decision 3). Redundant with: none.
+func TestProximityTiltedHullIsForeshortenedWithItsPort(t *testing.T) {
+	const scale = 4.0
+	stages := stagesOf(t, "apollo-sm", "command-module")
+	for _, deg := range []float64{0, 60, 90} {
+		r := deg * math.Pi / 180
+		att := orbital.Vec3{X: math.Cos(r), Z: math.Sin(r)}
+		g := sim.PortGeometryOf(stages, att)
+		ghost := sim.Ghost{Attitude: att, NoseM: g.NoseM, WidthM: g.WidthM}
+		for _, kind := range []string{"own", "ghost", "box"} {
+			v := newProximityTestView(t, 140, 40)
+			v.canvas.SetBasis(widgets.Basis{X: orbital.Vec3{X: 1}, Y: orbital.Vec3{Y: 1}})
+			v.canvas.SetScale(scale)
+			v.canvas.Center(orbital.Vec3{})
+			shown, ok := false, false
+			switch kind {
+			case "ghost":
+				ok = v.drawProximityGhostHull(&shown, ghost, orbital.Vec3{})
+			case "box":
+				frame := orbital.LVLHFrame{AlongTrack: orbital.Vec3{X: 1}, RadialOut: orbital.Vec3{Y: 1}}
+				ok = v.drawProximityHullBox(&shown, 99, orbital.Vec3{}, att, frame, g, render.ColorTarget)
+			default:
+				ok = v.drawProximityHull(&shown, &spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: att}, orbital.Vec3{})
+			}
+			if !ok {
+				t.Fatalf("%g degrees, %s: no hull", deg, kind)
+			}
+			got := float64(litExtentAcross(v, 0, v.canvas.Rows()*4-1)) / scale
+			want := g.NoseM*math.Cos(r) + g.WidthM*math.Sin(r)
+			if kind == "box" && deg == 60 { // a flat outline has no end to show
+				want = g.NoseM * math.Cos(r)
+			}
+			if math.Abs(got-want) > 3 { // the nose tapers, the engine bell sticks out
+				t.Errorf("%g degrees, %s: hull is %.1f m across the picture, want about %.1f of its %.1f m", deg, kind, got, want, g.NoseM)
+			}
+			px, py, _ := v.canvas.Project(proximityPortAt(orbital.Vec3{}, g, 0).Sub(att.Scale(0.5)))
+			if kind != "box" && !v.canvas.SubPixelSet(px, py) {
+				t.Errorf("%g degrees, %s: the port mark is off the hull", deg, kind)
 			}
 		}
 	}
