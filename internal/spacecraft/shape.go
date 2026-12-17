@@ -50,6 +50,7 @@ type ShapePiece struct {
 
 	ChordM float64 `json:"chord_m,omitempty"` // plate: its size the other way
 	Across bool    `json:"across,omitempty"`  // plate: the flat side faces the nose, not the side
+	Panels int     `json:"panels,omitempty"`  // solar wing: how many panels it unfolds into; 0 when not published
 
 	R0M float64 `json:"r0_m,omitempty"` // round and strut: the radius at each end
 	R1M float64 `json:"r1_m,omitempty"`

@@ -43,6 +43,7 @@ type hullPlate struct {
 	mid, u, v orbital.Vec3
 	color     lipgloss.Color
 	facesSun  bool // a solar wing: it turns about its boom to the Sun, and is drawn fully lit
+	panels    int  // how many panels a solar wing unfolds into, from hull to tip
 }
 
 type turnedHull struct {
@@ -262,7 +263,7 @@ func (h *turnedHull) addPart(c *spacecraft.Spacecraft, s spacecraft.Stage, b hul
 				if p.Across {
 					v = b.ax.Cross(b.out(az))
 				}
-				h.plates = append(h.plates, hullPlate{mid: b.at(z, (p.InM+p.OutM)/2, az), u: b.out(az).Scale((p.OutM - p.InM) / 2), v: v.Scale(p.ChordM / 2), color: col, facesSun: p.Deploy})
+				h.plates = append(h.plates, hullPlate{mid: b.at(z, (p.InM+p.OutM)/2, az), u: b.out(az).Scale((p.OutM - p.InM) / 2), v: v.Scale(p.ChordM / 2), color: col, facesSun: p.Deploy, panels: p.Panels})
 			case spacecraft.PieceRound:
 				r := hullRound{base: b.at(z, p.OutM, az), axis: b.ax, lenM: l, r0: p.R0M, r1: p.R1M, color: col}
 				if p.Engine {
@@ -369,6 +370,20 @@ type hullPainter struct {
 	drawn  dotBox // where the last hull drawn can be: see covers
 }
 
+// seamInCell reports whether dot (x, y) shares its cell with a dock joint,
+// which keeps the cell from a solar wing's rib.
+func (hp *hullPainter) seamInCell(w, x, y int) bool {
+	b := hp.drawn
+	for cy := max(b.y0, y&^3); cy < min(b.y1, y&^3+4); cy++ {
+		for cx := max(b.x0, x&^1); cx < min(b.x1, x&^1+2); cx++ {
+			if i := cy*w + cx; hp.color[i] == dockSeamColor() && !math.IsInf(hp.depth[i], -1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // covers reports whether the last hull drawn has a dot in canvas row row,
 // columns col0 to col1.
 func (hp *hullPainter) covers(cv *widgets.Canvas, row, col0, col1 int) bool {
@@ -412,7 +427,32 @@ type screenPlate struct {
 	mid, n orbital.Vec3
 	u, v   orbital.Vec3 // half-spans over their length squared: |p.u| <= 1 is inside
 	color  lipgloss.Color
+	// A solar wing's ribs: how many gaps there are between the ones drawn, and
+	// how many dots apart they are. 0 when there are none to draw.
+	gaps, gap float64
 }
+
+// rib reports whether the wing has a rib at d, a point on it: a line one dot
+// wide across each joint between its panels, and across both ends.
+func (s *screenPlate) rib(d orbital.Vec3) bool {
+	if s.gaps == 0 {
+		return false
+	}
+	t := (d.Dot(s.u) + 1) / 2 * s.gaps // 0 at the hull end, gaps at the tip
+	if math.Min(t, s.gaps-t)*s.gap < 1 {
+		return true
+	}
+	off := (t - math.Round(t)) * s.gap
+	return off >= -0.5 && off < 0.5
+}
+
+// wingRibColor is the frame between a solar wing's panels; wingRibMinDots is
+// how far apart the ribs must be: closer, they are all you would see, so only
+// every second one is drawn, then every fourth.
+const (
+	wingRibColor   = lipgloss.Color("#7F8DB8")
+	wingRibMinDots = 4.0
+)
 
 // sunwardChord turns a solar wing about its boom, as the real drives do, until
 // its face is as square to the Sun as it gets. A boom that points at the Sun
@@ -509,7 +549,11 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 		}
 		if flat := turn(long).Scale(scale); math.Abs(s.n.Z) < 1e-6 || u.Cross(v).Norm()*math.Abs(s.n.Z) < 0.6*math.Hypot(flat.X, flat.Y) {
 			// Edge on it is thinner than a dot: draw its edge as a line.
-			addRound(hullRound{base: p.mid.Sub(long), axis: long.Unit(), lenM: 2 * long.Norm(), color: p.color, thin: true, glow: p.facesSun})
+			edge := p.color
+			if p.facesSun {
+				edge = wingRibColor // a wing on edge is all frame
+			}
+			addRound(hullRound{base: p.mid.Sub(long), axis: long.Unit(), lenM: 2 * long.Norm(), color: edge, thin: true, glow: p.facesSun})
 			continue
 		}
 		var ok bool
@@ -526,6 +570,14 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 			shade = hullShades
 		}
 		s.color = hullTones(p.color)[shade]
+		// How fast a point's place along the boom changes from dot to dot.
+		along := math.Hypot(s.u.X-s.u.Z*s.n.X/s.n.Z, s.u.Y-s.u.Z*s.n.Y/s.n.Z)
+		for g := float64(p.panels); g > 1; g /= 2 {
+			if gap := 2 / (g * along); gap >= wingRibMinDots {
+				s.gaps, s.gap = g, gap
+				break
+			}
+		}
 		hp.plates = append(hp.plates, s)
 	}
 
@@ -546,6 +598,9 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 				d.Z = -(d.X*s.n.X + d.Y*s.n.Y) / s.n.Z
 				if math.Abs(d.Dot(s.u)) <= 1 && math.Abs(d.Dot(s.v)) <= 1 && s.mid.Z+d.Z > hp.depth[y*w+x] {
 					hp.depth[y*w+x], hp.color[y*w+x] = s.mid.Z+d.Z, s.color
+					if s.rib(d) {
+						hp.color[y*w+x] = wingRibColor
+					}
 				}
 			}
 		}
@@ -555,7 +610,7 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 		for x := all.x0; x < all.x1; x++ {
 			if !math.IsInf(hp.depth[y*w+x], -1) {
 				tag.Color = hp.color[y*w+x]
-				tag.Joint = joints && tag.Color == dockSeamColor()
+				tag.Joint = joints && tag.Color == dockSeamColor() || tag.Color == wingRibColor && !hp.seamInCell(w, x, y)
 				cv.SetAreaDot(x, y, tag)
 			}
 		}

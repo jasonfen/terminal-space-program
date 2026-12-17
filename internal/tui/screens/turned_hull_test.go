@@ -382,7 +382,7 @@ func TestSolarWingsFaceTheSun(t *testing.T) {
 		s.sun = sun
 		for _, row := range s.dots(&h) {
 			for _, c := range row {
-				if c == hullTones("#3557A8")[hullShades] {
+				if c == "#1E2C5E" || c == wingRibColor {
 					n++
 				}
 			}
@@ -558,6 +558,59 @@ func TestProximityDockSeamFillsTheGap(t *testing.T) {
 		}
 		if lo, hi := roundSpan(t, h, dockSeamColor()); math.Abs(lo-lowHead) > 1e-9 || math.Abs(hi-highTail) > 1e-9 {
 			t.Errorf("%d rows: joint %.3f..%.3f m, want %.3f..%.3f", rows, lo, hi, lowHead, highTail)
+		}
+	}
+}
+
+// A solar wing shows a rib at each end and between its panels, at the panel
+// count in shapes.json; ribs under wingRibMinDots apart thin to every second
+// one, at exactly that distance they all show, and a speck has none.
+func TestSolarWingsShowTheirPanels(t *testing.T) {
+	ribs := func(panels int, mPerDot float64) (n int) {
+		h := turnedHull{plates: []hullPlate{{u: orbital.Vec3{X: 10}, v: orbital.Vec3{Z: 2}, color: "#1E2C5E", facesSun: true, panels: panels}}}
+		s := sideOnScene(mPerDot)
+		s.sun = orbital.Vec3{Z: 1}
+		d := s.dots(&h)
+		row := d[len(d)/2] // along the boom
+		for x := 1; x < len(row); x++ {
+			if row[x] == wingRibColor && row[x-1] != wingRibColor {
+				n++
+			}
+		}
+		return n
+	}
+	for _, c := range []struct {
+		panels  int
+		mPerDot float64
+		want    int
+	}{
+		{5, 0.15, 6},
+		{3, 0.15, 4},
+		{0, 0.15, 0},   // no published count
+		{20, 0.25, 21}, // 4 dots apart: all
+		{20, 0.26, 11}, // 3.8 dots: every second
+		{20, 0.6, 6},   // 1.7 dots: every fourth
+		{5, 6, 0},      // the whole wing is 3 dots
+	} {
+		if got := ribs(c.panels, c.mPerDot); got != c.want {
+			t.Errorf("%d panels at %v m a dot: %d ribs, want %d", c.panels, c.mPerDot, got, c.want)
+		}
+	}
+	_, h := hullOf(t, "Orion")
+	wings := 0
+	for _, p := range h.plates {
+		if p.facesSun && p.panels == 3 {
+			wings++
+		}
+	}
+	if wings != 4 {
+		t.Errorf("%d of Orion's wings have their 3 panels, want 4", wings)
+	}
+	for id, want := range map[string]int{"orion-esm": 3, "ppe": 22, "europa-clipper": 5, "dawn": 5, "tdrs": 3, "iridium-next": 2, "starlink": 0} {
+		for _, p := range spacecraft.PartShapes[id].Pieces {
+			if p.Kind == spacecraft.PiecePlate && p.Deploy && p.Panels != want {
+				t.Errorf("%s: %d panels a wing, want %d", id, p.Panels, want)
+			}
 		}
 	}
 }
