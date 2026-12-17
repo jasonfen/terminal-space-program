@@ -2411,11 +2411,22 @@ drops the waiting orders and lets the climbing ones finish. Refused when
 the members are not in one plane (0.5°) or on one orbit, when one is
 already at the target (within 1 km), when one's raise would be refused,
 or when the campaign would exceed 60 days. Distinct from carrier-driven
-auto-phasing (the backlog item in which the carrier flies resonant orbits
-and drops engineless comsats with `Y`), which stays separate.
-_Avoid_: Auto-phasing (the carrier-driven backlog item), Deployment
+**Comsat Spacing**, where a chemical carrier flies phasing orbits and drops
+comsats one by one with `Y`.
+_Avoid_: Auto-phasing, Deployment
 (the release is one press; the Spread is the timing), Phasing (fine for
 the mechanism; the command is Spread), Constellation planner.
+
+**Comsat Spacing** (#1169):
+`L` on a Vessel with an ordinary engine: a list of lap counts, like the **Lap
+Ladder**, that plans the two burns moving a **Carrier** one slot round its own
+orbit so it can **Deploy** the next comsat there. Works on orbital period only:
+burn 1 ends at the *phasing period*, T x (mN + 1) / (mN) for N satellites and m
+laps, and burn 2 ends back at the ring's period, set by the first comsat this
+Carrier released on this orbit (`Spacecraft.DeployedBy`). Both are nodes with
+`EndPeriodSec` set. The comsats never burn.
+_Avoid_: Constellation planner (#1168, the idea of a fully automatic one),
+Spread (the electric **Batch** command).
 
 **Argon** (ADR 0059):
 The fifth `FuelType` (`argon`), the propellant of the `starlink` part's

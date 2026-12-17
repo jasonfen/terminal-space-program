@@ -18,6 +18,7 @@ func ghostBoundCraft(t *testing.T) *spacecraft.Spacecraft {
 		t.Fatalf("NewWorld: %v", err)
 	}
 	c := w.ActiveCraft()
+	c.DeployedBy = 77 // a carrier in this world (#1169)
 	c.Target = spacecraft.Target{Kind: spacecraft.TargetGhost, CraftID: 987654, GhostOwner: "SHA256:gern"}
 	c.Nodes = append(c.Nodes, spacecraft.ManeuverNode{
 		Mode:             spacecraft.BurnTarget,
@@ -71,6 +72,9 @@ func TestCraftToWireKeepsGhostRefsForSession(t *testing.T) {
 func TestCraftToWireForTransferStripsGhostRefs(t *testing.T) {
 	c := ghostBoundCraft(t)
 	wc := CraftToWireForTransfer(c)
+	if wc.DeployedBy != 0 {
+		t.Errorf("transfer wire DeployedBy = %d, want it dropped: the id names another vessel there", wc.DeployedBy)
+	}
 
 	if wc.Target != nil {
 		t.Errorf("transfer wire Target = %+v, want nil (ghost target dropped outright)", wc.Target)

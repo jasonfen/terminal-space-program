@@ -28,6 +28,7 @@ func StripCrossOwnerTargetRefs(c *Spacecraft) *Spacecraft {
 		return nil
 	}
 	cp := *c
+	cp.DeployedBy = 0 // the carrier's id means another vessel in the other world
 	if cp.Target.Kind == TargetCraft || cp.Target.Kind == TargetGhost {
 		cp.Target = Target{}
 	}

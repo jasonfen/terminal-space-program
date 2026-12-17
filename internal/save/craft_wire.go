@@ -158,6 +158,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 			RendezvousArrivalSec: n.RendezvousArrivalSec,
 			RendezvousOrbitLabel: n.RendezvousOrbitLabel,
 			RendezvousLaps:       n.RendezvousLaps,
+			EndPeriodSec:         n.EndPeriodSec,
 		})
 	}
 	if c.ActiveBurn != nil {
@@ -177,6 +178,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 			TargetGhostOwner: ab.TargetGhostOwner,
 			PlannedDV:        ab.PlannedDV,
 			NodeIndex:        ab.NodeIndex,
+			EndPeriodSec:     ab.EndPeriodSec,
 		}
 	}
 	// v0.9.3 polish: per-craft Target. Skip serialising when the craft has
@@ -212,6 +214,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 		wc.LZClaim = &LZClaimWire{Owner: k.Owner, SiteID: k.SiteID, N: k.N}
 	}
 	// ADR 0059 (schema v17): batch tag and raise order.
+	wc.DeployedBy = c.DeployedBy
 	wc.BatchID, wc.BatchLead, wc.Raise = c.BatchID, c.BatchLead, raiseToWire(c.Raise)
 	wc.Landing = landingToWire(c.Landing) // schema v22 (ADR 0067)
 	wc.NavMode = c.NavFrame               // schema v23 (ADR 0067 P22)
@@ -441,6 +444,7 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 			RendezvousArrivalSec: n.RendezvousArrivalSec,
 			RendezvousOrbitLabel: n.RendezvousOrbitLabel,
 			RendezvousLaps:       n.RendezvousLaps,
+			EndPeriodSec:         n.EndPeriodSec,
 		})
 	}
 	if wc.ActiveBurn != nil {
@@ -457,6 +461,7 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 			TargetGhostOwner: wc.ActiveBurn.TargetGhostOwner, // #294 review finding 5
 			PlannedDV:        wc.ActiveBurn.PlannedDV,
 			NodeIndex:        wc.ActiveBurn.NodeIndex,
+			EndPeriodSec:     wc.ActiveBurn.EndPeriodSec,
 		}
 		// #447 review finding 8: a save written before PlannedDV existed
 		// decodes it as the zero value, and app.go's burn-finished flash
@@ -511,6 +516,7 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 	if k := wc.LZClaim; k != nil {
 		c.LZClaim = spacecraft.LZClaim{Owner: k.Owner, SiteID: k.SiteID, N: k.N}
 	}
+	c.DeployedBy = wc.DeployedBy
 	c.BatchID, c.BatchLead, c.Raise = wc.BatchID, wc.BatchLead, raiseFromWire(wc.Raise)
 	c.Landing = landingFromWire(wc.Landing)
 	// R9: a burn's engine is not on the wire (no schema bump). N's own nodes

@@ -437,6 +437,17 @@ func (w *World) DeployPayloadName(idx int) (string, bool) {
 	return top.Name, true
 }
 
+// Deploy pushes the payload clear of the auto-dock proximity gate, or checkDocking
+// re-fuses it onto the carrier next tick and the deploy silently undoes
+// itself. The carrier holds its state, so the whole gap is this one-sided
+// push — it must exceed DockingDistM, unlike Undock's symmetric ±spread
+// (two components, ~2× the per-side offset). Exceed DockingVMS too so the
+// velocity gate independently keeps them apart as they drift.
+const (
+	deploySeparationM = DockingDistM * 1.5 // 75 m > the 50 m proximity gate
+	deployPushVMS     = DockingVMS * 1.5   // 0.15 m/s > the 0.1 m/s velocity gate
+)
+
 // Deploy releases the **topmost** nose payload of the composite at idx as its
 // own craft while keeping the carrier active — the drop-and-continue verb for
 // constellations and tugs (ADR 0028 decisions 3/4/7). Each press pops one
@@ -460,25 +471,16 @@ func (w *World) Deploy(idx int) bool {
 	keep := len(c.Stages) - cnt
 	payloadStages := append([]spacecraft.Stage(nil), c.Stages[keep:]...)
 
-	// Push the payload clear of the auto-dock proximity gate, or checkDocking
-	// re-fuses it onto the carrier next tick and the deploy silently undoes
-	// itself. The carrier holds its state, so the whole gap is this one-sided
-	// push — it must exceed DockingDistM, unlike Undock's symmetric ±spread
-	// (two components, ~2× the per-side offset). Exceed DockingVMS too so the
-	// velocity gate independently keeps them apart as they drift.
-	const (
-		separationM = DockingDistM * 1.5 // 75 m > the 50 m proximity gate
-		pushVMS     = DockingVMS * 1.5   // 0.15 m/s > the 0.1 m/s velocity gate
-	)
 	radialOut := radialOutUnit(c)
 	released := w.restoreComponentCraft(c, top, payloadStages,
-		c.State.R.Add(radialOut.Scale(separationM)),
-		c.State.V.Add(radialOut.Scale(pushVMS)))
+		c.State.R.Add(radialOut.Scale(deploySeparationM)),
+		c.State.V.Add(radialOut.Scale(deployPushVMS)))
 	// Unique slate name (Relay Comsat-1, -2, …) so a constellation of identical
 	// payloads stays distinguishable in target-cycle / HUD — every other spawn
 	// path (SpawnCraft, buildJettisonedCraft) names new craft this way.
 	released.Name = w.nextCraftName(released.Name)
 	w.stampCraftID(released) // fresh stable identity (ADR 0012)
+	released.DeployedBy = c.ID
 
 	// Shrink the carrier: drop the top component + its stages. Own backing
 	// arrays so the carrier never aliases the released payload's stages.

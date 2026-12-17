@@ -301,7 +301,7 @@ refuse in one phrase.
 | `U` | Undock a docked vessel: a list opens (also with only two joined) of every docked vessel but the parent, each with the port it hangs on, the newest selected; `enter` releases that vessel with whatever is docked on it and the rest stays joined. A docked vessel still sitting on its S-IVB (a CSM docked to an LM on its S-IVB) has a second row, `S-IVB only`, that releases the S-IVB by itself. On a stack shared with a friend the same list opens: the friend's vessel row releases it through the ledger as `U` always did, and a row of your own vessels says the friend releases a shared stack from their seat. The vessel you fly can leave too (the side holding it keeps your vessel, its ID, target and hold). It comes back where its hull was drawn, port to port 0.6 m apart, and parts along the seam at 0.05 m/s relative, shared by mass. You keep your vessel, its ID, target and hold. A payload batch asks first and releases every piece. On a cross-player stack it releases your partner's vessel through the dock ledger, connected or not (an absent partner's vessel is parked as a **Parcel** and delivered, safed, when they next connect) |
 | `U` (batch) | On a carrier with two or more payloads, `U` asks `Release all 24 Starlink?` and releases the whole batch at once. The pieces fan out sideways like a spread deck of cards, a few cm/s apart (the card prints the step between neighbours and the top speed), the carrier recoils the other way, and you keep flying the carrier. They are named `Starlink-1`, `Starlink-2` and so on and join the end of the vessel list. Refused with `release: stack along the velocity; hold radial (q) first` when the stack points within 10° of the velocity line, forward or backward. For one orbit the batch's own pieces do not hold the 10x warp limit on each other |
 | `batch` | U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick |
-| `L` | Orbit altitude. Type an altitude in km (it starts at the last one you typed) and `Enter`; the card prints the Δv, the propellant and the time at full thrust, and asks. An electric vessel (a Starlink, or the Gateway pair on PPE's xenon; a docked stack that is all yours counts) then raises or lowers its own orbit by a spiral, by itself, at any warp; ENGINE shows `▸ raise → 550 km  now 412 km  T-4d06h` and `● RAISE`, and it finishes with `raise complete, 550 km`. `L` again while it climbs asks `Stop the raise?` and leaves it coasting where it is; `U` or dropping a stage (`space`) stops it too. On a released batch (the carrier or any member) `L` asks `Spread 24 Starlink at 550 km?` instead and solves every satellite's own start, so they sit evenly round the orbit when the last arrives: the card says when the first and last start and what each climb costs, and a member's card also offers `raise this one`, which takes it out of the schedule. A `SPREAD` notice counts `arrived`, `climbing` and `waiting` and names the next start. `L` on the carrier while the spread runs asks `Stop the spread?`: the waiting satellites are dropped, the climbing ones finish. Also refused for a spread: `spread: not in one plane` (a member more than 0.5° off the others' plane), `spread: Starlink-3 already at 550 km` (within 1 km), `spread: too slow from this orbit (87 d)` (over 60 days), `spread: not on one orbit` Refused: `raise: thrust too high for a spiral` (a chemical engine), `raise: no engine`, `raise: orbit not round`, `raise: below the atmosphere`, `raise: not free` (landed, mid-burn, or docked in a stack with another player's vessel) |
+| `L` | Orbit altitude, or on a vessel with an ordinary engine the [comsat spacing list](#comsat-spacing-l). For an electric vessel: type an altitude in km (it starts at the last one you typed) and `Enter`; the card prints the Δv, the propellant and the time at full thrust, and asks. An electric vessel (a Starlink, or the Gateway pair on PPE's xenon; a docked stack that is all yours counts) then raises or lowers its own orbit by a spiral, by itself, at any warp; ENGINE shows `▸ raise → 550 km  now 412 km  T-4d06h` and `● RAISE`, and it finishes with `raise complete, 550 km`. `L` again while it climbs asks `Stop the raise?` and leaves it coasting where it is; `U` or dropping a stage (`space`) stops it too. On a released batch (the carrier or any member) `L` asks `Spread 24 Starlink at 550 km?` instead and solves every satellite's own start, so they sit evenly round the orbit when the last arrives: the card says when the first and last start and what each climb costs, and a member's card also offers `raise this one`, which takes it out of the schedule. A `SPREAD` notice counts `arrived`, `climbing` and `waiting` and names the next start. `L` on the carrier while the spread runs asks `Stop the spread?`: the waiting satellites are dropped, the climbing ones finish. Also refused for a spread: `spread: not in one plane` (a member more than 0.5° off the others' plane), `spread: Starlink-3 already at 550 km` (within 1 km), `spread: too slow from this orbit (87 d)` (over 60 days), `spread: not on one orbit` Refused: `raise: no engine`, `raise: orbit not round`, `raise: below the atmosphere`, `raise: not free` (landed, mid-burn, or docked in a stack with another player's vessel) |
 | `u` | Hand over cargo. While docked to a stack that has a **Cargo Hold**, every cargo load your vessel carries moves into the hold, at once, one way (nothing comes back). The flash states the mass (`3.307 t cargo handed over`), or the state that stopped it: `not docked`, `no hold aboard`, `no cargo aboard`. Lowercase `u`; `U` is undock. Only the vessel's owner hands over its cargo: docked to a friend's vessel, your `u` is asked of their seat and the answer shows on your session chips |
 | `alt+u` | Re-arm docking (Option+u on a Mac with Option as Meta, see MANUAL FLIGHT). After an undock a pair is held apart until their ports are more than 5 m apart or ten minutes pass (the PROXIMITY port row says `latched` while it holds), even if you fly back into the docking gate. `alt+u` clears that hold now: with a vessel targeted, just that pair; otherwise every hold on your active vessel. A pair already holding the gate starts the magnet on the next tick |
 | `J` | Transfer control of a cross-player docked stack to the guest docked to it. Multiplayer only; see [multiplayer.md](multiplayer.md#docking-across-players) |
@@ -692,6 +692,49 @@ While the picker is open it holds the plain arrows, so the flight trims and the 
 "Your orbit" computes a plan for your *target*, not you, since this
 session has no way to plant a node on someone else's vessel, planting there
 is a later slice; the row still shows what that burn would cost.
+
+### Comsat spacing (`L`)
+
+On a vessel with an ordinary engine, `L` opens a list on the map that moves it
+one slot round its own orbit, so a comsat carrier can release the next one there
+with `Y`. The orbit you are in is the ring; there is no altitude to type.
+
+```
+COMSAT SPACING  period 1h35m30s
+  ← 3 satellites, 120.0° apart →
+  laps  phasing period        Δv     time
+     1  2h07m20s         1271 m/s  2h07m
+     2  1h51m25s          724 m/s  3h42m
+>    3  1h46m06s          506 m/s  5h18m
+     5  1h41m52s          316 m/s  8h29m
+    10  1h38m41s          163 m/s  16h26m
+  1013 m/s in all
+```
+
+A row is one slot: the period the first burn goes to, the Δv of both burns, and
+the time from the first to the second. The last line is that row for the whole
+ring. The satellite count opens on the comsats aboard plus the ones this carrier
+already released on this orbit.
+
+`Enter` plants two burns, the first about 10 minutes out. Each ends when the
+orbital period reaches its target, and ENGINE shows the two while it burns
+(`▸ Prograde, period 1h38m12s → 1h46m06s`). The second brings you back to the
+period of the ring, so every comsat you release comes out on the same one.
+Pressing `L` again before the first burn replaces the plan.
+
+| Key | Action |
+|---|---|
+| `↑` / `↓` | Laps to the next slot: more laps cost less Δv and take longer |
+| `←` / `→` | Satellites in the ring |
+| `Enter` | Plant both burns |
+| `Esc` | Close without planting |
+
+A row you cannot fly is dimmed: `(unaffordable)`, or `(leaves Moon's reach)` when
+the phasing orbit climbs out of the body's influence. The list does not open
+with `spacing: orbit not round: circularize [C] first` (eccentricity above 0.01),
+`spacing: no engine`, `spacing: not in orbit`, `spacing: burn in progress`,
+`spacing: docked with another player's vessel`, or
+`spacing: second burn still to come` (between the two burns).
 
 ### Vehicle Assembly Building (`Esc → Build (VAB)`)
 

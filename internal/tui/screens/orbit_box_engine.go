@@ -336,6 +336,10 @@ func (v *OrbitView) engineBurnLine(w *sim.World, c *spacecraft.Spacecraft) (stri
 		return v.theme.Warning.Render(fmt.Sprintf("%s %s, Δv %s  ⚠ STALLED",
 			hudNodeMarker, nodeModeLabel(ab.Mode), readout.DeltaV(ab.DVRemaining))), true
 	}
+	if ab.EndPeriodSec > 0 { // #1169: this burn ends on the period, so that is what to watch
+		return v.theme.Warning.Render(fmt.Sprintf("%s %s, period %s → %s",
+			hudNodeMarker, nodeModeLabel(ab.Mode), readout.Period(sim.OrbitPeriod(c)), secondsPeriod(ab.EndPeriodSec))), true
+	}
 	remaining := ab.EndTime.Sub(w.Clock.SimTime).Seconds()
 	if remaining < 0 {
 		remaining = 0

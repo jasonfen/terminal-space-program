@@ -172,7 +172,14 @@ import (
 // Schema 27 (ADR 0079, typed points): Site.kind gains 4, SiteFix, a typed
 // lat/lon with no LZs. No transform (a v26 save has no kind 4); the bump makes
 // a v26 binary refuse the file instead of reading a point as a landing base.
-const SchemaVersion = 27
+//
+// Schema 28 (#1169, comsat spacing): end_period_sec on a node and on a running
+// burn, the orbital period that ends it, and Craft.deployed_by, the carrier that
+// released the vessel with Y. All additive and omitempty: a v27 save has burns
+// that end on their dv and comsats with no carrier on record, so there is no
+// transform; the bump makes a v27 binary refuse the file instead of flying a
+// spacing burn by its estimate.
+const SchemaVersion = 28
 
 // LandingWire is spacecraft.LandingAutopilot on the wire (schema v22). Only
 // state that cannot be re-derived is saved: the brake's pitch-up, track plane
@@ -465,6 +472,7 @@ type Craft struct {
 
 	BatchID                   uint64       `json:"batch_id,omitempty"`
 	BatchLead                 bool         `json:"batch_lead,omitempty"`
+	DeployedBy                uint64       `json:"deployed_by,omitempty"` // schema v28 (#1169): the carrier that released it with Y
 	BatchClampExemptUntilNano int64        `json:"batch_clamp_exempt_until_unix_nano,omitempty"`
 	Raise                     *RaiseWire   `json:"raise,omitempty"`
 	Landing                   *LandingWire `json:"landing,omitempty"`  // schema v22 (ADR 0067)
@@ -692,6 +700,9 @@ type Node struct {
 	V11MeetingArrivalSec float64 `json:"meeting_arrival_sec,omitempty"`
 	V11MeetingPlaceLabel string  `json:"meeting_place_label,omitempty"`
 	V11MeetingLaps       int     `json:"meeting_laps,omitempty"`
+	// EndPeriodSec (schema v28, #1169): the orbital period, in seconds, that
+	// ends this burn; absent = it ends on dv.
+	EndPeriodSec float64 `json:"end_period_sec,omitempty"`
 }
 
 // DockedComponent mirrors spacecraft.DockedComponent. v0.8.3+.
@@ -785,6 +796,8 @@ type ActiveBurn struct {
 	// 1" — a guess, not a migration hazard; nothing downstream trusts
 	// this index for anything but display text.
 	NodeIndex int `json:"node_index,omitempty"`
+	// EndPeriodSec (schema v28) mirrors the Node field onto a running burn.
+	EndPeriodSec float64 `json:"end_period_sec,omitempty"`
 }
 
 // Errors returned by Load.

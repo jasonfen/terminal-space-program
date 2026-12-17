@@ -46,8 +46,13 @@ func (a *App) currentAskContext() askContext {
 // top of every Update, so a tick, click or key after the change drops it
 // before anything can answer it.
 func (a *App) dropStaleAsks() {
-	if a.altBox.CapturingText() && a.altStamp != a.currentAskContext() {
-		a.altBox.Close()
+	if a.altStamp != a.currentAskContext() {
+		if a.altBox.CapturingText() {
+			a.altBox.Close()
+		}
+		if a.orbitView.SpacingPickerOpen() {
+			a.orbitView.CloseSpacingPicker()
+		}
 	}
 	if a.card == nil || !a.card.stamped {
 		return
@@ -181,7 +186,8 @@ type App struct {
 	// over the dimmed screen. nil = no question is up.
 	card     *appCard
 	// altBox is the L key's typed-altitude box (ADR 0059 decision 4); altStamp
-	// is what it was opened about, lastRaiseKm the altitude last typed.
+	// is what it, or L's comsat spacing list, was opened about, lastRaiseKm the
+	// altitude last typed.
 	altBox      *screens.AltitudeBox
 	altStamp    askContext
 	lastRaiseKm float64
@@ -1222,6 +1228,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// named trap).
 		if a.orbitView.RendezvousPickerOpen() {
 			return a.handleRendezvousPickerKey(m)
+		}
+		if a.orbitView.SpacingPickerOpen() {
+			return a.handleSpacingPickerKey(m)
 		}
 		// v0.7.3.3+: Esc on the orbit (home) view opens the splash
 		// menu. The menu owns the save / load / quit dispatch from
@@ -3035,12 +3044,25 @@ func (a *App) askReleaseBatch(name string, n int, note string) {
 
 // startOrbitAltitude is the L key (ADR 0059 decision 4): a raise in progress
 // asks to stop; otherwise a vessel that could climb gets the altitude box,
-// and one that could not says why and opens nothing.
+// and one that could not says why and opens nothing. An ordinary engine gets the
+// comsat spacing list instead (#1169).
 func (a *App) startOrbitAltitude() {
 	idx := a.world.ActiveCraftIdx
 	c := a.world.ActiveCraft()
 	if c == nil {
 		a.flash("raise: no vessel")
+		return
+	}
+	if !sim.KeepsRaise(c) {
+		list, err := a.world.ComsatSpacing(0)
+		if err != nil {
+			a.flash(err.Error())
+			return
+		}
+		a.active = screenOrbit // the list is a chip on the map, as K's is
+		a.altStamp = a.currentAskContext()
+		a.orbitView.OpenSpacingPicker(list)
+		a.flash("comsat spacing: [←→] satellites, [↑↓] laps, Enter plan, Esc close")
 		return
 	}
 	// A member still waiting on its scheduled order is offered "raise this one"
@@ -3748,7 +3770,7 @@ func (a *App) capturingText() bool {
 	// "extend here" note — ADR 0044's review caught exactly this kind of
 	// omission (a new interactive surface never added here let the boss
 	// key fire mid-edit).
-	if a.orbitView.RendezvousPickerOpen() {
+	if a.orbitView.RendezvousPickerOpen() || a.orbitView.SpacingPickerOpen() {
 		return true
 	}
 	if a.altBox.CapturingText() {
@@ -4668,6 +4690,41 @@ func (a *App) refreshRendezvousPickerLadder() {
 	place := a.orbitView.RendezvousPickerOrbit()
 	ladder, err := a.world.RecommendRendezvousLadder(place)
 	a.orbitView.SetRendezvousPickerLadder(place, ladder, err)
+}
+
+// handleSpacingPickerKey routes every key while L's comsat spacing list is up,
+// so none reaches the flight controls. A refused row keeps the list open.
+func (a *App) handleSpacingPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+	count := 0
+	switch {
+	case key.Matches(m, a.keys.PickerLeft):
+		count = -1
+	case key.Matches(m, a.keys.PickerRight):
+		count = 1
+	case key.Matches(m, a.keys.PickerUp):
+		a.orbitView.MoveSpacingRow(-1)
+	case key.Matches(m, a.keys.PickerDown):
+		a.orbitView.MoveSpacingRow(1)
+	case m.Type == tea.KeyEnter:
+		if err := a.world.PlanComsatSpacing(a.orbitView.SpacingSelection()); err != nil {
+			a.flash(err.Error())
+			return a, nil
+		}
+		a.orbitView.CloseSpacingPicker()
+		a.flash("comsat spacing: 2 burns planted, [G] warps to each")
+	case key.Matches(m, a.keys.Back):
+		a.orbitView.CloseSpacingPicker()
+	}
+	if count != 0 {
+		n, _ := a.orbitView.SpacingSelection()
+		list, err := a.world.ComsatSpacing(max(n+count, 1)) // 1 reads as the smallest ring
+		if err != nil {
+			a.flash(err.Error())
+			return a, nil
+		}
+		a.orbitView.SetSpacingList(list)
+	}
+	return a, nil
 }
 
 // planRendezvousPickerSelection is Enter's action: plant the highlighted Lap

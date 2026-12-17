@@ -3323,6 +3323,12 @@ func (w *World) executeDueNodesFor(c *spacecraft.Spacecraft) {
 				BurnDirUnit:      burnDir,
 				PlannedDV:        n.DV,
 				NodeIndex:        idx,
+				EndPeriodSec:     n.EndPeriodSec,
+			}
+			if n.EndPeriodSec > 0 {
+				// The period ends this burn, not the clock: the window is only
+				// the backstop for a nose that never comes round.
+				c.ActiveBurn.EndTime = n.BurnEnd().Add(n.Duration + spacingBurnSlack)
 			}
 			startRow := "burn start: node %d, Δv %s"
 			switch n.AdvisoryKey {
