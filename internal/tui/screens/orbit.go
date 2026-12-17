@@ -980,7 +980,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	hullCentred := false
 	if w.Focus.Kind == sim.FocusCraft && w.CraftVisibleHere() {
 		c := w.ActiveCraft()
-		if h, ok := turnedHullAt(c, v.baseScale*v.userZoom); ok {
+		if h, ok := turnedHullAt(c, v.baseScale*v.userZoom, 1); ok {
 			if ax, side, _, ok := hullAxes(c); ok {
 				hullCentred = true
 				m := h.middle()
@@ -1440,7 +1440,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// offset crosses the boundary regardless of velocity
 		// direction.
 		// A turned hull draws its own flame.
-		_, ownHull := turnedHullAt(c, scale)
+		_, ownHull := turnedHullAt(c, scale, 1)
 		if !ownHull && (c.ActiveBurn != nil || (c.ManualBurn != nil && c.EngineMode != spacecraft.EngineRCS && c.EffectiveThrottle() > 0)) {
 			vMag := c.State.V.Norm()
 			if vMag > 0 && scale > 0 {

@@ -382,7 +382,7 @@ func TestSolarWingsFaceTheSun(t *testing.T) {
 		s.sun = sun
 		for _, row := range s.dots(&h) {
 			for _, c := range row {
-				if c == hullTones("#3557A8")[hullShades] {
+				if c == "#1E2C5E" || c == wingRibColor {
 					n++
 				}
 			}
@@ -391,5 +391,245 @@ func TestSolarWingsFaceTheSun(t *testing.T) {
 	}
 	if behindEye, ahead := wingDots(orbital.Vec3{Z: 1}), wingDots(orbital.Vec3{X: 1}); ahead == 0 || behindEye < 3*ahead {
 		t.Errorf("Orion's wings cover %d dots with the Sun behind the eye, %d with it ahead", behindEye, ahead)
+	}
+}
+
+func haloLikeStage(t *testing.T) spacecraft.Stage {
+	t.Helper()
+	st, ok := spacecraft.BuildStage("rcs-tug")
+	if !ok {
+		t.Fatal("no rcs-tug")
+	}
+	st.DiameterM = 3
+	st.PartPorts = []spacecraft.PartPort{{End: "top"}, {End: "bottom"}, {End: "side-a"}, {End: "side-b"}}
+	return st
+}
+
+func matedStation(t *testing.T, mates ...spacecraft.DockMate) *spacecraft.Spacecraft {
+	t.Helper()
+	tug, _ := spacecraft.BuildStage("rcs-tug")
+	comps := []spacecraft.DockedComponent{{Name: "Station", Stages: []spacecraft.Stage{haloLikeStage(t)}}}
+	for i := range mates {
+		m := mates[i]
+		comps = append(comps, spacecraft.DockedComponent{Name: "V", Stages: []spacecraft.Stage{tug}, Mate: &m})
+	}
+	c := &spacecraft.Spacecraft{DockedComponents: comps, CurrentAttitudeDir: orbital.Vec3{Y: 1}}
+	c.State.R, c.State.V = orbital.Vec3{X: 1}, orbital.Vec3{Y: -1} // the sim's side-a direction is then +X
+	for _, k := range comps {
+		c.Stages = append(c.Stages, k.Stages...)
+	}
+	return c
+}
+
+// Hand counted: the station hull runs -0.75..5.25 along the nose; a visitor
+// docked by its nose on the station's bottom end lies 0.6 m below it,
+// -7.35..-1.35, and the joint fills that gap.
+func TestTurnedHullPlacesAVisitorBelowTheStation(t *testing.T) {
+	h := buildTurnedHull(matedStation(t, spacecraft.DockMate{End: "top", Host: 0, HostEnd: "bottom"}))
+	span := func(r hullRound) (lo, hi float64) {
+		a, b := r.base.X, r.base.Add(r.axis.Scale(r.lenM)).X
+		return math.Min(a, b), math.Max(a, b)
+	}
+	want := [][2]float64{{-0.75, 5.25}, {-7.35, -1.35}, {-1.35, -0.75}}
+	if len(h.rounds) != len(want) {
+		t.Fatalf("%d pieces, want the station, the visitor and the joint", len(h.rounds))
+	}
+	for i, r := range h.rounds {
+		if lo, hi := span(r); math.Abs(lo-want[i][0]) > 1e-9 || math.Abs(hi-want[i][1]) > 1e-9 {
+			t.Errorf("piece %d (%s) spans %.3f..%.3f, want %.3f..%.3f", i, r.color, lo, hi, want[i][0], want[i][1])
+		}
+	}
+}
+
+// A visitor on each radial port stands out sideways: the lit width across the
+// station's middle is the hull plus 2 x (0.6 m gap + 6 m visitor), 16.2 m,
+// where the station alone is 3 m. Both visitors are drawn, on both sides.
+func TestMatedHullDrawsBothRadialVisitors(t *testing.T) {
+	const scale = 8.0
+	width := func(c *spacecraft.Spacecraft) float64 {
+		v := newProximityTestView(t, 104, 30)
+		frame := orbital.LVLHFrame{AlongTrack: orbital.Vec3{X: 1}, RadialOut: orbital.Vec3{Y: 1}, CrossTrack: orbital.Vec3{Z: 1}}
+		v.canvas.SetBasis(widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut})
+		v.canvas.SetScale(scale)
+		v.canvas.Center(orbital.Vec3{})
+		shown := false
+		if !v.drawProximityHull(&shown, c, orbital.Vec3{}) {
+			t.Fatal("drawProximityHull refused")
+		}
+		_, py, _ := v.canvas.Project(orbital.Vec3{})
+		mid := py - int(2.25*scale)
+		return float64(litExtentAcross(v, mid-1, mid+1)) / scale
+	}
+	alone := width(matedStation(t, spacecraft.DockMate{End: "top", Host: 0, HostEnd: "top"})) // one on the nose only: width at mid is the station's
+	both := width(matedStation(t, spacecraft.DockMate{End: "top", Host: 0, HostEnd: "side-a"}, spacecraft.DockMate{End: "top", Host: 0, HostEnd: "side-b"}))
+	if math.Abs(alone-3) > 0.7 {
+		t.Errorf("station alone drawn %.2f m wide, want about 3", alone)
+	}
+	if math.Abs(both-16.2) > 0.8 {
+		t.Errorf("two radial visitors drawn %.2f m wide, want about 16.2", both)
+	}
+}
+
+// One radial visitor on side-a goes to the side the sim's SideDir points
+// (here screen right), not the other: the picture and the aim share the one
+// direction. Nothing is lit to the left of the hull at the middle row.
+func TestMatedHullPutsSideAOnTheSimsSide(t *testing.T) {
+	const scale = 8.0
+	for _, side := range []float64{1, -1} {
+		v := newProximityTestView(t, 104, 30)
+		frame := orbital.LVLHFrame{AlongTrack: orbital.Vec3{X: 1}, RadialOut: orbital.Vec3{Y: 1}, CrossTrack: orbital.Vec3{Z: 1}}
+		v.canvas.SetBasis(widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut})
+		v.canvas.SetScale(scale)
+		v.canvas.Center(orbital.Vec3{})
+		shown := false
+		c := matedStation(t, spacecraft.DockMate{End: "top", Host: 0, HostEnd: "side-a"})
+		c.State.V.Y = -side
+		if !v.drawProximityHull(&shown, c, orbital.Vec3{}) {
+			t.Fatal("refused")
+		}
+		px, py, _ := v.canvas.Project(orbital.Vec3{})
+		mid := py - int(2.25*scale)
+		left, right := 0, 0
+		for x := 0; x < v.canvas.Cols()*2; x++ {
+			if v.canvas.SubPixelSet(x, mid) {
+				if x < px-int(2*scale) {
+					left++
+				}
+				if x > px+int(2*scale) {
+					right++
+				}
+			}
+		}
+		if (side > 0 && (right == 0 || left != 0)) || (side < 0 && (left == 0 || right != 0)) {
+			t.Errorf("SideDir x=%+.0f: lit left %d right %d of the hull", side, left, right)
+		}
+	}
+}
+
+// twoDocked is a vessel of one-stage components docked nose to nose in a chain.
+func twoDocked(blocks ...[]spacecraft.Stage) *spacecraft.Spacecraft {
+	c := &spacecraft.Spacecraft{CurrentAttitudeDir: orbital.Vec3{Y: 1}}
+	for _, b := range blocks {
+		c.DockedComponents = append(c.DockedComponents, spacecraft.DockedComponent{Name: "V", Stages: b})
+		c.Stages = append(c.Stages, b...)
+	}
+	return c
+}
+
+// roundSpan is where along the nose the piece in colour col lies.
+func roundSpan(t *testing.T, h turnedHull, col lipgloss.Color) (lo, hi float64) {
+	t.Helper()
+	for _, r := range h.rounds {
+		if r.color == col {
+			a, b := r.base.X, r.base.Add(r.axis.Scale(r.lenM)).X
+			return math.Min(a, b), math.Max(a, b)
+		}
+	}
+	t.Fatalf("no %s piece", col)
+	return 0, 0
+}
+
+// A docked composite draws its docked block nose to the seam.
+func TestProximityHullFlipsDockedBlock(t *testing.T) {
+	a := spacecraft.Stage{LaunchSpriteRowsPx: 4, Color: "#FF0000"}
+	b := spacecraft.Stage{LaunchSpriteRowsPx: 6, Color: "#00FF00"}
+	c := spacecraft.Stage{LaunchSpriteRowsPx: 4, Color: "#0000FF"}
+	plain := buildTurnedHull(&spacecraft.Spacecraft{Stages: []spacecraft.Stage{a, b, c}, CurrentAttitudeDir: orbital.Vec3{Y: 1}})
+	bLo, _ := roundSpan(t, plain, "#00FF00")
+	if cLo, _ := roundSpan(t, plain, "#0000FF"); bLo >= cLo {
+		t.Fatal("control: unflipped stack should run B below C")
+	}
+	flipped := buildTurnedHull(twoDocked([]spacecraft.Stage{a}, []spacecraft.Stage{b, c}))
+	bLo, _ = roundSpan(t, flipped, "#00FF00")
+	if cLo, _ := roundSpan(t, flipped, "#0000FF"); cLo >= bLo {
+		t.Errorf("C should sit below B (nose to the seam), got C %.1f B %.1f", cLo, bLo)
+	}
+}
+
+// The joint between docked hulls fills the 0.6 m gap between them and no more,
+// for a one-row seam (4 rows) and a taper-plus-separator one (6).
+func TestProximityDockSeamFillsTheGap(t *testing.T) {
+	for _, rows := range []int{4, 6} {
+		h := buildTurnedHull(twoDocked([]spacecraft.Stage{{LaunchSpriteRowsPx: rows, Color: "#FF0000"}}, []spacecraft.Stage{{LaunchSpriteRowsPx: rows, Color: "#00FF00"}}))
+		_, lowHead := roundSpan(t, h, "#FF0000")
+		highTail, _ := roundSpan(t, h, "#00FF00")
+		if gap := highTail - lowHead; math.Abs(gap-0.6) > 1e-9 {
+			t.Errorf("%d rows: gap between the hulls = %.3f m, want 0.6", rows, gap)
+		}
+		if lo, hi := roundSpan(t, h, dockSeamColor()); math.Abs(lo-lowHead) > 1e-9 || math.Abs(hi-highTail) > 1e-9 {
+			t.Errorf("%d rows: joint %.3f..%.3f m, want %.3f..%.3f", rows, lo, hi, lowHead, highTail)
+		}
+	}
+}
+
+// A solar wing shows a rib at each end and between its panels, at the panel
+// count in shapes.json; ribs under wingRibMinDots apart thin to every second
+// one, at exactly that distance they all show, and a speck has none.
+func TestSolarWingsShowTheirPanels(t *testing.T) {
+	ribs := func(panels int, mPerDot float64) (n int) {
+		h := turnedHull{plates: []hullPlate{{u: orbital.Vec3{X: 10}, v: orbital.Vec3{Z: 2}, color: "#1E2C5E", facesSun: true, panels: panels}}}
+		s := sideOnScene(mPerDot)
+		s.sun = orbital.Vec3{Z: 1}
+		d := s.dots(&h)
+		row := d[len(d)/2] // along the boom
+		for x := 1; x < len(row); x++ {
+			if row[x] == wingRibColor && row[x-1] != wingRibColor {
+				n++
+			}
+		}
+		return n
+	}
+	for _, c := range []struct {
+		panels  int
+		mPerDot float64
+		want    int
+	}{
+		{5, 0.15, 6},
+		{3, 0.15, 4},
+		{0, 0.15, 0},   // no published count
+		{20, 0.25, 21}, // 4 dots apart: all
+		{20, 0.26, 11}, // 3.8 dots: every second
+		{20, 0.6, 6},   // 1.7 dots: every fourth
+		{5, 6, 0},      // the whole wing is 3 dots
+	} {
+		if got := ribs(c.panels, c.mPerDot); got != c.want {
+			t.Errorf("%d panels at %v m a dot: %d ribs, want %d", c.panels, c.mPerDot, got, c.want)
+		}
+	}
+	// Nearly edge on, a slanted wing under wingRibMinWide dots wide has none:
+	// they would run along it, not across.
+	narrow := func(chord float64) int {
+		h := turnedHull{plates: []hullPlate{{u: orbital.Vec3{X: 10, Z: 3}, v: orbital.Vec3{Y: chord}, color: "#1E2C5E", facesSun: true, panels: 5}}}
+		s := sideOnScene(0.25)
+		s.sun = orbital.Vec3{X: -3, Z: 10}.Unit()
+		n := 0
+		for _, row := range s.dots(&h) {
+			for _, c := range row {
+				if c == wingRibColor {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if at, under := narrow(wingRibMinWide*0.25/2), narrow(wingRibMinWide*0.25/2-0.01); at == 0 || under != 0 {
+		t.Errorf("a wing exactly %v dots wide has %d rib dots, one just under it %d; want some and none", wingRibMinWide, at, under)
+	}
+	_, h := hullOf(t, "Orion")
+	wings := 0
+	for _, p := range h.plates {
+		if p.facesSun && p.panels == 3 {
+			wings++
+		}
+	}
+	if wings != 4 {
+		t.Errorf("%d of Orion's wings have their 3 panels, want 4", wings)
+	}
+	for id, want := range map[string]int{"orion-esm": 3, "ppe": 22, "europa-clipper": 5, "dawn": 5, "tdrs": 3, "iridium-next": 2, "starlink": 0} {
+		for _, p := range spacecraft.PartShapes[id].Pieces {
+			if p.Kind == spacecraft.PiecePlate && p.Deploy && p.Panels != want {
+				t.Errorf("%s: %d panels a wing, want %d", id, p.Panels, want)
+			}
+		}
 	}
 }

@@ -121,34 +121,35 @@ func fhOnPad(t testing.TB, look settings.Look, throttle float64, burn bool) (*si
 
 // Colours counted off the real chase-cam canvas, with the colour profile forced
 // so the rendered string is coloured too (lipgloss is colourless under go test).
-func TestLaunchViewBandsAndFlameOnlyInSolidLooks(t *testing.T) {
+//
+// The engine-section band went with the flat sprite (ADR 0080 decision 3): the
+// turned hull draws the engines themselves, the same in every look.
+func TestLaunchViewFlameOnlyWhileTheEngineBurns(t *testing.T) {
 	prev := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
-	engine := shadeHex("#E8E8E8", engineSectionShade) // F9-S1 and the boosters are #E8E8E8
-	flame := flameCoreColor                           // every flame (core or booster) has this hot spine
+	flame := flameCoreColor // every flame (core or booster) has this hot spine
 	for _, c := range []struct {
 		look     settings.Look
 		throttle float64
-		bands    bool
 		flame    bool
 		burn     bool
 	}{
-		{settings.LookDots, 1, false, true, true},
-		{settings.LookSolidFine, 1, true, true, true},
-		{settings.LookSolidCoarse, 1, true, true, true},
-		{settings.LookSolidFine, 0, true, false, true},  // throttle exactly 0: no flame
-		{settings.LookSolidFine, 1, true, false, false}, // engine not lit: no flame
+		{settings.LookDots, 1, true, true},
+		{settings.LookSolidFine, 1, true, true},
+		{settings.LookSolidCoarse, 1, true, true},
+		{settings.LookSolidFine, 0, false, true},  // throttle exactly 0: no flame
+		{settings.LookSolidFine, 1, false, false}, // engine not lit: no flame
 	} {
 		w, v := fhOnPad(t, c.look, c.throttle, c.burn)
 		out := v.Render(w, 140, 40)
-		if got := v.canvas.CountColor(engine) > 0; got != c.bands {
-			t.Errorf("%s throttle %g: engine-section cells present = %v, want %v", c.look, c.throttle, got, c.bands)
+		if hullInkRows(v.canvas, "#E8E8E8", 0, 1<<20) == 0 { // F9-S1 and the boosters
+			t.Errorf("%s throttle %g: no hull drawn", c.look, c.throttle)
 		}
 		if got := v.canvas.CountColor(flame) > 0; got != c.flame {
 			t.Errorf("%s throttle %g: flame cells present = %v, want %v", c.look, c.throttle, got, c.flame)
 		}
-		if c.bands && len(out) == 0 {
+		if len(out) == 0 {
 			t.Error("empty render")
 		}
 	}

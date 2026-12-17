@@ -463,10 +463,7 @@ func TestLaunchSpriteNoFlamePreIgnition(t *testing.T) {
 }
 
 // v0.11.1 Slice 2 tracer bullet: with a Saturn V on the launchpad, the
-// LaunchView render contains the LUT crown glyph `╤`. The crown is
-// unique to the launch-tower sprite (not used by horizon / pad marker /
-// trail / vessel glyph), so its presence in the rendered string is
-// proof the tower draws. Pre-impl this fails because no LUT exists.
+// LaunchView draws the tower: ink in its colour, which nothing else uses.
 // Rendered at the Design Size (ADR 0046/0051): at 120 columns (below the
 // 140-column Design Size floor), ADR 0051's eight instrument boxes are
 // wide enough to paint over the pad scene where the tower sprite draws.
@@ -475,9 +472,14 @@ func TestLaunchTowerRendersAtPad(t *testing.T) {
 	th := launchThemeForTest()
 	v := NewLaunchView(th, NewOrbitView(th))
 	out := v.Render(w, DesignWidth, DesignHeight)
-	if !strings.Contains(out, "╤") {
-		t.Errorf("expected LUT crown glyph '╤' in render at pad, got:\n%s", out)
+	if n := towerInk(v, 0, 1<<20); n < 10 {
+		t.Errorf("%d cells of tower at the pad, want at least 10:\n%s", n, out)
 	}
+}
+
+// towerInk counts the launch tower's cells in the canvas rows row0..row1.
+func towerInk(v *LaunchView, row0, row1 int) int {
+	return hullInkRows(v.canvas, launchTowerColor, row0, row1)
 }
 
 // v0.11.1 Slice 2: a second craft sharing the active craft's SOI
@@ -1055,9 +1057,8 @@ func TestChaseHAxisStaysEastDuringVerticalClimb(t *testing.T) {
 // At altitude ≥ a few metres the 9-row sprite collapsed into ~2 cells
 // of screen Y and disappeared entirely once the rocket climbed past
 // it (verified live: Saturn V on KSC, altitude 4 m → zero LUT glyphs
-// in the rendered canvas). Regression: at altitude 5 m the rendered
-// scene must still contain ≥ 4 tower-spine `║` glyphs and the crown
-// `╤` glyph.
+// in the rendered canvas). Regression: just off the pad the tower still stands
+// at its 60 m, 15 rows at the opening zoom.
 func TestLaunchTowerStaysVisibleDuringEarlyAscent(t *testing.T) {
 	w, c := spawnSaturnVOnPad(t)
 	// Simulate ~3 m altitude without going through engine ignition
@@ -1069,17 +1070,16 @@ func TestLaunchTowerStaysVisibleDuringEarlyAscent(t *testing.T) {
 
 	th := launchThemeForTest()
 	v := NewLaunchView(th, NewOrbitView(th))
-	out := v.Render(w, 200, 50)
+	v.Render(w, 200, 50)
 
-	spineCount := strings.Count(out, "║")
-	crownCount := strings.Count(out, "╤")
-	if spineCount < 4 {
-		t.Errorf("tower-spine glyph '║' count at altitude 3 m: got %d, want >= 4 "+
-			"(sprite has 6 spine cells × 2 columns; ≥4 should still be on-canvas "+
-			"after the auto-scale clamps to 1 m/px floor)", spineCount)
+	rows := 0
+	for r := range v.canvas.Rows() {
+		if towerInk(v, r, r) > 0 {
+			rows++
+		}
 	}
-	if crownCount < 1 {
-		t.Errorf("crown glyph '╤' count at altitude 3 m: got %d, want >= 1", crownCount)
+	if rows < 14 || rows > 16 {
+		t.Errorf("the tower covers %d canvas rows at 3 m, want about 15 (60 m at 1 m a dot)", rows)
 	}
 }
 
@@ -1093,11 +1093,9 @@ func TestLaunchTowerStaysVisibleDuringEarlyAscent(t *testing.T) {
 // doesn't exceed the LUT top until 1000 m or more."
 //
 // Fixed by pinning the LUT cell stride to a real-world metres
-// constant (lutRowHeightM = 7.5 m → ~60 m total tower height,
-// stylised from LC-39A's ~135 m crawler tower). Regression
+// constant (towerHeightM = 60 m, stylised from LC-39A's ~135 m crawler tower). Regression
 // assertion: at altitude 200 m the rocket is clearly above the
-// LUT — concretely, no LUT crown `╤` glyph appears above the
-// canvas vertical centre.
+// LUT: the tower is drawn, all of it below the canvas's middle row.
 func TestLaunchTowerRecedesAsRocketClimbs(t *testing.T) {
 	w, c := spawnSaturnVOnPad(t)
 	// Lift the craft to 200 m altitude (well above the 60 m LUT
@@ -1111,21 +1109,12 @@ func TestLaunchTowerRecedesAsRocketClimbs(t *testing.T) {
 	width, height := 120, 40
 	out := v.Render(w, width, height)
 
-	// Split into lines; assert no '╤' appears in the upper half
-	// (above the canvas vertical centre, where the rocket sits).
-	// If the LUT were still scaling with zoom, the crown ╤ would
-	// be in the upper portion (LUT top would be at altitude
-	// ~4/3 × 200 = 267 m, above the rocket at 200 m, well above
-	// canvas centre).
-	lines := strings.Split(out, "\n")
-	mid := len(lines) / 2
-	for i := 0; i < mid; i++ {
-		if strings.Contains(lines[i], "╤") {
-			t.Errorf("LUT crown '╤' found above canvas centre at line %d (of %d): %q\n"+
-				"full render:\n%s",
-				i, len(lines), lines[i], out)
-			break
-		}
+	mid := v.canvas.Rows() / 2
+	if n := towerInk(v, 0, mid-1); n != 0 {
+		t.Errorf("%d cells of tower above the rocket's middle at 200 m:\n%s", n, out)
+	}
+	if towerInk(v, mid, 1<<20) == 0 {
+		t.Errorf("no tower below the rocket at 200 m:\n%s", out)
 	}
 }
 
@@ -1164,7 +1153,7 @@ func TestChaseHAxisFollowsPitchTrimAfterCommand(t *testing.T) {
 // render. Lift the craft off the pad (Landed=false) and place the
 // camera at the antipode of the launch site so the near-hemisphere
 // check evaluates negative for every LUT cell. The LUT-unique crown
-// glyph `╤` must be absent from the rendered string.
+// glyph must be absent: no ink in the tower's colour.
 func TestLaunchTowerCulledOnFarHemisphere(t *testing.T) {
 	w, c := spawnSaturnVOnPad(t)
 	c.Landed = false // freeze in place — integrator won't re-snap R
@@ -1175,9 +1164,10 @@ func TestLaunchTowerCulledOnFarHemisphere(t *testing.T) {
 
 	th := launchThemeForTest()
 	v := NewLaunchView(th, NewOrbitView(th))
+	w.LaunchZoom = 2e5 // far enough out to have the pad's side of the planet in view
 	out := v.Render(w, 120, 40)
-	if strings.Contains(out, "╤") {
-		t.Errorf("expected no LUT crown glyph on far hemisphere, got:\n%s", out)
+	if n := towerInk(v, 0, 1<<20); n != 0 {
+		t.Errorf("%d cells of tower from the far side of the planet:\n%s", n, out)
 	}
 }
 
@@ -1569,4 +1559,149 @@ func TestFrameExactMatchesLipgloss(t *testing.T) {
 		}
 	}
 	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+}
+
+// A parked rocket stands on the ground, not in it: at the closest zoom its
+// lowest dot is at the ground line, where a Falcon's legs end too.
+func TestLaunchViewHullStandsOnTheGround(t *testing.T) {
+	w, v := fhOnPad(t, settings.LookDots, 1, false)
+	c := w.ActiveCraft()
+	for _, stages := range [][]spacecraft.Stage{c.Stages, stagesOf(t, "f9-s1")} {
+		c.Stages = stages
+		w.LaunchZoom = sim.LaunchClosestMPerDot
+		v.Render(w, 140, 40)
+		v.canvas.Clear()
+		ground := c.State.R
+		v.canvas.Center(ground)
+		h := buildTurnedHull(c)
+		if !v.drawHull(&h, c, ground, ground.Unit()) {
+			t.Fatal("no hull")
+		}
+		_, want, _ := v.canvas.Project(ground)
+		low := 0
+		for y := range v.canvas.Rows() * 4 {
+			for x := range v.canvas.Cols() * 2 {
+				if v.canvas.SubPixelSet(x, y) {
+					low = y
+				}
+			}
+		}
+		if low < want-1 || low > want+1 {
+			t.Errorf("%s: lowest dot on row %d, the ground is row %d", c.Stages[0].Name, low, want)
+		}
+	}
+}
+
+// A vessel parked at the pad draws the same scene every time while the planet
+// turns under it: no cell between the rocket and the tower flips (#1163).
+func TestLaunchViewParkedSceneHoldsStill(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	for _, look := range settings.LookSteps {
+		for _, zoom := range []float64{0, 0.2} {
+			w, v := fhOnPad(t, look, 1, false)
+			v.hudSource.declutter = true
+			w.LaunchZoom = zoom
+			scene := func() string {
+				v.Render(w, 140, 40)
+				return v.canvas.String()
+			}
+			first := scene()
+			for i := range 200 {
+				w.Tick()
+				if got := scene(); got != first {
+					a, b := strings.Split(first, "\n"), strings.Split(got, "\n")
+					for y := range a {
+						if a[y] != b[y] {
+							t.Fatalf("%s at zoom %v, tick %d: canvas row %d changed\n%s\n%s", look, zoom, i, y, a[y], b[y])
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// The tower stands clear of the rocket beside it: sky between them in every
+// row, for the two widest vessels (#1163: they used to share cells).
+func TestLaunchTowerStandsClearOfTheRocket(t *testing.T) {
+	_, sat := spawnSaturnVOnPad(t)
+	fh, _ := fhOnPad(t, settings.LookDots, 1, false)
+	for _, stages := range [][]spacecraft.Stage{sat.Stages, fh.ActiveCraft().Stages} {
+		hi := buildTurnedHull(&spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: orbital.Vec3{X: 1}}).hi
+		for _, r := range launchTower.rounds {
+			if gap := math.Min(r.base.Y, r.base.Y+r.axis.Y*r.lenM) - hi.Y; gap < 2 {
+				t.Fatalf("%s: the tower is %.1f m from the hull, want at least 2 m, a cell at the opening zoom", stages[0].Name, gap)
+			}
+		}
+	}
+}
+
+// Your Target keeps a green glyph over its hull, and a deployed chute is drawn
+// over the vessel under it.
+func TestLaunchViewHullKeepsTargetGlyphAndCanopy(t *testing.T) {
+	w, v := fhOnPad(t, settings.LookDots, 1, false)
+	ownIdx := w.ActiveCraftIdx
+	if _, err := w.SpawnCraft(sim.SpawnSpec{Alongside: true, LoadoutID: spacecraft.LoadoutSaturnVID}); err != nil {
+		t.Fatal(err)
+	}
+	own, other := w.Crafts[ownIdx], w.Crafts[len(w.Crafts)-1]
+	other.State, other.CurrentAttitudeDir = own.State, own.CurrentAttitudeDir
+	w.SetActiveCraftIdx(ownIdx)
+	w.ViewMode = sim.ViewLaunch
+	v.Render(w, 140, 40)
+	if n := v.canvas.CountOverlayColor(render.ColorTarget); n != 0 {
+		t.Fatalf("setup: %d green glyphs with no target", n)
+	}
+	w.SetTargetCraft(len(w.Crafts) - 1)
+	v.Render(w, 140, 40)
+	if n := v.canvas.CountOverlayColor(render.ColorTarget); n != 1 {
+		t.Errorf("%d green glyphs on the target's hull, want 1", n)
+	}
+	if strings.Contains(v.canvas.String(), "+") {
+		t.Error("the pad's cross shows through the rocket standing on it")
+	}
+	if n := hullInkRows(v.canvas, canopyColor, 0, 1<<20); n != 0 {
+		t.Fatalf("setup: %d canopy cells with the chute packed", n)
+	}
+	w.ActiveCraft().ChuteState = spacecraft.ChuteDeployed
+	v.Render(w, 140, 40)
+	if hullInkRows(v.canvas, canopyColor, 0, 1<<20) == 0 {
+		t.Error("no canopy over a vessel with its chute out")
+	}
+}
+
+// The air scale never writes on the rocket: a label or a tick the hull covers is
+// left out, and the rest of the scale stays.
+func TestLaunchViewAirScaleStaysOffTheHull(t *testing.T) {
+	for _, zoom := range []float64{0, 0.2} {
+		w, c := spawnSaturnVOnPad(t)
+		w.StartManualBurn()
+		c.Throttle = 1
+		for range 20 {
+			w.Tick()
+		}
+		w.LaunchZoom = zoom
+		th := launchThemeForTest()
+		v := NewLaunchView(th, NewOrbitView(th))
+		v.hudSource.declutter = true
+		v.Render(w, 140, 40)
+		h := buildTurnedHull(c)
+		scene := v.canvas.String()
+		halfCols := int(h.hi.Y*v.canvas.Scale()/2) - 1 // inside the narrowest barrel's edge
+		if halfCols < 1 {
+			t.Fatal("setup: the hull is under two cells wide")
+		}
+		mid, rows := v.canvas.Cols()/2, v.canvas.Rows()
+		for r := rows/2 - 3; r < rows; r++ { // S-II and S-IC, 10 m wide, from here down
+			for col := mid - halfCols; col <= mid+halfCols; col++ {
+				if g := canvasCellRuneAt(t, scene, r, col); strings.ContainsRune("▶│┴kmQ0123456789", g) {
+					t.Errorf("zoom %v: %q on the hull at column %d, row %d", zoom, g, col, r)
+				}
+			}
+		}
+		if zoom == 0 && !strings.Contains(scene, "▶") {
+			t.Error("the scale lost your altitude's mark beside the rocket")
+		}
+	}
 }

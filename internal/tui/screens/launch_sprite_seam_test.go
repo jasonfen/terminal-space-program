@@ -201,13 +201,9 @@ func TestDockSeamsFromComponents(t *testing.T) {
 func colourColumns(v *OrbitView, col lipgloss.Color) (lo, hi int, ok bool) {
 	lo, hi = math.MaxInt, -1
 	for c := 0; c < v.canvas.Cols(); c++ {
-		if v.canvas.CountColorIn(col, c, 0, c, 1<<20) > 0 {
-			ok = true
-			if c < lo {
-				lo = c
-			}
-			if c > hi {
-				hi = c
+		for _, tone := range hullTones(col) {
+			if v.canvas.CountColorIn(tone, c, 0, c, 1<<20) > 0 {
+				ok, lo, hi = true, min(lo, c), max(hi, c)
 			}
 		}
 	}

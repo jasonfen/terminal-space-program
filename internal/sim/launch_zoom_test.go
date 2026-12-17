@@ -59,9 +59,9 @@ func TestNudgeLaunchZoomPlusMinusReciprocals(t *testing.T) {
 	}
 }
 
-// 1.0 m/cell floor: aggressive zoom-in past the floor clamps rather
-// than letting the scene shrink to a single pixel.
-func TestNudgeLaunchZoomFloorAtOneMeterPerCell(t *testing.T) {
+// The closest zoom is 0.2 m a dot (#1162): a press past it stops there, and one
+// more at the floor stays there.
+func TestNudgeLaunchZoomStopsAtTheClosest(t *testing.T) {
 	w, err := NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
@@ -74,11 +74,12 @@ func TestNudgeLaunchZoomFloorAtOneMeterPerCell(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SpawnCraft: %v", err)
 	}
-	w.LaunchZoom = 1.5
-	w.NudgeLaunchZoom(+1, 0) // 1.5 * 0.8 = 1.2
-	w.NudgeLaunchZoom(+1, 0) // 1.2 * 0.8 = 0.96 → floor 1.0
-	if w.LaunchZoom != 1.0 {
-		t.Errorf("LaunchZoom = %g, want 1.0 floor", w.LaunchZoom)
+	w.LaunchZoom = 0.3
+	for _, want := range []float64{0.24, 0.2, 0.2} {
+		w.NudgeLaunchZoom(+1, 0)
+		if math.Abs(w.LaunchZoom-want) > 1e-9 {
+			t.Errorf("LaunchZoom = %g, want %g", w.LaunchZoom, want)
+		}
 	}
 }
 

@@ -507,9 +507,9 @@ bottom-to-top from `Stages[0]` (lowest in screen, firing engine) to
 `CurrentAttitudeDir` projected into the chase-cam basis — so a
 gravity-turned rocket leans smoothly at any pitch (braille dots are
 direction-agnostic, so no glyph-rotation problem). Per-Stage identity
-reads from color + height + width; the LUT's body-fixed
-`SetCellOverlay` glyphs are cleared at rocket-pixel cells so the
-braille dots show through at the pad.
+reads from color + height + width. The launch view draws the **Turned
+hull** since ADR 0080 slice 2; the silhouette's code stays until that has
+been flown, and the VAB still uses it.
 
 The Vessel's position is the bottom of the stack (row 0 at the anchor), so
 the nose, and the **Docking Port**, sit `rows x 1.5 m` along
@@ -524,7 +524,7 @@ zoom), not derived from real metres. Zero `LaunchSpriteRowsPx` means
 (the pre-v0.11.5 universal width). Practical width range [1, 5].
 The sprite's width is stylised for the launch chase-cam and the VAB (floored
 at 4 sub-pixels, #424); it is not the hull's width. The **Hull diameter** is,
-and the **Proximity View** draws each stage at that width instead of the
+and the **Turned hull** draws each stage at that width instead of the
 sprite's.
 
 **Hull diameter** (ADR 0061):
@@ -679,12 +679,14 @@ _Avoid_: glyph set, render mode, theme, font.
 
 **Turned hull** (ADR 0080):
 A Vessel drawn as a solid shape at true size from the camera's angle: foreshortened, engines from
-behind, its sunlit side bright. It replaces the map's arrow once it is 6 dots long. Each part's
+behind, its sunlit side bright. The map, the **Proximity View** and the launch view all draw it, in
+place of the arrow or glyph once it is 6 dots long (3 cells in the Proximity View). Each part's
 outside (its outline and its big pieces: nozzles, wings, legs, fins) is data in `shapes.json`,
 taken from published figures; a part with none is a plain cylinder. Solar wings and legs stay
 folded while the part rides on another, and wings turn to the Sun. It moves nothing: docking ports,
-drag and masses come from the part, never from the picture. Ghosts are still arrows.
-_Avoid_: model, mesh, 3D vessel; Launch Sprite (the launch view's flat picture), Hull outline.
+drag and masses come from the part, never from the picture. Ghosts are still arrows on the map, and plain grey cylinders of their
+reported size in the Proximity View.
+_Avoid_: model, mesh, 3D vessel; Launch Sprite (the VAB's flat picture), Hull outline.
 
 **Line Class** (ADR 0041):
 Which of three families a drawn trajectory belongs to, carried by line
@@ -741,9 +743,7 @@ picture only; the **Centerline scope** has no zoom.
 **Proximity View** (ADR 0043):
 The target-relative close-range ViewMode: the frame is pinned to the
 Target in LVLH orientation (orbital prograde screen-right, the primary
-screen-down), showing both hulls at true metre scale and true **Hull diameter** (each stage a
-filled rectangle of its length and width; the engine bell and legs belong to
-the launch view), the predicted relative drift path, range rings, and the
+screen-down), showing both vessels as **Turned hulls** at true scale, the predicted relative drift path, range rings, and the
 dock gate as a place on screen; a Target hull out of the picture's plane is
 drawn as a dotted **Hull outline**. The picture for the last kilometers that the world-frame
 OrbitView cannot hold steady. Entered and left by a toggling jump key

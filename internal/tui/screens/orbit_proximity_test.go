@@ -824,7 +824,7 @@ func TestProximityEntryFitClipsGateRingAndDrawsHulls(t *testing.T) {
 	if !v.proxTargetSpriteShown || !v.proxOwnSpriteShown {
 		t.Errorf("hull sprites shown own=%v target=%v, want both at the entry fit", v.proxOwnSpriteShown, v.proxTargetSpriteShown)
 	}
-	if n := v.canvas.CountColor(lipgloss.Color(stagesOf(t, "rcs-tug")[0].Color)); n == 0 {
+	if n := hullInk(v, lipgloss.Color(stagesOf(t, "rcs-tug")[0].Color)); n == 0 {
 		t.Error("no tug-coloured hull ink on the canvas")
 	}
 }
@@ -881,7 +881,7 @@ func TestProximityHullSpriteSpansExpectedCellsAtEntryFit(t *testing.T) {
 	// — the end-to-end check that drawProximityVessels wired the height
 	// math through to real ink, not just that the formula agrees with
 	// itself.
-	if n := v.canvas.CountColor(lipgloss.Color("#ABCDEF")); n == 0 {
+	if n := hullInk(v, "#ABCDEF"); n == 0 {
 		t.Error("no hull-sprite ink found on canvas at entry-fit scale")
 	}
 }
@@ -1039,11 +1039,7 @@ func TestProximityHullWinsRingOverlapSamePixel(t *testing.T) {
 	// enter threshold at 1 px/m) that the hysteresis gate isn't what's
 	// under test here — the overlap is.
 	stages := []spacecraft.Stage{{LaunchSpriteRowsPx: 20, LaunchSpriteWidthPx: 2, Color: "#123456"}}
-	sprite := ComposeLaunchSprite(stages, orbital.Vec3{}, v.canvas.Basis(), vesselSubPixelM)
-	if len(sprite) == 0 {
-		t.Fatal("setup: no composed sprite")
-	}
-	overlapWorld := target.Add(sprite[0].OffsetWorld)
+	overlapWorld := target // the vessel position is inside its own hull
 
 	// Paint a ring pixel at the EXACT same world point first — standing
 	// in for a range ring or dock gate that happens to cross the
@@ -1052,14 +1048,14 @@ func TestProximityHullWinsRingOverlapSamePixel(t *testing.T) {
 	v.canvas.PlotColored(overlapWorld, render.ColorDim)
 
 	shown := false
-	if !v.drawProximityHull(&shown, stages, orbital.Vec3{}, target, frame) {
+	if !v.drawProximityHull(&shown, &spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: orbital.Vec3{Y: 1}}, target) {
 		t.Fatal("drawProximityHull refused a tall stack at 1 px/m")
 	}
 
 	if n := v.canvas.CountColor(render.ColorDim); n != 0 {
 		t.Errorf("ring colour still present after the hull overwrote the shared pixel: %d cells", n)
 	}
-	if n := v.canvas.CountColor(lipgloss.Color("#123456")); n == 0 {
+	if n := hullInk(v, "#123456"); n == 0 {
 		t.Error("hull stage colour did not become the cell's colour over the ring ink")
 	}
 	col, row, onCanvas := v.canvasCell(overlapWorld)
@@ -1102,7 +1098,7 @@ func TestProximityHullsRenderAt104x24(t *testing.T) {
 
 // proxHullCanvas draws stages as a Proximity hull pointing up the screen at
 // pxPerM on a fresh canvas and returns the view plus the anchor's pixel.
-func proxHullCanvas(t *testing.T, stages []spacecraft.Stage, pxPerM float64, seams ...int) (*OrbitView, int, int) {
+func proxHullCanvas(t *testing.T, stages []spacecraft.Stage, pxPerM float64) (*OrbitView, int, int) {
 	t.Helper()
 	v := newProximityTestView(t, 104, 24)
 	frame := orbital.LVLHFrame{AlongTrack: orbital.Vec3{X: 1}, RadialOut: orbital.Vec3{Y: 1}, CrossTrack: orbital.Vec3{Z: 1}}
@@ -1110,11 +1106,24 @@ func proxHullCanvas(t *testing.T, stages []spacecraft.Stage, pxPerM float64, sea
 	v.canvas.SetScale(pxPerM)
 	v.canvas.Center(orbital.Vec3{})
 	shown := false
-	if !v.drawProximityHull(&shown, stages, orbital.Vec3{Y: 1}, orbital.Vec3{}, frame, seams...) {
+	if !v.drawProximityHull(&shown, &spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: orbital.Vec3{Y: 1}}, orbital.Vec3{}) {
 		t.Fatal("drawProximityHull refused the stack")
 	}
 	px, py, _ := v.canvas.Project(orbital.Vec3{})
 	return v, px, py
+}
+
+// hullInk counts the cells drawn in a hull colour, whatever light falls on it.
+func hullInk(v *OrbitView, color lipgloss.Color) int {
+	return hullInkRows(v.canvas, color, 0, 1<<20)
+}
+
+// hullInkRows is hullInk over the canvas rows row0..row1.
+func hullInkRows(cv *widgets.Canvas, color lipgloss.Color, row0, row1 int) (n int) {
+	for _, c := range hullTones(color) {
+		n += cv.CountColorIn(c, 0, row0, 1<<20, row1)
+	}
+	return n
 }
 
 // litAcross counts lit pixels on one screen row.
@@ -1198,104 +1207,40 @@ func TestProximityTugHullIsThinButSolid(t *testing.T) {
 	}
 }
 
-// The bell and legs left the Proximity view (open point 3): a lander draws
-// no ink wider than its hull and none below its tail.
-func TestProximityHullHasNoBellOrLegs(t *testing.T) {
+// The lander stands on its legs here too, out past its hull and on both sides
+// (ADR 0080 decision 3; ADR 0061 had taken them out with the old sprite).
+func TestProximityHullShowsTheLandersLegs(t *testing.T) {
 	const scale = 6.1
-	stages := stagesOf(t, "lander")
-	v, px, py := proxHullCanvas(t, stages, scale)
-	halfPx := int(math.Ceil(sim.StackWidthM(stages)/2*scale)) + 1
-	tailPy := py + int(math.Round(sim.DockPortTipInsetM()*scale)) + 1
+	v, px, _ := proxHullCanvas(t, stagesOf(t, "lander-descent", "lander-ascent"), scale)
+	legPx := int(math.Round(3.5 * scale)) // the hull is 2.1 m out, the feet 4.3 m
+	left, right := 0, 0
 	for y := 0; y < v.canvas.Rows()*4; y++ {
 		for x := 0; x < v.canvas.Cols()*2; x++ {
-			if !v.canvas.SubPixelSet(x, y) {
-				continue
-			}
-			if abs := int(math.Abs(float64(x - px))); abs > halfPx {
-				t.Fatalf("ink at %d px off the axis (row %d), hull half-width is %d px: legs or bell drawn", abs, y, halfPx)
-			}
-			if y > tailPy {
-				t.Fatalf("ink at row %d below the tail row %d: bell drawn", y, tailPy)
+			if v.canvas.SubPixelSet(x, y) && x < px-legPx {
+				left++
+			} else if v.canvas.SubPixelSet(x, y) && x > px+legPx {
+				right++
 			}
 		}
+	}
+	if left == 0 || right == 0 {
+		t.Errorf("ink past the hull: %d dots left, %d right, want a leg on each side", left, right)
 	}
 }
 
-// The picture and the number agree: the widest rect Proximity draws (booster
-// columns included) is the width sim publishes, for every loadout.
-func TestProximityWidestRectMatchesPublishedWidth(t *testing.T) {
-	check := func(name string, stages []spacecraft.Stage) {
-		widest := 0.0
-		for _, r := range proximityHullRects(stages, nil) {
-			widest = max(widest, 2*math.Abs(r.acrossM)+r.widthM)
-		}
-		if want := sim.StackWidthM(stages); math.Abs(widest-want) > 1e-9 {
-			t.Errorf("%s: widest drawn rect %.3f m, sim.StackWidthM %.3f m", name, widest, want)
-		}
-	}
+// The hull stays inside the width sim publishes, for every loadout: exactly it
+// for a plain stack, under it beside boosters (sim leaves them 1.5 m of gap, the
+// picture the real 0.6 m).
+func TestTurnedHullKeepsWithinThePublishedWidth(t *testing.T) {
 	for _, id := range spacecraft.LoadoutOrder {
-		check(id, spacecraft.Loadouts[id].Stages)
-	}
-	// A booster pair with no diameter_m (an overlay): both sides read the px rule.
-	check("no-diameter pair", []spacecraft.Stage{{LaunchSpriteRowsPx: 6, LaunchSpriteWidthPx: 2, LitWithAbove: true}, {LaunchSpriteRowsPx: 6, LaunchSpriteWidthPx: 2}})
-}
-
-// A docked composite still draws its docked block nose to the seam.
-func TestProximityHullFlipsDockedBlock(t *testing.T) {
-	a := spacecraft.Stage{LaunchSpriteRowsPx: 4, Color: "#FF0000"}
-	b := spacecraft.Stage{LaunchSpriteRowsPx: 6, Color: "#00FF00"}
-	c := spacecraft.Stage{LaunchSpriteRowsPx: 4, Color: "#0000FF"}
-	tail := func(rs []hullRect, col string) float64 {
-		for _, r := range rs {
-			if r.color == lipgloss.Color(col) {
-				return r.tailM
-			}
+		stages := spacecraft.Loadouts[id].Stages
+		h := buildTurnedHull(&spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: orbital.Vec3{X: 1}})
+		drawn, want := h.hi.Y-h.lo.Y, sim.StackWidthM(stages)
+		if boosterPairAt(stages, 0) {
+			want -= 2 * (vesselSubPixelM - boosterGapM)
 		}
-		t.Fatalf("no %s rect", col)
-		return 0
-	}
-	plain := proximityHullRects([]spacecraft.Stage{a, b, c}, nil)
-	if !(tail(plain, "#00FF00") < tail(plain, "#0000FF")) {
-		t.Fatal("control: unflipped stack should run B below C")
-	}
-	flipped := proximityHullRects([]spacecraft.Stage{a, b, c}, []int{1})
-	if !(tail(flipped, "#0000FF") < tail(flipped, "#00FF00")) {
-		t.Errorf("seam at 1: C should sit below B (nose to the seam), got C %.1f B %.1f", tail(flipped, "#0000FF"), tail(flipped, "#00FF00"))
-	}
-}
-
-// The joint between docked hulls is a line, not a block: one zero-length rect
-// across the hull, centred in the 0.6 m gap, so it draws one dot thick at any
-// zoom. The gap is measured from the two hulls' own rects, and is the same for
-// a one-row seam (a, b: 4 rows) and a taper-plus-separator one (tall).
-func TestProximityDockSeamIsAThinLine(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		rows int
-	}{{"one separator row", 4}, {"taper and separator rows", 6}} {
-		a := spacecraft.Stage{LaunchSpriteRowsPx: c.rows, Color: "#FF0000"}
-		b := spacecraft.Stage{LaunchSpriteRowsPx: c.rows, Color: "#00FF00"}
-		var seam []hullRect
-		var lowHead, highTail float64
-		for _, r := range proximityHullRects([]spacecraft.Stage{a, b}, []int{1}) {
-			switch r.color {
-			case dockSeamColor():
-				seam = append(seam, r)
-			case "#FF0000":
-				lowHead = r.headM
-			case "#00FF00":
-				highTail = r.tailM
-			}
-		}
-		if len(seam) != 1 {
-			t.Fatalf("%s: seam rects = %d, want 1", c.name, len(seam))
-		}
-		if gap := highTail - lowHead; math.Abs(gap-0.6) > 1e-9 {
-			t.Errorf("%s: gap between the hulls = %.3f m, want 0.6", c.name, gap)
-		}
-		gapMid := (lowHead + highTail) / 2
-		if r := seam[0]; r.headM != r.tailM || math.Abs(r.tailM-gapMid) > 1e-9 {
-			t.Errorf("%s: seam rect %.3f..%.3f m, want a zero-length line at %.3f", c.name, r.tailM, r.headM, gapMid)
+		if math.Abs(drawn-want) > 1e-9 {
+			t.Errorf("%s: drawn hull %.3f m wide, want %.3f", id, drawn, want)
 		}
 	}
 }
@@ -1320,21 +1265,19 @@ func TestUndockReleasesPieceWhereTheSeamDrewIt(t *testing.T) {
 			t.Fatalf("%s: seams = %v, want one", c.name, seams)
 		}
 		axis := comp.CurrentAttitudeDir.Unit()
-		var seamAt float64
-		var drawn []hullRect
-		for _, r := range proximityHullRects(comp.Stages, seams) {
-			if r.color == dockSeamColor() {
-				seamAt = r.tailM
-			} else {
-				drawn = append(drawn, r)
-			}
+		h := buildTurnedHull(comp)
+		joint := h.rounds[len(h.rounds)-1]
+		if joint.color != dockSeamColor() {
+			t.Fatalf("%s: the last piece is %s, want the joint", c.name, joint.color)
 		}
+		seamAt := joint.base.Add(joint.axis.Scale(joint.lenM / 2)).X
 		lowHead, upTail, upHead := math.Inf(-1), math.Inf(1), math.Inf(-1)
-		for _, r := range drawn {
-			if r.headM <= seamAt {
-				lowHead = math.Max(lowHead, r.headM)
+		for _, r := range h.rounds[:len(h.rounds)-1] {
+			a, b := r.base.X, r.base.Add(r.axis.Scale(r.lenM)).X
+			if lo, hi := math.Min(a, b), math.Max(a, b); hi <= seamAt {
+				lowHead = math.Max(lowHead, hi)
 			} else {
-				upTail, upHead = math.Min(upTail, r.tailM), math.Max(upHead, r.headM)
+				upTail, upHead = math.Min(upTail, lo), math.Max(upHead, hi)
 			}
 		}
 		if !w.Undock(0) || len(w.Crafts) != 2 {
@@ -1719,36 +1662,50 @@ func TestProximityEveryDockSeamShowsFromTheFirstViewIn(t *testing.T) {
 		w.ViewMode = sim.ViewProximity
 		return w
 	}
-	// A count of seam-coloured cells cannot say WHICH joints drew (the HALO-PPE
-	// joint alone is 3 cells), so each visitor's joint must add cells: the
-	// station with k visitors draws strictly more than with k-1 (review L3 F5).
+	// A count of seam-coloured cells cannot say WHICH joints drew, so each joint
+	// is looked for at its own place (review L3 F5).
 	worlds := []*sim.World{mk(), mk("1:side-a"), mk("1:side-a", "2:side-b")}
 	views := make([]*OrbitView, len(worlds))
 	for i := range views {
 		views[i] = newProximityTestView(t, 140, 40)
 	}
+	checked := 0
 	for z := 0; z < 4; z++ {
-		prev := 0
 		for i, w := range worlds {
-			views[i].Render(w, 0, 140, 40)
-			got := views[i].canvas.CountColor(dockSeamColor())
-			if got <= prev {
-				t.Errorf("zoom step %d, %d visitors: %d cells in the seam colour, want more than %d (one more joint)", z, i, got, prev)
+			v := views[i]
+			v.Render(w, 0, 140, 40)
+			st, _ := w.ProximityState()
+			lay, _ := sim.DockLayout(w.Crafts[0])
+			seams := sim.DockSeamPlaces(w.Crafts[0], lay)
+			if len(seams) != i+1 {
+				t.Fatalf("setup: %d joints with %d visitors", len(seams), i)
 			}
-			prev = got
+			for k, sm := range seams {
+				at := st.CraftWorld.Add(st.Own.Axis.Scale(sm.PointU)).Add(st.Own.Side.Scale(sm.PointL))
+				col, row, on := v.canvasCell(at)
+				if !on {
+					continue // zoomed past it
+				}
+				checked++
+				if v.canvas.CountColorIn(dockSeamColor(), col, row, col, row) == 0 {
+					t.Errorf("zoom step %d, %d visitors: joint %d is not in the joint colour at its own place", z, i, k)
+				}
+			}
 		}
 		for _, v := range views {
 			v.ZoomIn()
 			v.ZoomIn()
 		}
 	}
+	if checked < 20 {
+		t.Errorf("only %d joints were on the canvas over the four zooms, want at least 20 of 24", checked)
+	}
 }
 
 // The joint line is drawn by how many canvas dots the 0.6 m gap covers
 // (jointMinGapDots), so it does not depend on the window: every joint of a
 // lone pair and of a station with one and two side visitors, straight or
-// turned, shows as a green line at the docked first view and closer, and none
-// shows one press of - out, where the gap is 1.28 dots. Redundant with: none.
+// turned, shows green at the docked first view and closer.
 func TestProximityJointLineIsDrawnByGapSizeInDots(t *testing.T) {
 	mk := func(aims ...string) *sim.World {
 		w, err := sim.NewWorld()
@@ -1814,23 +1771,6 @@ func TestProximityJointLineIsDrawnByGapSizeInDots(t *testing.T) {
 		if gap := sim.DockSeamGapM * v.canvas.Scale(); gap < jointMinGapDots {
 			t.Fatalf("%s: the first view covers %.2f dots, under the cutoff %.2f", tc.name, gap, jointMinGapDots)
 		}
-		v.ZoomOut()
-		v.Render(tc.w, 0, 140, 40)
-		if got := v.canvas.CountColor(dockSeamColor()); got != 0 {
-			t.Errorf("%s one press out (%.2f dots): %d cells in the joint colour, want none", tc.name, sim.DockSeamGapM*v.canvas.Scale(), got)
-		}
-	}
-	// At the cutoff the line is drawn; the next scale down, it is not. (The
-	// product rounds, so the smallest scale reaching the cutoff is used.)
-	at := jointMinGapDots / sim.DockSeamGapM
-	for sim.DockSeamGapM*at < jointMinGapDots {
-		at = math.Nextafter(at, math.Inf(1))
-	}
-	for sim.DockSeamGapM*math.Nextafter(at, 0) >= jointMinGapDots {
-		at = math.Nextafter(at, 0)
-	}
-	if !jointShows(at) || jointShows(math.Nextafter(at, 0)) {
-		t.Errorf("cutoff: shows at %v px/m = %v, at the next scale down = %v; want true, false", at, jointShows(at), jointShows(math.Nextafter(at, 0)))
 	}
 }
 

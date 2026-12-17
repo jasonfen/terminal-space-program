@@ -55,8 +55,8 @@
         {"kind": "round", "count": 8, "out_m": 1.3, "z0": 0, "z1": 0.03, "r0_m": 0.46, "r1_m": 0.25, "color": "#3C3C44", "engine": true},
         {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.83, "in_m": 1.83, "out_m": 3.6, "chord_m": 1.3, "across": true, "color": "#6A6A72"},
         {"kind": "round", "count": 4, "out_m": 1.85, "z0": 0.04, "z1": 0.25, "r0_m": 0.5, "r1_m": 0.15, "color": "#232327"},
-        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.2, "out_m": 9, "z1": -0.05, "r0_m": 0.15, "r1_m": 0.15, "color": "#232327", "landed": true},
-        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.03, "out_m": 9, "z1": -0.05, "r0_m": 0.25, "r1_m": 0.15, "color": "#232327", "landed": true}
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.2, "out_m": 9, "z1": 0, "r0_m": 0.15, "r1_m": 0.15, "color": "#232327", "landed": true},
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.03, "out_m": 9, "z1": 0, "r0_m": 0.25, "r1_m": 0.15, "color": "#232327", "landed": true}
       ]
     },
     "f9-s2": {
@@ -113,7 +113,7 @@
       "pieces": [
         {"kind": "round", "z0": 0, "z1": 0.23, "r0_m": 0.57, "r1_m": 0.3, "color": "#3C3C44", "engine": true},
         {"kind": "strut", "count": 4, "az_deg": 45, "in_m": 2.2, "z0": 0.27, "out_m": 2.6, "z1": 0.27, "r0_m": 0.06, "r1_m": 0.06, "color": "#B8BCC4", "deploy": true},
-        {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.27, "in_m": 2.5, "out_m": 9.5, "chord_m": 2, "color": "#3557A8", "deploy": true}
+        {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.27, "in_m": 2.5, "out_m": 9.5, "chord_m": 2, "color": "#1E2C5E", "panels": 3, "deploy": true}
       ]
     },
     "ppe": {
@@ -121,7 +121,7 @@
       "outline": [[0, 0.7], [0.05, 1], [0.95, 1], [1, 0.9]],
       "pieces": [
         {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 1.3, "z0": 0.5, "out_m": 3.5, "z1": 0.5, "r0_m": 0.1, "r1_m": 0.1, "color": "#B8BCC4", "deploy": true},
-        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 3.4, "out_m": 21.5, "chord_m": 9, "color": "#3557A8", "deploy": true}
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 3.4, "out_m": 21.5, "chord_m": 9, "color": "#1E2C5E", "panels": 22, "deploy": true}
       ]
     },
     "halo": {
@@ -133,7 +133,7 @@
       "outline": [[0, 0.38], [0.35, 0.38], [0.4, 0.6], [1, 0.6]],
       "pieces": [
         {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 0.7, "z0": 0.4, "out_m": 1.1, "z1": 0.4, "r0_m": 0.1, "r1_m": 0.1, "color": "#B8BCC4", "deploy": true},
-        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.4, "in_m": 1.05, "out_m": 15.25, "chord_m": 4.1, "color": "#3557A8", "deploy": true},
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.4, "in_m": 1.05, "out_m": 15.25, "chord_m": 4.1, "color": "#1E2C5E", "panels": 5, "deploy": true},
         {"kind": "strut", "in_m": 1.2, "z0": 0.7, "out_m": 1.7, "z1": 0.7, "r0_m": 0.2, "r1_m": 1.5, "color": "#D8D8DC"}
       ]
     },
@@ -149,7 +149,7 @@
       "outline": [[0, 0.65], [1, 0.65]],
       "pieces": [
         {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 0.7, "z0": 0.5, "out_m": 1.6, "z1": 0.5, "r0_m": 0.07, "r1_m": 0.07, "color": "#B8BCC4", "deploy": true},
-        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 1.55, "out_m": 9.85, "chord_m": 2.3, "color": "#3557A8", "deploy": true},
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 1.55, "out_m": 9.85, "chord_m": 2.3, "color": "#1E2C5E", "panels": 5, "deploy": true},
         {"kind": "strut", "in_m": 0.7, "z0": 0.6, "out_m": 1.05, "z1": 0.6, "r0_m": 0.1, "r1_m": 0.76, "color": "#D8D8DC"}
       ]
     },
@@ -158,7 +158,7 @@
       "outline": [[0, 0.75], [1, 0.75]],
       "pieces": [
         {"kind": "strut", "count": 2, "az_deg": 90, "in_m": 1.1, "z0": 0.5, "out_m": 2.3, "z1": 0.5, "r0_m": 0.07, "r1_m": 0.07, "color": "#B8BCC4", "deploy": true},
-        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 2.2, "out_m": 10.5, "chord_m": 2.3, "color": "#3557A8", "deploy": true},
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 2.2, "out_m": 10.5, "chord_m": 2.3, "color": "#1E2C5E", "panels": 3, "deploy": true},
         {"kind": "strut", "count": 2, "in_m": 1.1, "z0": 0.7, "out_m": 4, "z1": 0.82, "r0_m": 0.08, "r1_m": 0.08, "color": "#B8BCC4", "deploy": true},
         {"kind": "round", "count": 2, "out_m": 4, "z0": 0.82, "z1": 1, "r0_m": 0.3, "r1_m": 2.4, "color": "#C9A24A", "deploy": true}
       ]
@@ -166,13 +166,13 @@
     "iridium-next": {
       "source": "eoPortal (stowed 3.1 x 2.4 x 1.5 m, 9.4 m across the wings); wing width from the published 2.7 kW",
       "pieces": [
-        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 1.2, "out_m": 4.7, "chord_m": 1, "color": "#3557A8", "deploy": true}
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 1.2, "out_m": 4.7, "chord_m": 1, "color": "#1E2C5E", "panels": 2, "deploy": true}
       ]
     },
     "starlink": {
       "source": "published 30 m across two wings of 52.5 m2",
       "pieces": [
-        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 2.05, "out_m": 15, "chord_m": 4.05, "color": "#3557A8", "deploy": true}
+        {"kind": "plate", "count": 2, "az_deg": 90, "z0": 0.5, "in_m": 2.05, "out_m": 15, "chord_m": 4.05, "color": "#1E2C5E", "deploy": true}
       ]
     },
     "new-horizons": {
@@ -191,8 +191,8 @@
         {"kind": "round", "count": 8, "out_m": 1.3, "z0": 0, "z1": 0.03, "r0_m": 0.46, "r1_m": 0.25, "color": "#3C3C44", "engine": true},
         {"kind": "plate", "count": 4, "az_deg": 45, "z0": 0.83, "in_m": 1.83, "out_m": 3.6, "chord_m": 1.3, "across": true, "color": "#6A6A72"},
         {"kind": "round", "count": 4, "out_m": 1.85, "z0": 0.04, "z1": 0.25, "r0_m": 0.5, "r1_m": 0.15, "color": "#232327"},
-        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.2, "out_m": 9, "z1": -0.05, "r0_m": 0.15, "r1_m": 0.15, "color": "#232327", "landed": true},
-        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.03, "out_m": 9, "z1": -0.05, "r0_m": 0.25, "r1_m": 0.15, "color": "#232327", "landed": true}
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.2, "out_m": 9, "z1": 0, "r0_m": 0.15, "r1_m": 0.15, "color": "#232327", "landed": true},
+        {"kind": "strut", "count": 4, "in_m": 1.8, "z0": 0.03, "out_m": 9, "z1": 0, "r0_m": 0.25, "r1_m": 0.15, "color": "#232327", "landed": true}
       ]
     },
     "csm": {

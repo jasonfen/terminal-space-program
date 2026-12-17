@@ -178,26 +178,11 @@ func replaceOnce(s, old, new string) string {
 	return s
 }
 
-// proximityPortWorld is where a hull's port is DRAWN: the anchor plus the
-// port offset along the hull's axis as the sprite projects it into the
-// screen plane (the same stackDirScreen the composers use, including its
-// near-vertical snap), so the mark sits on the nose that was drawn rather
-// than on the nose of a 3-D axis the flat canvas cannot show.
-func proximityPortWorld(anchor, attitude orbital.Vec3, basis widgets.Basis, offsetM float64) orbital.Vec3 {
-	sx, sy := stackDirScreen(attitude, basis)
-	return anchor.Add(basis.X.Scale(sx * offsetM)).Add(basis.Y.Scale(sy * offsetM))
-}
-
-// proximityPortAt is port i of g as the hull is drawn: out along the stack
-// direction in the screen plane, and across it by the port's side offset.
-func proximityPortAt(anchor orbital.Vec3, g sim.PortGeometry, attitude orbital.Vec3, basis widgets.Basis, i int) orbital.Vec3 {
+// proximityPortAt is where port i of g is drawn: its true place, which is on the
+// hull as the camera sees it.
+func proximityPortAt(anchor orbital.Vec3, g sim.PortGeometry, i int) orbital.Vec3 {
 	p := g.Ports[i]
-	at := proximityPortWorld(anchor, attitude, basis, p.OffsetM)
-	if p.LateralM == 0 {
-		return at
-	}
-	across := basis.X.Scale(g.Side.Dot(basis.X)).Add(basis.Y.Scale(g.Side.Dot(basis.Y))).Unit()
-	return at.Add(across.Scale(p.LateralM))
+	return anchor.Add(g.Axis.Scale(p.OffsetM)).Add(g.Side.Scale(p.LateralM))
 }
 
 // drawProximityPortLine draws the dashed line joining the two drawn ports,
@@ -217,27 +202,23 @@ func (v *OrbitView) drawProximityPortLine(w *sim.World, st sim.ProximityState) {
 	}
 	// The target's drawn hull: a local vessel's stack, or a ghost's reported
 	// rectangle (ADR 0053 decision 9). Either way the mark and the line need
-	// the hull shown as a sprite, and the attitude the sprite points along.
-	var tgtAttitude orbital.Vec3
+	// the hull shown.
 	if tgt, _, ok := w.ResolveTargetCraft(); ok {
 		if !proximitySpriteVisible(v.proxTargetSpriteShown, proximitySpriteHeightCells(tgt.Stages, scale)) {
 			return
 		}
-		tgtAttitude = tgt.CurrentAttitudeDir
 	} else if g, _, ok := w.ResolveTargetGhost(); ok {
 		if !proximitySpriteVisible(v.proxTargetSpriteShown, ghostHullHeightCells(g, scale)) {
 			return
 		}
-		tgtAttitude = g.Attitude
 	} else {
 		return
 	}
 	if !proximitySpriteVisible(v.proxOwnSpriteShown, proximitySpriteHeightCells(active.Stages, scale)) {
 		return
 	}
-	basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
-	a := proximityPortAt(st.CraftWorld, st.Own, active.CurrentAttitudeDir, basis, st.OwnPort)
-	b := proximityPortAt(st.TargetWorld, st.Target, tgtAttitude, basis, st.TargetPort)
+	a := proximityPortAt(st.CraftWorld, st.Own, st.OwnPort)
+	b := proximityPortAt(st.TargetWorld, st.Target, st.TargetPort)
 	// Dashed while the gate is open; solid green the tick it holds (and
 	// through the magnet's pull): the same predicate the dock reads.
 	v.canvas.PlotPolylineClass([]orbital.Vec3{a, b}, render.ColorTarget, proximityPortLineClass(w, st))
@@ -292,13 +273,11 @@ func proximityPortLineClass(w *sim.World, st sim.ProximityState) widgets.LineCla
 // drawProximityPortMarks rings every open port of a vessel at its true place
 // (along the axis, and out along the side direction for a radial port), the
 // aimed one in aimedColor and the rest dim, each with its name when the vessel
-// has more than the one nose port (ADR 0074 Q3). The hull is drawn with the
-// same axis and side vectors, so a ring sits on its hull's edge.
-func (v *OrbitView) drawProximityPortMarks(anchor orbital.Vec3, g sim.PortGeometry, attitude orbital.Vec3, frame orbital.LVLHFrame, aimed int, aimedColor lipgloss.TerminalColor) {
-	basis := widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut}
+// has more than the one nose port (ADR 0074 Q3).
+func (v *OrbitView) drawProximityPortMarks(anchor orbital.Vec3, g sim.PortGeometry, aimed int, aimedColor lipgloss.TerminalColor) {
 	named := len(g.Ports) > 1 || (len(g.Ports) == 1 && (g.Ports[0].End != "top" || g.Ports[0].Comp != 0))
 	for i, p := range g.Ports {
-		at := proximityPortAt(anchor, g, attitude, basis, i)
+		at := proximityPortAt(anchor, g, i)
 		col := render.ColorDim
 		var colour lipgloss.TerminalColor = col
 		if i == aimed {
@@ -335,74 +314,35 @@ func ghostHullHeightCells(g sim.Ghost, scale float64) float64 {
 	return g.NoseM * scale / canvasCellPxH
 }
 
-// fillHullRect fills one hull rectangle in true metres: from tailM to headM
-// along the unit vector `along` and widthM wide across `across`, both
-// measured from anchor. Two scanlines per pixel across, so neighbours closer
-// than a pixel can never leave a gap row; at least 2 so a hair-thin hull
-// still inks, capped at proximityGhostMaxScanlines at deep zoom.
-func (v *OrbitView) fillHullRect(anchor, along, across orbital.Vec3, tailM, headM, widthM float64, tag widgets.CellTag) {
-	tag.Area = true // a filled hull: an area in the solid looks (ADR 0072)
-	lines := int(widthM*v.canvas.Scale()*2) + 2
-	lines = max(2, min(lines, proximityGhostMaxScanlines))
-	for i := 0; i < lines; i++ {
-		u := (float64(i)/float64(lines-1) - 0.5) * widthM
-		a := anchor.Add(along.Scale(tailM)).Add(across.Scale(u))
-		b := anchor.Add(along.Scale(headM)).Add(across.Scale(u))
-		v.canvas.PlotDenseLineTagged(a, b, tag)
-	}
-}
-
-// proximityGhostMaxScanlines bounds the rectangle fill at deep zoom: a
-// 6 m hull at 100 px/m would otherwise be 600 lines a frame.
-const proximityGhostMaxScanlines = 800
-
-// drawProximityGhostHull draws a friend's reported hull as one filled
-// rectangle, nose_m long and width_m wide, in the ghost's colour (ColorDim,
-// the colour every ghost draws in, ADR 0041 section 3), anchored at the
-// ghost's position (the bottom of its stack) and pointing along its reported
-// attitude as the flat canvas projects it. The stage list is not on the wire,
-// so there is no silhouette (ADR 0053 "Settled here" item 8). shown is the
-// caller's hysteresis latch. Returns false, latch cleared, when the report
-// carries no shape or the hull is under the 3-cell sprite switch, so the
-// caller draws the diamond.
-func (v *OrbitView) drawProximityGhostHull(shown *bool, g sim.Ghost, anchor orbital.Vec3, frame orbital.LVLHFrame) bool {
+// drawProximityGhostHull draws a friend's reported hull as plain cylinders in
+// the ghost's colour (ColorDim, the colour every ghost draws in, ADR 0041
+// section 3): one nose_m long and width_m wide, or one per component of a
+// docked station (ADR 0074 decision 7). The stage list is not on the wire, so
+// there is no more shape than that (ADR 0053 "Settled here" item 8). shown is
+// the caller's hysteresis latch. Returns false, latch cleared, when the report
+// carries no shape or the hull is too small, so the caller draws the diamond.
+func (v *OrbitView) drawProximityGhostHull(shown *bool, g sim.Ghost, anchor orbital.Vec3) bool {
 	pg := sim.GhostPortGeometry(g)
-	scale := v.canvas.Scale()
-	if !pg.Known || scale <= 0 {
-		*shown = false
-		return false
-	}
-	*shown = proximitySpriteVisible(*shown, ghostHullHeightCells(g, scale))
+	*shown = pg.Known && proximitySpriteVisible(*shown, ghostHullHeightCells(g, v.canvas.Scale()))
 	if !*shown {
 		return false
 	}
-	basis := widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut}
-	sx, sy := stackDirScreen(g.Attitude, basis)
-	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy)) // screen-plane unit along the hull
-	across := basis.X.Scale(-sy).Add(basis.Y.Scale(sx))
-	tag := widgets.CellTag{Color: render.ColorDim}
-	if len(g.Blocks) > 0 {
-		// A docked station (ADR 0074 decision 7): one plain filled block per
-		// component, visitors included, laid out in the stack plane the owner
-		// reported (U along the nose, L along side-a). No marks, no names.
-		qx, qy := stackDirScreen(pg.Side, basis)
-		side := basis.X.Scale(qx).Add(basis.Y.Scale(qy))
-		at := func(u, l float64) orbital.Vec3 { return anchor.Add(along.Scale(u)).Add(side.Scale(l)) }
+	tail := orbital.Vec3{X: -sim.DockPortTipInsetM()}
+	h := turnedHull{rounds: []hullRound{{base: tail, axis: orbital.Vec3{X: 1}, lenM: pg.NoseM, r0: pg.WidthM / 2, r1: pg.WidthM / 2, color: render.ColorDim}}}
+	if len(g.Blocks) > 0 { // U along the nose, L along side-a
+		h.rounds = h.rounds[:0]
 		for _, b := range g.Blocks {
-			p0, p1 := at(b.U0, b.L0), at(b.U1, b.L1)
-			d := p1.Sub(p0)
-			n := d.Norm()
-			if n < 1e-9 {
-				continue
+			p0 := orbital.Vec3{X: b.U0, Y: b.L0}
+			if d := (orbital.Vec3{X: b.U1, Y: b.L1}).Sub(p0); d.Norm() > 1e-9 {
+				h.rounds = append(h.rounds, hullRound{base: p0, axis: d.Unit(), lenM: d.Norm(), r0: b.W / 2, r1: b.W / 2, color: render.ColorDim})
 			}
-			dir := d.Scale(1 / n)
-			perp := basis.X.Scale(-dir.Dot(basis.Y)).Add(basis.Y.Scale(dir.Dot(basis.X)))
-			v.fillHullRect(p0, dir, perp, 0, n, b.W, tag)
 		}
-		return true
 	}
-	tail := -sim.DockPortTipInsetM()
-	v.fillHullRect(anchor, along, across, tail, pg.NoseM+tail, pg.WidthM, tag)
+	side := pg.Side
+	if side.Norm() == 0 { // only top ports reported: any side does for a cylinder
+		side = sim.SideDir(pg.Axis, orbital.Vec3{}, orbital.Vec3{})
+	}
+	v.hulls.draw(v.canvas, &h, anchor, pg.Axis, side, pg.Axis.Cross(side), anchor.Scale(-1).Unit(), widgets.CellTag{Area: true})
 	return true
 }
 
@@ -432,7 +372,7 @@ func (v *OrbitView) drawProximityHullBox(shown *bool, heightCells float64, ancho
 	}
 	basis := widgets.Basis{X: frame.AlongTrack, Y: frame.RadialOut}
 	sx, sy := stackDirScreen(attitude, basis)
-	along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
+	along := attitude.Unit() // as long as the camera sees it
 	across := basis.X.Scale(-sy).Add(basis.Y.Scale(sx))
 	tail := -sim.DockPortTipInsetM()
 	head, half := pg.NoseM+tail, pg.WidthM/2
