@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
@@ -250,47 +251,66 @@ func TestCloseZoomGroundLitInSolidLooks(t *testing.T) {
 	}
 }
 
-// Earth's ground pattern (ADR 0080) is a solid look's: the dots look draws the
-// same frame with it on or off, in the map at every zoom and in the chase view;
-// a solid look does not (else this saw nothing).
-func TestGroundPatternLeavesTheDotsLookAlone(t *testing.T) {
+// Earth's ground pattern and the relief on the Moon and Earth (ADR 0080) are
+// the solid looks': the dots look draws the same frame with them on or off, in
+// the map at every zoom and in the chase view; a solid look does not (else
+// this saw nothing).
+func TestGroundDetailLeavesTheDotsLookAlone(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
-	frames := func(look settings.Look, pattern bool) []string {
+	frames := func(look settings.Look, on bool) []string {
 		var out []string
 		for _, presses := range []int{14, 22, 30} {
 			v, w := closeZoomFrame(t, look, closeZoomCoast, presses)
-			setPattern(t, w, pattern)
+			setDetail(t, w, on)
 			out = append(out, v.Render(w, 0, 140, 40))
 		}
-		w, v, _ := chaseWorld(t, "Orion", "earth", 20e3, 85)
-		v.SetSettings(settings.Settings{LookName: string(look)})
-		setPattern(t, w, pattern)
-		return append(out, v.Render(w, 0, 140, 40))
+		for _, body := range []string{"earth", "moon"} {
+			w, v, _ := chaseWorld(t, "Orion", body, 20e3, 80)
+			v.blinkNow = func() time.Time { return time.Unix(1000, 0) } // the vessel's blink held still
+			v.SetSettings(settings.Settings{LookName: string(look)})
+			setDetail(t, w, on)
+			out = append(out, v.Render(w, 0, 140, 40))
+			w.ViewMode = sim.ViewFollow
+			w.CentreOnYourVesselInFollow()
+			v.Render(w, 0, 140, 40)
+			for range 12 {
+				v.ZoomIn()
+			}
+			out = append(out, v.Render(w, 0, 140, 40))
+		}
+		return out
 	}
 	on, off := frames(settings.LookDots, true), frames(settings.LookDots, false)
 	for i := range on {
 		if on[i] != off[i] {
-			t.Errorf("dots frame %d changes with the ground pattern", i)
+			t.Errorf("dots frame %d changes with the ground detail", i)
 		}
 	}
 	on, off = frames(settings.LookSolidFine, true), frames(settings.LookSolidFine, false)
 	for i := range on {
 		if on[i] == off[i] {
-			t.Errorf("solid-fine frame %d is the same with the ground pattern off", i)
+			t.Errorf("solid-fine frame %d is the same with the ground detail off", i)
 		}
 	}
 }
 
-func setPattern(t *testing.T, w *sim.World, on bool) {
+// setDetail turns Earth's pattern and every body's relief on or off, until the
+// test ends (the catalog may be shared by the package's worlds).
+func setDetail(t *testing.T, w *sim.World, on bool) {
 	t.Helper()
 	for _, b := range w.System().Bodies {
+		tx := b.Texture
+		if tx == nil {
+			continue
+		}
+		pattern, relief := tx.Pattern, tx.ReliefImg
+		t.Cleanup(func() { tx.Pattern, tx.ReliefImg = pattern, relief })
 		if b.ID == "earth" {
-			was := b.Texture.Pattern // the catalog may be shared by the package's worlds
-			t.Cleanup(func() { b.Texture.Pattern = was })
-			b.Texture.Pattern = on
-			return
+			tx.Pattern = on
+		}
+		if !on {
+			tx.ReliefImg = nil
 		}
 	}
-	t.Fatal("no Earth")
 }

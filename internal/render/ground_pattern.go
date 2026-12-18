@@ -22,18 +22,29 @@ const (
 	patternSeaAmp  = 0.16 // the map's first class is the sea (tools/genmaps)
 )
 
-// groundPattern is one frame's pattern for one body; nil means none.
+// groundPattern is one frame's ground detail for one body, the pattern and the
+// relief; nil means neither.
 type groundPattern struct {
-	ct    *compiledTexture
-	rM    float64
-	tones [][patternLevels]lipgloss.Color // per map class, filled as used
+	ct      *compiledTexture
+	rM      float64
+	pattern bool
+	relief  *reliefMap
+	sun     Vec3                            // toward the Sun, body-fixed
+	tones   [][patternLevels]lipgloss.Color // per map class, filled as used
 }
 
-func newGroundPattern(ct *compiledTexture, radiusM float64) *groundPattern {
-	if ct == nil || !ct.pattern || ct.mapImg == nil || radiusM <= 0 {
+func newGroundPattern(ct *compiledTexture, radiusM float64, light *SolarLight) *groundPattern {
+	if ct == nil || ct.mapImg == nil || radiusM <= 0 || light == nil || !light.Detail {
 		return nil
 	}
-	return &groundPattern{ct: ct, rM: radiusM, tones: make([][patternLevels]lipgloss.Color, len(ct.mapColors))}
+	g := &groundPattern{ct: ct, rM: radiusM, pattern: ct.pattern, relief: ct.relief}
+	if !g.pattern && g.relief == nil {
+		return nil
+	}
+	la, lo := light.SubSolarLatDeg*math.Pi/180, light.SubSolarLonDeg*math.Pi/180
+	g.sun = Vec3{math.Cos(la) * math.Cos(lo), math.Cos(la) * math.Sin(lo), math.Sin(la)}
+	g.tones = make([][patternLevels]lipgloss.Color, len(ct.mapColors))
+	return g
 }
 
 // value is the pattern at body-fixed unit vector (x, y, z) seen at mPerDot
@@ -59,31 +70,79 @@ func (g *groundPattern) value(x, y, z, mPerDot float64) float64 {
 	return 0.5 + (s/tot-0.5)*first
 }
 
-// color is ground colour c (one of the map's classes) patterned and lit; ok is
-// false for any other colour (the haze on the disk's edge), which the caller
-// shades as before.
-func (g *groundPattern) color(c lipgloss.Color, x, y, z, mPerDot, lit float64) (lipgloss.Color, bool) {
-	class := -1
-	for i, m := range g.ct.mapColors {
-		if m == c {
-			class = i
-			break
-		}
-	}
-	if class < 0 || mPerDot >= patternWaveM/3 { // too far out for even the longest wave
+// color is ground colour c (one of the map's classes) at body-fixed unit
+// vector (x, y, z), which is (lat, lon), patterned, relief-shaded and lit; ok
+// is false for any other colour (the haze on the disk's edge) and where there
+// is nothing to add, which the caller shades as before.
+func (g *groundPattern) color(c lipgloss.Color, x, y, z, lat, lon, mPerDot, lit float64) (lipgloss.Color, bool) {
+	class := g.classOf(c)
+	if class < 0 || !g.adds(mPerDot) {
 		return c, false
 	}
+	return g.tone(c, class, g.sample(x, y, z, lat, lon, mPerDot, lit)), true
+}
+
+// classOf is c's map class, -1 for a colour that is not one.
+func (g *groundPattern) classOf(c lipgloss.Color) int {
+	for i, m := range g.ct.mapColors {
+		if m == c {
+			return i
+		}
+	}
+	return -1
+}
+
+// adds says whether there is anything to draw at mPerDot metres a dot.
+func (g *groundPattern) adds(mPerDot float64) bool {
+	return g.relief != nil || g.pattern && mPerDot < patternWaveM/3 // closer than the longest wave
+}
+
+// detail is the light on a place, apart from its map class: the pattern (0.5
+// plain), the relief's factor and the Sun's.
+type detail struct{ pattern, relief, lit float64 }
+
+func (g *groundPattern) sample(x, y, z, lat, lon, mPerDot, lit float64) detail {
+	d := detail{0.5, 1, lit}
+	if g.pattern && mPerDot < patternWaveM/3 {
+		d.pattern = g.value(x, y, z, mPerDot)
+	}
+	if g.relief != nil {
+		d.relief = g.relief.light(x, y, z, lat, lon, g.sun, g.rM, mPerDot)
+	}
+	return d
+}
+
+// tone is class colour c under d.
+func (g *groundPattern) tone(c lipgloss.Color, class int, d detail) lipgloss.Color {
 	amp := patternLandAmp
 	if class == 0 {
 		amp = patternSeaAmp
 	}
-	b := lit * (1 + amp*2*(g.value(x, y, z, mPerDot)-0.5))
+	b := d.lit * (1 + amp*2*(d.pattern-0.5)) * d.relief
 	l := min(max(int(math.Round(b*(patternLevels/patternTop))), 0), patternLevels-1)
 	t := &g.tones[class][l]
 	if *t == "" {
 		*t = scaleHex(c, float64(l)*(patternTop/patternLevels)) // whole steps: plain ground at full light stays its own colour
 	}
-	return *t, true
+	return *t
+}
+
+// blocks keeps the light of 2x2-dot blocks for a disk shader: a solid cell
+// shows one colour a half, so the light is worked out once a block, at its
+// top-left dot, while each dot keeps its own map class (sharp coasts) (ADR
+// 0080 decision 10). Direct-mapped: the fill visits a block's dots together.
+type blocks struct {
+	keys [4096]uint64
+	vals [4096]detail
+}
+
+func (b *blocks) get(bx, by int, f func() detail) detail {
+	k := uint64(uint32(bx))<<32 | uint64(uint32(by)) | 1<<63 // never the zero of an empty slot
+	i := (uint32(bx)*73856093 ^ uint32(by)*19349663) & 4095
+	if b.keys[i] != k {
+		b.keys[i], b.vals[i] = k, f()
+	}
+	return b.vals[i]
 }
 
 // scaleHex is shadeReuse without its cap at 1: the pattern lightens too.

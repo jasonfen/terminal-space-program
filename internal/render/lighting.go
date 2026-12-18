@@ -52,6 +52,10 @@ type SolarLight struct {
 	EclipseFactor                  float64
 	// NightFloor is the anti-solar illumination; 0 means the dots floor.
 	NightFloor float64
+	// Detail draws the ground detail of ADR 0080, the solid looks only:
+	// Earth's invented pattern up close and the relief from real heights on
+	// a body with a relief map.
+	Detail bool
 }
 
 // FactorAt returns the illumination factor for the pixel at (dx,dy)

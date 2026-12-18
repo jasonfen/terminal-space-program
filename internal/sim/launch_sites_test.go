@@ -96,7 +96,7 @@ func TestEarthSitesAreDrawnOnLand(t *testing.T) {
 	}
 	for _, p := range places {
 		up := render.BodyFixedToWorld(earth, p.lat, p.lon, at)
-		light := &render.SolarLight{EclipseFactor: 1} // day or night, land stays green and sea blue
+		light := &render.SolarLight{EclipseFactor: 1, Detail: true} // day or night, land stays green and sea blue
 		ground := render.SurfaceShader(earth, at, light)
 		for _, m := range []float64{30e3, 15e3, 2e3, 100, 5} {
 			c := string(ground(up, m))

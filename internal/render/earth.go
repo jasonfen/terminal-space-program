@@ -135,20 +135,30 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
 	sun := light.sun()
 	var last lipgloss.Color
-	if pat := newGroundPattern(ct, b.RadiusMeters()); pat != nil {
+	if pat := newGroundPattern(ct, b.RadiusMeters(), light); pat != nil && pat.adds(b.RadiusMeters()/float64(pxRadius)) {
 		mPerDot := b.RadiusMeters() / float64(pxRadius)
+		var bl *blocks
 		return func(dx, dy, r int) lipgloss.Color {
 			if r < 1 {
 				r = 1
 			}
 			x, y, z := proj.bodyVec(float64(dx), float64(dy), r)
 			lat, lon, ok := bodyVecToLatLon(x, y, z)
-			c, lit := ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok)
-			if p, ok := pat.color(c, x, y, z, mPerDot, lit); ok {
-				return p
+			c := ct.surfaceAt(lat, lon, ok, dx, dy, r)
+			class := pat.classOf(c)
+			if class < 0 {
+				last = shadeReuse(c, sun.factor(lat, lon, ok), last)
+				return last
 			}
-			last = shadeReuse(c, lit, last)
-			return last
+			if bl == nil {
+				bl = new(blocks)
+			}
+			d := bl.get(dx>>1, dy>>1, func() detail {
+				x, y, z := proj.bodyVec(float64(dx&^1), float64(dy&^1), r)
+				lat, lon, ok := bodyVecToLatLon(x, y, z)
+				return pat.sample(x, y, z, lat, lon, mPerDot, sun.factor(lat, lon, ok))
+			})
+			return pat.tone(c, class, d)
 		}
 	}
 	return func(dx, dy, r int) lipgloss.Color {
@@ -168,7 +178,7 @@ func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight)
 	if light == nil || ct != nil && ct.star != nil {
 		return func(Vec3, float64) lipgloss.Color { return ColorFor(b) }
 	}
-	pat := newGroundPattern(ct, b.RadiusMeters())
+	pat := newGroundPattern(ct, b.RadiusMeters(), light)
 	ax, ay, az := BodyAxesWorld(b, simTime)
 	lat, lon := light.SubSolarLatDeg*math.Pi/180, light.SubSolarLonDeg*math.Pi/180
 	toSun := add(add(scale(ax, math.Cos(lat)*math.Cos(lon)), scale(ay, math.Cos(lat)*math.Sin(lon))), scale(az, math.Sin(lat)))
@@ -182,7 +192,7 @@ func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight)
 			lat, lon, ok := bodyVecToLatLon(x, y, z)
 			c = ct.surfaceAt(lat, lon, ok, 0, 0, 1)
 			if pat != nil {
-				if p, ok := pat.color(c, x, y, z, mPerDot, lit); ok {
+				if p, ok := pat.color(c, x, y, z, lat, lon, mPerDot, lit); ok {
 					return p
 				}
 			}
