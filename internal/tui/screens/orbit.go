@@ -2033,7 +2033,7 @@ func (v *OrbitView) bodyLight(w *sim.World, sys *bodies.System, b bodies.Celesti
 	ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, render.Vec3{X: -pos.X, Y: -pos.Y, Z: -pos.Z}, render.Vec3{})
 	light := &render.SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1.0}
 	if v.canvas.Look() != widgets.LookDots {
-		light.NightFloor, light.Detail = render.NightFloorSolid, true
+		light.NightFloor, light.Detail, light.Time = render.NightFloorSolid, true, w.Clock.RotationTime
 	}
 	// Phase B: a body inside its parent's umbra/penumbra (lunar-eclipse
 	// geometry) dims globally on top of the per-pixel terminator.

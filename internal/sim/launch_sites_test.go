@@ -1,8 +1,10 @@
 package sim
 
 import (
+	"math"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -94,6 +96,9 @@ func TestEarthSitesAreDrawnOnLand(t *testing.T) {
 	if len(places) < 4 {
 		t.Fatalf("setup: %d places", len(places))
 	}
+	was := earth.Texture.Clouds // land or sea is the question here, not the weather
+	earth.Texture.Clouds = false
+	t.Cleanup(func() { earth.Texture.Clouds = was })
 	for _, p := range places {
 		up := render.BodyFixedToWorld(earth, p.lat, p.lon, at)
 		light := &render.SolarLight{EclipseFactor: 1, Detail: true} // day or night, land stays green and sea blue
@@ -111,4 +116,56 @@ func TestEarthSitesAreDrawnOnLand(t *testing.T) {
 func hexByte(s string) int {
 	v, _ := strconv.ParseUint(s, 16, 8)
 	return int(v)
+}
+
+// At the map's closest zooms there is no cloud over a launch site or landing
+// zone on Earth (ADR 0080 decision 7): from 5 km a dot in (the equal case) the
+// ground is drawn as with no clouds at all. Some site must be under cloud at
+// 20 km a dot at the hour tested, or the check saw nothing.
+func TestNoCloudOverAnEarthSiteUpClose(t *testing.T) {
+	w := mustWorld(t)
+	var earth bodies.CelestialBody
+	for _, b := range w.System().Bodies {
+		if b.ID == "earth" {
+			earth = b
+		}
+	}
+	type place struct{ lat, lon float64 }
+	var places []place
+	for _, s := range LaunchSites {
+		if s.Key != "Equator" && s.Key != "North-Pole" {
+			places = append(places, place{s.LatitudeDeg, s.LongitudeEastDeg})
+		}
+	}
+	for _, s := range shippedZones {
+		if s.Body == "Earth" {
+			places = append(places, place{s.LatDeg, s.LonDeg})
+		}
+	}
+	r := earth.RadiusMeters()
+	draw := func(p place, mPerDot float64, at time.Time, clouds bool) string {
+		was := earth.Texture.Clouds
+		earth.Texture.Clouds = clouds
+		defer func() { earth.Texture.Clouds = was }()
+		px := int(math.Round(r / mPerDot))
+		light := &render.SolarLight{SubSolarLatDeg: p.lat, SubSolarLonDeg: p.lon, EclipseFactor: 1, Detail: true, Time: at}
+		return string(render.DiskShader(earth, px, p.lat, p.lon, 0, 1, light, true)(0, 0, px))
+	}
+	cloudy := 0
+	for h := 0; h < 48; h++ {
+		at := w.Clock.SimTime.Add(time.Duration(h) * time.Hour)
+		for _, p := range places {
+			if draw(p, 20e3, at, true) != draw(p, 20e3, at, false) {
+				cloudy++
+			}
+			for _, m := range []float64{5e3, 1e3, 50} {
+				if got, clear := draw(p, m, at, true), draw(p, m, at, false); got != clear {
+					t.Fatalf("%v h, %.4f %.4f at %v m a dot: %s under cloud, %s clear", h, p.lat, p.lon, m, got, clear)
+				}
+			}
+		}
+	}
+	if cloudy == 0 {
+		t.Fatal("setup: no site was under cloud at 20 km a dot in 48 hours")
+	}
 }

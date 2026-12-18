@@ -73,6 +73,7 @@ type compiledTexture struct {
 	mapColors   []lipgloss.Color // mapImg's palette as hex colours
 	pattern     bool             // the invented ground up close (ADR 0080), map bodies only
 	relief      *reliefMap       // slopes from real heights (ADR 0080), nil for none
+	clouds      bool             // drifting clouds (ADR 0080), map bodies only
 }
 
 // compileTexture turns a JSON texture spec into a per-pixel-ready form.
@@ -84,7 +85,7 @@ type compiledTexture struct {
 func compileTexture(t *bodies.Texture, fallbackBase string) *compiledTexture {
 	ct := &compiledTexture{base: parseColor(t.Base, parseColor(fallbackBase, ColorMoonHighland))}
 	if t.MapImg != nil {
-		ct.mapImg, ct.pattern = t.MapImg, t.Pattern
+		ct.mapImg, ct.pattern, ct.clouds = t.MapImg, t.Pattern, t.Clouds
 		if t.ReliefImg != nil {
 			ct.relief = reliefFor(t.ReliefImg, t.ReliefStep)
 		}

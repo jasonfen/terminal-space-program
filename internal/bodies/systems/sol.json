@@ -84,7 +84,7 @@
     },
     {
       "id": "earth",
-      "texture": { "map": "earth.png", "pattern": true, "relief": "earth-relief.png", "reliefStep": 30, "base": "#1F5F94", "limbTint": "#6FA8D6" },
+      "texture": { "map": "earth.png", "pattern": true, "clouds": true, "relief": "earth-relief.png", "reliefStep": 30, "base": "#1F5F94", "limbTint": "#6FA8D6" },
       "name": "Earth",
       "englishName": "Earth",
       "bodyType": "Planet",

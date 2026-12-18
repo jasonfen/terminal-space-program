@@ -54,6 +54,10 @@ type Texture struct {
 	// decision 8): equirectangular like Map, grey, each level ReliefStep
 	// metres above the last (tools/genheights). Shading only: the ground
 	// stays a ball. ReliefImg is the decoded map, filled by the loader.
+	// Clouds puts the invented drifting clouds over the map (ADR 0080
+	// decision 7). A map body only.
+	Clouds bool `json:"clouds,omitempty"`
+
 	Relief     string      `json:"relief,omitempty"`
 	ReliefStep float64     `json:"reliefStep,omitempty"`
 	ReliefImg  *image.Gray `json:"-"`
