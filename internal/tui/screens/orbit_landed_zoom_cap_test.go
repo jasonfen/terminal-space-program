@@ -249,3 +249,48 @@ func TestCloseZoomGroundLitInSolidLooks(t *testing.T) {
 		}
 	}
 }
+
+// Earth's ground pattern (ADR 0080) is a solid look's: the dots look draws the
+// same frame with it on or off, in the map at every zoom and in the chase view;
+// a solid look does not (else this saw nothing).
+func TestGroundPatternLeavesTheDotsLookAlone(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	frames := func(look settings.Look, pattern bool) []string {
+		var out []string
+		for _, presses := range []int{14, 22, 30} {
+			v, w := closeZoomFrame(t, look, closeZoomCoast, presses)
+			setPattern(t, w, pattern)
+			out = append(out, v.Render(w, 0, 140, 40))
+		}
+		w, v, _ := chaseWorld(t, "Orion", "earth", 20e3, 85)
+		v.SetSettings(settings.Settings{LookName: string(look)})
+		setPattern(t, w, pattern)
+		return append(out, v.Render(w, 0, 140, 40))
+	}
+	on, off := frames(settings.LookDots, true), frames(settings.LookDots, false)
+	for i := range on {
+		if on[i] != off[i] {
+			t.Errorf("dots frame %d changes with the ground pattern", i)
+		}
+	}
+	on, off = frames(settings.LookSolidFine, true), frames(settings.LookSolidFine, false)
+	for i := range on {
+		if on[i] == off[i] {
+			t.Errorf("solid-fine frame %d is the same with the ground pattern off", i)
+		}
+	}
+}
+
+func setPattern(t *testing.T, w *sim.World, on bool) {
+	t.Helper()
+	for _, b := range w.System().Bodies {
+		if b.ID == "earth" {
+			was := b.Texture.Pattern // the catalog may be shared by the package's worlds
+			t.Cleanup(func() { b.Texture.Pattern = was })
+			b.Texture.Pattern = on
+			return
+		}
+	}
+	t.Fatal("no Earth")
+}

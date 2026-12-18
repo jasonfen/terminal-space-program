@@ -61,13 +61,22 @@ func (k *chaseCamera) ray(x, y float64) orbital.Vec3 {
 // ground is where a ray meets the ground, as a unit vector from the primary's
 // middle. ok is false for the sky.
 func (k *chaseCamera) ground(d orbital.Vec3) (n orbital.Vec3, ok bool) {
+	n, _, ok = k.groundDot(d)
+	return n, ok
+}
+
+// groundDot is ground with how many metres of ground the dot along d covers,
+// more where the ray grazes it.
+func (k *chaseCamera) groundDot(d orbital.Vec3) (n orbital.Vec3, mPerDot float64, ok bool) {
 	a, b, c := d.Dot(d), k.at.Dot(d), k.at.Dot(k.at)-k.radius*k.radius
 	disc := b*b - a*c
 	if b >= 0 || disc < 0 {
-		return n, false
+		return n, 0, false
 	}
 	// c/(...) rather than -b-sqrt: close to the ground that loses every digit.
-	return k.at.Add(d.Scale(c / (math.Sqrt(disc) - b))).Scale(1 / k.radius), true
+	t := c / (math.Sqrt(disc) - b) // in lengths of d, which is about a dot across
+	n = k.at.Add(d.Scale(t)).Scale(1 / k.radius)
+	return n, t / math.Max(0.1, -n.Dot(d)/math.Sqrt(a)), true
 }
 
 // depth is how far in front of the camera p is, in metres.
@@ -227,10 +236,29 @@ func (v *OrbitView) drawChaseBackdrop(w *sim.World, b bodies.CelestialBody, k *c
 	shade := render.SurfaceShader(b, w.Clock.RotationTime, v.bodyLight(w, &sys, b, k.world))
 	sky := chaseSky(b, k)
 	dots := v.canvas.Look() == widgets.LookDots
+	plain := 1.0
+	if dots {
+		plain = math.Inf(1) // no ground pattern in dots (ADR 0080)
+	}
+	// A solid cell shows two colours, one per half: the ground is shaded once
+	// per 2x2 dots, at their middle, when that is ground too (decision 10).
+	// The fill also samples block corners up to 16 dots past the edge.
+	bw := v.canvas.Cols() + 9
+	quad := make([]lipgloss.Color, bw*(v.canvas.Rows()*2+9))
 	v.canvas.FillShadedTagged(widgets.CellTag{Backdrop: true}, func(px, py int) lipgloss.Color {
 		d := k.ray(float64(px), float64(py))
-		if n, ok := k.ground(d); ok {
-			return shade(render.Vec3{X: n.X, Y: n.Y, Z: n.Z})
+		if _, _, ok := k.groundDot(d); ok {
+			q := &quad[(py>>1)*bw+px>>1]
+			if *q == "" {
+				if n, m, ok := k.groundDot(k.ray(float64(px&^1)+0.5, float64(py&^1)+0.5)); ok && !dots {
+					*q = shade(render.Vec3{X: n.X, Y: n.Y, Z: n.Z}, m)
+				}
+			}
+			if *q != "" {
+				return *q
+			}
+			n, m, _ := k.groundDot(d)
+			return shade(render.Vec3{X: n.X, Y: n.Y, Z: n.Z}, m*plain)
 		}
 		if sky == nil || dots {
 			return ""

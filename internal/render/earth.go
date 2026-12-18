@@ -135,6 +135,22 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
 	sun := light.sun()
 	var last lipgloss.Color
+	if pat := newGroundPattern(ct, b.RadiusMeters()); pat != nil {
+		mPerDot := b.RadiusMeters() / float64(pxRadius)
+		return func(dx, dy, r int) lipgloss.Color {
+			if r < 1 {
+				r = 1
+			}
+			x, y, z := proj.bodyVec(float64(dx), float64(dy), r)
+			lat, lon, ok := bodyVecToLatLon(x, y, z)
+			c, lit := ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok)
+			if p, ok := pat.color(c, x, y, z, mPerDot, lit); ok {
+				return p
+			}
+			last = shadeReuse(c, lit, last)
+			return last
+		}
+	}
 	return func(dx, dy, r int) lipgloss.Color {
 		lat, lon, ok := proj.latLon(dx, dy, r)
 		last = shadeReuse(ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok), last)
@@ -145,25 +161,33 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 // SurfaceShader colours body b's ground by place, for a camera that is not
 // looking at a disk: n is the unit vector in the world frame from the body's
 // middle to the point. The same surface and light as DiskShader, without the
-// haze on the disk's edge.
-func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight) func(n Vec3) lipgloss.Color {
+// haze on the disk's edge. mPerDot is how much ground the dot covers, for the
+// ground pattern's finest wave.
+func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight) func(n Vec3, mPerDot float64) lipgloss.Color {
 	ct := compileBodyTexture(b)
 	if light == nil || ct != nil && ct.star != nil {
-		return func(Vec3) lipgloss.Color { return ColorFor(b) }
+		return func(Vec3, float64) lipgloss.Color { return ColorFor(b) }
 	}
+	pat := newGroundPattern(ct, b.RadiusMeters())
 	ax, ay, az := BodyAxesWorld(b, simTime)
 	lat, lon := light.SubSolarLatDeg*math.Pi/180, light.SubSolarLonDeg*math.Pi/180
 	toSun := add(add(scale(ax, math.Cos(lat)*math.Cos(lon)), scale(ay, math.Cos(lat)*math.Sin(lon))), scale(az, math.Sin(lat)))
 	sun := light.sun()
 	base := ColorFor(b)
 	var last lipgloss.Color
-	return func(n Vec3) lipgloss.Color {
-		c := base
+	return func(n Vec3, mPerDot float64) lipgloss.Color {
+		c, lit := base, sun.at(dot(n, toSun))
 		if ct != nil {
-			lat, lon, ok := bodyVecToLatLon(dot(n, ax), dot(n, ay), dot(n, az))
+			x, y, z := dot(n, ax), dot(n, ay), dot(n, az)
+			lat, lon, ok := bodyVecToLatLon(x, y, z)
 			c = ct.surfaceAt(lat, lon, ok, 0, 0, 1)
+			if pat != nil {
+				if p, ok := pat.color(c, x, y, z, mPerDot, lit); ok {
+					return p
+				}
+			}
 		}
-		last = shadeReuse(c, sun.at(dot(n, toSun)), last)
+		last = shadeReuse(c, lit, last)
 		return last
 	}
 }

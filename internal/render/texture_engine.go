@@ -71,6 +71,7 @@ type compiledTexture struct {
 	star        *compiledStar
 	mapImg      *image.Paletted  // equirectangular surface map (ADR 0076), nil for the shape kinds
 	mapColors   []lipgloss.Color // mapImg's palette as hex colours
+	pattern     bool             // the invented ground up close (ADR 0080), map bodies only
 }
 
 // compileTexture turns a JSON texture spec into a per-pixel-ready form.
@@ -82,7 +83,7 @@ type compiledTexture struct {
 func compileTexture(t *bodies.Texture, fallbackBase string) *compiledTexture {
 	ct := &compiledTexture{base: parseColor(t.Base, parseColor(fallbackBase, ColorMoonHighland))}
 	if t.MapImg != nil {
-		ct.mapImg = t.MapImg
+		ct.mapImg, ct.pattern = t.MapImg, t.Pattern
 		for _, c := range t.MapImg.Palette {
 			r, g, b, _ := c.RGBA()
 			ct.mapColors = append(ct.mapColors, lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", r>>8, g>>8, b>>8)))

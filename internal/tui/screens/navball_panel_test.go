@@ -712,9 +712,9 @@ func TestSplitStyledCellsMatchesRuneByRune(t *testing.T) {
 		}
 	}
 	// The frames must be what the comment says, or the comparison saw nothing:
-	// a solid canvas on the day and night line holds many times the escapes of
-	// one over one-colour sea.
-	if sea, edge := colours["sea-noon/solid-fine"], colours["sea-edge/solid-fine"]; sea < 100 || edge < 20*sea {
-		t.Fatalf("escapes in the canvas: sea at noon %d, the day and night line %d; want colour in both and at least 20 times as many on the line", sea, edge)
+	// a solid canvas over Earth's patterned ground (ADR 0080) holds many times
+	// the escapes of the dots look's one-colour sea.
+	if dots, solid := colours["sea-noon/dots"], colours["sea-noon/solid-fine"]; dots < 100 || solid < 20*dots {
+		t.Fatalf("escapes in the canvas: dots %d, solid %d; want colour in both and at least 20 times as many in solid", dots, solid)
 	}
 }

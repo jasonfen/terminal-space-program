@@ -5,7 +5,7 @@
 // keeps packagers that build ./... (nixpkgs) from installing it. Sources:
 //
 //	earth: NASA Earth Observatory, Blue Marble (public domain, credit NASA)
-//	  https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg?width=4096
+//	  https://upload.wikimedia.org/wikipedia/commons/4/4d/Whole_world_-_land_and_oceans.jpg (8192x4096)
 //	moon:  NASA SVS / LRO CGI Moon Kit lroc_color_poles_2k (public domain, credit NASA)
 //	  https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_poles_2k.tif
 //	  (stdlib has no TIFF reader: convert first, e.g. `sips -s format png src.tif --out src.png`)
@@ -13,7 +13,8 @@
 //	  https://commons.wikimedia.org/wiki/Special:FilePath/Mars_Viking_MDIM21_1km_plus_poles.jpg?width=4096
 //	  (the left 2:1 part is the equirectangular map; the polar insets are cropped off)
 //
-// Each source is box-averaged down to 2048x1024, every texel is snapped to the
+// Each source is box-averaged down to 2048x1024 (earth: 4096x2048 from the full 8192x4096,
+// ADR 0080; use the original file, not the ?width link, which stops at 3840), every texel is snapped to the
 // nearest class anchor, the class's game colour is written, and a majority
 // filter removes speckle. Output is a paletted PNG, longitude -180..180 left to
 // right, latitude 90..-90 top to bottom.
@@ -31,7 +32,8 @@ import (
 	"strings"
 )
 
-const outW, outH = 2048, 1024
+// outW is the default map width; earth uses earthW (ADR 0080 decision 6).
+const outW, earthW = 2048, 4096
 
 type class struct {
 	out     string   // the game colour written to the map
@@ -68,6 +70,7 @@ func main() {
 	body := flag.String("body", "", "earth, moon or mars")
 	in := flag.String("in", "", "source image (png or jpeg)")
 	out := flag.String("out", "", "output paletted png")
+	width := flag.Int("w", 0, "output width, height half of it (default: earth 4096, others 2048)")
 	flag.Parse()
 	t, ok := tables[*body]
 	if !ok || *in == "" || *out == "" {
@@ -98,7 +101,14 @@ func main() {
 			anchorClass = append(anchorClass, ci)
 		}
 	}
-	w, h := outW, outH
+	w := *width
+	if w == 0 {
+		w = outW
+		if *body == "earth" {
+			w = earthW
+		}
+	}
+	h := w / 2
 	idx := make([]uint8, w*h)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {

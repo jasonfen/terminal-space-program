@@ -158,8 +158,12 @@ func TestEmbeddedMapsLoad(t *testing.T) {
 				continue
 			}
 			got[b.ID] = true
-			if m := b.Texture.MapImg; m == nil || m.Bounds().Dx() != 2048 || m.Bounds().Dy() != 1024 {
-				t.Errorf("%s: map not loaded at 2048x1024", b.ID)
+			w := 2048
+			if b.ID == "earth" { // four times the texels (ADR 0080 decision 6)
+				w = 4096
+			}
+			if m := b.Texture.MapImg; m == nil || m.Bounds().Dx() != w || m.Bounds().Dy() != w/2 {
+				t.Errorf("%s: map not loaded at %dx%d", b.ID, w, w/2)
 			}
 		}
 	}

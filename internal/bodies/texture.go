@@ -45,6 +45,11 @@ type Texture struct {
 	MapImg *image.Paletted `json:"-"`
 	MapSum string          `json:"-"`
 
+	// Pattern puts the invented light and dark ground on the map's classes
+	// up close (ADR 0080 decision 6), the first class as calm sea. A map
+	// body only: without Map it does nothing.
+	Pattern bool `json:"pattern,omitempty"`
+
 	// Base is the disk's underlying surface color (hex, e.g. "#6E5F50").
 	// Empty falls back to the body's Color.
 	Base string `json:"base,omitempty"`
