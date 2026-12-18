@@ -120,7 +120,9 @@ func TestLitShaderIsSurfaceThenLight(t *testing.T) {
 
 // The chase view's ground (SurfaceShader, by direction) is the map's
 // (DiskShader, by disk pixel): the same colour at the same place, at any time,
-// far out and close enough for Earth's ground pattern, with the relief on.
+// far out and close enough for Earth's ground pattern, with the relief on, and
+// far out with Earth's clouds (close in the map hides them and the chase view
+// does not, so there they are off).
 func TestSurfaceShaderMatchesTheDisk(t *testing.T) {
 	for _, r := range []int{60, 6000} {
 		for _, id := range []string{"earth", "moon", "mars", "titan"} {
@@ -129,13 +131,20 @@ func TestSurfaceShaderMatchesTheDisk(t *testing.T) {
 				at := time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC).Add(time.Duration(hours) * time.Hour)
 				cam := normalize(Vec3{0.6, -0.5, 0.4})
 				ssLat, ssLon := SubObserverPointDeg(b, at, Vec3{0.2, 0.9, 0.1}, Vec3{})
-				light := &SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1, Detail: true}
+				light := &SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1, Detail: true, Time: at}
 				n := BodyRotationAxisWorld(b)
 				up := normalize(add(n, scale(cam, -dot(n, cam))))
 				right := cross(up, cam)
 				lat, lon := SubObserverPointDeg(b, at, cam, Vec3{})
+				tx := b.Texture
+				if tx == nil {
+					tx = &bodies.Texture{}
+				}
+				clouds := tx.Clouds
+				tx.Clouds = clouds && r < 1000
 				disk := DiskShader(b, r, lat, lon, 0, 1, light, true)
 				ground := SurfaceShader(b, at, light)
+				tx.Clouds = clouds
 				// Even steps from an even edge: the disk lights each 2x2 dots at
 				// its top-left one, which is then the dot compared.
 				bad, all, step := 0, 0, max(4, r/20)&^1

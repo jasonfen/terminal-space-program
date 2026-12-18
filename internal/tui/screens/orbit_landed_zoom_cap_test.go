@@ -251,10 +251,10 @@ func TestCloseZoomGroundLitInSolidLooks(t *testing.T) {
 	}
 }
 
-// Earth's ground pattern and the relief on the Moon and Earth (ADR 0080) are
-// the solid looks': the dots look draws the same frame with them on or off, in
-// the map at every zoom and in the chase view; a solid look does not (else
-// this saw nothing).
+// Earth's ground pattern and clouds and the relief on the Moon and Earth (ADR
+// 0080) are the solid looks': the dots look draws the same frame with them on
+// or off, in the map at every zoom and in the chase view; a solid look does
+// not (else this saw nothing).
 func TestGroundDetailLeavesTheDotsLookAlone(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
@@ -295,7 +295,7 @@ func TestGroundDetailLeavesTheDotsLookAlone(t *testing.T) {
 	}
 }
 
-// setDetail turns Earth's pattern and every body's relief on or off, until the
+// setDetail turns Earth's pattern and clouds and every body's relief on or off, until the
 // test ends (the catalog may be shared by the package's worlds).
 func setDetail(t *testing.T, w *sim.World, on bool) {
 	t.Helper()
@@ -304,13 +304,28 @@ func setDetail(t *testing.T, w *sim.World, on bool) {
 		if tx == nil {
 			continue
 		}
-		pattern, relief := tx.Pattern, tx.ReliefImg
-		t.Cleanup(func() { tx.Pattern, tx.ReliefImg = pattern, relief })
+		pattern, relief, clouds := tx.Pattern, tx.ReliefImg, tx.Clouds
+		t.Cleanup(func() { tx.Pattern, tx.ReliefImg, tx.Clouds = pattern, relief, clouds })
 		if b.ID == "earth" {
-			tx.Pattern = on
+			tx.Pattern, tx.Clouds = on, on
 		}
 		if !on {
 			tx.ReliefImg = nil
 		}
+	}
+}
+
+// The clouds move with the game's clock (ADR 0080 decision 7): the light a
+// solid look draws by carries it; dots has no clouds to move.
+func TestBodyLightCarriesTheCloudClock(t *testing.T) {
+	w, v, c := chaseWorld(t, "Orion", "earth", 400e3, 60)
+	w.Clock.RotationTime = w.Clock.RotationTime.Add(37 * time.Hour)
+	sys := w.System()
+	if l := v.bodyLight(w, &sys, c.Primary, w.BodyPosition(c.Primary)); !l.Detail || !l.Time.Equal(w.Clock.RotationTime) {
+		t.Errorf("solid-fine light: detail %v, time %v; want true and the game's %v", l.Detail, l.Time, w.Clock.RotationTime)
+	}
+	v.SetSettings(settings.Settings{LookName: string(settings.LookDots)})
+	if l := v.bodyLight(w, &sys, c.Primary, w.BodyPosition(c.Primary)); l.Detail {
+		t.Error("the dots look's light draws ground detail")
 	}
 }

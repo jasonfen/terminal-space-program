@@ -67,6 +67,7 @@ type diskRasterKey struct {
 	eclipseQ  int64
 	nightFlr  float64
 	detail    bool
+	cloudQ    int64 // the clouds move: ten game minutes a step
 }
 
 // diskRasterEntry holds the last rasterized grid for one body and the
@@ -113,7 +114,7 @@ func (v *OrbitView) texturedDiskRaster(systemIdx int, b bodies.CelestialBody, r 
 		key.lightLatQ = quantize(light.SubSolarLatDeg, diskRasterQuantDeg)
 		key.lightLonQ = quantize(light.SubSolarLonDeg, diskRasterQuantDeg)
 		key.eclipseQ = quantize(light.EclipseFactor, diskRasterQuantEclipse)
-		key.nightFlr, key.detail = light.NightFloor, light.Detail
+		key.nightFlr, key.detail, key.cloudQ = light.NightFloor, light.Detail, light.Time.Unix()/600
 	}
 
 	if v.diskRasterCache == nil {
@@ -153,7 +154,13 @@ func (v *OrbitView) texturedDiskRaster(systemIdx int, b bodies.CelestialBody, r 
 		}
 	}
 
-	grid := make([]lipgloss.Color, side*side)
+	var grid []lipgloss.Color
+	if old, ok := v.diskRasterCache[b.ID]; ok && len(old.grid) == side*side {
+		grid = old.grid // under warp the key changes every frame: reuse, not megabytes of garbage
+		clear(grid)
+	} else {
+		grid = make([]lipgloss.Color, side*side)
+	}
 	v.diskRasterCache[b.ID] = &diskRasterEntry{key: key, r: r, grid: grid}
 	v.diskRasterCacheComputes++
 	return func(dx, dy, rr int) lipgloss.Color {

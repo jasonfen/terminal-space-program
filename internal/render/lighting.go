@@ -2,6 +2,7 @@ package render
 
 import (
 	"math"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -56,6 +57,8 @@ type SolarLight struct {
 	// Earth's invented pattern up close and the relief from real heights on
 	// a body with a relief map.
 	Detail bool
+	// Time is the game time, for the drifting clouds.
+	Time time.Time
 }
 
 // FactorAt returns the illumination factor for the pixel at (dx,dy)

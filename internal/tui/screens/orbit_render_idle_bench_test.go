@@ -270,11 +270,13 @@ func BenchmarkOrbitViewRenderCloseZoomMoving(b *testing.B) {
 	}
 }
 
-// BenchmarkReliefMoving is a frame over relief (ADR 0080 decision 8) with the
-// view moving, against decision 10's 5 ms: the chase view and the map zoomed
-// 12 and 20 steps in, 150 km over the Moon, Mars and Earth with the Sun 80
-// degrees from overhead. Above the air: in it the title bar's landing
-// prediction costs more than the picture (#1180).
+// BenchmarkReliefMoving is a frame over relief (ADR 0080 decision 8), and on
+// Earth its pattern and clouds, with the view moving, against decision 10's
+// 5 ms: the chase view and the map zoomed 12 and 20 steps in, 150 km over the
+// Moon, Mars and Earth with the Sun 80 degrees from overhead. Above the air: in
+// it the title bar's landing prediction costs more than the picture (#1180).
+// earth/warp is Earth filling the map under fast warp: ten game minutes a
+// frame, so the Sun and the clouds move and the disk is drawn anew each frame.
 func BenchmarkReliefMoving(b *testing.B) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
@@ -302,4 +304,19 @@ func BenchmarkReliefMoving(b *testing.B) {
 			})
 		}
 	}
+	b.Run("earth/warp", func(b *testing.B) {
+		w, v, c := chaseWorld(b, "Orion", "earth", 400e3, 60)
+		w.ViewMode = sim.ViewFollow
+		w.CentreOnYourVesselInFollow()
+		v.Render(w, 0, 140, 40)
+		for range 12 {
+			v.ZoomIn()
+		}
+		h := c.State.R.Cross(c.State.V).Unit()
+		for b.Loop() {
+			w.Clock.RotationTime = w.Clock.RotationTime.Add(10 * time.Minute)
+			c.State.R, c.State.V = orbital.Rotate(c.State.R, h, 1e-3), orbital.Rotate(c.State.V, h, 1e-3)
+			v.Render(w, 0, 140, 40)
+		}
+	})
 }

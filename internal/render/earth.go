@@ -135,7 +135,11 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
 	sun := light.sun()
 	var last lipgloss.Color
-	if pat := newGroundPattern(ct, b.RadiusMeters(), light); pat != nil && pat.adds(b.RadiusMeters()/float64(pxRadius)) {
+	pat := newGroundPattern(ct, b.RadiusMeters(), light)
+	if pat != nil {
+		pat.fade = true // the map hides clouds close in
+	}
+	if pat != nil && pat.adds(b.RadiusMeters()/float64(pxRadius)) {
 		mPerDot := b.RadiusMeters() / float64(pxRadius)
 		var bl *blocks
 		return func(dx, dy, r int) lipgloss.Color {

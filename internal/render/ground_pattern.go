@@ -2,6 +2,7 @@ package render
 
 import (
 	"math"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -31,14 +32,18 @@ type groundPattern struct {
 	relief  *reliefMap
 	sun     Vec3                            // toward the Sun, body-fixed
 	tones   [][patternLevels]lipgloss.Color // per map class, filled as used
+	clouds  bool
+	at      time.Time                                    // the clouds' time
+	fade    bool                                         // the map's: no clouds close in
+	cloudy  [][patternLevels][cloudAlphas]lipgloss.Color // per map class, step and cover, filled as used
 }
 
 func newGroundPattern(ct *compiledTexture, radiusM float64, light *SolarLight) *groundPattern {
 	if ct == nil || ct.mapImg == nil || radiusM <= 0 || light == nil || !light.Detail {
 		return nil
 	}
-	g := &groundPattern{ct: ct, rM: radiusM, pattern: ct.pattern, relief: ct.relief}
-	if !g.pattern && g.relief == nil {
+	g := &groundPattern{ct: ct, rM: radiusM, pattern: ct.pattern, relief: ct.relief, clouds: ct.clouds, at: light.Time}
+	if !g.pattern && g.relief == nil && !g.clouds {
 		return nil
 	}
 	la, lo := light.SubSolarLatDeg*math.Pi/180, light.SubSolarLonDeg*math.Pi/180
@@ -94,15 +99,25 @@ func (g *groundPattern) classOf(c lipgloss.Color) int {
 
 // adds says whether there is anything to draw at mPerDot metres a dot.
 func (g *groundPattern) adds(mPerDot float64) bool {
-	return g.relief != nil || g.pattern && mPerDot < patternWaveM/3 // closer than the longest wave
+	return g.relief != nil || g.pattern && mPerDot < patternWaveM/3 || // closer than the longest wave
+		g.clouds && (!g.fade || cloudFade(mPerDot) > 0)
 }
 
 // detail is the light on a place, apart from its map class: the pattern (0.5
-// plain), the relief's factor and the Sun's.
-type detail struct{ pattern, relief, lit float64 }
+// plain), the relief's factor, the Sun's, and the cloud over it.
+type detail struct{ pattern, relief, lit, cloud float64 }
 
 func (g *groundPattern) sample(x, y, z, lat, lon, mPerDot, lit float64) detail {
-	d := detail{0.5, 1, lit}
+	d := detail{0.5, 1, lit, 0}
+	if g.clouds {
+		fade := 1.0
+		if g.fade {
+			fade = cloudFade(mPerDot)
+		}
+		if fade > 0 {
+			d.cloud = fade * cloud(x, y, z, g.rM, mPerDot, g.at)
+		}
+	}
 	if g.pattern && mPerDot < patternWaveM/3 {
 		d.pattern = g.value(x, y, z, mPerDot)
 	}
@@ -124,7 +139,21 @@ func (g *groundPattern) tone(c lipgloss.Color, class int, d detail) lipgloss.Col
 	if *t == "" {
 		*t = scaleHex(c, float64(l)*(patternTop/patternLevels)) // whole steps: plain ground at full light stays its own colour
 	}
-	return *t
+	a := int(math.Round(d.cloud * cloudAlphas))
+	if a == 0 {
+		return *t
+	}
+	// Under cloud: the ground toward the cloud's colour in the same light. The
+	// cloud takes the ground's step, pattern and relief in it too: invisible
+	// under cover, and one table index fewer.
+	if g.cloudy == nil {
+		g.cloudy = make([][patternLevels][cloudAlphas]lipgloss.Color, len(g.ct.mapColors))
+	}
+	cc := &g.cloudy[class][l][a-1]
+	if *cc == "" {
+		*cc = mixHex(*t, scaleHex(cloudColor, min(float64(l)*(patternTop/patternLevels), 1)), float64(a)/cloudAlphas)
+	}
+	return *cc
 }
 
 // blocks keeps the light of 2x2-dot blocks for a disk shader: a solid cell
