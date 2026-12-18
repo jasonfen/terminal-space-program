@@ -229,6 +229,12 @@ type World struct {
 	// Per-session UI state; not persisted, same as ViewMode itself.
 	ProxReturnView ViewMode
 
+	// ChaseReturnView is the same for the chase view (ADR 0080). ChaseYaw swings
+	// its camera round the vessel and ChaseLift is added to ChaseLiftDefaultDeg;
+	// the { } and > < keys nudge them there. Per-session UI state, not persisted.
+	ChaseReturnView     ViewMode
+	ChaseYaw, ChaseLift float64
+
 	// proxHint is the once-per-crossing state behind the Proximity View
 	// hint chip (ADR 0043) — see proximity.go. Session state; never
 	// persisted, and its zero value is the correct cold start.

@@ -269,12 +269,47 @@ func TestBackdropGroundIsTheDiskAndSkyTheRest(t *testing.T) {
 				for x := 0; x < 40; x++ {
 					d := math.Hypot(float64(2*x)+0.5-40, float64(4*y+2)-tc.cy)
 					got := c.CellBackground(x, y)
-					if (got == "#203018") != (d <= tc.r) {
+					if showsSky := y < horizonSkyRows(x, 40, int(tc.cy), tc.r*tc.r); (got == "#203018") != (d <= tc.r && !showsSky) {
 						t.Errorf("r %v: cell (%d,%d) at %.2f from the centre = %q", tc.r, x, y, d, got)
 					}
-					if d > tc.r && (got == "") != (ramp == nil) {
+					if got != "#203018" && (got == "") != (ramp == nil) {
 						t.Errorf("r %v: cell (%d,%d) off the body = %q with a %d colour sky", tc.r, x, y, got, len(ramp))
 					}
+				}
+			}
+		}
+	}
+}
+
+// Wherever the horizon falls in a cell, what shows above its light strip is sky
+// and what shows under it is ground: a cell the horizon crossed high up had the
+// dark ground behind its top dots, a black line that came and went on a climb.
+func TestHorizonHasNoDarkLineAboveTheStrip(t *testing.T) {
+	for _, r := range []float64{1e6, 300} { // flat, curved
+		for above := 0.0; above <= 8; above += 0.25 {
+			c := backdropCanvas(r, above)
+			c.FillHorizonBackdrop(orbital.Vec3{}, r, "#203018", testRamp)
+			c.FillHorizonBands(orbital.Vec3{}, r, []HorizonBand{{Color: "#90B080", Rows: 2}}, nil)
+			for px := range 80 {
+				first := 0
+				for first < 80 && !c.SubPixelSet(px, first) {
+					first++
+				}
+				if want := 40 + above + r - math.Sqrt(r*r-float64((px-40)*(px-40))); math.Abs(float64(first)-want) > 1 {
+					t.Fatalf("r %v, %v up, column %d: the strip starts on row %d, want %.2f", r, above, px, first, want)
+				}
+				strip := 0
+				for py := range 80 {
+					ground := c.CellBackground(px/2, py/4) == "#203018"
+					switch set := c.SubPixelSet(px, py); {
+					case set:
+						strip++
+					case ground != (py > first):
+						t.Fatalf("r %v, %v up, column %d: row %d is ground %v, the horizon is on row %d", r, above, px, py, ground, first)
+					}
+				}
+				if strip < 2 || strip > 5 {
+					t.Fatalf("r %v, %v up, column %d: the strip is %d dots, want 2 to 5", r, above, px, strip)
 				}
 			}
 		}

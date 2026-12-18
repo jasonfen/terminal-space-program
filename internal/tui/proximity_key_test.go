@@ -167,3 +167,46 @@ func TestProximityKeyWhileDockedNamesPartner(t *testing.T) {
 		t.Errorf("entry toast = %q, want it to contain %q", a.statusMsg, want)
 	}
 }
+
+// F4 is the chase view (ADR 0080 decision 5): in and back out, saying so both
+// times; there the camera keys move the chase camera and nothing else, and the
+// pan keys say they do nothing. Off the orbit screen F4 is not this key.
+func TestChaseKeys(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.world.ActiveCraft() == nil {
+		t.Fatal("setup: no vessel")
+	}
+	a.world.ViewMode = sim.ViewFollow
+	press := func(k tea.KeyMsg) { a.Update(k) }
+	f4 := tea.KeyMsg{Type: tea.KeyF4}
+	a.active = screenMissions
+	press(f4)
+	if a.world.ViewMode != sim.ViewFollow {
+		t.Fatalf("F4 on the missions screen changed the view to %s", a.world.ViewMode)
+	}
+	a.active = screenOrbit
+	press(f4)
+	if a.world.ViewMode != sim.ViewChase || !strings.Contains(a.statusMsg, "[F4] goes back") {
+		t.Fatalf("after F4: %s, said %q", a.world.ViewMode, a.statusMsg)
+	}
+	for _, k := range []rune{'}', '>'} {
+		press(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{k}})
+	}
+	if a.world.ChaseYaw != 5 || a.world.ChaseLiftDeg() != sim.ChaseLiftDefaultDeg+5 {
+		t.Errorf("} and >: swung %v, lift %v", a.world.ChaseYaw, a.world.ChaseLiftDeg())
+	}
+	if a.world.FollowYaw != 0 || a.world.FollowLift != 0 || a.world.ViewTilt != sim.DefaultViewTilt() {
+		t.Error("the chase camera keys moved a map view's camera")
+	}
+	press(tea.KeyMsg{Type: tea.KeyShiftLeft})
+	if !strings.Contains(a.statusMsg, "not in the chase view") {
+		t.Errorf("a pan key said %q", a.statusMsg)
+	}
+	press(f4)
+	if a.world.ViewMode != sim.ViewFollow || !strings.Contains(a.statusMsg, "back on the Follow view") {
+		t.Errorf("after the second F4: %s, said %q", a.world.ViewMode, a.statusMsg)
+	}
+}

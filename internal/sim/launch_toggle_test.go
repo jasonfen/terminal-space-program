@@ -295,3 +295,63 @@ func TestProximityReturnSkipsAReleasedChaseCam(t *testing.T) {
 		t.Errorf("ViewMode = %s, want bottom (the map the stack was built on)", w.ViewMode)
 	}
 }
+
+// Every way of pressing the three scene keys (V, o, F4), up to six presses,
+// leaves a way out: pressing the key of the scene you are in reaches the map you
+// started on, in at most one press a scene.
+func TestSceneKeysAlwaysReachTheMap(t *testing.T) {
+	w := proximityPairWorld(t, orbital.Vec3{X: 1000}, orbital.Vec3{})
+	press := map[ViewMode]func(){
+		ViewLaunch:    func() { w.ToggleLaunchView() },
+		ViewProximity: func() { w.ToggleProximityView() },
+		ViewChase:     func() { w.ToggleChaseView() },
+	}
+	keys := []ViewMode{ViewLaunch, ViewProximity, ViewChase}
+	for n := 0; n < 3*3*3*3*3*3; n++ {
+		w.ViewMode, w.PrevViewMode, w.ProxReturnView, w.ChaseReturnView = ViewTilted, ViewFollow, ViewFollow, ViewFollow
+		w.LaunchSessionActive = false
+		var path []string
+		for i, k := 0, n; i < 6; i, k = i+1, k/3 {
+			press[keys[k%3]]()
+			path = append(path, keys[k%3].String())
+		}
+		for i := 0; i < 3 && press[w.ViewMode] != nil; i++ {
+			press[w.ViewMode]()
+		}
+		if w.ViewMode != ViewTilted {
+			t.Fatalf("after %v the keys end in %s, want tilted", path, w.ViewMode)
+		}
+	}
+}
+
+// F4 goes back to the view it was pressed in, and refuses with nothing to follow.
+func TestToggleChaseView(t *testing.T) {
+	w := mustWorld(t)
+	w.ViewMode = ViewRight
+	if entered, refusal := w.ToggleChaseView(); !entered || refusal != "" || w.ViewMode != ViewChase {
+		t.Fatalf("F4 from the map: %v %q, in %s", entered, refusal, w.ViewMode)
+	}
+	if entered, refusal := w.ToggleChaseView(); entered || refusal != "" || w.ViewMode != ViewRight {
+		t.Fatalf("F4 again: %v %q, in %s, want right", entered, refusal, w.ViewMode)
+	}
+	w.ActiveCraft().SystemIdx = w.SystemIdx + 1
+	if entered, refusal := w.ToggleChaseView(); entered || refusal == "" || w.ViewMode != ViewRight {
+		t.Errorf("vessel in another system: %v %q, in %s, want a refusal", entered, refusal, w.ViewMode)
+	}
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	if entered, refusal := w.ToggleChaseView(); entered || refusal == "" {
+		t.Errorf("no vessel: %v %q, want a refusal", entered, refusal)
+	}
+	if got := w.NudgeChaseLift(76); got != 90 { // exactly the stop
+		t.Errorf("lift 14+76 = %v, want 90", got)
+	}
+	if got := w.NudgeChaseLift(5); got != 90 {
+		t.Errorf("lift past the top = %v, want 90", got)
+	}
+	if got := w.NudgeChaseYaw(-5); got != 355 {
+		t.Errorf("swing 0-5 = %v, want 355", got)
+	}
+	if got := w.NudgeChaseYaw(5); got != 0 {
+		t.Errorf("swing 355+5 = %v, want 0", got)
+	}
+}

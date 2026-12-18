@@ -202,7 +202,7 @@ func colourColumns(v *OrbitView, col lipgloss.Color) (lo, hi int, ok bool) {
 	lo, hi = math.MaxInt, -1
 	for c := 0; c < v.canvas.Cols(); c++ {
 		for _, tone := range hullTones(col) {
-			if v.canvas.CountColorIn(tone, c, 0, c, 1<<20) > 0 {
+			if v.canvas.CountColorIn(tone, c, 0, c, 1<<20)+v.canvas.CountColorIn(dotsHullInk(tone), c, 0, c, 1<<20) > 0 {
 				ok, lo, hi = true, min(lo, c), max(hi, c)
 			}
 		}

@@ -1122,6 +1122,9 @@ func hullInk(v *OrbitView, color lipgloss.Color) int {
 func hullInkRows(cv *widgets.Canvas, color lipgloss.Color, row0, row1 int) (n int) {
 	for _, c := range hullTones(color) {
 		n += cv.CountColorIn(c, 0, row0, 1<<20, row1)
+		if d := dotsHullInk(c); d != c { // as the dots look draws it
+			n += cv.CountColorIn(d, 0, row0, 1<<20, row1)
+		}
 	}
 	return n
 }

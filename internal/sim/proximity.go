@@ -510,16 +510,7 @@ func (w *World) ToggleProximityView() (entered bool, refusal string) {
 			// Defensive: never toggle out of Proximity into Proximity.
 			back = ViewFollow
 		}
-		if back == ViewLaunch && !w.LaunchSessionActive {
-			// The chase-cam we jumped from has since been released (an
-			// active-vessel switch onto a flying vessel, or a `v` cycle out
-			// of the stack). Restoring ViewLaunch anyway would drop the
-			// player into a scene with no session behind it — T+ frozen at
-			// zero, no trail, no max-Q — which reads as a broken view
-			// rather than a return. Fall through to the map underneath it.
-			back = w.baseProjection(ViewLaunch)
-		}
-		w.ViewMode = back
+		w.leaveScene(back)
 		w.landTrack = landTrack{}
 		w.recordRow("proximity: off")
 		return false, ""
@@ -534,7 +525,7 @@ func (w *World) ToggleProximityView() (entered bool, refusal string) {
 	// PrevViewMode, only the projection underneath it (see its doc
 	// comment), so this chain is always at most one hop deep and always
 	// bottoms out on the map.
-	w.ProxReturnView = w.ViewMode
+	w.ProxReturnView = w.sceneReturn(ViewProximity)
 	w.landTrack = landTrack{} // a fresh entry latches a fresh track
 	w.ViewMode = ViewProximity
 	// Entering answers the hint, so it stops asking until the pair

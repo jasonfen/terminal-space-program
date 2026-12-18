@@ -1736,6 +1736,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.selectedBody = (a.selectedBody - 1 + n) % n
 			}
 			return a, nil
+		case a.world.ViewMode == sim.ViewChase && key.Matches(m, a.keys.PanLeft, a.keys.PanRight, a.keys.PanUp, a.keys.PanDown):
+			a.refuse("pan", "not in the chase view, { } swings it")
+			return a, nil
 		case key.Matches(m, a.keys.PanLeft):
 			a.orbitView.PanLeft()
 			return a, nil
@@ -1973,6 +1976,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 				default:
 					a.toast("proximity view off — back on the map")
+				}
+			}
+			return a, nil
+		case key.Matches(m, a.keys.ChaseView):
+			if a.active == screenOrbit { // a ViewMode of the orbit screen's canvas, like the two above
+				entered, refusal := a.world.ToggleChaseView()
+				switch {
+				case refusal != "":
+					a.refuse("chase view", refusal)
+				case entered:
+					a.toast("chase view: [F4] goes back")
+				default:
+					a.toast(fmt.Sprintf("chase view off, back on the %s view", a.world.ViewMode.Label()))
 				}
 			}
 			return a, nil
@@ -2565,13 +2581,21 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// review found the opposite: plain ↑ pans in every view, so
 			// the silence on shift+↑ reads as "the modifier is broken",
 			// not "not now". Refuse out loud like every sibling guard.
-			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
-				a.refuse("tilt", "only in the follow or tilted view, [v] cycles")
-				return a, nil
-			}
 			delta := sim.ViewTiltThetaStep
 			if key.Matches(m, a.keys.TiltDown) {
 				delta = -sim.ViewTiltThetaStep
+			}
+			if a.world.ViewMode == sim.ViewChase {
+				lift, side := a.world.NudgeChaseLift(delta), "above"
+				if lift < 0 {
+					lift, side = -lift, "below"
+				}
+				a.flash(fmt.Sprintf("view: Chase %g° %s", lift, side))
+				return a, nil
+			}
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("tilt", "only in the follow or tilted view, [v] cycles")
+				return a, nil
 			}
 			if a.world.ViewMode == sim.ViewFollow {
 				// Follow's own lift above or below the orbit (Jason, 2026-12-14/15).
@@ -2592,13 +2616,17 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// item-3 UX batch: same fix as the tilt keys above — refuse
 			// out loud outside ViewTilted instead of the old silent
 			// no-op. (Keys moved to { } by ADR 0052.)
-			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
-				a.refuse("yaw", "only in the follow or tilted view, [v] cycles")
-				return a, nil
-			}
 			delta := sim.ViewTiltPhiStep
 			if key.Matches(m, a.keys.YawLeft) {
 				delta = -sim.ViewTiltPhiStep
+			}
+			if a.world.ViewMode == sim.ViewChase {
+				a.flash(fmt.Sprintf("view: Chase swung %g°", a.world.NudgeChaseYaw(delta)))
+				return a, nil
+			}
+			if a.world.ViewMode != sim.ViewTilted && a.world.ViewMode != sim.ViewFollow {
+				a.refuse("yaw", "only in the follow or tilted view, [v] cycles")
+				return a, nil
 			}
 			var phi float64
 			if a.world.ViewMode == sim.ViewFollow {

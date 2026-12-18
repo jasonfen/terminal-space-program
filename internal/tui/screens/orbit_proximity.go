@@ -105,7 +105,7 @@ func (v *OrbitView) renderProximity(w *sim.World, totalCols, totalRows int) stri
 		v.zoomSlot != slot ||
 		v.lastCraftHere != craftHere
 	if contextChanged || !v.fitted {
-		if contextChanged && arrivingFrom != sim.ViewProximity {
+		if contextChanged && !isScene(arrivingFrom) {
 			// Park the map's pan for the return leg (see mapPanOffset).
 			v.mapPanOffset = v.panOffset
 			v.mapPanSaved = true

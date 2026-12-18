@@ -3,6 +3,7 @@ package screens
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -256,7 +257,8 @@ func TestMapDrawsTheHullFromSixDots(t *testing.T) {
 			if got := !strings.ContainsRune(out, glyph); got != tc.hull {
 				t.Errorf("%s: at %v dots hull = %v, want %v", look, tc.dots, got, tc.hull)
 			}
-			if n := v.canvas.CountColor(lipgloss.Color(hullTones(stageSpriteColor(c.Stages[0]))[2])); tc.dots == 60 && n == 0 {
+			shaded := hullTones(stageSpriteColor(c.Stages[0]))[2]
+			if n := v.canvas.CountColor(shaded) + v.canvas.CountColor(dotsHullInk(shaded)); tc.dots == 60 && n == 0 {
 				t.Errorf("%s: none of the hull's shaded side on the map", look)
 			}
 		}
@@ -631,5 +633,112 @@ func TestSolarWingsShowTheirPanels(t *testing.T) {
 				t.Errorf("%s: %d panels a wing, want %d", id, p.Panels, want)
 			}
 		}
+	}
+}
+
+// In the dots look a hull's dark paint is drawn lighter, never past a brighter
+// one, and bright paint as it is; and each cell that
+// is all hull has a dark background of it: thin dark dots were lost on the sky
+// and the ground (playtest 2026-12-18). A cell only partly hull, and every
+// cell of an open frame (the launch tower), keep what is behind them.
+func TestHullReadsInTheDotsLook(t *testing.T) {
+	_, h := hullOf(t, "Falcon-9-Dragon")
+	s := sideOnScene(0.25)
+	draw := func(look widgets.Look, open bool) (*widgets.Canvas, hullPainter) {
+		cv := widgets.NewCanvas(s.cols, s.rows)
+		cv.SetLook(look)
+		cv.SetBasis(s.basis)
+		cv.Center(s.center)
+		cv.SetScale(1 / s.mPerDot)
+		hp := hullPainter{open: open}
+		hp.draw(cv, &h, s.pos, s.ax, s.side, s.ax.Cross(s.side), s.sun, widgets.CellTag{Area: true})
+		return cv, hp
+	}
+	lum := func(c lipgloss.Color) int { r, g, b, _ := parseHexColor(string(c)); return r + g + b }
+	cv, hp := draw(widgets.LookDots, false)
+	full, part := 0, 0
+	for row := range s.rows {
+		for col := range s.cols {
+			n := 0
+			for y := row * 4; y < row*4+4; y++ {
+				for x := col * 2; x < col*2+2; x++ {
+					if cv.SubPixelSet(x, y) {
+						n++
+					}
+				}
+			}
+			bg := cv.CellBackground(col, row)
+			switch {
+			case n == 8:
+				full++
+				var top lipgloss.Color // darker than the brightest dot drawn over it
+				for i := range 8 {
+					if dot := dotsHullInk(hp.color[(row*4+i/2)*s.cols*2+col*2+i%2]); top == "" || lum(dot) > lum(top) {
+						top = dot
+					}
+				}
+				if bg == "" || lum(bg) >= lum(top) {
+					t.Fatalf("cell (%d,%d) is all hull, background %q under dots up to %q", col, row, bg, top)
+				}
+			case n > 0:
+				part++
+				if bg != "" {
+					t.Fatalf("cell (%d,%d) is %d dots of hull and has a background %q", col, row, n, bg)
+				}
+			}
+		}
+	}
+	if full == 0 || part == 0 {
+		t.Fatalf("setup: %d full cells, %d part cells", full, part)
+	}
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	frame := cv.String()
+	var paints []lipgloss.Color // of cells all one paint: a cell shows one colour
+	for row := range s.rows {
+		for col := range s.cols {
+			c, same := hp.color[row*4*s.cols*2+col*2], true
+			for i := range 8 {
+				x, y := col*2+i%2, row*4+i/2
+				same = same && cv.SubPixelSet(x, y) && hp.color[y*s.cols*2+x] == c
+			}
+			if same && !slices.Contains(paints, c) {
+				paints = append(paints, c)
+			}
+		}
+	}
+	if len(paints) < 2 {
+		t.Fatalf("setup: %d paints in whole cells", len(paints))
+	}
+	for _, paint := range paints {
+		r, g, b, _ := parseHexColor(string(dotsHullInk(paint)))
+		if paint == "" || !strings.Contains(frame, fmt.Sprintf("38;2;%d;%d;%dm", r, g, b)) && !strings.Contains(frame, fmt.Sprintf("38;2;%d;%d;%d;48", r, g, b)) {
+			t.Errorf("paint %q is not drawn as %q in the dots look", paint, dotsHullInk(paint))
+		}
+	}
+	lumOf := func(c lipgloss.Color) float64 {
+		r, g, b, _ := parseHexColor(string(c))
+		return 0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)
+	}
+	prev := -1.0
+	for v := 0; v <= 255; v++ {
+		c := lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", v, v, v))
+		got := lumOf(dotsHullInk(c))
+		if got < prev-0.5 || got < float64(v)-0.5 || v >= 160 && dotsHullInk(c) != c { // the equal case, 160, is kept
+			t.Fatalf("grey %d is drawn at brightness %.1f, after %.1f for the one below", v, got, prev)
+		}
+		prev = got
+	}
+	if open, _ := draw(widgets.LookDots, true); func() bool {
+		for row := range s.rows {
+			for col := range s.cols {
+				if open.CellBackground(col, row) != "" {
+					return true
+				}
+			}
+		}
+		return false
+	}() {
+		t.Error("an open frame has cell backgrounds in the dots look")
 	}
 }

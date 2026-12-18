@@ -101,7 +101,7 @@ func TestLaunchSkyIsDeeperOverheadThanAtTheHorizon(t *testing.T) {
 	w, _ := spawnSaturnVOnPad(t)
 	v := renderedLaunch(t, w)
 	h := horizonRow(v, earthGroundTint(t, w))
-	mid := v.canvas.Cols() / 2
+	mid := v.canvas.Cols() / 4 // clear of the rocket, whose cells have their own background in the dots look
 	near, top := v.canvas.CellBackground(mid, h-1), v.canvas.CellBackground(mid, 0)
 	if brightness(t, top) >= brightness(t, near) {
 		t.Errorf("top of the sky %s is not darker than the horizon haze %s", top, near)

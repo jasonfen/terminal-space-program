@@ -119,6 +119,13 @@ type OrbitView struct {
 	mapPanOffset orbital.Vec3
 	mapPanSaved  bool
 
+	// The chase view's direction of travel: the bearing (radians from north) it
+	// last looked along for chaseCraft, and whether that came from real travel.
+	// See chaseHeading.
+	chaseCraft     *spacecraft.Spacecraft
+	chaseBearing   float64
+	chaseTravelled bool
+
 	// proxOwnSpriteShown / proxTargetSpriteShown latch the Proximity
 	// View glyph→hull-sprite transition (issue #348 §1) per vessel, so
 	// the picture doesn't flicker between the two right at the switch
@@ -665,6 +672,7 @@ type zoomMemoryKey struct {
 	focus     sim.Focus  // the remembered slot on the map
 	target    sim.Target // the remembered slot in Proximity View
 	proximity bool
+	chase     bool // the chase view's slot: target is the vessel it follows
 }
 
 // mapZoomSlot / proximityZoomSlot name the Zoom Memory slot each view
@@ -698,8 +706,11 @@ func (v *OrbitView) setUserZoom(z float64) {
 	// circle threshold, sim.LZCirclesOnMap): Earth is 106 m a cell at 1e4.
 	const minZoom = 1e-4
 	maxZoom := 1e5
-	if !v.zoomSlot.proximity && v.zoomSlot.focus.Kind == sim.FocusCraft && v.baseScale > 0 {
+	if !v.zoomSlot.proximity && !v.zoomSlot.chase && v.zoomSlot.focus.Kind == sim.FocusCraft && v.baseScale > 0 {
 		maxZoom = 1 / (vesselClosestMPerDot * v.baseScale)
+	}
+	if v.zoomSlot.chase {
+		maxZoom = 1 / (chaseClosestMPerDot * v.baseScale)
 	}
 	if z < minZoom {
 		z = minZoom
@@ -810,7 +821,7 @@ func (v *OrbitView) IsHudClick(col int) bool {
 // orbital.TimeToTrueAnomaly. ok=false for hyperbolic / no-craft
 // states or when no sample lands on-canvas.
 func (v *OrbitView) ProjectToOrbit(w *sim.World, screenCol, screenRow int) (time.Duration, bool) {
-	if w.ActiveCraft() == nil {
+	if w.ActiveCraft() == nil || w.ViewMode == sim.ViewChase { // the chase view is no map to pick a point on
 		return 0, false
 	}
 	mu := w.ActiveCraft().Primary.GravitationalParameter()
@@ -862,6 +873,9 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	// (navball / chips / title bar) in renderProximity.
 	if w.ViewMode == sim.ViewProximity {
 		return v.renderProximity(w, totalCols, totalRows)
+	}
+	if w.ViewMode == sim.ViewChase {
+		return v.renderChase(w, totalCols, totalRows)
 	}
 	sys := w.System()
 
@@ -941,7 +955,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// exactly as it was left, so the parked pan is restored rather
 			// than cleared. Consumed on use — a later genuine refocus
 			// clears the pan normally.
-			if arrivingFrom == sim.ViewProximity && v.mapPanSaved {
+			if isScene(arrivingFrom) && v.mapPanSaved {
 				v.panOffset = v.mapPanOffset
 				v.mapPanSaved = false
 			}
@@ -1046,16 +1060,6 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	// See BodyPixelRadius for the size-tier logic.
 	canvasReach := v.canvas.Cols()*2 + v.canvas.Rows()*4
 	scale := v.canvas.Scale()
-	// v0.9.6: the system's star radius, hoisted once for the
-	// per-body eclipse-cone test below. sol.json puts the star at
-	// Bodies[0]; fall back to a BodyType scan for non-Sol systems.
-	var sunR float64
-	for i := range sys.Bodies {
-		if sys.Bodies[i].BodyType == "Star" {
-			sunR = sys.Bodies[i].RadiusMeters()
-			break
-		}
-	}
 	for i := range sys.Bodies {
 		b := sys.Bodies[i]
 		pos := w.BodyPosition(b)
@@ -1096,27 +1100,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		// SolarLight.FactorAt stays frame-consistent. Sun sits at the
 		// inertial origin, so body→Sun is simply −pos;
 		// SubObserverPointDeg re-normalizes internally.
-		var light *render.SolarLight
-		if b.BodyType != "Star" {
-			sunDir := render.Vec3{X: -pos.X, Y: -pos.Y, Z: -pos.Z}
-			if sunDir.X != 0 || sunDir.Y != 0 || sunDir.Z != 0 {
-				ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, sunDir, render.Vec3{})
-				light = &render.SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1.0}
-				if v.canvas.Look() != widgets.LookDots {
-					light.NightFloor = render.NightFloorSolid
-				}
-				// Phase B: a body inside its parent's umbra/penumbra
-				// (lunar-eclipse geometry) dims globally on top of
-				// the per-pixel terminator.
-				if parent := sys.ParentOf(b); parent != nil && parent.ID != b.ID {
-					pPos := w.BodyPosition(*parent)
-					light.EclipseFactor = render.EclipseFactor(
-						render.Vec3{X: pos.X, Y: pos.Y, Z: pos.Z},
-						render.Vec3{X: pPos.X, Y: pPos.Y, Z: pPos.Z},
-						b.RadiusMeters(), parent.RadiusMeters(), sunR)
-				}
-			}
-		}
+		light := v.bodyLight(w, &sys, b, pos)
 		// #363 review fix: skip the disk fill (and any raster-cache
 		// allocation) entirely when the disk's screen-space bounding
 		// box doesn't intersect the canvas. At the default view most
@@ -2039,6 +2023,35 @@ func ringCurveIDsFor(bodyID string, numBands int) [][]string {
 	}
 	ringCurveIDCache[bodyID] = table
 	return table
+}
+
+// bodyLight is how the Sun lights body b at pos; nil for a star.
+func (v *OrbitView) bodyLight(w *sim.World, sys *bodies.System, b bodies.CelestialBody, pos orbital.Vec3) *render.SolarLight {
+	if b.BodyType == "Star" || pos == (orbital.Vec3{}) {
+		return nil
+	}
+	ssLat, ssLon := render.SubObserverPointDeg(b, w.Clock.RotationTime, render.Vec3{X: -pos.X, Y: -pos.Y, Z: -pos.Z}, render.Vec3{})
+	light := &render.SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1.0}
+	if v.canvas.Look() != widgets.LookDots {
+		light.NightFloor = render.NightFloorSolid
+	}
+	// Phase B: a body inside its parent's umbra/penumbra (lunar-eclipse
+	// geometry) dims globally on top of the per-pixel terminator.
+	if parent := sys.ParentOf(b); parent != nil && parent.ID != b.ID {
+		var sunR float64
+		for i := range sys.Bodies {
+			if sys.Bodies[i].BodyType == "Star" {
+				sunR = sys.Bodies[i].RadiusMeters()
+				break
+			}
+		}
+		pPos := w.BodyPosition(*parent)
+		light.EclipseFactor = render.EclipseFactor(
+			render.Vec3{X: pos.X, Y: pos.Y, Z: pos.Z},
+			render.Vec3{X: pPos.X, Y: pPos.Y, Z: pPos.Z},
+			b.RadiusMeters(), parent.RadiusMeters(), sunR)
+	}
+	return light
 }
 
 // bodyFace is the face a body's disk shows: the sub-observer point and the

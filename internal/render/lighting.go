@@ -109,10 +109,21 @@ func (l *litSun) factor(lat, lon float64, ok bool) float64 {
 	cosTheta := math.Sin(latR)*l.sinLat +
 		math.Cos(latR)*l.cosLat*math.Cos(lonR-ssLonR)
 
-	// Smoothstep across the terminator band, then lift onto
-	// [nightFloor, 1].
+	return l.at(cosTheta)
+}
+
+// Daylight is how much of the day there is where the Sun stands at cosTheta from
+// overhead: 1 by day, 0 by night, a smoothstep across the terminator band.
+func Daylight(cosTheta float64) float64 {
 	t := clampF((cosTheta+terminatorSoft)/(2*terminatorSoft), 0, 1)
-	smooth := t * t * (3 - 2*t)
+	return t * t * (3 - 2*t)
+}
+
+// at is the illumination where the Sun stands at cosTheta from overhead: Daylight
+// lifted onto [nightFloor, 1].
+func (l *litSun) at(cosTheta float64) float64 {
+	s := l.light
+	smooth := Daylight(cosTheta)
 	floor := s.NightFloor
 	if floor <= 0 {
 		floor = nightFloor

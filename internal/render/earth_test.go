@@ -1,7 +1,9 @@
 package render
 
 import (
+	"math"
 	"testing"
+	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 )
@@ -110,5 +112,43 @@ func TestLitShaderIsSurfaceThenLight(t *testing.T) {
 	// The comparison must have seen both lit-as-is and darkened pixels.
 	if n < 100000 || shaded < n/10 || shaded > n*9/10 {
 		t.Fatalf("compared %d pixels, %d darkened: the sample does not cover day and night", n, shaded)
+	}
+}
+
+// The chase view's ground (SurfaceShader, by direction) is the map's
+// (DiskShader, by disk pixel): the same colour at the same place, at any time.
+func TestSurfaceShaderMatchesTheDisk(t *testing.T) {
+	const r = 60
+	for _, id := range []string{"earth", "moon", "mars", "titan"} {
+		b := solCatalogBody(t, id)
+		for _, hours := range []int{0, 7, 1000} {
+			at := time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC).Add(time.Duration(hours) * time.Hour)
+			cam := normalize(Vec3{0.6, -0.5, 0.4})
+			ssLat, ssLon := SubObserverPointDeg(b, at, Vec3{0.2, 0.9, 0.1}, Vec3{})
+			light := &SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1}
+			n := BodyRotationAxisWorld(b)
+			up := normalize(add(n, scale(cam, -dot(n, cam))))
+			right := cross(up, cam)
+			lat, lon := SubObserverPointDeg(b, at, cam, Vec3{})
+			disk := DiskShader(b, r, lat, lon, 0, 1, light, true)
+			ground := SurfaceShader(b, at, light)
+			bad, all := 0, 0
+			for dy := -r; dy <= r; dy += 3 {
+				for dx := -r; dx <= r; dx += 3 {
+					x, y := float64(dx)/r, -float64(dy)/r
+					if x*x+y*y > 0.85 { // inside the haze ring
+						continue
+					}
+					p := add(add(scale(right, x), scale(up, y)), scale(cam, math.Sqrt(1-x*x-y*y)))
+					all++
+					if disk(dx, dy, r) != ground(p) {
+						bad++
+					}
+				}
+			}
+			if bad*100 > all { // a dot on a border or a shade step may round the other way
+				t.Errorf("%s after %d h: %d of %d dots differ from the map's disk", id, hours, bad, all)
+			}
+		}
 	}
 }

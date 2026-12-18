@@ -56,8 +56,8 @@ func TestViewModeCycleOrder(t *testing.T) {
 			t.Fatalf("cycle step %d: got %s, want %s", i+1, w.ViewMode, m)
 		}
 	}
-	if len(AllViewModes) != 9 {
-		t.Errorf("AllViewModes has %d modes, want 9 (seven projections + launch + proximity)", len(AllViewModes))
+	if len(AllViewModes) != 10 {
+		t.Errorf("AllViewModes has %d modes, want 10 (seven projections + launch + proximity + chase)", len(AllViewModes))
 	}
 	if len(ProjectionViewModes) != 7 {
 		t.Errorf("ProjectionViewModes has %d modes, want 7 (the `v`-cycle stops)", len(ProjectionViewModes))
