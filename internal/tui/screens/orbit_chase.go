@@ -293,6 +293,11 @@ func chaseSky(b bodies.CelestialBody, k *chaseCamera) func(d orbital.Vec3) lipgl
 
 // drawChaseOrbit draws the vessel's own path both ways from it, where it is
 // beyond the vessel, until the ground hides it.
+// chaseNearM is how close to the camera, as a fraction of its distance to the
+// vessel, the vessel's path is still drawn: behind the vessel it runs on toward
+// the camera and off the bottom of the picture.
+const chaseNearM = 0.2
+
 func (v *OrbitView) drawChaseOrbit(c *spacecraft.Spacecraft, k *chaseCamera) {
 	r0, h := c.State.R.Norm(), c.State.R.Cross(c.State.V)
 	if !craftHasOrbit(c) || h.Norm() == 0 {
@@ -319,7 +324,7 @@ func (v *OrbitView) drawChaseOrbit(c *spacecraft.Spacecraft, k *chaseCamera) {
 				break // never comes back
 			}
 			p := out.Scale(math.Cos(t) / inv).Add(along.Scale(way * math.Sin(t) / inv))
-			if k.depth(p) < k.dist || !k.seen(p) {
+			if k.depth(p) < chaseNearM*k.dist || !k.seen(p) {
 				flush()
 				continue
 			}

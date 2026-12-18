@@ -190,35 +190,47 @@ func TestChaseCameraStaysOutOfTheGround(t *testing.T) {
 	}
 }
 
-// The vessel's own path leaves it ahead and ends at the horizon; there is none
-// behind it, and none once landed.
-func TestChaseOrbitRunsAheadToTheHorizon(t *testing.T) {
-	rows := func(k chaseCamera, v *OrbitView) (top, bottom, n int) {
-		top = 1 << 30
+// The vessel's own path runs ahead of it and ends where the ground hides it,
+// and behind it on toward the camera and off the bottom of the picture; none
+// once landed. Swung 20 degrees, so the two legs are apart.
+func TestChaseOrbitRunsAheadToTheHorizonAndBehind(t *testing.T) {
+	lit := func(v *OrbitView) (dots [][2]int) {
 		for y := 0; y < v.canvas.Rows()*4; y++ {
 			for x := 0; x < v.canvas.Cols()*2; x++ {
 				if v.canvas.SubPixelSet(x, y) {
-					top, bottom, n = min(top, y), max(bottom, y), n+1
+					dots = append(dots, [2]int{x, y})
 				}
 			}
 		}
 		return
 	}
 	w, v, c := chaseWorld(t, "Orion", "earth", 400e3, 30)
+	w.NudgeChaseYaw(20)
 	k := chaseScene(w, v, c)
 	v.drawChaseOrbit(c, &k)
-	top, bottom, _ := rows(k, v)
-	horizon := k.midY + k.focal*math.Tan(math.Acos(k.radius/k.at.Norm())-sim.ChaseLiftDefaultDeg*math.Pi/180)
-	if float64(top) > k.midY-30 {
-		t.Errorf("the path starts at row %d, want well above the vessel (%v)", top, k.midY)
+	high, end, behind := false, [2]int{-1, -1}, false
+	for _, d := range lit(v) {
+		high = high || float64(d[1]) < k.midY-30
+		if float64(d[0]) > k.midX+4 && d[1] > end[1] { // the far leg, coming down to the ground
+			end = d
+		}
+		behind = behind || d[1] >= v.canvas.Rows()*4-2 && float64(d[0]) < k.midX
 	}
-	if math.Abs(float64(bottom)-horizon) > 3 {
-		t.Errorf("the path ends at row %d, want the horizon at %.1f", bottom, horizon)
+	if !high {
+		t.Error("the path does not rise ahead of the vessel")
+	}
+	_, below := k.ground(k.ray(float64(end[0]), float64(end[1]+3)))
+	_, into := k.ground(k.ray(float64(end[0]), float64(end[1]-3)))
+	if end[1] < 0 || !below || into {
+		t.Errorf("the path ahead ends at %v: ground 3 dots below %v, 3 above %v; want it to end at the horizon", end, below, into)
+	}
+	if !behind {
+		t.Error("the path behind the vessel does not reach the bottom of the picture")
 	}
 	c.Landed = true
 	v.canvas.Clear()
 	v.drawChaseOrbit(c, &k)
-	if _, _, n := rows(k, v); n != 0 {
+	if n := len(lit(v)); n != 0 {
 		t.Errorf("a landed vessel has %d dots of path", n)
 	}
 }

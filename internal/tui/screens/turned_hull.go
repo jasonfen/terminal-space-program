@@ -375,7 +375,7 @@ func dotsHullInk(c lipgloss.Color) lipgloss.Color {
 
 // hullDotsBackShade is how far toward black the dots look draws the
 // background of a hull's cells.
-const hullDotsBackShade = 0.55
+const hullDotsBackShade = 0.2
 
 // hullShades is how many brightness steps a hull's shading has.
 const hullShades = 6

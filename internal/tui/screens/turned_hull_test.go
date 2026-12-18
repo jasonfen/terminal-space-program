@@ -671,11 +671,14 @@ func TestHullReadsInTheDotsLook(t *testing.T) {
 			switch {
 			case n == 8:
 				full++
-				for i := range 8 { // darker than every dot drawn over it
-					dot := dotsHullInk(hp.color[(row*4+i/2)*s.cols*2+col*2+i%2])
-					if bg == "" || lum(bg) >= lum(dot) {
-						t.Fatalf("cell (%d,%d) is all hull, background %q under a dot %q", col, row, bg, dot)
+				var top lipgloss.Color // darker than the brightest dot drawn over it
+				for i := range 8 {
+					if dot := dotsHullInk(hp.color[(row*4+i/2)*s.cols*2+col*2+i%2]); top == "" || lum(dot) > lum(top) {
+						top = dot
 					}
+				}
+				if bg == "" || lum(bg) >= lum(top) {
+					t.Fatalf("cell (%d,%d) is all hull, background %q under dots up to %q", col, row, bg, top)
 				}
 			case n > 0:
 				part++
