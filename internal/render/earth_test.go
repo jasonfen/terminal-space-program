@@ -79,6 +79,9 @@ func TestLitShaderIsSurfaceThenLight(t *testing.T) {
 				{SubSolarLatDeg: -20, SubSolarLonDeg: subLon + 180, EclipseFactor: 0.3},
 			} {
 				for _, r := range []int{0, BodyTextureMinRadius, 40, 3000} {
+					if id == "earth" && r == 3000 {
+						continue // Earth's ground pattern is on there: ground_pattern_test.go
+					}
 					lit := DiskShader(b, r, subLat, subLon, upX, upY, light, true)
 					bare := TextureFor(b, r, subLat, subLon, upX, upY, nil)
 					if r < FlatLitMinRadius {
@@ -116,38 +119,40 @@ func TestLitShaderIsSurfaceThenLight(t *testing.T) {
 }
 
 // The chase view's ground (SurfaceShader, by direction) is the map's
-// (DiskShader, by disk pixel): the same colour at the same place, at any time.
+// (DiskShader, by disk pixel): the same colour at the same place, at any time,
+// far out and close enough for Earth's ground pattern.
 func TestSurfaceShaderMatchesTheDisk(t *testing.T) {
-	const r = 60
-	for _, id := range []string{"earth", "moon", "mars", "titan"} {
-		b := solCatalogBody(t, id)
-		for _, hours := range []int{0, 7, 1000} {
-			at := time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC).Add(time.Duration(hours) * time.Hour)
-			cam := normalize(Vec3{0.6, -0.5, 0.4})
-			ssLat, ssLon := SubObserverPointDeg(b, at, Vec3{0.2, 0.9, 0.1}, Vec3{})
-			light := &SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1}
-			n := BodyRotationAxisWorld(b)
-			up := normalize(add(n, scale(cam, -dot(n, cam))))
-			right := cross(up, cam)
-			lat, lon := SubObserverPointDeg(b, at, cam, Vec3{})
-			disk := DiskShader(b, r, lat, lon, 0, 1, light, true)
-			ground := SurfaceShader(b, at, light)
-			bad, all := 0, 0
-			for dy := -r; dy <= r; dy += 3 {
-				for dx := -r; dx <= r; dx += 3 {
-					x, y := float64(dx)/r, -float64(dy)/r
-					if x*x+y*y > 0.85 { // inside the haze ring
-						continue
-					}
-					p := add(add(scale(right, x), scale(up, y)), scale(cam, math.Sqrt(1-x*x-y*y)))
-					all++
-					if disk(dx, dy, r) != ground(p) {
-						bad++
+	for _, r := range []int{60, 6000} {
+		for _, id := range []string{"earth", "moon", "mars", "titan"} {
+			b := solCatalogBody(t, id)
+			for _, hours := range []int{0, 7, 1000} {
+				at := time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC).Add(time.Duration(hours) * time.Hour)
+				cam := normalize(Vec3{0.6, -0.5, 0.4})
+				ssLat, ssLon := SubObserverPointDeg(b, at, Vec3{0.2, 0.9, 0.1}, Vec3{})
+				light := &SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1}
+				n := BodyRotationAxisWorld(b)
+				up := normalize(add(n, scale(cam, -dot(n, cam))))
+				right := cross(up, cam)
+				lat, lon := SubObserverPointDeg(b, at, cam, Vec3{})
+				disk := DiskShader(b, r, lat, lon, 0, 1, light, true)
+				ground := SurfaceShader(b, at, light)
+				bad, all, step := 0, 0, max(3, r/20)
+				for dy := -r; dy <= r; dy += step {
+					for dx := -r; dx <= r; dx += step {
+						x, y := float64(dx)/float64(r), -float64(dy)/float64(r)
+						if x*x+y*y > 0.85 { // inside the haze ring
+							continue
+						}
+						p := add(add(scale(right, x), scale(up, y)), scale(cam, math.Sqrt(1-x*x-y*y)))
+						all++
+						if disk(dx, dy, r) != ground(p, b.RadiusMeters()/float64(r)) {
+							bad++
+						}
 					}
 				}
-			}
-			if bad*100 > all { // a dot on a border or a shade step may round the other way
-				t.Errorf("%s after %d h: %d of %d dots differ from the map's disk", id, hours, bad, all)
+				if bad*100 > all { // a dot on a border or a shade step may round the other way
+					t.Errorf("%s at %d dots radius after %d h: %d of %d dots differ from the map's disk", id, r, hours, bad, all)
+				}
 			}
 		}
 	}
