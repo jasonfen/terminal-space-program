@@ -27,7 +27,7 @@ func toneOf(t *testing.T, c, plain lipgloss.Color) float64 {
 func TestGroundPatternUpClose(t *testing.T) {
 	b := solCatalogBody(t, "earth")
 	at := time.Date(2000, 3, 20, 17, 0, 0, 0, time.UTC) // noon at 75W, over the Cape and the Atlantic
-	light := &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: -75, EclipseFactor: 1}
+	light := &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: -75, EclipseFactor: 1, Detail: true}
 	ground := SurfaceShader(b, at, light)
 	ct := compileBodyTexture(b)
 	ax, ay, az := BodyAxesWorld(b, at)
@@ -74,7 +74,7 @@ func TestGroundPatternUpClose(t *testing.T) {
 	}
 	// From 20 km a dot (the equal case) the ground is the plain shade, by day and
 	// in dusk light, which falls between two of the pattern's brightness steps.
-	dusk := SurfaceShader(b, at, &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: 2.6, EclipseFactor: 1}) // the Sun 3 degrees up
+	dusk := SurfaceShader(b, at, &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: 2.6, EclipseFactor: 1, Detail: true}) // the Sun 3 degrees up
 	for _, m := range []float64{patternWaveM / 3, 1e6} {
 		for _, g := range []func(Vec3, float64) lipgloss.Color{ground, dusk} {
 			p := place(32.5, -84)
@@ -88,7 +88,7 @@ func TestGroundPatternUpClose(t *testing.T) {
 // Zooming in adds detail without a jump: the pattern moves little between two
 // zooms 2% apart, at every zoom from the first wave down to the last.
 func TestGroundPatternGrowsWithoutAJump(t *testing.T) {
-	g := newGroundPattern(compileBodyTexture(solCatalogBody(t, "earth")), 6371e3)
+	g := newGroundPattern(compileBodyTexture(solCatalogBody(t, "earth")), 6371e3, &SolarLight{Detail: true})
 	x, y, z := normalize(Vec3{0.3, -0.7, 0.5}).X, normalize(Vec3{0.3, -0.7, 0.5}).Y, normalize(Vec3{0.3, -0.7, 0.5}).Z
 	if v := g.value(x, y, z, patternWaveM/3); v != 0.5 {
 		t.Fatalf("at 20 km a dot the pattern is %v, want 0.5 (plain)", v)

@@ -84,7 +84,7 @@
     },
     {
       "id": "earth",
-      "texture": { "map": "earth.png", "pattern": true, "base": "#1F5F94", "limbTint": "#6FA8D6" },
+      "texture": { "map": "earth.png", "pattern": true, "relief": "earth-relief.png", "reliefStep": 30, "base": "#1F5F94", "limbTint": "#6FA8D6" },
       "name": "Earth",
       "englishName": "Earth",
       "bodyType": "Planet",
@@ -118,7 +118,7 @@
     },
     {
       "id": "mars",
-      "texture": { "map": "mars.png", "base": "#B7553A", "limbTint": "#F7D3A8" },
+      "texture": { "map": "mars.png", "relief": "mars-relief.png", "reliefStep": 120, "base": "#B7553A", "limbTint": "#F7D3A8" },
       "name": "Mars",
       "englishName": "Mars",
       "bodyType": "Planet",
@@ -297,7 +297,7 @@
     },
     {
       "id": "moon",
-      "texture": { "map": "moon.png", "base": "#BFB8AA" },
+      "texture": { "map": "moon.png", "relief": "moon-relief.png", "reliefStep": 80, "base": "#BFB8AA" },
       "name": "Moon",
       "englishName": "Moon",
       "bodyType": "Moon",

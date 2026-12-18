@@ -236,10 +236,6 @@ func (v *OrbitView) drawChaseBackdrop(w *sim.World, b bodies.CelestialBody, k *c
 	shade := render.SurfaceShader(b, w.Clock.RotationTime, v.bodyLight(w, &sys, b, k.world))
 	sky := chaseSky(b, k)
 	dots := v.canvas.Look() == widgets.LookDots
-	plain := 1.0
-	if dots {
-		plain = math.Inf(1) // no ground pattern in dots (ADR 0080)
-	}
 	// A solid cell shows two colours, one per half: the ground is shaded once
 	// per 2x2 dots, at their middle, when that is ground too (decision 10).
 	// The fill also samples block corners up to 16 dots past the edge.
@@ -258,7 +254,7 @@ func (v *OrbitView) drawChaseBackdrop(w *sim.World, b bodies.CelestialBody, k *c
 				return *q
 			}
 			n, m, _ := k.groundDot(d)
-			return shade(render.Vec3{X: n.X, Y: n.Y, Z: n.Z}, m*plain)
+			return shade(render.Vec3{X: n.X, Y: n.Y, Z: n.Z}, m)
 		}
 		if sky == nil || dots {
 			return ""

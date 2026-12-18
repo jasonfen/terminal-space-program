@@ -120,7 +120,7 @@ func TestLitShaderIsSurfaceThenLight(t *testing.T) {
 
 // The chase view's ground (SurfaceShader, by direction) is the map's
 // (DiskShader, by disk pixel): the same colour at the same place, at any time,
-// far out and close enough for Earth's ground pattern.
+// far out and close enough for Earth's ground pattern, with the relief on.
 func TestSurfaceShaderMatchesTheDisk(t *testing.T) {
 	for _, r := range []int{60, 6000} {
 		for _, id := range []string{"earth", "moon", "mars", "titan"} {
@@ -129,14 +129,16 @@ func TestSurfaceShaderMatchesTheDisk(t *testing.T) {
 				at := time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC).Add(time.Duration(hours) * time.Hour)
 				cam := normalize(Vec3{0.6, -0.5, 0.4})
 				ssLat, ssLon := SubObserverPointDeg(b, at, Vec3{0.2, 0.9, 0.1}, Vec3{})
-				light := &SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1}
+				light := &SolarLight{SubSolarLatDeg: ssLat, SubSolarLonDeg: ssLon, EclipseFactor: 1, Detail: true}
 				n := BodyRotationAxisWorld(b)
 				up := normalize(add(n, scale(cam, -dot(n, cam))))
 				right := cross(up, cam)
 				lat, lon := SubObserverPointDeg(b, at, cam, Vec3{})
 				disk := DiskShader(b, r, lat, lon, 0, 1, light, true)
 				ground := SurfaceShader(b, at, light)
-				bad, all, step := 0, 0, max(3, r/20)
+				// Even steps from an even edge: the disk lights each 2x2 dots at
+				// its top-left one, which is then the dot compared.
+				bad, all, step := 0, 0, max(4, r/20)&^1
 				for dy := -r; dy <= r; dy += step {
 					for dx := -r; dx <= r; dx += step {
 						x, y := float64(dx)/float64(r), -float64(dy)/float64(r)

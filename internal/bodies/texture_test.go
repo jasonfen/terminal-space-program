@@ -172,6 +172,16 @@ func TestEmbeddedMapsLoad(t *testing.T) {
 			t.Errorf("%s has no map", id)
 		}
 	}
+	for _, s := range systems { // and their relief (ADR 0080 decision 8)
+		for _, b := range s.Bodies {
+			if !got[b.ID] {
+				continue
+			}
+			if m := b.Texture.ReliefImg; m == nil || m.Bounds().Dx() != 1920 || m.Bounds().Dy() != 960 || b.Texture.ReliefStep <= 0 {
+				t.Errorf("%s: relief not loaded at 1920x960 with a step", b.ID)
+			}
+		}
+	}
 	if len(got) != 3 {
 		t.Errorf("maps on %v, want exactly earth, moon, mars", got)
 	}
