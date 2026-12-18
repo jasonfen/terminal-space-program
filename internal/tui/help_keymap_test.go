@@ -185,3 +185,24 @@ func TestControlsDocNamesLookRow(t *testing.T) {
 		}
 	}
 }
+
+// TestControlsDocNamesGroundRow (ADR 0080 decision 9): the F6 row names the
+// four steps, that the pattern is not one, and that the choice is the
+// player's own. A new controls.md row gets its own pin, scoped to the row.
+func TestControlsDocNamesGroundRow(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/controls.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := ""
+	for _, ln := range strings.Split(string(doc), "\n") {
+		if strings.HasPrefix(ln, "| `F6` |") {
+			row = ln
+		}
+	}
+	for _, want := range []string{"| `F6` | Ground:", "clouds and relief", "relief only", "clouds only", "neither", "pattern", "always shows", "Your own"} {
+		if !strings.Contains(row, want) {
+			t.Errorf("docs/controls.md F6 row lacks %q", want)
+		}
+	}
+}

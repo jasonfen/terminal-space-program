@@ -265,6 +265,8 @@ type App struct {
 	guestSave func(*sim.World) error
 	// guestLookSave persists a guest's F8 look on their roster row.
 	guestLookSave func(settings.Look) error
+	// guestGroundSave persists a guest's F6 ground choice there too.
+	guestGroundSave func(settings.Ground) error
 	// recDir is where the Flight Recording files go (ADR 0062): the local
 	// saves dir's recordings/ by default, the session dir's per-player folder
 	// for a guest (SetRecordingsDir). recWorld is the World recording is
@@ -399,6 +401,9 @@ func (a *App) SetGuestPersistence(sink func(*sim.World) error) { a.guestSave = s
 // Look is this seat's current look, for the serve layer's tests.
 func (a *App) Look() settings.Look { return a.orbitView.Settings().LookMode() }
 
+// Ground is the seat's F6 ground choice (ADR 0080 decision 9).
+func (a *App) Ground() settings.Ground { return a.orbitView.Settings().GroundMode() }
+
 // SetLookDefault sets the look a player with no saved look starts on (#1077).
 // Only the local player's launch calls it: a guest's look is on their roster
 // row and never follows the host's terminal.
@@ -417,6 +422,15 @@ func (a *App) SetGuestLook(l settings.Look, save func(settings.Look) error) {
 	s.LookDefault = "" // a guest never starts on the host's terminal's look
 	a.orbitView.SetSettings(s)
 	a.guestLookSave = save
+}
+
+// SetGuestGround gives a guest seat its saved F6 ground choice and the sink F6
+// writes to (their roster row, like the look: ADR 0080 decision 9).
+func (a *App) SetGuestGround(g settings.Ground, save func(settings.Ground) error) {
+	s := a.orbitView.Settings()
+	s.GroundName = string(g)
+	a.orbitView.SetSettings(s)
+	a.guestGroundSave = save
 }
 
 // SetRecordingsDir points the Flight Recording files at dir (the serve layer,
@@ -1084,6 +1098,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.cycleEmptyReadings()
 			case screens.SettingsActionCycleLook:
 				a.cycleLook()
+			case screens.SettingsActionCycleGround:
+				a.cycleGround()
 			case screens.SettingsActionCycleRecordingWindow:
 				a.cycleRecordingWindow()
 			case screens.SettingsActionCancel:
@@ -1306,6 +1322,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.cycleEmptyReadings()
 			case screens.SettingsActionCycleLook:
 				a.cycleLook()
+			case screens.SettingsActionCycleGround:
+				a.cycleGround()
 			case screens.SettingsActionCycleRecordingWindow:
 				a.cycleRecordingWindow()
 			case screens.SettingsActionCancel:
@@ -1373,6 +1391,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// F8 cycles the Look on the planner's picture too (#1072).
 			if key.Matches(m, a.keys.Look) {
 				a.cycleLook()
+				return a, nil
+			}
+			if key.Matches(m, a.keys.Ground) {
+				a.cycleGround()
 				return a, nil
 			}
 			// ADR 0047 §3 / #428: clear-all moved off plain letters
@@ -1909,6 +1931,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		case key.Matches(m, a.keys.Look):
 			a.cycleLook()
+			return a, nil
+		case key.Matches(m, a.keys.Ground):
+			a.cycleGround()
 			return a, nil
 		case key.Matches(m, a.keys.Coverage):
 			a.toggleChip(settings.ChipCoverageNow)
@@ -4514,6 +4539,28 @@ func (a *App) cycleLook() {
 		}
 	}
 	a.flash("look: " + s.LookMode().Label())
+}
+
+// cycleGround steps F6's ground pictures (ADR 0080 decision 9) and names the
+// choice in a flash; saved like the look: settings.json, or a guest's roster
+// row.
+func (a *App) cycleGround() {
+	s := a.orbitView.Settings()
+	s.SetGround(settings.NextGround(s.GroundMode()))
+	a.orbitView.SetSettings(s)
+	switch {
+	case a.guestSave == nil:
+		if err := settings.Save(s); err != nil {
+			a.flash(fmt.Sprintf("settings save failed: %v", err))
+			return
+		}
+	case a.guestGroundSave != nil:
+		if err := a.guestGroundSave(s.GroundMode()); err != nil {
+			a.flash("ground not saved on the roster")
+			return
+		}
+	}
+	a.flash("ground: " + s.GroundMode().Label())
 }
 
 // cycleLayout advances the keyboard layout to the next in cycle order and

@@ -380,6 +380,8 @@ type Keymap struct {
 	// Look (ADR 0072): flip how the map draws, dots and solid. The same key
 	// in every flight view (ADR 0052); the player's own, saved in settings.
 	Look key.Binding
+	// Ground steps the solid looks' ground pictures (F6, ADR 0080 decision 9).
+	Ground key.Binding
 	// Coverage: the coverage tint's now / over a lap / off cycle (the F3
 	// card's `c` row) without opening the card.
 	Coverage key.Binding
@@ -533,6 +535,7 @@ func DefaultKeymap() Keymap {
 		ChaseView:        key.NewBinding(key.WithKeys("f4"), key.WithHelp("F4", "chase view (toggles)")),
 		Declutter:        key.NewBinding(key.WithKeys("f2"), key.WithHelp("F2", "declutter (hide overlays)")),
 		Look:             key.NewBinding(key.WithKeys("f8"), key.WithHelp("F8", "look (dots / solid coarse / solid fine)")),
+		Ground:           key.NewBinding(key.WithKeys("f6"), key.WithHelp("F6", "ground (clouds and relief / relief / clouds / neither)")),
 		Coverage:         key.NewBinding(key.WithKeys("f7"), key.WithHelp("F7", "coverage tint (now / over a lap / off)")),
 		Inspect:          key.NewBinding(key.WithKeys("j"), key.WithHelp("j", "inspect: step identity highlight (esc exits)")),
 		InspectCommit:    key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "inspect: commit inspected entity as target")),

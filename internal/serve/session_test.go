@@ -133,6 +133,24 @@ func TestGuestLookLivesOnTheRosterRow(t *testing.T) {
 	if again.Look() != settings.LookSolidCoarse {
 		t.Errorf("ann's look after reconnect = %q, want solid-coarse", again.Look())
 	}
+	// F6's ground choice lives on the row the same way (ADR 0080 decision 9).
+	again.Update(tea.KeyMsg{Type: tea.KeyF6})
+	if p, _ := srv.store.FindPlayer(a); p.Ground != string(settings.GroundRelief) {
+		t.Errorf("ann's roster ground = %q, want relief", p.Ground)
+	}
+	if p, _ := srv.store.FindPlayer(b); p.Ground != "" {
+		t.Errorf("bob's roster row got a ground: %q", p.Ground)
+	}
+	third, err := srv.newGuestApp(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := third.Ground(); g != settings.GroundRelief {
+		t.Errorf("ann's ground after reconnect = %q, want relief", g)
+	}
+	if after, _ := os.ReadFile(settings.Path()); string(after) != string(before) {
+		t.Error("a guest's F6 changed the host's settings.json")
+	}
 }
 
 // #1071: a first-time joiner (no roster row yet) is still a guest seat: it
