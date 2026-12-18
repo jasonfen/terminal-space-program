@@ -1555,7 +1555,9 @@ func (v *LaunchView) drawLaunchTower(w *sim.World, craft *spacecraft.Spacecraft,
 	pad := up.Scale(body.RadiusMeters())
 	e := render.BodyFrameEast(body, render.Vec3{X: pad.X, Y: pad.Y, Z: pad.Z})
 	east := orbital.Vec3{X: e.X, Y: e.Y, Z: e.Z}
+	v.hulls.open = true
 	v.hulls.draw(v.canvas, &launchTower, bodyPos.Add(pad), up, east, up.Cross(east), sun, widgets.CellTag{Area: true})
+	v.hulls.open = false
 }
 
 // Canvas cell pixel dimensions — mirrors widgets.Canvas.Resize, which

@@ -357,6 +357,26 @@ const (
 	hullSampleY = 0.017
 )
 
+// dotsHullInk is a hull colour as the dots look draws it. A dot is a fraction
+// of its cell, so dark paint and the shadow side vanished against the sky and
+// the ground: a colour under brightness 160 is lifted toward white, the darker
+// the more, never past one that was brighter (brightness b reads 112 + 0.3b).
+func dotsHullInk(c lipgloss.Color) lipgloss.Color {
+	r, g, b, ok := parseHexColor(string(c))
+	if !ok {
+		return c
+	}
+	l := 0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)
+	if l >= 160 {
+		return c
+	}
+	return blendHex(string(c), 255, 255, 255, (112+0.3*l-l)/(255-l))
+}
+
+// hullDotsBackShade is how far toward black the dots look draws the
+// background of a hull's cells.
+const hullDotsBackShade = 0.55
+
 // hullShades is how many brightness steps a hull's shading has.
 const hullShades = 6
 
@@ -371,6 +391,11 @@ type hullPainter struct {
 	// fill is a side the light must reach at least a little (sunToward), zero
 	// for the plain Sun. Shading only: solar wings still turn to the Sun.
 	fill orbital.Vec3
+	// open is a frame to see through (the launch tower): drawn as it is in the
+	// dots look too.
+	open bool
+	// flames are this draw's glowing colours: light, drawn as they are.
+	flames []lipgloss.Color
 }
 
 // seamInCell reports whether dot (x, y) shares its cell with a dock joint,
@@ -519,7 +544,7 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 		all = dotBox{min(all.x0, b.x0), max(all.x1, b.x1), min(all.y0, b.y0), max(all.y1, b.y1)}
 		return b, true
 	}
-	hp.rounds, hp.plates = hp.rounds[:0], hp.plates[:0]
+	hp.rounds, hp.plates, hp.flames = hp.rounds[:0], hp.plates[:0], hp.flames[:0]
 	addRound := func(r hullRound) {
 		s := screenRound{base: origin.Add(turn(r.base).Scale(scale)), axis: turn(r.axis), l: r.lenM * scale, r0: r.r0 * scale, r1: r.r1 * scale, glow: r.glow}
 		if r.thin { // a leg narrower than a dot would come and go between dots
@@ -531,6 +556,9 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 			return
 		}
 		s.body = hullTones(r.color)
+		if r.glow {
+			hp.flames = append(hp.flames, s.body[hullShades])
+		}
 		s.mouth = s.body
 		if r.mouth != "" {
 			s.mouth = hullTones(r.mouth)
@@ -613,13 +641,60 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 		}
 	}
 	joints := sim.DockSeamGapM*scale >= jointMinGapDots
+	dots := cv.Look() == widgets.LookDots
 	for y := all.y0; y < all.y1; y++ {
 		for x := all.x0; x < all.x1; x++ {
 			if !math.IsInf(hp.depth[y*w+x], -1) {
 				tag.Color = hp.color[y*w+x]
 				tag.Joint = joints && tag.Color == dockSeamColor() || tag.Color == wingRibColor && !hp.seamInCell(w, x, y)
+				if dots && !tag.Joint && !hp.open && !slices.Contains(hp.flames, tag.Color) {
+					tag.Color = dotsHullInk(tag.Color)
+				}
 				cv.SetAreaDot(x, y, tag)
 			}
+		}
+	}
+	if dots && !hp.open {
+		hp.backCells(cv, all, w)
+	}
+}
+
+// backCells gives each cell that is all hull a dark background of
+// its commonest hull colour, in the dots look: thin dots alone were lost on
+// the sky and the ground, and the cell is drawn as a shape behind them.
+func (hp *hullPainter) backCells(cv *widgets.Canvas, b dotBox, w int) {
+	for cy := b.y0 / 4; cy*4 < b.y1; cy++ {
+		for cx := b.x0 / 2; cx*2 < b.x1; cx++ {
+			var cols [8]lipgloss.Color
+			var cnt [8]int
+			n, kinds := 0, 0
+			for y := cy * 4; y < cy*4+4; y++ {
+				for x := cx * 2; x < cx*2+2; x++ {
+					// only this draw's box was cleared: outside it is an old frame
+					if x < b.x0 || x >= b.x1 || y < b.y0 || y >= b.y1 || math.IsInf(hp.depth[y*w+x], -1) {
+						continue
+					}
+					n++
+					c, k := hp.color[y*w+x], 0
+					for k < kinds && cols[k] != c {
+						k++
+					}
+					if k == kinds {
+						cols[k], kinds = c, kinds+1
+					}
+					cnt[k]++
+				}
+			}
+			if n < 8 {
+				continue
+			}
+			best := 0
+			for k := 1; k < kinds; k++ {
+				if cnt[k] > cnt[best] {
+					best = k
+				}
+			}
+			cv.SetCellBackground(cx, cy, shadeHex(cols[best], hullDotsBackShade))
 		}
 	}
 }
