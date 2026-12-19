@@ -222,7 +222,67 @@ type Settings struct {
 	// settings.json, and never consulted once LookName holds a value, so a
 	// saved look, saved "dots" included, always wins.
 	LookDefault Look `json:"-"`
+
+	// GroundName is F6's choice of ground pictures in the solid looks (ADR
+	// 0080 decision 9): clouds and relief, relief only, clouds only, or
+	// neither. Raw string like LookName; read through GroundMode, which maps
+	// an absent or unknown value to both.
+	GroundName string `json:"ground,omitempty"`
 }
+
+// Ground is which of the solid looks' ground pictures show (ADR 0080
+// decision 9). Earth's close-up pattern is not one of them: it always shows.
+type Ground string
+
+const (
+	GroundAll    Ground = "clouds-relief"
+	GroundRelief Ground = "relief"
+	GroundClouds Ground = "clouds"
+	GroundNone   Ground = "none"
+)
+
+// GroundSteps is F6's cycle order.
+var GroundSteps = []Ground{GroundAll, GroundRelief, GroundClouds, GroundNone}
+
+// Label is the choice as the flash and the Settings row show it.
+func (g Ground) Label() string {
+	switch g {
+	case GroundRelief:
+		return "relief only"
+	case GroundClouds:
+		return "clouds only"
+	case GroundNone:
+		return "neither"
+	}
+	return "clouds and relief"
+}
+
+// Relief and Clouds say whether the choice shows each.
+func (g Ground) Relief() bool { return g == GroundAll || g == GroundRelief }
+func (g Ground) Clouds() bool { return g == GroundAll || g == GroundClouds }
+
+// GroundMode returns the effective choice: the saved one, both for anything
+// absent or unrecognised.
+func (s Settings) GroundMode() Ground {
+	switch g := Ground(s.GroundName); g {
+	case GroundRelief, GroundClouds, GroundNone:
+		return g
+	}
+	return GroundAll
+}
+
+// NextGround returns the step after cur, wrapping.
+func NextGround(cur Ground) Ground {
+	for i, g := range GroundSteps {
+		if g == cur {
+			return GroundSteps[(i+1)%len(GroundSteps)]
+		}
+	}
+	return GroundSteps[1]
+}
+
+// SetGround records an explicit choice, persisted verbatim.
+func (s *Settings) SetGround(g Ground) { s.GroundName = string(g) }
 
 // Look is how every picture turns its pixels into characters (ADR 0072).
 type Look string

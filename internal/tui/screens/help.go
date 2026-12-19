@@ -95,6 +95,7 @@ var helpSections = []helpSection{
 		{"{ / }", "turn the view left / right in 5° steps, wraps 360° (follow and tilted views; each keeps its own angle); chase view: swing round your vessel"},
 		{"F3", "surface marks: show or hide landed vessels [v], flags [f], wrecks [w], ships [s], points [o], partners' marks [p], coverage now [c] on the map (space flips the row, [c] cycles now, over a lap, off; [t] still lists them all)"},
 		{"F2", "declutter: hide the instrument boxes, navball, Centerline scope, OVERHEAD inset (ENGINE, PROPELLANT stay while lit)"},
+		{"F6", "ground in the solid looks: clouds and relief, relief only, clouds only, neither. Your own choice, saved. Earth's close-up pattern stays"},
 		{"F8", "look: dots, solid coarse, solid fine. Planets, hulls, navball draw as squares, two colours a cell. Your own orbit is solid, every other line stays dots. Your own choice, saved; a new player starts on solid fine where the terminal is known to draw it, else dots"},
 		{"F7", "coverage tint on the body your COVERAGE notice is about, else the body you are at if relays and no ground station cover it: now (green where the ground is linked this instant), over a lap (three shades), off; the same steps as [F3] c, saved"},
 		{"F8 (boxes)", "boxes on screen: your terminal cannot draw the squares. Press F8 again, or use Cascadia Mono, Iosevka, JuliaMono"},

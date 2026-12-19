@@ -170,6 +170,11 @@ type Player struct {
 	// without it reads as "" (dots), and an older build's json.Unmarshal
 	// ignores the unknown key, so no MetaVersion bump.
 	Look string `json:"look,omitempty"`
+
+	// Ground is this player's F6 ground pictures (ADR 0080 decision 9):
+	// "clouds-relief", "relief", "clouds" or "none". Additive like Look: a
+	// row without it reads as "" (both), so no MetaVersion bump.
+	Ground string `json:"ground,omitempty"`
 }
 
 // Invite is one outstanding (unredeemed) invite code. The handle is
@@ -522,6 +527,23 @@ func (s *Store) SetLook(fingerprint, look string) error {
 	for i := range m.Roster {
 		if m.Roster[i].Fingerprint == fingerprint {
 			m.Roster[i].Look = look
+			return s.writeMeta(m)
+		}
+	}
+	return ErrNotEnrolled
+}
+
+// SetGround records fingerprint's F6 ground choice on their roster row (ADR
+// 0080 decision 9), persisted immediately like SetLook.
+func (s *Store) SetGround(fingerprint, ground string) error {
+	defer s.lock()()
+	m, err := s.readMeta()
+	if err != nil {
+		return err
+	}
+	for i := range m.Roster {
+		if m.Roster[i].Fingerprint == fingerprint {
+			m.Roster[i].Ground = ground
 			return s.writeMeta(m)
 		}
 	}

@@ -73,4 +73,16 @@ func TestCloudsCoverDriftAndFade(t *testing.T) {
 	if !seen {
 		t.Error("the chase view shows no cloud at 10 m a dot along 120 degrees of the equator")
 	}
+	// F6 without clouds (ADR 0080 decision 9) draws the ground as with none.
+	b.Texture.Clouds = was
+	off := *light
+	off.NoClouds = true
+	noClouds := SurfaceShader(b, cloudEpoch, &off)
+	for lon := -60.0; lon <= 60; lon += 2 {
+		x, y, z := on(0, lon)
+		n := add(add(scale(ax, x), scale(ay, y)), scale(az, z))
+		if noClouds(n, 10) != without(n, 10) {
+			t.Fatalf("clouds off: the equator at %v E still has cloud", lon)
+		}
+	}
 }

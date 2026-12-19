@@ -1075,6 +1075,20 @@ func TestPlayerLookRoundTripAndLegacyRow(t *testing.T) {
 	if p, _ := s2.FindPlayer("SHA256:eve"); p.Look != "solid-fine" {
 		t.Errorf("look after reopen = %q, want solid-fine", p.Look)
 	}
+	// F6's ground choice rides the same row (ADR 0080 decision 9).
+	if err := s2.SetGround("SHA256:nobody", "relief"); !errors.Is(err, ErrNotEnrolled) {
+		t.Errorf("SetGround unknown fp = %v, want ErrNotEnrolled", err)
+	}
+	if err := s2.SetGround("SHA256:eve", "relief"); err != nil {
+		t.Fatal(err)
+	}
+	s3, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s3.FindPlayer("SHA256:eve"); p.Ground != "relief" || p.Look != "solid-fine" {
+		t.Errorf("after reopen ground %q look %q, want relief and solid-fine", p.Ground, p.Look)
+	}
 	raw, _ := os.ReadFile(filepath.Join(dir, "session.json"))
 	var old struct{ Roster []struct{ Handle string } }
 	if err := json.Unmarshal(raw, &old); err != nil {

@@ -984,6 +984,46 @@ func TestF8FlipsLookNamesItAndSavesForLocalPlayer(t *testing.T) {
 	}
 }
 
+// F6 (ADR 0080 decision 9) steps the ground pictures, names each step and
+// saves it, like F8; a guest's never reaches the host's settings.json.
+func TestF6StepsGroundNamesItAndSaves(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.orbitView.Settings().GroundMode() != settings.GroundAll {
+		t.Fatal("a fresh player does not start on clouds and relief")
+	}
+	for _, step := range []struct {
+		g     settings.Ground
+		flash string
+	}{{settings.GroundRelief, "ground: relief only"}, {settings.GroundClouds, "ground: clouds only"}, {settings.GroundNone, "ground: neither"}, {settings.GroundAll, "ground: clouds and relief"}} {
+		a.Update(tea.KeyMsg{Type: tea.KeyF6})
+		if got := a.orbitView.Settings().GroundMode(); got != step.g || a.statusMsg != step.flash {
+			t.Fatalf("after F6 ground %q flash %q, want %q %q", got, a.statusMsg, step.g, step.flash)
+		}
+		if saved, _ := settings.Load(); saved.GroundMode() != step.g {
+			t.Errorf("settings.json ground = %q, want %q", saved.GroundMode(), step.g)
+		}
+	}
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	g, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var onRoster settings.Ground
+	g.guestSave = func(*sim.World) error { return nil }
+	g.SetGuestGround("", func(x settings.Ground) error { onRoster = x; return nil })
+	g.Update(tea.KeyMsg{Type: tea.KeyF6})
+	if g.orbitView.Settings().GroundMode() != settings.GroundRelief || onRoster != settings.GroundRelief {
+		t.Errorf("guest F6: ground %q, roster %q; want relief on both", g.orbitView.Settings().GroundMode(), onRoster)
+	}
+	if _, err := os.Stat(settings.Path()); !os.IsNotExist(err) {
+		t.Errorf("a guest's F6 wrote the host's settings.json (stat err %v)", err)
+	}
+}
+
 func TestF8InAGuestSessionNeverWritesTheHostsSettings(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	a, err := New(nil)

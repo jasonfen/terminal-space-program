@@ -42,7 +42,10 @@ func newGroundPattern(ct *compiledTexture, radiusM float64, light *SolarLight) *
 	if ct == nil || ct.mapImg == nil || radiusM <= 0 || light == nil || !light.Detail {
 		return nil
 	}
-	g := &groundPattern{ct: ct, rM: radiusM, pattern: ct.pattern, relief: ct.relief, clouds: ct.clouds, at: light.Time}
+	g := &groundPattern{ct: ct, rM: radiusM, pattern: ct.pattern, relief: ct.relief, clouds: ct.clouds && !light.NoClouds, at: light.Time}
+	if light.NoRelief {
+		g.relief = nil
+	}
 	if !g.pattern && g.relief == nil && !g.clouds {
 		return nil
 	}

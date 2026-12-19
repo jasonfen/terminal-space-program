@@ -324,8 +324,45 @@ func TestBodyLightCarriesTheCloudClock(t *testing.T) {
 	if l := v.bodyLight(w, &sys, c.Primary, w.BodyPosition(c.Primary)); !l.Detail || !l.Time.Equal(w.Clock.RotationTime) {
 		t.Errorf("solid-fine light: detail %v, time %v; want true and the game's %v", l.Detail, l.Time, w.Clock.RotationTime)
 	}
+	// F6 (ADR 0080 decision 9): each step turns relief and clouds on or off.
+	for _, g := range settings.GroundSteps {
+		v.SetSettings(settings.Settings{LookName: string(settings.LookSolidFine), GroundName: string(g)})
+		if l := v.bodyLight(w, &sys, c.Primary, w.BodyPosition(c.Primary)); l.NoRelief == g.Relief() || l.NoClouds == g.Clouds() {
+			t.Errorf("ground %q: light without relief %v, without clouds %v", g, l.NoRelief, l.NoClouds)
+		}
+	}
 	v.SetSettings(settings.Settings{LookName: string(settings.LookDots)})
 	if l := v.bodyLight(w, &sys, c.Primary, w.BodyPosition(c.Primary)); l.Detail {
 		t.Error("the dots look's light draws ground detail")
+	}
+}
+
+// F6 (ADR 0080 decision 9) redraws the globe at once: with nothing else
+// moving, the frame after a press matches a fresh view on that step.
+func TestF6RedrawsTheGlobeAtOnce(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	view := func(g settings.Ground) (*OrbitView, *sim.World) {
+		w, v, _ := chaseWorld(t, "Orion", "earth", 400e3, 60)
+		v.blinkNow = func() time.Time { return time.Unix(1000, 0) }
+		v.SetSettings(settings.Settings{LookName: string(settings.LookSolidFine), GroundName: string(g)})
+		w.ViewMode = sim.ViewFollow
+		w.CentreOnYourVesselInFollow()
+		v.Render(w, 0, 140, 40)
+		for range 6 {
+			v.ZoomIn()
+		}
+		return v, w
+	}
+	v, w := view(settings.GroundAll)
+	before := v.Render(w, 0, 140, 40)
+	for _, g := range settings.GroundSteps[1:] {
+		v.SetSettings(settings.Settings{LookName: string(settings.LookSolidFine), GroundName: string(g)})
+		got := v.Render(w, 0, 140, 40)
+		fresh, fw := view(g)
+		if got == before || got != fresh.Render(fw, 0, 140, 40) {
+			t.Errorf("after F6 to %q the globe is not redrawn (same as before: %v)", g, got == before)
+		}
+		before = got
 	}
 }

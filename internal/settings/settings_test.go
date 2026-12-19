@@ -609,6 +609,43 @@ func TestLookDefaultsToDotsCyclesAndRoundTrips(t *testing.T) {
 	}
 }
 
+// F6 (ADR 0080 decision 9): both by default and for anything unknown, four
+// steps that wrap, each step's relief and clouds, and the choice round-trips
+// (an unset one costs no bytes).
+func TestGroundDefaultsToBothStepsAndRoundTrips(t *testing.T) {
+	for _, raw := range []string{"", "bogus", "RELIEF"} {
+		if got := (Settings{GroundName: raw}).GroundMode(); got != GroundAll {
+			t.Errorf("ground %q reads %q, want clouds-relief", raw, got)
+		}
+	}
+	want := map[Ground][3]any{ // next, relief, clouds
+		GroundAll: {GroundRelief, true, true}, GroundRelief: {GroundClouds, true, false},
+		GroundClouds: {GroundNone, false, true}, GroundNone: {GroundAll, false, false},
+	}
+	for g, w := range want {
+		if NextGround(g) != w[0] || g.Relief() != w[1] || g.Clouds() != w[2] {
+			t.Errorf("%q: next %q relief %v clouds %v, want %v", g, NextGround(g), g.Relief(), g.Clouds(), w)
+		}
+	}
+	if NextGround("bogus") != GroundRelief {
+		t.Error("an unknown ground does not step as both")
+	}
+	if strings.Contains(string(mustJSON(t, Default())), "ground") {
+		t.Error("an unset ground must cost no bytes on disk")
+	}
+	withConfigRoot(t, "")
+	s := Default()
+	for _, g := range GroundSteps {
+		s.SetGround(g)
+		if err := Save(s); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := Load(); got.GroundMode() != g {
+			t.Errorf("round trip = %q, want %q", got.GroundMode(), g)
+		}
+	}
+}
+
 // #1077: the look a player with none saved starts on comes from the terminal:
 // solid fine in the ones known to draw it, dots elsewhere, never coarse; tmux
 // and screen are dots even with a known TERM_PROGRAM behind them; a saved look

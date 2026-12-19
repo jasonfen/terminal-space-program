@@ -68,6 +68,8 @@ type diskRasterKey struct {
 	nightFlr  float64
 	detail    bool
 	cloudQ    int64 // the clouds move: ten game minutes a step
+	noRelief  bool
+	noClouds  bool
 }
 
 // diskRasterEntry holds the last rasterized grid for one body and the
@@ -115,6 +117,7 @@ func (v *OrbitView) texturedDiskRaster(systemIdx int, b bodies.CelestialBody, r 
 		key.lightLonQ = quantize(light.SubSolarLonDeg, diskRasterQuantDeg)
 		key.eclipseQ = quantize(light.EclipseFactor, diskRasterQuantEclipse)
 		key.nightFlr, key.detail, key.cloudQ = light.NightFloor, light.Detail, light.Time.Unix()/600
+		key.noRelief, key.noClouds = light.NoRelief, light.NoClouds
 	}
 
 	if v.diskRasterCache == nil {

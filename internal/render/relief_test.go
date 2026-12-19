@@ -36,8 +36,8 @@ func TestReliefLightsTheWallFacingTheSun(t *testing.T) {
 	ax, ay, az := BodyAxesWorld(b, at)
 	la, lo := lat*math.Pi/180, lon*math.Pi/180
 	n := add(add(scale(ax, math.Cos(la)*math.Cos(lo)), scale(ay, math.Cos(la)*math.Sin(lo))), scale(az, math.Sin(la)))
-	tone := func(sunLon float64, relief bool) float64 {
-		c := string(SurfaceShader(b, at, &SolarLight{SubSolarLatDeg: lat, SubSolarLonDeg: sunLon, EclipseFactor: 1, NightFloor: NightFloorSolid, Detail: relief})(n, 100))
+	tone := func(sunLon float64, relief bool, off ...bool) float64 {
+		c := string(SurfaceShader(b, at, &SolarLight{SubSolarLatDeg: lat, SubSolarLonDeg: sunLon, EclipseFactor: 1, NightFloor: NightFloorSolid, Detail: relief, NoRelief: len(off) > 0})(n, 100))
 		return float64(int(hexVal[c[1]])<<4 | int(hexVal[c[2]]) + int(hexVal[c[3]])<<4 | int(hexVal[c[4]]) + int(hexVal[c[5]])<<4 | int(hexVal[c[6]]))
 	}
 	for _, low := range []float64{10, 30} { // the Sun's height
@@ -50,6 +50,10 @@ func TestReliefLightsTheWallFacingTheSun(t *testing.T) {
 	night := lon + 180
 	if got, flat := tone(night, true), tone(night, false); got != flat {
 		t.Errorf("at midnight the wall is %.0f, flat ground %.0f", got, flat)
+	}
+	// F6 without relief (ADR 0080 decision 9): the lit wall is flat ground.
+	if got, flat := tone(lon+faces*80, true, true), tone(lon+faces*80, false); got != flat {
+		t.Errorf("relief off: the wall is %.0f, flat ground %.0f", got, flat)
 	}
 }
 

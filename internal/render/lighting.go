@@ -57,6 +57,9 @@ type SolarLight struct {
 	// Earth's invented pattern up close and the relief from real heights on
 	// a body with a relief map.
 	Detail bool
+	// NoRelief and NoClouds turn those two off under Detail (F6, ADR 0080
+	// decision 9); Earth's close-up pattern stays.
+	NoRelief, NoClouds bool
 	// Time is the game time, for the drifting clouds.
 	Time time.Time
 }

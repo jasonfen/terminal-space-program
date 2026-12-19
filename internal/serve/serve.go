@@ -553,13 +553,21 @@ func (s *Server) newGuestApp(fp string) (*tui.App, error) {
 		return nil
 	})
 	var look settings.Look
+	var ground settings.Ground
 	if p, err := s.store.FindPlayer(fp); err == nil {
-		look = settings.Look(p.Look)
+		look, ground = settings.Look(p.Look), settings.Ground(p.Ground)
 	}
 	app.SetGuestLook(look, func(l settings.Look) error {
 		err := s.store.SetLook(fp, string(l))
 		if err != nil {
 			log.Printf("save: %s's look not saved: %v", s.nameFor(fp), err)
+		}
+		return err
+	})
+	app.SetGuestGround(ground, func(g settings.Ground) error {
+		err := s.store.SetGround(fp, string(g))
+		if err != nil {
+			log.Printf("save: %s's ground not saved: %v", s.nameFor(fp), err)
 		}
 		return err
 	})
