@@ -389,6 +389,67 @@ func TestChaseWithoutAVessel(t *testing.T) {
 	}
 }
 
+// Zoom narrows the lens as well as closing the camera (#1184): the backdrop
+// magnifies, the vessel's scale does not change, and at zoom 1 and wider the
+// camera is the old one.
+func TestChaseZoomNarrowsTheLens(t *testing.T) {
+	w, v, c := chaseWorld(t, "Orion", "moon", 50e3, 30)
+	v.Render(w, 0, 140, 40)
+	width := float64(v.canvas.Cols() * 2)
+	at := func(z float64) chaseCamera { v.userZoom = z; return v.chaseCameraFor(w, c) }
+	clampZ := chaseLensMax * chaseLensMax
+	for _, z := range []float64{0.01, 0.5, 1, 1 + 1e-9} {
+		k := at(z)
+		if want := chaseFocal * width * math.Max(1, math.Sqrt(z)); math.Abs(k.focal-want) > 1e-9*want {
+			t.Errorf("zoom %v: focal %v, want %v", z, k.focal, want)
+		}
+		if z <= 1 && (k.focal != chaseFocal*width || k.dist != chaseFocal*width/(v.baseScale*z)) {
+			t.Errorf("zoom %v: focal %v dist %v, not the old camera", z, k.focal, k.dist)
+		}
+	}
+	if below, above := at(clampZ*0.99).focal, at(clampZ*1.01).focal; !(below < chaseLensMax*chaseFocal*width && above == chaseLensMax*chaseFocal*width) {
+		t.Errorf("clamp: focal %v just below, %v just above, want the second to be %v", below, above, chaseLensMax*chaseFocal*width)
+	}
+	prev := math.Inf(1)
+	for _, z := range []float64{0.5, 1, 2, 4, 8, 9, 12, 30, 100} {
+		k := at(z)
+		if got := k.focal / k.dist; math.Abs(got-v.baseScale*z) > 1e-9*got {
+			t.Errorf("zoom %v: the vessel's scale is %v, want %v", z, got, v.baseScale*z)
+		}
+		if k.dist >= prev {
+			t.Errorf("zoom %v: camera is %v m away, not closer than %v", z, k.dist, prev)
+		}
+		prev = k.dist
+	}
+	// Two fixed directions on the horizon, 10 degrees apart, are further apart on
+	// the canvas when zoomed in; and the ground starts further below the middle.
+	spread := func(z float64) float64 {
+		k := at(z)
+		x := func(deg float64) float64 {
+			d := orbital.Rotate(k.look, k.up, deg*math.Pi/180)
+			return k.focal * d.Dot(k.right) / d.Dot(k.look)
+		}
+		return math.Abs(x(5) - x(-5))
+	}
+	if wide, narrow := spread(1), spread(6); narrow < 1.5*wide {
+		t.Errorf("10 degrees covers %.1f dots at zoom 1 and %.1f at zoom 6, want a clear gain", wide, narrow)
+	}
+	groundRow := func(z float64) int {
+		v.userZoom = z
+		v.canvas.Clear()
+		k := v.chaseCameraFor(w, c)
+		v.drawChaseBackdrop(w, c.Primary, &k)
+		row := 0
+		for !v.canvas.SubPixelSet(int(k.midX), row) && row < 200 {
+			row++
+		}
+		return row - int(k.midY)
+	}
+	if a, b := groundRow(1), groundRow(6); math.Abs(float64(b)) <= math.Abs(float64(a)) {
+		t.Errorf("the horizon is %d rows from the middle zoomed in and %d at zoom 1, want further", b, a)
+	}
+}
+
 // The camera cannot go closer than chaseClosestMPerDot.
 func TestChaseClosestZoom(t *testing.T) {
 	w, v, _ := chaseWorld(t, "Orion", "earth", 400e3, 30)
