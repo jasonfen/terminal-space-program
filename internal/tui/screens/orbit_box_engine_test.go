@@ -311,6 +311,41 @@ func TestEngineThrottleLabelClockDirectionConsistent(t *testing.T) {
 	}
 }
 
+// #1138: during a planted burn ENGINE reads the throttle the burn flies, not
+// the hand throttle, on the throttle and TWR rows alike.
+func TestEngineBoxReadsThePlantedBurnsThrottle(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	v := NewOrbitView(plainTheme())
+	for _, tc := range []struct {
+		hand, burn float64
+		want       string
+	}{{0, 1, "100%"}, {1, 0.5, "50%"}, {0.5, 0.5, "50%"}} {
+		c.ActiveBurn, c.Throttle = nil, tc.burn
+		twr := engineTWRValue(c) // the same throttle by hand
+		c.Throttle = tc.hand
+		c.ActiveBurn = &spacecraft.ActiveBurn{DVRemaining: 100, Throttle: tc.burn, EndTime: w.Clock.SimTime.Add(time.Minute)}
+		box := strings.Join(v.buildEngineBox(w), "\n")
+		if !strings.Contains(box, tc.want+" ● FIRING") {
+			t.Errorf("hand %v, burn %v: want throttle %s in\n%s", tc.hand, tc.burn, tc.want, box)
+		}
+		if got := engineTWRValue(c); got != twr {
+			t.Errorf("hand %v, burn %v: TWR %q, want %q", tc.hand, tc.burn, got, twr)
+		}
+	}
+	// The booster badge too: side boosters set to 30% by hand still fly the burn's 100%.
+	fh := hullCraft(t, "Falcon-Heavy")
+	hand := 0.3
+	fh.Throttle, fh.BoosterThrottle = 0, &hand
+	fh.ActiveBurn = &spacecraft.ActiveBurn{DVRemaining: 100, Throttle: 1, EndTime: w.Clock.SimTime.Add(time.Minute)}
+	if got := v.engineBoosterBadge(w, fh); !strings.Contains(got, "boosters 100%") {
+		t.Errorf("booster badge = %q, want boosters 100%%", got)
+	}
+}
+
 // TestEngineNodeRowOrangeWhileBurning (#478, Jason's own unprompted
 // ruling): the live-burn line renders in the theme's Warning colour —
 // the same amber "● FIRING" already uses on the throttle row — so the ▸

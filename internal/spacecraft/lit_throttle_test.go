@@ -38,6 +38,26 @@ func TestLitThrottleBlendsGroupThrottles(t *testing.T) {
 	near(t, "follows core", c.LitThrottle(0.5), 0.5, 1e-9)
 }
 
+// #1138: a planted burn flies core and boosters at its own throttle (#734), the
+// Falcon Heavy core hold included; with no planted burn the vessel is itself.
+func TestAsFlownTakesThePlantedBurnsThrottle(t *testing.T) {
+	c := &Spacecraft{Stages: liquidPair(), Throttle: 1, BoosterThrottle: fp(0.6)}
+	c.Stages[0].RecoverMode = RecoverShip
+	c.SyncFields()
+	if !c.CoreAuto() || c.AsFlown() != c {
+		t.Fatalf("no planted burn: auto hold %v, want it on and the vessel unchanged", c.CoreAuto())
+	}
+	for _, tc := range []struct{ burn, want float64 }{{1, 1}, {0.5, 0.5}, {0, 1}} { // 0: a save from before the field
+		c.ActiveBurn = &ActiveBurn{Throttle: tc.burn}
+		f := c.AsFlown()
+		near(t, "core", f.EffectiveThrottle(), tc.want, 1e-9)
+		near(t, "boosters", f.BoosterThrottleEff(), tc.want, 1e-9)
+	}
+	if c.Throttle != 1 || *c.BoosterThrottle != 0.6 || c.CoreAutoOff {
+		t.Error("AsFlown changed the player's own settings")
+	}
+}
+
 // ADR 0058 guard 15.[3]: solids are pinned. Core cut to 0, SRBs still give
 // 32/41.29 of the set's thrust and burn at full flow.
 func TestSolidsPinnedWhateverTheCoreThrottle(t *testing.T) {

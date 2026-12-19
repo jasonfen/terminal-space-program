@@ -116,6 +116,7 @@ func stageFlames(c *spacecraft.Spacecraft) map[int]float64 {
 	if c.ActiveBurn == nil && (c.ManualBurn == nil || c.EngineMode == spacecraft.EngineRCS) {
 		return nil
 	}
+	c = c.AsFlown()
 	out := map[int]float64{}
 	for _, i := range spacecraft.LitStages(c.Stages) {
 		if c.Stages[i].FuelMass <= 0 {
