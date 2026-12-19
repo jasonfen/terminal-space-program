@@ -799,6 +799,21 @@ func (s *Spacecraft) BoosterThrottleEff() float64 {
 	return s.boosterThrottleOr(s.EffectiveThrottle())
 }
 
+// AsFlown is the vessel with the throttle its running burn flies, for anything
+// that shows thrust: a planted burn runs core and boosters at its own throttle
+// (#734), whatever the player's settings. Read only; it shares the stages.
+func (s *Spacecraft) AsFlown() *Spacecraft {
+	if s.ActiveBurn == nil {
+		return s
+	}
+	f := *s
+	f.Throttle, f.BoosterThrottle, f.CoreAutoOff = s.ActiveBurn.Throttle, nil, true
+	if f.Throttle <= 0 {
+		f.Throttle = 1 // a save from before burns kept their throttle: stepThrust flies it at full
+	}
+	return &f
+}
+
 // LiquidCut reports that every liquid group is at 0: the core, and the
 // liquid booster when the set has one. On a single-throttle vessel it is
 // "throttle is 0".

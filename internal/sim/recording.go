@@ -306,7 +306,7 @@ func (w *World) rowFor(c *spacecraft.Spacecraft, event string) recorder.Row {
 	// thr reads thrust, not the lever: 0 unless the engine is firing.
 	thr := 0.0
 	if c.ActiveBurn != nil || c.ManualBurn != nil {
-		thr = c.EffectiveThrottle() * 100
+		thr = c.AsFlown().EffectiveThrottle() * 100
 	}
 	row := recorder.Row{
 		Sim: sim, TPlus: tp, TPlusKnown: known,

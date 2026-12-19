@@ -806,6 +806,12 @@ func TestThrottleColumnReadsThrust(t *testing.T) {
 	if g := w.rowFor(c, "").ThrottlePct; g != 100 {
 		t.Errorf("burning at 100%%: thr = %v, want 100", g)
 	}
+	// #1138: a planted burn flies its own throttle, whatever the lever says.
+	c.ManualBurn, c.Throttle = nil, 0
+	c.ActiveBurn = &spacecraft.ActiveBurn{DVRemaining: 100, Throttle: 0.5}
+	if g := w.rowFor(c, "").ThrottlePct; g != 50 {
+		t.Errorf("planted burn at 50%% with the lever at 0: thr = %v, want 50", g)
+	}
 }
 
 // Guard 5: the plain minute name when free, -2 then -3 when taken (equal case:

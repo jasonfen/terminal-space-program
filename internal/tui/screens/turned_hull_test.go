@@ -318,6 +318,14 @@ func TestTurnedHullFlameLeavesTheTail(t *testing.T) {
 	if d := tail(); d > -5 {
 		t.Errorf("engine on: the flame ends %.1f m from the vessel position, want behind the tail", d)
 	}
+	full := tail()
+	// #1138: a planted burn flies its own throttle, so its flame shows with the
+	// hand throttle cut.
+	c.Throttle, c.ManualBurn = 0, nil
+	c.ActiveBurn = &spacecraft.ActiveBurn{DVRemaining: 100, Throttle: 1}
+	if d := tail(); d != full {
+		t.Errorf("planted burn at 100%% with the hand throttle cut: the flame ends at %.1f m, want %.1f", d, full)
+	}
 	c.Stages[0].FuelMass = 0
 	if d := tail(); d != 0 {
 		t.Errorf("tank dry: a flame reaches %.1f m", d)
