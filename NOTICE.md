@@ -32,6 +32,13 @@
 
 Each is reduced to the game's palette by `tools/genmaps` (source URLs in its header).
 
+- **Moon heights**: NASA Scientific Visualization Studio, CGI Moon Kit, from the Lunar
+  Reconnaissance Orbiter's LOLA.
+- **Mars heights**: Mars Global Surveyor MOLA MEGDR, NASA PDS Geosciences Node.
+- **Earth heights**: NOAA National Geophysical Data Center, ETOPO5.
+
+Each is reduced to a small height map by `tools/genheights` (source URLs in its header).
+
 ## Original work
 
 Everything under `internal/physics/`, `internal/spacecraft/`, `internal/planner/`,

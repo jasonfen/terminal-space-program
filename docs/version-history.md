@@ -2,6 +2,23 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.76.0
+
+Vessels you can see from every side, a chase view, and planets with ground, mountains and clouds (PRs `#1173` to `#1175`, `#1177`, `#1178`, `#1181` to `#1183`, `#1185` to `#1187`, `#1188`; closes `#1107`, `#1109`, `#1110`, `#1138`, `#1150`, `#1151`, `#1161` to `#1163`, `#1169`, `#1172`, `#1179`, `#1184`; tag `v0.76.0`). Save schema 28: a v0.75 build cannot open saves this one writes; this build opens v0.75 saves.
+
+- **Chase view (`F4`)**: a camera behind and above your vessel, looking where it is going, over ground that runs to a curved horizon. Your orbit runs ahead until the ground hides it, and other vessels are where they really are. `{` `}` swing the camera, `>` `<` raise and lower it, `+` `-` move it, and zooming in narrows the view so the planet behind grows too. `F4` again goes back.
+- **Vessels are drawn as their real hulls**, at true size and from the camera's angle, on the map close in, in the launch view and in the Proximity View: separate Falcon Heavy cores, engines, legs, open chutes, ribbed solar wings that turn to the Sun. Other players' vessels stay arrows on the map.
+- **Closer zoom**: down to 0.15 m a dot on the map and 0.2 m a dot in the launch view.
+- **Solid looks: mountains and craters are shaded from real heights** on the Moon, Mars and Earth.
+- **Solid looks: Earth has clouds** that drift with game time. They are invented, not real weather, and fade out as you zoom in on the map so they never hide a pad. The chase view keeps them.
+- **Earth's map is four times finer**, and in the solid looks its land and sea get a light and dark pattern close up.
+- **`F6` picks the ground pictures**: clouds and relief, relief only, clouds only, neither. Settings has the same choice, and it is saved.
+- **`L` on a vessel with an ordinary engine spaces comsats**: pick how many satellites and how many laps, and two burns carry it one slot round its own orbit, ready to release the next one with `Y`.
+- **Launch view**: a body zoomed out to full size is round underneath, and the flickering horizon line and launch tower hold still.
+- **During a planted burn, ENGINE, TWR and the flight recording show the throttle the burn is flying.** They showed the hand throttle, so a full burn could read 0%.
+- **A multiplayer guest's settings changes no longer end up in the host's `settings.json`.**
+- **Known issue.** With Earth filling the map at about 150x warp or more, the solid looks take about 6 ms a frame, against the 5 ms budget.
+
 ### v0.75.2
 
 Zooming in close is smoother (PR `#1171`; closes `#1118`; tag `v0.75.2`). Save schema 27, unchanged. The picture is the same as v0.75.1.
