@@ -24,6 +24,9 @@ import (
 const (
 	// chaseFocal is the focal length in canvas widths: about 67 degrees across.
 	chaseFocal = 0.75
+	// chaseLensMax is the most the lens narrows, as a multiple of chaseFocal:
+	// about 25 degrees across, reached at a zoom of its square.
+	chaseLensMax = 3.007
 	// chaseFitLengths is how many vessel lengths back the camera opens, and
 	// chaseFitFloorM the shortest vessel it allows for.
 	chaseFitLengths = 2.6
@@ -125,10 +128,16 @@ func (v *OrbitView) chaseHeading(c *spacecraft.Spacecraft) orbital.Vec3 {
 	return east.Scale(math.Sin(v.chaseBearing)).Add(north.Scale(math.Cos(v.chaseBearing)))
 }
 
+// chaseLens is the focal length in canvas widths at a zoom: chaseFocal at 1 and
+// wider views, narrowing by the square root of the zoom up to chaseLensMax.
+func chaseLens(userZoom float64) float64 {
+	return chaseFocal * math.Max(1, math.Min(chaseLensMax, math.Sqrt(userZoom)))
+}
+
 // chaseCameraFor places the camera for the canvas's current size and zoom.
 func (v *OrbitView) chaseCameraFor(w *sim.World, c *spacecraft.Spacecraft) chaseCamera {
 	width, height := float64(v.canvas.Cols()*2), float64(v.canvas.Rows()*4)
-	k := chaseCamera{world: w.BodyPosition(c.Primary), focus: c.State.R, focal: chaseFocal * width,
+	k := chaseCamera{world: w.BodyPosition(c.Primary), focus: c.State.R, focal: chaseLens(v.userZoom) * width,
 		midX: math.Floor(width / 2), midY: math.Floor(height / 2), radius: c.Primary.RadiusMeters()}
 	k.dist = k.focal / (v.baseScale * v.userZoom)
 	up, fwd := c.State.R.Unit(), v.chaseHeading(c)
