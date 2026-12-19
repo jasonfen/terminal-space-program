@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
@@ -789,6 +790,49 @@ func TestEditedAdvisoryNudgeKeepsIdentityAndAutoWarpHonorsIt(t *testing.T) {
 	}
 }
 
+// A burn that ends on an orbital period (#1169) still does after Enter in the
+// planner, whatever else was edited, until its Δv or direction is changed.
+func TestEditedSpacingBurnKeepsItsPeriod(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		dv    float64
+		edit  func(*screens.BurnExecutedMsg)
+		keeps bool
+	}{
+		{"nothing changed", 253.4, func(*screens.BurnExecutedMsg) {}, true},
+		{"nothing changed, half a m/s", 252.5, func(*screens.BurnExecutedMsg) {}, true},
+		{"throttle", 253.4, func(m *screens.BurnExecutedMsg) { m.Throttle = 0.5 }, true},
+		{"event", 253.4, func(m *screens.BurnExecutedMsg) { m.Event, m.TriggerTime = sim.TriggerNextApo, time.Time{} }, true},
+		{"one m/s more", 253.4, func(m *screens.BurnExecutedMsg) { m.DV++ }, false},
+		{"direction", 253.4, func(m *screens.BurnExecutedMsg) { m.Mode = spacecraft.BurnRetrograde }, false},
+	} {
+		a, err := New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := a.world.ActiveCraft()
+		a.world.PlanNode(sim.ManeuverNode{
+			Mode: spacecraft.BurnPrograde, DV: tc.dv, EndPeriodSec: 6000, PrimaryID: c.Primary.ID,
+			TriggerTime: a.world.Clock.SimTime.Add(time.Hour), AdvisoryKey: sim.AdvisoryKeySpacing,
+		})
+		a.maneuver.LoadNode(0, c.Nodes[0])
+		cmd, ok := a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}, c.Nodes)
+		if !ok || cmd == nil {
+			t.Fatal("Enter did not commit")
+		}
+		msg := cmd().(screens.BurnExecutedMsg)
+		tc.edit(&msg)
+		a.Update(msg)
+		want := 0.0
+		if tc.keeps {
+			want = 6000
+		}
+		if n := a.world.ActiveCraft().Nodes; len(n) != 1 || n[0].EndPeriodSec != want {
+			t.Errorf("%s: nodes %+v, want one ending on period %v", tc.name, n, want)
+		}
+	}
+}
+
 // ADR 0063 §1: `A` holds the nose where it points, main engine or RCS (in
 // RCS an inertial "pulse" has no direction, so it sets the hold and fires
 // nothing), and the GUIDANCE hold name reads Inertial in the ORBIT frame.
@@ -1037,6 +1081,38 @@ func TestF8InAGuestSessionNeverWritesTheHostsSettings(t *testing.T) {
 	}
 	if _, err := os.Stat(settings.Path()); !os.IsNotExist(err) {
 		t.Errorf("a guest's F8 wrote the host's settings.json (stat err %v)", err)
+	}
+}
+
+// Every Settings change takes effect for a guest and stays out of the host's
+// settings.json; the same change by the local player writes it.
+func TestGuestSettingsChangesNeverWriteTheHostsFile(t *testing.T) {
+	for name, change := range map[string]func(*App){
+		"autosave interval": (*App).cycleAutosaveInterval,
+		"recording window":  (*App).cycleRecordingWindow,
+		"empty readings":    (*App).cycleEmptyReadings,
+		"keyboard layout":   (*App).cycleLayout,
+		"chip":              func(a *App) { a.toggleChip(settings.AllChips[0]) },
+		"missions":          func(a *App) { a.toggleMissionProgram(true) },
+	} {
+		for _, guest := range []bool{false, true} {
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			a, err := New(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if guest {
+				a.guestSave = func(*sim.World) error { return nil }
+			}
+			before, _ := json.Marshal(a.orbitView.Settings())
+			change(a)
+			if after, _ := json.Marshal(a.orbitView.Settings()); string(after) == string(before) {
+				t.Errorf("%s (guest %v): nothing changed", name, guest)
+			}
+			if _, err := os.Stat(settings.Path()); os.IsNotExist(err) != guest {
+				t.Errorf("%s (guest %v): settings.json stat err %v", name, guest, err)
+			}
+		}
 	}
 }
 

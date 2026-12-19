@@ -701,6 +701,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case screens.BurnExecutedMsg:
 		overBudget, overBy := false, 0.0
 		if a.world.ActiveCraft() != nil {
+			formDV := m.DV // before the refinement below
 			// v0.8.6 (b): if the form's iterate-for-target toggle was
 			// on, refine the commanded Δv via World.IterateBurnDV so
 			// the post-burn apsides match what an impulsive Δv at the
@@ -743,8 +744,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// silently disengaging. editedID stays 0 for a brand-new node,
 			// and stampNodeID then mints a fresh ID inside PlanNode.
 			var editedID uint64
+			var endPeriod float64
 			if m.EditingIdx >= 0 && m.EditingIdx < len(a.world.ActiveCraft().Nodes) {
-				editedID = a.world.ActiveCraft().Nodes[m.EditingIdx].ID
+				old := a.world.ActiveCraft().Nodes[m.EditingIdx]
+				editedID = old.ID
+				// A burn that ends on a period (#1169) keeps doing so unless the
+				// Δv or direction was changed; the form shows whole m/s ("%.0f").
+				if m.Mode == old.Mode && formDV == math.RoundToEven(old.DV) {
+					endPeriod = old.EndPeriodSec
+				}
 				a.world.ActiveCraft().Nodes = append(a.world.ActiveCraft().Nodes[:m.EditingIdx], a.world.ActiveCraft().Nodes[m.EditingIdx+1:]...)
 			}
 			switch {
@@ -765,6 +773,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					TargetCraftID:    m.TargetCraftID,
 					TargetGhostOwner: m.TargetGhostOwner,
 					AdvisoryKey:      m.AdvisoryKey, // #294 second-round review finding 6
+					EndPeriodSec:     endPeriod,
 				})
 			case m.Event != sim.TriggerAbsolute:
 				// v0.6.0: event-relative nodes go through PlanNode so
@@ -780,6 +789,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					TargetCraftID:    m.TargetCraftID,
 					TargetGhostOwner: m.TargetGhostOwner,
 					AdvisoryKey:      m.AdvisoryKey, // #294 second-round review finding 6
+					EndPeriodSec:     endPeriod,
 				})
 			case dur == 0:
 				// v0.9.3+: target-relative impulsive needs the bound
@@ -4411,6 +4421,17 @@ func (a *App) toast(msg string) {
 // pre-TUI stderr line (v0.28 S3, ADR 0034).
 func (a *App) Toast(msg string) { a.toast(msg) }
 
+// saveSettings persists s to settings.json, flashing a failed write. A guest
+// never writes it: it is the host's file, so their change lasts the session.
+func (a *App) saveSettings(s settings.Settings) {
+	if a.guestSave != nil {
+		return
+	}
+	if err := settings.Save(s); err != nil {
+		a.flash(fmt.Sprintf("settings save failed: %v", err))
+	}
+}
+
 // toggleChip flips Chip c's visibility in the shared settings.Settings
 // and persists it to settings.json immediately (persist-on-toggle — no
 // apply button, the v0.13 slice-3 open question decided in favour of the
@@ -4426,13 +4447,7 @@ func (a *App) toggleChip(c settings.Chip) {
 		s.SetChip(c, !s.ChipEnabled(c))
 	}
 	a.orbitView.SetSettings(s)
-	// A guest never writes settings.json: it is the host's file.
-	if a.guestSave != nil {
-		return
-	}
-	if err := settings.Save(s); err != nil {
-		a.flash(fmt.Sprintf("settings save failed: %v", err))
-	}
+	a.saveSettings(s)
 }
 
 // enabledProgramsFromSettings maps the persisted Tutorial/Challenges toggles
@@ -4465,13 +4480,7 @@ func (a *App) toggleMissionProgram(tutorial bool) {
 	}
 	a.orbitView.SetSettings(s)
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(s))
-	// A guest never writes settings.json: it is the host's file.
-	if a.guestSave != nil {
-		return
-	}
-	if err := settings.Save(s); err != nil {
-		a.flash(fmt.Sprintf("settings save failed: %v", err))
-	}
+	a.saveSettings(s)
 }
 
 // cycleAutosaveInterval advances the periodic-autosave interval to the
@@ -4485,9 +4494,7 @@ func (a *App) cycleAutosaveInterval() {
 	s := a.orbitView.Settings()
 	s.SetAutosaveIntervalMin(settings.NextAutosaveIntervalMin(s.AutosaveIntervalMinutes()))
 	a.orbitView.SetSettings(s)
-	if err := settings.Save(s); err != nil {
-		a.flash(fmt.Sprintf("settings save failed: %v", err))
-	}
+	a.saveSettings(s)
 }
 
 // cycleRecordingWindow advances the Flight Recording window and persists
@@ -4502,9 +4509,7 @@ func (a *App) cycleRecordingWindow() {
 	if a.world.Recording != nil {
 		a.world.Recording.SetWindowDays(s.RecordingWindow())
 	}
-	if err := settings.Save(s); err != nil {
-		a.flash(fmt.Sprintf("settings save failed: %v", err))
-	}
+	a.saveSettings(s)
 }
 
 // cycleEmptyReadings advances Empty readings (Full, Tidy, Compact) and
@@ -4514,9 +4519,7 @@ func (a *App) cycleEmptyReadings() {
 	s := a.orbitView.Settings()
 	s.SetEmptyReadings(settings.NextEmptyReadings(s.EmptyReadingsMode()))
 	a.orbitView.SetSettings(s)
-	if err := settings.Save(s); err != nil {
-		a.flash(fmt.Sprintf("settings save failed: %v", err))
-	}
+	a.saveSettings(s)
 }
 
 // cycleLook advances the Look (ADR 0072) and names the new one in a flash.
@@ -4575,9 +4578,7 @@ func (a *App) cycleLayout() {
 	s := a.orbitView.Settings()
 	s.KeyboardLayout = string(a.layout)
 	a.orbitView.SetSettings(s)
-	if err := settings.Save(s); err != nil {
-		a.flash(fmt.Sprintf("settings save failed: %v", err))
-	}
+	a.saveSettings(s)
 }
 
 // flashLifetime is the one lifetime every Event Flash lives for (ADR
