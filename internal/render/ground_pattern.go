@@ -2,7 +2,6 @@ package render
 
 import (
 	"math"
-	"time"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -32,8 +31,7 @@ type groundPattern struct {
 	relief  *reliefMap
 	sun     Vec3                            // toward the Sun, body-fixed
 	tones   [][patternLevels]lipgloss.Color // per map class, filled as used
-	clouds  bool
-	at      time.Time                                    // the clouds' time
+	clouds  *cloudLayer                                  // nil: none
 	fade    bool                                         // the map's: no clouds close in
 	cloudy  [][patternLevels][cloudAlphas]lipgloss.Color // per map class, step and cover, filled as used
 }
@@ -42,11 +40,14 @@ func newGroundPattern(ct *compiledTexture, radiusM float64, light *SolarLight) *
 	if ct == nil || ct.mapImg == nil || radiusM <= 0 || light == nil || !light.Detail {
 		return nil
 	}
-	g := &groundPattern{ct: ct, rM: radiusM, pattern: ct.pattern, relief: ct.relief, clouds: ct.clouds && !light.NoClouds, at: light.Time}
+	g := &groundPattern{ct: ct, rM: radiusM, pattern: ct.pattern, relief: ct.relief}
+	if ct.clouds && !light.NoClouds {
+		g.clouds = newCloudLayer(radiusM, light.Time)
+	}
 	if light.NoRelief {
 		g.relief = nil
 	}
-	if !g.pattern && g.relief == nil && !g.clouds {
+	if !g.pattern && g.relief == nil && g.clouds == nil {
 		return nil
 	}
 	la, lo := light.SubSolarLatDeg*math.Pi/180, light.SubSolarLonDeg*math.Pi/180
@@ -103,7 +104,7 @@ func (g *groundPattern) classOf(c lipgloss.Color) int {
 // adds says whether there is anything to draw at mPerDot metres a dot.
 func (g *groundPattern) adds(mPerDot float64) bool {
 	return g.relief != nil || g.pattern && mPerDot < patternWaveM/3 || // closer than the longest wave
-		g.clouds && (!g.fade || cloudFade(mPerDot) > 0)
+		g.clouds != nil && (!g.fade || cloudFade(mPerDot) > 0)
 }
 
 // detail is the light on a place, apart from its map class: the pattern (0.5
@@ -112,13 +113,13 @@ type detail struct{ pattern, relief, lit, cloud float64 }
 
 func (g *groundPattern) sample(x, y, z, lat, lon, mPerDot, lit float64) detail {
 	d := detail{0.5, 1, lit, 0}
-	if g.clouds {
+	if g.clouds != nil {
 		fade := 1.0
 		if g.fade {
 			fade = cloudFade(mPerDot)
 		}
 		if fade > 0 {
-			d.cloud = fade * cloud(x, y, z, g.rM, mPerDot, g.at)
+			d.cloud = fade * g.clouds.cover(x, y, z, mPerDot)
 		}
 	}
 	if g.pattern && mPerDot < patternWaveM/3 {

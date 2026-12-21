@@ -22,7 +22,7 @@ func TestCloudsCoverDriftAndFade(t *testing.T) {
 		for lat := -80.0; lat <= 80; lat += 4 {
 			for lon := -180.0; lon < 180; lon += 4 {
 				x, y, z := on(lat, lon)
-				if cloud(x, y, z, r, 20e3, at(h)) > 0.45 {
+				if newCloudLayer(r, at(h)).cover(x, y, z, 20e3) > 0.45 {
 					c++
 				}
 				n++
@@ -32,6 +32,40 @@ func TestCloudsCoverDriftAndFade(t *testing.T) {
 			t.Errorf("after %v h clouds cover %.2f of the globe, want 0.2 to 0.5", h, f)
 		}
 	}
+	// Belts (#1195): the desert latitudes are less than half as cloudy as the
+	// equator and the fifties, north and south, averaged over many shapes.
+	band := func(lo, hi float64) float64 {
+		n, c := 0, 0
+		for h := 0.0; h < 1200; h += 50 {
+			l := newCloudLayer(r, at(h))
+			for lat := lo; lat <= hi; lat += 4 {
+				for lon := -180.0; lon < 180; lon += 6 {
+					x, y, z := on(lat, lon)
+					if l.cover(x, y, z, 70e3) > 0.45 {
+						c++
+					}
+					n++
+				}
+			}
+		}
+		return float64(c) / float64(n)
+	}
+	wet := band(2, 10)
+	for _, c := range []struct {
+		name                         string
+		dryLo, dryHi, wildLo, wildHi float64
+	}{{"north", 20, 28, 50, 58}, {"south", -26, -18, -60, -52}} {
+		dry, wild := band(c.dryLo, c.dryHi), band(c.wildLo, c.wildHi)
+		if dry >= wet/2 || dry >= wild/2 {
+			t.Errorf("%s: desert belt %.2f cloudy, equator %.2f, fifties %.2f: want it under half of both", c.name, dry, wet, wild)
+		}
+	}
+	// Swirls wind inward anticlockwise in the north, clockwise in the south.
+	for _, st := range newCloudLayer(r, at(3)).slices[0].storms {
+		if st.turn*st.at.Z >= 0 {
+			t.Errorf("a swirl at sine of latitude %.2f winds %.1f radians: the wrong way", st.at.Z, st.turn)
+		}
+	}
 	// East: the field an hour on matches the field now moved east by the
 	// drift better than moved west.
 	shift := cloudDriftMS * 3600 / r * 180 / math.Pi // degrees an hour
@@ -39,11 +73,11 @@ func TestCloudsCoverDriftAndFade(t *testing.T) {
 	for lat := -60.0; lat <= 60; lat += 3 {
 		for lon := -180.0; lon < 180; lon += 3 {
 			x, y, z := on(lat, lon)
-			now := cloud(x, y, z, r, 20e3, at(3))
+			now := newCloudLayer(r, at(3)).cover(x, y, z, 20e3)
 			x, y, z = on(lat, lon+shift)
-			east += math.Abs(cloud(x, y, z, r, 20e3, at(4)) - now)
+			east += math.Abs(newCloudLayer(r, at(4)).cover(x, y, z, 20e3) - now)
 			x, y, z = on(lat, lon-shift)
-			west += math.Abs(cloud(x, y, z, r, 20e3, at(4)) - now)
+			west += math.Abs(newCloudLayer(r, at(4)).cover(x, y, z, 20e3) - now)
 		}
 	}
 	if east >= west*0.8 {
