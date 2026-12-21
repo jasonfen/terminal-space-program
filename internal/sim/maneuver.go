@@ -1528,9 +1528,18 @@ func circularizePoint(c *spacecraft.Spacecraft, low bool) (altM, dv float64, err
 		cutoff = c.Primary.Atmosphere.CutoffAltitude
 	}
 	// The high point is refused on the cutoff itself (as since v0.9.4). A low point
-	// exactly on it flies: drag is zero there, and it is the 150 km of Earth's
-	// 150 x 400 km card. Airless: at or below the ground is refused.
-	if altM <= cutoff && !(low && cutoff > 0 && altM == cutoff) {
+	// on it flies: drag is zero there, and it is the 150 km of Earth's 150 x 400 km
+	// card. Airless: at or below the ground is refused. "On" is within a millimetre,
+	// so float noise in r - R cannot flip it (it did on amd64).
+	const onTol = 1e-3
+	inAir := altM <= cutoff
+	if low {
+		inAir = altM < cutoff-onTol
+		if cutoff == 0 {
+			inAir = altM <= onTol
+		}
+	}
+	if inAir {
 		if low && cutoff == 0 {
 			return altM, 0, ErrCircularizeBelowGround
 		}
