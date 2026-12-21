@@ -19,8 +19,8 @@ const (
 	patternOctaves = 7
 	patternLevels  = 48  // brightness steps of 3%
 	patternTop     = 1.6 // the brightest step: the pattern lightens as well as darkens
-	patternLandAmp = 0.55
-	patternSeaAmp  = 0.16 // the map's first class is the sea (tools/genmaps)
+	patternLandAmp = 0.14 // a quarter of the first 0.55: Jason, 2026-12-21, "too much black" at zoom
+	patternSeaAmp  = 0.04 // the map's first class is the sea (tools/genmaps)
 )
 
 // groundPattern is one frame's ground detail for one body, the pattern and the
