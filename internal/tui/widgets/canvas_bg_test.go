@@ -316,6 +316,30 @@ func TestHorizonHasNoDarkLineAboveTheStrip(t *testing.T) {
 	}
 }
 
+// A horizon that bows by less than half a dot across the canvas is one straight
+// line wherever it falls between two dot rows: rounding each column apart let a
+// wide run of columns flip a row before the rest, so the light strip wobbled on
+// a climb (Jason, 2026-12-21, Falcon 9 in the launch view). Includes the radii
+// that put the crown exactly on a half dot.
+func TestHorizonStaysOneLineWhileItBarelyCurves(t *testing.T) {
+	for r := 5000.0; r <= 5001; r += 0.01 { // the edge columns sit 0.16 dot lower than the crown
+		c := backdropCanvas(r, 3)
+		c.FillHorizonBackdrop(orbital.Vec3{}, r, "#203018", testRamp)
+		c.FillHorizonBands(orbital.Vec3{}, r, []HorizonBand{{Color: "#90B080", Rows: 2}}, nil)
+		rows := map[int]bool{}
+		for px := range 80 {
+			first := 0
+			for first < 80 && !c.SubPixelSet(px, first) {
+				first++
+			}
+			rows[first] = true
+		}
+		if len(rows) != 1 {
+			t.Fatalf("r %.2f: the strip starts on rows %v across the canvas, want one row", r, rows)
+		}
+	}
+}
+
 func TestBackdropWithoutARampLeavesTheSkyBlack(t *testing.T) {
 	c := backdropCanvas(1000, 8)
 	c.FillHorizonBackdrop(orbital.Vec3{}, 1000, "#203018", nil)

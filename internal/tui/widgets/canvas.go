@@ -973,11 +973,12 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 		if dx2 > pxR2 {
 			continue // this column never reaches the sphere's edge
 		}
-		edge := float64(cy) - math.Sqrt(pxR2-dx2)
+		top := horizonEdgeRow(px, cx, cy, pxR2)
+		edge := float64(top)
 
 		// The last band runs on through the cell FillHorizonBackdrop gives to
 		// the sky, so no sky shows under it.
-		py, skyEnd := int(math.Round(edge)), horizonSkyRows(px/2, cx, cy, pxR2)*4
+		py, skyEnd := top, horizonSkyRows(px/2, cx, cy, pxR2)*4
 		for n, band := range ground {
 			tag := CellTag{Color: band.Color, Backdrop: true}
 			for i := 0; i < band.Rows || n == len(ground)-1 && py < skyEnd; i++ {
@@ -1014,10 +1015,19 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 func horizonSkyRows(col, cx, cy int, pxR2 float64) int {
 	top := math.MinInt // the lower of the column's two edges: its first ground dot
 	for px := 2 * col; px < 2*col+2; px++ {
-		dx := float64(px - cx)
-		top = max(top, int(math.Round(float64(cy)-math.Sqrt(max(0, pxR2-dx*dx)))))
+		top = max(top, horizonEdgeRow(px, cx, cy, pxR2))
 	}
 	return int(math.Ceil(float64(top) / 4))
+}
+
+// horizonEdgeRow is the dot row of the sphere's upper edge in dot column px:
+// the crown's row and the curve's drop below it, rounded apart. Rounded
+// together, a horizon bowing by under a dot had a wide run of columns flip a
+// row before the rest as the camera climbed, and the light strip wobbled.
+func horizonEdgeRow(px, cx, cy int, pxR2 float64) int {
+	dx := float64(px - cx)
+	pxR := math.Sqrt(pxR2)
+	return int(math.Round(float64(cy)-pxR)) + int(math.Round(pxR-math.Sqrt(max(0, pxR2-dx*dx))))
 }
 
 // FillHorizonBackdrop tints the whole canvas as a background layer: ground
