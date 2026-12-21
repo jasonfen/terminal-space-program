@@ -3,10 +3,10 @@
 # Terminal Space Program
 
 A Kerbal Space Program for your terminal: a real orbital-mechanics rocket
-simulator drawn in braille-canvas graphics, played from the keyboard, and
+simulator drawn from real maps in the terminal, played from the keyboard, and
 shipped as a single static Go binary.
 
-<img align="right" width="250" src="media/orbit-rendering.gif" alt="Orbit rendering in the launch / landing chase-cam view">
+<img align="right" width="400" src="media/orbit.webp" alt="Earth, drawn from a real map in solid blocks, turns under 1000x time warp while a vessel goes round its 500 km orbit (v0.76.0)">
 
 I love Kerbal Space Program and I love TUI applications, so I married the two
 for whenever I'm bored and have a terminal available.
@@ -158,7 +158,7 @@ scoop install terminal-space-program
 
 ### NixOS / Nixpkgs
 
-[terminal-space-program](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/te/terminal-space-program/package.nix) is on [nixpkgs unstable](https://search.nixos.org/packages?channel=unstable&query=terminal-space-program) and is scheduled for the 26.11 stable release. Packaged and maintained by [@tomasriveral](https://github.com/tomasriveral), thank you!
+[terminal-space-program](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/te/terminal-space-program/package.nix) is in nixpkgs: the 26.11 release, and [unstable](https://search.nixos.org/packages?channel=unstable&query=terminal-space-program), which gets new versions sooner. Packaged and maintained by [@tomasriveral](https://github.com/tomasriveral), thank you!
 
 To try it temporarily:
 
