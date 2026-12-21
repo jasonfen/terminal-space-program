@@ -127,7 +127,7 @@ func helpPhraseRows() []helpPhrase {
 		// ADR 0058 decision 14: c is a throttle row on MANUAL FLIGHT; C is documented under PLAN BURNS.
 		{name: "c throttle target", section: "MANUAL FLIGHT", token: "c", has: []string{"throttle target", "all / core / boosters", "one throttle"}},
 		{name: "no C on MANUAL FLIGHT", section: "MANUAL FLIGHT", token: "C", absent: true},
-		{name: "PLAN BURNS C", section: "PLAN BURNS", token: "C", has: []string{"circularize"}},
+		{name: "PLAN BURNS C", section: "PLAN BURNS", token: "C", has: []string{"circularize", "at once", "high point", "low point", "small card", "already round", "the burn ends when the orbit is round"}},
 		{name: "PLAN BURNS c", section: "PLAN BURNS", token: "c", has: []string{"throttle target"}},
 		{name: "PLAN BURNS N", section: "PLAN BURNS", token: "N", has: []string{"deorbit", "90%"}},
 		{name: "PLAN BURNS B", section: "PLAN BURNS", token: "B", has: []string{"deorbit burn only", "nothing engaged", "hold"}},

@@ -465,7 +465,7 @@ func DefaultKeymap() Keymap {
 		ClearNodes:      key.NewBinding(), // v0.8.6: dropped — see ClearNodes field comment.
 		PlanTransfer:    key.NewBinding(key.WithKeys("H"), key.WithHelp("H", "plant transfer to selected body (plane-aware)")),
 		PlanIncl:        key.NewBinding(key.WithKeys("I"), key.WithHelp("I", "plant plane match (body / vessel / equatorial)")),
-		PlanCircularize: key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "plant circularize burn at next apoapsis")),
+		PlanCircularize: key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "circularize at the high or low point")),
 		PlanDeorbit:     key.NewBinding(key.WithKeys("N"), key.WithHelp("N", "plant deorbit burn onto the targeted site")),
 		PlanDeorbitOnly: key.NewBinding(key.WithKeys("B"), key.WithHelp("B", "plant deorbit burn only (no hold, no autopilot)")),
 		PlanRendezvous:  key.NewBinding(key.WithKeys("K"), key.WithHelp("K", "plant rendezvous nudge to target vessel")),

@@ -1292,7 +1292,7 @@ func quickPlanRows(w *sim.World, selectedBody int) []quickPlanRow {
 	}
 	rows = append(rows, pm)
 
-	circ := quickPlanRow{key: "C", label: "circularize at apoapsis"}
+	circ := quickPlanRow{key: "C", label: "circularize"}
 	if visible {
 		circ.ok = true
 	} else {

@@ -317,6 +317,9 @@ func (v *OrbitView) assembleChips(w *sim.World) []builtChip {
 	if lines := v.buildSpacingPickerChip(); lines != nil { // holds the keys too, so it is never hidden or folded
 		chips = append(chips, builtChip{corner: cornerBay, lines: lines})
 	}
+	if lines := v.buildCircularizePickerChip(); lines != nil { // holds the keys too: never hidden or folded
+		chips = append(chips, builtChip{corner: cornerBay, lines: lines})
+	}
 	return chips
 }
 

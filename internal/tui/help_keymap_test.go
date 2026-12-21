@@ -206,3 +206,17 @@ func TestControlsDocNamesGroundRow(t *testing.T) {
 		}
 	}
 }
+
+// TestControlsDocNamesCircularizeCard (#1167): docs/controls.md mirrors F1's C
+// row and carries the CIRCULARIZE card section.
+func TestControlsDocNamesCircularizeCard(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/controls.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"[CIRCULARIZE card](#circularize-c)", "### Circularize (`C`)", "high point  none (escape path)", "ends when the orbit is round", "`C` again replaces"} {
+		if !strings.Contains(string(doc), want) {
+			t.Errorf("docs/controls.md lacks %q", want)
+		}
+	}
+}

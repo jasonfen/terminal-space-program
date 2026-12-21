@@ -1681,11 +1681,7 @@ func (v *LaunchView) composeHUDLine(w *sim.World, c *spacecraft.Spacecraft) stri
 // and the LAUNCH strip can never disagree about when the cue lights.
 // Returns "" while the cue does not apply this frame.
 func (v *LaunchView) launchOrbitReadyBadge(c *spacecraft.Spacecraft) string {
-	if c == nil || !isSubOrbitalClimb(c) {
-		return ""
-	}
-	_, apoAltM, _, ok := craftLiveElements(c)
-	if !ok || apoAltM <= sim.OrbitFloorForCraft(c) {
+	if !OrbitReadyCue(c) {
 		return ""
 	}
 	orbitReadyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#3DDC84")).Bold(true)

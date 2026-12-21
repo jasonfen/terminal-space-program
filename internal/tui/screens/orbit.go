@@ -352,15 +352,15 @@ type OrbitView struct {
 	// lighting changes all move the quantized key and still force a
 	// real re-raster. diskRasterCacheHits / …Computes are test hooks.
 	// See orbit_disk_cache.go.
-	diskRasterCache         map[string]*diskRasterEntry
+	diskRasterCache map[string]*diskRasterEntry
 	// navDisk memoizes the navball's ball (see cachedNavballPanelDisk).
-	navDisk         navballDiskMemo
-	navDiskComputes int
+	navDisk                 navballDiskMemo
+	navDiskComputes         int
 	diskRasterCacheHits     int
 	diskRasterCacheComputes int
 	// linkedCache is the linked-now overlay's cell list per body (see
 	// orbit_disk_cache.go); …Hits / …Computes are test hooks.
-	linkedCache         map[string]*linkedEntry
+	linkedCache map[string]*linkedEntry
 	// LapCov holds the whole-body lap results by body id (ADR 0078 decision
 	// 5); the App owns and fills it. lapTint caches the tint's cells.
 	LapCov              map[string]*sim.CoverageLap
@@ -388,6 +388,8 @@ type OrbitView struct {
 	rendezvousPicker rendezvousPickerState
 	// spacingPicker is L's comsat spacing list (#1169), kept the same way.
 	spacingPicker spacingPickerState
+	// circularizePicker is C's CIRCULARIZE card (#1167), kept the same way.
+	circularizePicker circularizePickerState
 }
 
 // navballSubObserverDeadbandDeg is the great-circle angle the nose
@@ -2317,7 +2319,7 @@ type predictMarker struct {
 	// live position so the cached marker rides the body (#911).
 	rel     orbital.Vec3
 	primary bodies.CelestialBody
-	tag widgets.CellTag
+	tag     widgets.CellTag
 }
 
 type predictLegDraw struct {
