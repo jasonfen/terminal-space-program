@@ -2807,3 +2807,190 @@ func TestPlantedBurnIgnoresTrims(t *testing.T) {
 		}
 	}
 }
+
+// parkEllipse puts c at periapsis of a peri x apo (m altitude) orbit round its primary.
+func parkEllipse(c *spacecraft.Spacecraft, periAlt, apoAlt float64) {
+	mu := c.Primary.GravitationalParameter()
+	rp, ra := c.Primary.RadiusMeters()+periAlt, c.Primary.RadiusMeters()+apoAlt
+	vp := math.Sqrt(mu * (2/rp - 2/(rp+ra)))
+	frame := orbital.ReferenceFrameForPrimary(c.Primary)
+	c.State.R = frame.ToWorld(orbital.Vec3{X: rp})
+	c.State.V = frame.ToWorld(orbital.Vec3{Y: vp})
+}
+
+// flyOut ticks at warp until c's planted nodes are gone and its burn is over,
+// then returns the apsis altitudes (m) it ended on.
+func flyOut(t *testing.T, w *World, c *spacecraft.Spacecraft, maxTicks int) (periAlt, apoAlt, ecc float64) {
+	t.Helper()
+	for w.Clock.Warp() < 100 {
+		w.Clock.WarpUp()
+	}
+	fired := false
+	for i := 0; i < maxTicks; i++ {
+		w.Tick()
+		if c.ActiveBurn != nil {
+			fired = true
+		}
+		if fired && c.ActiveBurn == nil && len(c.Nodes) == 0 {
+			el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+			R := c.Primary.RadiusMeters()
+			return el.Periapsis() - R, el.Apoapsis() - R, el.E
+		}
+	}
+	t.Fatalf("burn never finished in %d ticks (nodes %d, burn %v)", maxTicks, len(c.Nodes), c.ActiveBurn != nil)
+	return
+}
+
+// #1167 flown: Earth 150 x 400 km, the low-point burn ends round near 150 km.
+func TestCircularizeAtPeriapsisFlownEarth(t *testing.T) {
+	w := mustWorld(t)
+	c := w.ActiveCraft()
+	parkEllipse(c, 150e3, 400e3)
+	// Start past the low point so the next one is a full lap away.
+	c.State, _ = physics.KeplerStep(c.State, c.Primary.GravitationalParameter(), 600)
+	plan, err := w.PlanCircularizeAtPeriapsis()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.Low || math.Abs(plan.PeriAltM-150e3) > 1 || plan.DV < 70 || plan.DV > 76 {
+		t.Errorf("plan = %+v, want low 150 km, about 73 m/s", plan)
+	}
+	n := c.Nodes[0]
+	if n.Mode != spacecraft.BurnRetrograde || n.Event != spacecraft.TriggerNextPeri || n.EndPeriodSec <= 0 {
+		t.Errorf("node = %+v, want retrograde at next periapsis ending on period", n)
+	}
+	pe, ap, e := flyOut(t, w, c, 400000)
+	t.Logf("MEASURED Earth low-point burn: %.1f x %.1f km, e=%.5f", pe/1e3, ap/1e3, e)
+	if math.Abs(pe-150e3) > 5e3 || math.Abs(ap-150e3) > 5e3 {
+		t.Errorf("ended %.1f x %.1f km, want round near 150 km", pe/1e3, ap/1e3)
+	}
+}
+
+// #1167 flown: a Moon flyby at 0.8 km/s, low point 100 km: the burn captures and ends round.
+func TestCircularizeAtPeriapsisFlownMoonFlyby(t *testing.T) {
+	w := mustWorld(t)
+	c := w.ActiveCraft()
+	moon := findBody(w, "Moon")
+	c.Primary = *moon
+	mu := moon.GravitationalParameter()
+	rp := moon.RadiusMeters() + 100e3
+	const vinf = 800.0
+	h := rp * math.Sqrt(vinf*vinf+2*mu/rp)
+	r0 := 3000e3
+	v0 := math.Sqrt(vinf*vinf + 2*mu/r0)
+	vt := h / r0
+	frame := orbital.ReferenceFrameForPrimary(c.Primary)
+	c.State.R = frame.ToWorld(orbital.Vec3{X: r0})
+	c.State.V = frame.ToWorld(orbital.Vec3{X: -math.Sqrt(v0*v0 - vt*vt), Y: vt})
+	if _, err := w.PlanCircularizeAtApoapsis(); err != ErrCircularizeBadOrbit {
+		t.Fatalf("high point on an escape path: err = %v, want ErrCircularizeBadOrbit", err)
+	}
+	plan, err := w.PlanCircularizeAtPeriapsis()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("MEASURED flyby plan dv %.0f m/s", plan.DV)
+	// The node resolves against the hyperbolic time to periapsis, not -1.
+	w.resolveEventNodesFor(c)
+	if c.Nodes[0].TriggerTime.IsZero() {
+		t.Fatal("low-point node on an escape path never resolved")
+	}
+	pe, ap, e := flyOut(t, w, c, 600000)
+	t.Logf("MEASURED Moon flyby capture: %.1f x %.1f km, e=%.5f", pe/1e3, ap/1e3, e)
+	if math.Abs(pe-100e3) > 10e3 || ap > 400e3 || e >= 1 {
+		t.Errorf("ended %.1f x %.1f km, want captured near round at 100 km", pe/1e3, ap/1e3)
+	}
+}
+
+// Past periapsis on a hyperbola there is no next low point: the node must not resolve or fire.
+func TestLowPointNodePastHyperbolicPeriapsisStaysUnresolved(t *testing.T) {
+	w := mustWorld(t)
+	c := w.ActiveCraft()
+	mu := c.Primary.GravitationalParameter()
+	rp := c.Primary.RadiusMeters() + 300e3
+	h := rp * 1.5 * math.Sqrt(2*mu/rp)
+	r0 := 2 * rp
+	v0 := math.Sqrt(2.25*2*mu/rp - 2*mu/rp + 2*mu/r0) // same energy as the periapsis state
+	vt := h / r0
+	frame := orbital.ReferenceFrameForPrimary(c.Primary)
+	c.State.R = frame.ToWorld(orbital.Vec3{X: r0})
+	c.State.V = frame.ToWorld(orbital.Vec3{X: math.Sqrt(v0*v0 - vt*vt), Y: vt}) // outbound
+	w.PlanNode(ManeuverNode{Mode: spacecraft.BurnRetrograde, DV: 100, Event: spacecraft.TriggerNextPeri, PrimaryID: c.Primary.ID})
+	w.resolveEventNodesFor(c)
+	if !c.Nodes[0].TriggerTime.IsZero() {
+		t.Errorf("node past periapsis resolved to %v, want unresolved", c.Nodes[0].TriggerTime)
+	}
+}
+
+func TestCircularizeCardRowsAndRefusals(t *testing.T) {
+	w := mustWorld(t)
+	c := w.ActiveCraft()
+	R := c.Primary.RadiusMeters()
+	cutoff := c.Primary.Atmosphere.CutoffAltitude
+	parkEllipse(c, 150e3, 400e3)
+	card, err := w.CircularizeOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if card.Rows[0].Reason != "" || card.Rows[1].Reason != "" || card.Start != 0 {
+		t.Errorf("150x400 from periapsis: rows %+v start %d, want both open, card on the high point (the low point is a full lap away)", card.Rows, card.Start)
+	}
+	// Low point exactly at the atmosphere cutoff flies (drag is zero there); a metre below is refused.
+	parkEllipse(c, cutoff, 400e3)
+	if _, err := w.PlanCircularizeAtPeriapsis(); err != nil {
+		t.Errorf("low point at cutoff: err = %v, want planted", err)
+	}
+	parkEllipse(c, cutoff-1, 400e3)
+	if _, err := w.PlanCircularizeAtPeriapsis(); err != ErrCircularizeBelowAtmosphere {
+		t.Errorf("low point 1 m below cutoff: err = %v, want ErrCircularizeBelowAtmosphere", err)
+	}
+	// Already round, exactly at the threshold: e just under refuses, just over plants.
+	for _, tc := range []struct {
+		e    float64
+		want error
+	}{{orbital.ApsisDegenerateEcc * 0.99, ErrCircularizeRound}, {orbital.ApsisDegenerateEcc * 1.01, nil}} {
+		ra := R + 400e3
+		rp := ra * (1 - tc.e) / (1 + tc.e)
+		parkEllipse(c, rp-R, 400e3)
+		if _, err := w.PlanCircularizeAtPeriapsis(); err != tc.want {
+			t.Errorf("e=%.5f: err = %v, want %v", tc.e, err, tc.want)
+		}
+	}
+	// Airless world: low point at the ground refused, 1 m above plants.
+	moon := findBody(w, "Moon")
+	c.Primary = *moon
+	parkEllipse(c, 0, 300e3)
+	if _, err := w.PlanCircularizeAtPeriapsis(); err != ErrCircularizeBelowGround {
+		t.Errorf("airless low point at ground: err = %v, want ErrCircularizeBelowGround", err)
+	}
+	parkEllipse(c, 1, 300e3)
+	if _, err := w.PlanCircularizeAtPeriapsis(); err != nil {
+		t.Errorf("airless low point 1 m up: err = %v", err)
+	}
+	// Escape path: high point none, card starts on the low point.
+	c.Primary = *findBody(w, "Earth")
+	r := c.Primary.RadiusMeters() + 300e3
+	frame := orbital.ReferenceFrameForPrimary(c.Primary)
+	c.State.R = frame.ToWorld(orbital.Vec3{X: r})
+	c.State.V = frame.ToWorld(orbital.Vec3{Y: 1.5 * math.Sqrt(2*c.Primary.GravitationalParameter()/r)})
+	card, _ = w.CircularizeOptions()
+	if !card.Flyby || card.Rows[0].Reason != "none (escape path)" || card.Start != 1 {
+		t.Errorf("escape path card = %+v", card)
+	}
+}
+
+// A second C (high then low) replaces, never stacks.
+func TestCircularizeHighThenLowReplaces(t *testing.T) {
+	w := mustWorld(t)
+	c := w.ActiveCraft()
+	parkEllipse(c, 150e3, 400e3)
+	if _, err := w.PlanCircularizeAtApoapsis(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.PlanCircularizeAtPeriapsis(); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextPeri {
+		t.Errorf("nodes = %+v, want the single low-point burn", c.Nodes)
+	}
+}

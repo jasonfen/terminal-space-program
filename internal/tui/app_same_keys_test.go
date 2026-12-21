@@ -1088,3 +1088,110 @@ func TestArrowsWriteNoTrimUnderEngagedSite(t *testing.T) {
 		t.Errorf("engaged Site+: pitch trim %v heading trim %v, want 0", c.PitchTrim, c.HeadingTrim)
 	}
 }
+
+// cardLines is the rows of a rendered view that carry the CIRCULARIZE card.
+func cardLines(view string) string {
+	var out []string
+	for _, l := range strings.Split(view, "\n") {
+		if strings.Contains(l, "CIRCULARIZE") || strings.Contains(l, "high point") || strings.Contains(l, "low point") {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// circApp is a 140x40 App on the orbit map with its vessel at the low point of a
+// peri x apo (m altitude) orbit; a flyby when flyby is set.
+func circApp(t *testing.T, periAlt, apoAlt float64, flyby bool) (*App, *spacecraft.Spacecraft) {
+	t.Helper()
+	testStateDirs(t)
+	a, err := New(nil)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	a.world.ViewMode = sim.ViewTop
+	a.active = screenOrbit
+	c := a.world.ActiveCraft()
+	mu := c.Primary.GravitationalParameter()
+	rp, ra := c.Primary.RadiusMeters()+periAlt, c.Primary.RadiusMeters()+apoAlt
+	vp := math.Sqrt(mu * (2/rp - 2/(rp+ra)))
+	if flyby {
+		vp = 1.3 * math.Sqrt(2*mu/rp)
+	}
+	frame := orbital.ReferenceFrameForPrimary(c.Primary)
+	c.State.R = frame.ToWorld(orbital.Vec3{X: rp})
+	c.State.V = frame.ToWorld(orbital.Vec3{Y: vp})
+	return a, c
+}
+
+// #1167: C off the climb opens the card; ↑/↓ pick, Enter plants the picked point,
+// Esc plants none, and no flight key gets through while it is up.
+func TestCCardPicksHighOrLowPoint(t *testing.T) {
+	a, c := circApp(t, 200e3, 600e3, false)
+	a.Update(keyRunes("C"))
+	if !a.orbitView.CircularizePickerOpen() || !a.capturingText() || len(c.Nodes) != 0 {
+		t.Fatalf("C did not open the card alone (flash %q, nodes %d)", a.statusMsg, len(c.Nodes))
+	}
+	view := a.View()
+	for _, want := range []string{"CIRCULARIZE", "200 x 600 km", "> high point", "low point"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("card lacks %q:\n%s", want, view)
+		}
+	}
+	t.Logf("CARD at 140x40:\n%s", cardLines(view))
+	throttle := c.Throttle
+	a.Update(keyRunes("x"))
+	if c.Throttle != throttle {
+		t.Error("a flight key reached the engine through the open card")
+	}
+	a.Update(keyType(tea.KeyEsc))
+	if a.orbitView.CircularizePickerOpen() || len(c.Nodes) != 0 {
+		t.Fatal("esc left the card up or planted a burn")
+	}
+	a.Update(keyRunes("C"))
+	a.Update(keyType(tea.KeyDown))
+	a.Update(keyType(tea.KeyEnter))
+	if a.orbitView.CircularizePickerOpen() || len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextPeri || c.Nodes[0].Mode != spacecraft.BurnRetrograde {
+		t.Fatalf("enter on the low point planted %+v (flash %q)", c.Nodes, a.statusMsg)
+	}
+	if !strings.HasPrefix(a.statusMsg, "circularize @ periapsis (200 km) → -") || !strings.HasSuffix(a.statusMsg, "m/s retrograde") {
+		t.Errorf("flash = %q", a.statusMsg)
+	}
+	// The high point replaces it, never stacks.
+	a.Update(keyRunes("C"))
+	a.Update(keyType(tea.KeyUp))
+	a.Update(keyType(tea.KeyEnter))
+	if len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextApo {
+		t.Errorf("after the high point nodes = %+v, want the one high-point burn", c.Nodes)
+	}
+}
+
+// On the launch screen C plants the high point at once, no card.
+func TestCOnLaunchViewPlantsHighPointAtOnce(t *testing.T) {
+	a, c := circApp(t, 200e3, 600e3, false)
+	a.world.ViewMode = sim.ViewLaunch
+	a.Update(keyRunes("C"))
+	if a.orbitView.CircularizePickerOpen() || len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextApo {
+		t.Errorf("launch view C: card %v nodes %+v", a.orbitView.CircularizePickerOpen(), c.Nodes)
+	}
+}
+
+// A flyby: the high point is dimmed with its reason, the card starts on the low
+// point, and Enter on the dimmed row does nothing.
+func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
+	a, c := circApp(t, 300e3, 300e3, true)
+	a.Update(keyRunes("C"))
+	view := a.View()
+	for _, want := range []string{"flyby, low point 300 km", "high point  none (escape path)", "> low point"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("flyby card lacks %q:\n%s", want, view)
+		}
+	}
+	t.Logf("FLYBY CARD at 140x40:\n%s", cardLines(view))
+	a.Update(keyType(tea.KeyUp)) // onto the dimmed row: the cursor must not go there
+	a.Update(keyType(tea.KeyEnter))
+	if len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextPeri {
+		t.Errorf("nodes = %+v, want the low-point burn", c.Nodes)
+	}
+}

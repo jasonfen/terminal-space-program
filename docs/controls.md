@@ -283,7 +283,7 @@ refuse in one phrase.
 | `m` | Open the [maneuver planner](#maneuver-planner-m) |
 | `H` | Plan a transfer to your target. Refuses while any burn is planted (clear it in `m` first) and for a moon of another planet. To a moon of your current planet it works out two routes and plans the cheaper, showing both costs. To another planet it plans a Hohmann transfer. To a moon's parent planet it plans an escape |
 | `I` | Plan a burn to match your target's orbital tilt (or to level out to the equator with no target) |
-| `C` | Plan a circularising burn at the top of your orbit; pairs with the ORBIT READY cue on launch. Refused if the top of your orbit is inside the atmosphere or you're on an escape trajectory |
+| `C` | Plan a circularising burn. On the launch screen and while `● ORBIT READY [C]` shows it plants the burn at the next high point at once; anywhere else it opens the [CIRCULARIZE card](#circularize-c) to pick the high point or the low point. Also works inside the planner |
 | `N` | Plan a deorbit burn onto your targeted site, landed vessel or partner's lander: one retro node, lit when the site is 60° ahead along your orbit, sized so that braking at 90% throttle from the brake cue stops on the flag (the cue plans the same 90%, `rsv 10%`; a vessel that cannot brake aims the impact instead). It also puts the navball on SITE and engages the full landing autopilot (`hold: Site+ auto wait`, amber), so the rest is warp with `.`; the clock stays yours. On a vessel with a chute and landing engines (a Dragon) it arms the chute before the plan, burns the deorbit on the SuperDracos, and reads `hold: Site+ auto chute` under the canopy until it cuts the chute and lands on the flag; a chute capsule with no landing engine only gets the deorbit burn. While already descending onto the site (after the deorbit fired, during a hand brake, in a hover) `N` engages it from the current state with no new burn (footer `Site+ auto: landing from here`). `N` again re-solves and replaces its own node, still engaged. To fly it by hand, take over with a hold key or `b`. Refused with a reason when no site is targeted, the site is on another body, you are on the ground, another burn is planted, the site is more than 1° off your track (it names when the ground brings it under you, or the latitude your orbit reaches), you have no engine, the orbit is too low for your brake (`deorbit: brake needs 66 km, orbit 50 km`: the altitude your 90% brake needs to reach the site, and yours), or you are not in a state the autopilot can land from (it names the fact). Each refused `N` or `B` press also writes a `deorbit refused:` row to the recording. At a site with several **LZs** it takes the lowest free LZ and holds it until touchdown, a retarget or Site+ off, and with none free it is refused with `Flag-1: no free LZ`. Off orbit, on a stage that lands on one engine (a dropped booster on its arc), `N` plans a **boostback** instead (footer `boostback onto LZ-1 → 1343 m/s in 12s, stop 12 m short, entry 670 m/s`): one horizontal burn that puts the fall on the LZ, then an entry burn on three engines of nine on the way down when the fall needs one (`entry` in the footer), then the one-burn landing. It is refused with the fact when no boostback lands on the site (`no boostback lands on the site`), the stage is short of Δv (`needs 3742 m/s, stage has 2934 m/s`: the Δv of the smallest tank of the same stage that closes a plan) or the landing burn would light too high (`landing burn lights 11.8 km up`) |
 | `B` | Plant the deorbit burn only: the same one retro node, footer line and refusals as `N` (same targeted site), with nothing engaged. Your hold, the navball and the throttle stay as they are, and the burn fires itself. Off orbit it plants the boostback and its entry burn. Hand procedure: `t`, `B`, `;` to `[SITE]`, `q`, coast, then `b` at the brake cue |
 | `K` | Close in on a target vessel. Close and near-matched → plants a small nudge directly, using the closest-approach numbers in the target readout. Too far apart in phase → opens the [Rendezvous Planner](#rendezvous-planner-k) instead of refusing. Your planes differ → names `I` instead of planting anything. Needs a vessel target sharing your planet |
@@ -694,6 +694,34 @@ While the picker is open it holds the plain arrows, so the flight trims and the 
 "Your orbit" computes a plan for your *target*, not you, since this
 session has no way to plant a node on someone else's vessel, planting there
 is a later slice; the row still shows what that burn would cost.
+
+### Circularize (`C`)
+
+Off the climb, `C` opens a card on the map that rounds the orbit off at its high
+point (a prograde burn) or its low point (a retrograde burn, which also captures
+you on a flyby). The orbit round the body you are in now is the one it reads.
+
+```
+CIRCULARIZE  150 x 400 km
+> high point  400 km  +72 m/s   in 32m
+  low point   150 km  -73 m/s   in 1h17m
+```
+
+On a flyby the high point is dimmed and the card opens on the low point:
+
+```
+CIRCULARIZE  flyby, low point 100 km
+  high point  none (escape path)
+> low point   100 km  -811 m/s  in 2h06m
+```
+
+`↑` `↓` pick a row, `Enter` plants it, `Esc` closes without planting. A row that
+cannot be planted is dimmed with its reason in place of the numbers: `inside the
+air`, `below the ground`, `none (escape path)` or `already round`; `Enter` on it
+does nothing. The burn is centred on its point and ends when the orbit is round
+at that altitude, so a long capture burn still ends round. `C` again replaces
+the planted burn; it never stacks. A low point exactly at the atmosphere cutoff
+can be planted; one below it is refused.
 
 ### Comsat spacing (`L`)
 

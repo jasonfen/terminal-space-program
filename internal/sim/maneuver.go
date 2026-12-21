@@ -437,11 +437,7 @@ func (w *World) resolveEventNodesFor(c *spacecraft.Spacecraft) {
 			if ApsisEventUndefined(c, n.Event) {
 				continue
 			}
-			if n.Event == TriggerNextPeri {
-				dt = orbital.TimeToPeriapsis(state, mu)
-			} else {
-				dt = orbital.TimeToApoapsis(state, mu)
-			}
+			dt = timeToApsisIn(state, mu, n.Event)
 		case TriggerNextAN:
 			dt = orbital.TimeToNodeCrossing(state, mu, true)
 		case TriggerNextDN:
@@ -1498,37 +1494,104 @@ func (w *World) PlanVesselPlaneMatch() (*planner.InclinationPlan, error) {
 	}, nil
 }
 
-// CircularizePlan summarises a planted circularize-at-apoapsis node
-// for the caller's status flash. v0.9.4+.
+// CircularizePlan summarises a planted circularize node for the caller's
+// status flash. v0.9.4+; Low and PeriAltM from #1167.
 type CircularizePlan struct {
-	DV        float64 // m/s, prograde at next apoapsis
-	ApoAltM   float64 // apoapsis altitude (m above primary mean radius) at plant time
+	DV        float64 // m/s, prograde at the high point or retrograde at the low point
+	ApoAltM   float64 // high point altitude (m above primary mean radius) at plant time; 0 for a low-point plan
+	PeriAltM  float64 // low point altitude at plant time; 0 for a high-point plan
+	Low       bool    // true: retrograde burn at the low point
 	PrimaryID string
 }
 
-// PlanCircularizeAtApoapsis plants a prograde burn at the active
-// craft's next apoapsis sized to circularise the orbit there
-// (target periapsis = current apoapsis radius). Mirrors v0.9.3's
-// "single-keystroke planter" pattern (auto-plant Hohmann via `H`,
-// inclination match via `I`, rendezvous via `R` once that lands)
-// applied to the ascent flow's natural last step.
+// circularizePoint is the Δv and altitude of one circularize burn on c's
+// orbit now: the high point (prograde) or the low point (retrograde). The
+// error says why that point cannot be flown (#1167): the atmosphere cutoff
+// is refused with <=, so a point exactly on it is still inside the air.
+func circularizePoint(c *spacecraft.Spacecraft, low bool) (altM, dv float64, err error) {
+	mu := c.Primary.GravitationalParameter()
+	if mu <= 0 {
+		return 0, 0, ErrCircularizeBadOrbit
+	}
+	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	if el.A == 0 || math.IsNaN(el.A) || math.IsNaN(el.E) || (!low && (el.E >= 1 || el.A <= 0)) {
+		return 0, 0, ErrCircularizeBadOrbit
+	}
+	r := el.Apoapsis()
+	if low {
+		r = el.Periapsis()
+	}
+	altM = r - c.Primary.RadiusMeters()
+	// The burn must fire clear of drag; an airless world only needs "above the surface".
+	cutoff := 0.0
+	if c.Primary.Atmosphere != nil {
+		cutoff = c.Primary.Atmosphere.CutoffAltitude
+	}
+	// The high point is refused on the cutoff itself (as since v0.9.4). A low point
+	// on it flies: drag is zero there, and it is the 150 km of Earth's 150 x 400 km
+	// card. Airless: at or below the ground is refused. "On" is within a millimetre,
+	// so float noise in r - R cannot flip it (it did on amd64).
+	const onTol = 1e-3
+	inAir := altM <= cutoff
+	if low {
+		inAir = altM < cutoff-onTol
+		if cutoff == 0 {
+			inAir = altM <= onTol
+		}
+	}
+	if inAir {
+		if low && cutoff == 0 {
+			return altM, 0, ErrCircularizeBelowGround
+		}
+		return altM, 0, ErrCircularizeBelowAtmosphere
+	}
+	if el.E < 1 && !orbital.ApsisDefined(el.E) {
+		return altM, 0, ErrCircularizeRound
+	}
+	vHere := math.Sqrt(mu * (2/r - 1/el.A))
+	vCirc := math.Sqrt(mu / r)
+	dv = vCirc - vHere
+	if low {
+		dv = vHere - vCirc
+	}
+	if dv <= 0 || math.IsNaN(dv) {
+		return altM, 0, ErrCircularizeRound
+	}
+	return altM, dv, nil
+}
+
+// plantCircularize plants the burn circularizePoint sized, centred on that
+// point, ending when the orbit's period reaches the round orbit's (#1167), so a
+// long capture burn still ends round. #293: a second C replaces the first.
+func (w *World) plantCircularize(c *spacecraft.Spacecraft, low bool, altM, dv float64) *CircularizePlan {
+	mu := c.Primary.GravitationalParameter()
+	r := c.Primary.RadiusMeters() + altM
+	w.replaceAdvisoryNode(c, AdvisoryKeyCircularize)
+	n := ManeuverNode{
+		Mode:         spacecraft.BurnPrograde,
+		DV:           dv,
+		Duration:     c.BurnTimeForDV(dv),
+		Event:        spacecraft.TriggerNextApo,
+		PrimaryID:    c.Primary.ID,
+		AdvisoryKey:  AdvisoryKeyCircularize,
+		EndPeriodSec: 2 * math.Pi * math.Sqrt(r*r*r/mu),
+	}
+	plan := &CircularizePlan{DV: dv, ApoAltM: altM, PrimaryID: c.Primary.ID}
+	if low {
+		n.Mode, n.Event = spacecraft.BurnRetrograde, spacecraft.TriggerNextPeri
+		plan.ApoAltM, plan.PeriAltM, plan.Low = 0, altM, true
+	}
+	w.PlanNode(n)
+	return plan
+}
+
+// PlanCircularizeAtApoapsis plants a prograde burn at the active craft's next
+// apoapsis sized to circularise the orbit there (target periapsis = current
+// apoapsis radius): Δv from vis-viva, the integrator handles finite-burn loss.
 //
-// Δv is computed analytically from vis-viva — the prograde
-// difference between circular speed at apoapsis (sqrt(mu/r_apo))
-// and the orbit's along-track speed there
-// (sqrt(mu·(2/r_apo − 1/a))). The integrator handles finite-burn
-// loss at fire time using the existing planted-node burn pipeline;
-// the impulsive Δv is within ~1-2% of the iterated finite-burn
-// answer at S-IVB-class TWR (1+ in vacuum), enough to land the
-// circularisation above the 200 km mission floor on most attempts.
-//
-// Errors:
-//   - ErrNoCraftForCircularize: no active craft.
-//   - ErrCircularizeBelowAtmosphere: apoapsis is inside the primary's
-//     atmosphere (not a useful coast target). Player should keep
-//     burning the ascent profile to raise apoapsis first.
-//   - ErrCircularizeBadOrbit: hyperbolic / degenerate state — the
-//     "next apoapsis" math doesn't converge.
+// Errors: ErrNoCraftForCircularize (no active craft);
+// ErrCircularizeBelowAtmosphere (apoapsis inside the air: keep climbing);
+// ErrCircularizeBadOrbit (escape path, no apoapsis); ErrCircularizeRound.
 //
 // v0.9.4+.
 func (w *World) PlanCircularizeAtApoapsis() (*CircularizePlan, error) {
@@ -1536,52 +1599,118 @@ func (w *World) PlanCircularizeAtApoapsis() (*CircularizePlan, error) {
 	if c == nil {
 		return nil, ErrNoCraftForCircularize
 	}
+	alt, dv, err := circularizePoint(c, false)
+	if err != nil {
+		return nil, err
+	}
+	return w.plantCircularize(c, false, alt, dv), nil
+}
+
+// PlanCircularizeAtPeriapsis (#1167) plants a retrograde burn at the next low
+// point sized to round the orbit off there. Works on an escape path too (the
+// low point of a flyby), where it captures. Same errors as the high point,
+// plus ErrCircularizeBelowGround on an airless world.
+func (w *World) PlanCircularizeAtPeriapsis() (*CircularizePlan, error) {
+	c := w.ActiveCraft()
+	if c == nil {
+		return nil, ErrNoCraftForCircularize
+	}
+	alt, dv, err := circularizePoint(c, true)
+	if err != nil {
+		return nil, err
+	}
+	return w.plantCircularize(c, true, alt, dv), nil
+}
+
+// CircularizeRow is one line of the C card.
+type CircularizeRow struct {
+	Low    bool
+	AltM   float64
+	DV     float64
+	In     time.Duration
+	Reason string // why it cannot be planted; "" when it can
+}
+
+// CircularizeCard is what the C card shows: the high-point row, then the
+// low-point row, and which one the cursor starts on.
+type CircularizeCard struct {
+	Rows     [2]CircularizeRow
+	Flyby    bool    // on an escape path
+	PeriAltM float64 // for the header
+	ApoAltM  float64
+	Start    int // 0 high, 1 low
+}
+
+// CircularizeOptions builds the card for the active craft.
+func (w *World) CircularizeOptions() (CircularizeCard, error) {
+	c := w.ActiveCraft()
+	if c == nil {
+		return CircularizeCard{}, ErrNoCraftForCircularize
+	}
 	mu := c.Primary.GravitationalParameter()
 	if mu <= 0 {
-		return nil, ErrCircularizeBadOrbit
+		return CircularizeCard{}, ErrCircularizeBadOrbit
 	}
 	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
-	if el.E >= 1 || el.A <= 0 {
-		return nil, ErrCircularizeBadOrbit
+	var card CircularizeCard
+	card.Flyby = el.E >= 1
+	R := c.Primary.RadiusMeters()
+	card.PeriAltM = el.Periapsis() - R
+	if !card.Flyby {
+		card.ApoAltM = el.Apoapsis() - R
 	}
-	rApo := el.Apoapsis()
-	primaryR := c.Primary.RadiusMeters()
-	apoAltM := rApo - primaryR
-	// Gate: apoapsis must clear the atmosphere (otherwise the burn
-	// fires inside drag, defeating the whole point). For atmosphere-
-	// less primaries, fall back to "above the surface" — a low-orbit
-	// Mun-style scenario.
-	atmosphereCutoff := 0.0
-	if c.Primary.Atmosphere != nil {
-		atmosphereCutoff = c.Primary.Atmosphere.CutoffAltitude
+	for i, low := range [2]bool{false, true} {
+		alt, dv, err := circularizePoint(c, low)
+		row := CircularizeRow{Low: low, AltM: alt, DV: dv}
+		switch err {
+		case nil:
+			ev := spacecraft.TriggerNextApo
+			if low {
+				ev = spacecraft.TriggerNextPeri
+			}
+			row.In = time.Duration(w.timeToApsis(c, ev) * float64(time.Second))
+		case ErrCircularizeBelowAtmosphere:
+			row.Reason = "inside the air"
+		case ErrCircularizeBelowGround:
+			row.Reason = "below the ground"
+		case ErrCircularizeRound:
+			row.Reason = "already round"
+		default:
+			row.Reason = "none (escape path)"
+		}
+		card.Rows[i] = row
 	}
-	if apoAltM <= atmosphereCutoff {
-		return nil, ErrCircularizeBelowAtmosphere
+	switch {
+	case card.Rows[0].Reason != "" && card.Rows[1].Reason == "":
+		card.Start = 1
+	case card.Rows[0].Reason == "" && card.Rows[1].Reason == "":
+		if card.Rows[1].In < card.Rows[0].In {
+			card.Start = 1
+		}
+	case card.Flyby:
+		card.Start = 1
 	}
-	vAtApo := math.Sqrt(mu * (2/rApo - 1/el.A))
-	vCircAtApo := math.Sqrt(mu / rApo)
-	dv := vCircAtApo - vAtApo
-	if dv <= 0 {
-		// Already circular (or beyond) at apoapsis — nothing to plant.
-		return nil, ErrCircularizeBadOrbit
+	return card, nil
+}
+
+// timeToApsis is the seconds to c's next apsis in its primary's frame; -1 when
+// none lies ahead. Periapsis on an escape path comes from the hyperbolic
+// solver, which TimeToPeriapsis rejects (#1167).
+func (w *World) timeToApsis(c *spacecraft.Spacecraft, ev TriggerEvent) float64 {
+	mu := c.Primary.GravitationalParameter()
+	frame := orbital.ReferenceFrameForPrimary(c.Primary)
+	st := orbital.Vec3State{R: frame.FromWorld(c.State.R), V: frame.FromWorld(c.State.V)}
+	return timeToApsisIn(st, mu, ev)
+}
+
+func timeToApsisIn(st orbital.Vec3State, mu float64, ev TriggerEvent) float64 {
+	if ev == TriggerNextApo {
+		return orbital.TimeToApoapsis(st, mu)
 	}
-	// #293: a second C press replaces its own previous unfired
-	// circularize node instead of stacking a stale duplicate behind
-	// it — see the matching comment in PlanRendezvousNudge.
-	w.replaceAdvisoryNode(c, AdvisoryKeyCircularize)
-	w.PlanNode(ManeuverNode{
-		Mode:        spacecraft.BurnPrograde,
-		DV:          dv,
-		Duration:    c.BurnTimeForDV(dv),
-		Event:       spacecraft.TriggerNextApo,
-		PrimaryID:   c.Primary.ID,
-		AdvisoryKey: AdvisoryKeyCircularize,
-	})
-	return &CircularizePlan{
-		DV:        dv,
-		ApoAltM:   apoAltM,
-		PrimaryID: c.Primary.ID,
-	}, nil
+	if t, ok := orbital.TimeToPeriapsisHyperbolic(st, mu); ok {
+		return t // negative once past periapsis: callers treat < 0 as unreachable
+	}
+	return orbital.TimeToPeriapsis(st, mu)
 }
 
 // PorkchopGrid computes a launch-window grid for a Hohmann-style
@@ -2979,6 +3108,8 @@ var (
 	ErrNoCraftForCircularize      = transferError("circularize: no active vessel")
 	ErrCircularizeBelowAtmosphere = transferError("circularize: apoapsis below atmosphere — keep climbing")
 	ErrCircularizeBadOrbit        = transferError("circularize: hyperbolic / degenerate orbit")
+	ErrCircularizeBelowGround     = transferError("circularize: low point below the ground")
+	ErrCircularizeRound           = transferError("circularize: already round")
 )
 
 type transferError string
@@ -4000,10 +4131,8 @@ func (w *World) PreviewBurnState(mode spacecraft.BurnMode, dv float64, duration 
 		}
 		var dt float64
 		switch event {
-		case TriggerNextPeri:
-			dt = orbital.TimeToPeriapsis(ostate, mu)
-		case TriggerNextApo:
-			dt = orbital.TimeToApoapsis(ostate, mu)
+		case TriggerNextPeri, TriggerNextApo:
+			dt = timeToApsisIn(ostate, mu, event)
 		case TriggerNextAN:
 			dt = orbital.TimeToNodeCrossing(ostate, mu, true)
 		case TriggerNextDN:

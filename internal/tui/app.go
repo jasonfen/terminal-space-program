@@ -53,6 +53,9 @@ func (a *App) dropStaleAsks() {
 		if a.orbitView.SpacingPickerOpen() {
 			a.orbitView.CloseSpacingPicker()
 		}
+		if a.orbitView.CircularizePickerOpen() {
+			a.orbitView.CloseCircularizePicker()
+		}
 	}
 	if a.card == nil || !a.card.stamped {
 		return
@@ -1258,6 +1261,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.orbitView.SpacingPickerOpen() {
 			return a.handleSpacingPickerKey(m)
 		}
+		if a.orbitView.CircularizePickerOpen() {
+			return a.handleCircularizePickerKey(m)
+		}
 		// v0.7.3.3+: Esc on the orbit (home) view opens the splash
 		// menu. The menu owns the save / load / quit dispatch from
 		// then on; every other key is dropped so accidental presses
@@ -1430,8 +1436,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.closeManeuverToOrbit()
 					return a, nil
 				case key.Matches(m, a.keys.PlanCircularize):
+					a.closeManeuverToOrbit() // first: the card's stamp names the screen it opens on
 					a.doPlanCircularize()
-					a.closeManeuverToOrbit()
 					return a, nil
 				case key.Matches(m, a.keys.PlanDeorbit):
 					a.doPlanDeorbit()
@@ -3833,7 +3839,7 @@ func (a *App) capturingText() bool {
 	// "extend here" note — ADR 0044's review caught exactly this kind of
 	// omission (a new interactive surface never added here let the boss
 	// key fire mid-edit).
-	if a.orbitView.RendezvousPickerOpen() || a.orbitView.SpacingPickerOpen() {
+	if a.orbitView.RendezvousPickerOpen() || a.orbitView.SpacingPickerOpen() || a.orbitView.CircularizePickerOpen() {
 		return true
 	}
 	if a.altBox.CapturingText() {
@@ -5396,23 +5402,67 @@ func (a *App) doPlanPlaneMatch() {
 	a.world.RecordAction(missions.ActionPlanIncl) // ADR 0025 §7
 }
 
-// doPlanCircularize executes `C`: plant a circularizing burn at next
-// apoapsis. See doPlanTransfer's doc for why this exists as a
-// standalone method.
+// doPlanCircularize executes `C` (#1167): on the launch screen and wherever
+// ● ORBIT READY shows, plant the high-point burn at once; anywhere else open
+// the CIRCULARIZE card to pick the high or the low point.
 func (a *App) doPlanCircularize() {
 	if !a.world.CraftVisibleHere() {
 		// #282 sweep: same state-guard shape as K/E — say why.
 		a.refuse("circularize", "vessel not in this system")
 		return
 	}
-	plan, err := a.world.PlanCircularizeAtApoapsis()
+	if a.world.ViewMode == sim.ViewLaunch || screens.OrbitReadyCue(a.world.ActiveCraft()) {
+		a.plantCircularize(false)
+		return
+	}
+	card, err := a.world.CircularizeOptions()
 	if err != nil {
 		a.flash(fmt.Sprintf("circularize: %v", err))
+		return
+	}
+	a.active = screenOrbit // the card is a chip on the map, as K's is
+	a.altStamp = a.currentAskContext()
+	a.orbitView.OpenCircularizePicker(card)
+	a.flash("circularize: [↑↓] point, Enter plant, Esc close")
+}
+
+// plantCircularize plants the high-point or low-point burn and flashes it.
+func (a *App) plantCircularize(low bool) {
+	var plan *sim.CircularizePlan
+	var err error
+	if low {
+		plan, err = a.world.PlanCircularizeAtPeriapsis()
 	} else {
-		a.flash(fmt.Sprintf("circularize @ apoapsis (%.0f km) → +%.0f m/s prograde",
-			plan.ApoAltM/1000, plan.DV))
+		plan, err = a.world.PlanCircularizeAtApoapsis()
+	}
+	switch {
+	case err != nil:
+		a.flash(fmt.Sprintf("circularize: %v", err))
+	case low:
+		a.flash(fmt.Sprintf("circularize @ periapsis (%.0f km) → -%.0f m/s retrograde", plan.PeriAltM/1000, plan.DV))
+	default:
+		a.flash(fmt.Sprintf("circularize @ apoapsis (%.0f km) → +%.0f m/s prograde", plan.ApoAltM/1000, plan.DV))
 	}
 	a.world.RecordAction(missions.ActionPlanCircularize) // ADR 0025 §7
+}
+
+// handleCircularizePickerKey routes every key while C's card is up, so none
+// reaches the flight controls. Enter on a row that cannot be planted does nothing.
+func (a *App) handleCircularizePickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case key.Matches(m, a.keys.PickerUp):
+		a.orbitView.MoveCircularizeRow(-1)
+	case key.Matches(m, a.keys.PickerDown):
+		a.orbitView.MoveCircularizeRow(1)
+	case m.Type == tea.KeyEnter:
+		if low, ok := a.orbitView.CircularizeSelection(); ok {
+			a.orbitView.CloseCircularizePicker()
+			a.plantCircularize(low)
+		}
+	case key.Matches(m, a.keys.Back):
+		a.orbitView.CloseCircularizePicker()
+	}
+	return a, nil
 }
 
 // doPlanRendezvous executes `K`: plant the recommended nudge toward the

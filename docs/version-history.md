@@ -2,6 +2,14 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.76.1
+
+`C` rounds the orbit off at the high point or the low point (closes `#1167`). No save change.
+
+- **`C` opens a CIRCULARIZE card** off the climb: `↑` `↓` pick the high point (prograde) or the low point (retrograde), `Enter` plants, `Esc` closes. On the launch screen and while `● ORBIT READY [C]` shows, `C` still plants the high point at once.
+- **The low point works on a flyby**: one retrograde burn at your closest point turns a pass of the Moon into a round orbit there. The burn ends when the orbit is round at that altitude, so a long capture burn still ends round.
+- A row that cannot be planted stays on the card, dimmed, with its reason: `inside the air`, `below the ground`, `none (escape path)`, `already round`.
+
 ### v0.76.0
 
 Vessels you can see from every side, a chase view, and planets with ground, mountains and clouds (PRs `#1173` to `#1175`, `#1177`, `#1178`, `#1181` to `#1183`, `#1185` to `#1187`, `#1188`; closes `#1107`, `#1109`, `#1110`, `#1138`, `#1150`, `#1151`, `#1161` to `#1163`, `#1169`, `#1172`, `#1179`, `#1184`; tag `v0.76.0`). Save schema 28: a v0.75 build cannot open saves this one writes; this build opens v0.75 saves.
