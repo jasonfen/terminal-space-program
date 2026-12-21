@@ -4,11 +4,13 @@ Newest first. One headline per release, then the concrete changes and the issues
 
 ### v0.76.1
 
-`C` rounds the orbit off at the high point or the low point (closes `#1167`). No save change.
+`C` rounds the orbit off at the high point or the low point, the zoomed-in ground is fainter, and the launch view's horizon and sky hold still on a climb (PRs `#1189`, `#1192`, `#1194`; closes `#1167`, `#1191`, `#1193`; tag `v0.76.1`). No save change.
 
 - **`C` opens a CIRCULARIZE card** off the climb: `↑` `↓` pick the high point (prograde) or the low point (retrograde), `Enter` plants, `Esc` closes. On the launch screen and while `● ORBIT READY [C]` shows, `C` still plants the high point at once.
 - **The low point works on a flyby**: one retrograde burn at your closest point turns a pass of the Moon into a round orbit there. The burn ends when the orbit is round at that altitude, so a long capture burn still ends round.
 - A row that cannot be planted stays on the card, dimmed, with its reason: `inside the air`, `below the ground`, `none (escape path)`, `already round`.
+- **Zoomed-in ground is fainter**: Earth's light and dark grain is a quarter as strong, so close up the sea and land no longer show near-black patches.
+- **The launch view holds still on a climb**: the light ground strip at the horizon no longer wobbles, and the sky's gradient slides smoothly instead of flickering.
 
 ### v0.76.0
 
