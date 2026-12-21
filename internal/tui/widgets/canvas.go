@@ -964,24 +964,25 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 	if radius <= 0 {
 		return
 	}
-	cx, cy, _ := c.Project(center)
+	cx, cy := c.projectPx(center) // unrounded: see horizonEdgeRow
 	pxR := radius * c.scale
 	pxR2 := pxR * pxR
 	for px := 0; px < c.pxW; px++ {
-		dx := float64(px - cx)
+		dx := float64(px) - cx
 		dx2 := dx * dx
 		if dx2 > pxR2 {
 			continue // this column never reaches the sphere's edge
 		}
-		edge := float64(cy) - math.Sqrt(pxR2-dx2)
+		top := horizonEdgeRow(px, cx, cy, pxR2)
+		edge := float64(top)
 
 		// The last band runs on through the cell FillHorizonBackdrop gives to
 		// the sky, so no sky shows under it.
-		py, skyEnd := int(math.Round(edge)), horizonSkyRows(px/2, cx, cy, pxR2)*4
+		py, skyEnd := top, horizonSkyRows(px/2, cx, cy, pxR2)*4
 		for n, band := range ground {
 			tag := CellTag{Color: band.Color, Backdrop: true}
 			for i := 0; i < band.Rows || n == len(ground)-1 && py < skyEnd; i++ {
-				if dy := float64(py - cy); py >= 0 && py < c.pxH && (dy <= 0 || dy*dy <= pxR2) {
+				if dy := float64(py) - cy; py >= 0 && py < c.pxH && (dy <= 0 || dy*dy <= pxR2) {
 					c.dc.Set(px, py)
 					c.pixelTags.setArea(px, py, tag)
 				}
@@ -1011,13 +1012,29 @@ func (c *Canvas) FillHorizonBands(center orbital.Vec3, radius float64, ground, s
 // horizon of a sphere at (cx, cy), radius squared pxR2: rows 0 to n-1, the last
 // of them possibly part ground. FillHorizonBackdrop gives those cells the sky
 // behind their dots and FillHorizonBands inks the ground part.
-func horizonSkyRows(col, cx, cy int, pxR2 float64) int {
+func horizonSkyRows(col int, cx, cy, pxR2 float64) int {
 	top := math.MinInt // the lower of the column's two edges: its first ground dot
 	for px := 2 * col; px < 2*col+2; px++ {
-		dx := float64(px - cx)
-		top = max(top, int(math.Round(float64(cy)-math.Sqrt(max(0, pxR2-dx*dx)))))
+		top = max(top, horizonEdgeRow(px, cx, cy, pxR2))
 	}
 	return int(math.Ceil(float64(top) / 4))
+}
+
+// horizonEdgeRow is the dot row of the sphere's upper edge in dot column px,
+// for a sphere centred at the unrounded dot position (cx, cy): the crown's row
+// and the curve's drop below it, rounded apart. Rounded together, a horizon
+// bowing by under a dot had a wide run of columns flip a row before the rest as
+// the camera climbed, and the light strip wobbled (#1193); a centre rounded
+// first moved the line back and forth by up to half a dot.
+func horizonEdgeRow(px int, cx, cy, pxR2 float64) int {
+	return int(math.Round(cy-math.Sqrt(pxR2))) + horizonDrop(float64(px)-cx, pxR2)
+}
+
+// horizonDrop is how many whole dots the sphere's edge at dx from its centre
+// column sits below the crown.
+func horizonDrop(dx, pxR2 float64) int {
+	pxR := math.Sqrt(pxR2)
+	return int(math.Round(pxR - math.Sqrt(max(0, pxR2-dx*dx))))
 }
 
 // FillHorizonBackdrop tints the whole canvas as a background layer: ground
@@ -1045,21 +1062,24 @@ func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground
 	if radius <= 0 {
 		return
 	}
-	cx, cy, _ := c.Project(center)
+	cx, cy := c.projectPx(center) // unrounded: see horizonEdgeRow
 	pxR := radius * c.scale
 	pxR2 := pxR * pxR
 	last := len(skyRamp) - 1
 	for col := 0; col < c.cols; col++ {
-		dx := float64(2*col) + 0.5 - float64(cx)
+		dx := float64(2*col) + 0.5 - cx
 		onSphere := dx*dx <= pxR2
-		ref := float64(cy) // equator row: the horizon of a column the disk never reaches
+		ref := cy // equator row: the horizon of a column the disk never reaches
 		if onSphere {
-			ref = float64(cy) - math.Sqrt(pxR2-dx*dx)
+			// The gradient runs from the unrounded crown plus the whole dots
+			// the curve drops, so it slides smoothly as the camera climbs and
+			// a row of sky is one colour until the curve is a dot deep (#1193).
+			ref = cy - pxR + float64(horizonDrop(dx, pxR2))
 		}
 		skyRows := horizonSkyRows(col, cx, cy, pxR2)
 		for row := 0; row < c.rows; row++ {
 			mid := row*4 + 2
-			if dy := float64(mid - cy); dx*dx+dy*dy <= pxR2 && row >= skyRows {
+			if dy := float64(mid) - cy; dx*dx+dy*dy <= pxR2 && row >= skyRows {
 				c.SetCellBackground(col, row, ground)
 				continue
 			}

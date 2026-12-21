@@ -269,7 +269,7 @@ func TestBackdropGroundIsTheDiskAndSkyTheRest(t *testing.T) {
 				for x := 0; x < 40; x++ {
 					d := math.Hypot(float64(2*x)+0.5-40, float64(4*y+2)-tc.cy)
 					got := c.CellBackground(x, y)
-					if showsSky := y < horizonSkyRows(x, 40, int(tc.cy), tc.r*tc.r); (got == "#203018") != (d <= tc.r && !showsSky) {
+					if showsSky := y < horizonSkyRows(x, 40, tc.cy, tc.r*tc.r); (got == "#203018") != (d <= tc.r && !showsSky) {
 						t.Errorf("r %v: cell (%d,%d) at %.2f from the centre = %q", tc.r, x, y, d, got)
 					}
 					if got != "#203018" && (got == "") != (ramp == nil) {
@@ -312,6 +312,69 @@ func TestHorizonHasNoDarkLineAboveTheStrip(t *testing.T) {
 					t.Fatalf("r %v, %v up, column %d: the strip is %d dots, want 2 to 5", r, above, px, strip)
 				}
 			}
+		}
+	}
+}
+
+// A horizon that bows by less than half a dot across the canvas is one straight
+// line wherever it falls between two dot rows: rounding each column apart let a
+// wide run of columns flip a row before the rest, so the light strip wobbled on
+// a climb (Jason, 2026-12-21, Falcon 9 in the launch view). Includes the radii
+// that put the crown exactly on a half dot.
+func TestHorizonStaysOneLineWhileItBarelyCurves(t *testing.T) {
+	for r := 5000.0; r <= 5001; r += 0.01 { // the edge columns sit 0.16 dot lower than the crown
+		c := backdropCanvas(r, 3)
+		c.FillHorizonBackdrop(orbital.Vec3{}, r, "#203018", testRamp)
+		c.FillHorizonBands(orbital.Vec3{}, r, []HorizonBand{{Color: "#90B080", Rows: 2}}, nil)
+		rows := map[int]bool{}
+		for px := range 80 {
+			first := 0
+			for first < 80 && !c.SubPixelSet(px, first) {
+				first++
+			}
+			rows[first] = true
+		}
+		if len(rows) != 1 {
+			t.Fatalf("r %.2f: the strip starts on rows %v across the canvas, want one row", r, rows)
+		}
+	}
+}
+
+// As the camera climbs the sky's gradient only ever slides one way, and a row
+// of sky is one colour while the horizon barely curves: measured from a horizon
+// rounded off the camera's rounded centre, cells stepped to the next colour and
+// back, and neighbouring columns apart (Jason, 2026-12-21, "the sky gradient is
+// still a little flickery"). Includes the steps that put the crown on a half dot.
+func TestSkyGradientSlidesOneWayAndRowsStayOneColour(t *testing.T) {
+	ramp := make([]lipgloss.Color, 64)
+	index := map[lipgloss.Color]int{}
+	for i := range ramp {
+		ramp[i] = lipgloss.Color(fmt.Sprintf("#0000%02X", 64+i))
+		index[ramp[i]] = i
+	}
+	const r = 5000.3 // the edge columns sit 0.16 dot below the crown
+	last := map[int]int{}
+	for above := 4.0; above <= 12; above += 0.05 {
+		// The camera climbs and zooms out together, as on a launch: the horizon
+		// sinks on screen (above x scale grows) while the body's radius in dots
+		// shrinks, so the rounded centre's error no longer moves with it.
+		sc := 1 / (1 + above/200)
+		c := NewCanvas(40, 20)
+		c.SetScale(sc)
+		c.Center(orbital.Vec3{Y: r + above})
+		c.Clear()
+		c.FillHorizonBackdrop(orbital.Vec3{}, r, "#203018", ramp)
+		for row := 0; row < 8; row++ {
+			got := index[c.CellBackground(0, row)]
+			for col := 1; col < 40; col++ {
+				if g := index[c.CellBackground(col, row)]; g != got {
+					t.Fatalf("%.2f up, row %d: column 0 is step %d, column %d step %d", above, row, got, col, g)
+				}
+			}
+			if prev, ok := last[row]; ok && got < prev {
+				t.Fatalf("%.2f up, row %d: the sky went back from step %d to %d", above, row, prev, got)
+			}
+			last[row] = got
 		}
 	}
 }
