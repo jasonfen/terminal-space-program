@@ -2,6 +2,15 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.76.2
+
+Earth's clouds look like weather, and `N` and `B` refuse an Apollo stack that is not ready to land (PRs `#1196`, `#1198`; closes `#1128`, `#1131`, `#1195`; tag `v0.76.2`). No save change.
+
+- **Clouds follow the latitudes** in the solid looks: cloudy along the equator and in the stormy fifties, mostly clear over the deserts, with east-west streaks, thin cloud, ragged edges and eight storms that turn the right way in each hemisphere. They are still invented, not real weather.
+- **`N` and `B` on an Apollo stack name the next step** instead of flying it into the ground or throwing the CSM away: `drop the S-IVB, then transpose (D)`, `transpose first (D)`, then `undock the LM first (U)`. Nothing is planted or engaged. The undocked LM lands with `N` as before.
+- **Any other docked stack** that would drop a docked vessel on the way down reads `undock first (U)`.
+- **Known issue.** With Earth filling the map at about 150x warp or more, the solid looks take about 6.5 ms a frame, against the 5 ms budget.
+
 ### v0.76.1
 
 `C` rounds the orbit off at the high point or the low point, the zoomed-in ground is fainter, and the launch view's horizon and sky hold still on a climb (PRs `#1189`, `#1192`, `#1194`; closes `#1167`, `#1191`, `#1193`; tag `v0.76.1`). No save change.
