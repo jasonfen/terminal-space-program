@@ -213,6 +213,83 @@ func TestAscentOrbitAcrossWorldsThrustAndWarp(t *testing.T) {
 	}
 }
 
+// L landed with no air (slice 3): straight up for 10 s, then the law, from the
+// equator to high latitude on sloped headings, whole and on the ascent stage
+// alone. The grill's ascent stage: 1,841 m/s to 30 x 102 km.
+func TestAscentLiftsOffWithNoAir(t *testing.T) {
+	for _, tc := range []struct {
+		lat, headingDeg float64
+		space           bool // the descent stage left on the ground first
+		dv              float64
+	}{{0, 0, false, 1879}, {45, -45, true, 1841}, {75, 30, false, 1883}} {
+		w := mustWorld(t)
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Lander-Crewed", ParentBodyID: "moon", Launchpad: true, Latitude: tc.lat})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.RecomputeCommGraph()
+		if tc.space {
+			if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c.Throttle, c.HeadingTrim = 1, tc.headingDeg*math.Pi/180
+		stages, dv0 := len(c.Stages), c.RemainingDeltaV()
+		if err := w.EngageAscent(100e3); err != nil {
+			t.Fatal(err)
+		}
+		plane := c.Ascent.Normal
+		if h := w.AscentHeadingDeg(c); math.Abs(math.Remainder(h-90-tc.headingDeg, 360)) > 0.5 {
+			t.Errorf("lat %.0f: plane bearing %.1f, want the commanded %.0f", tc.lat, h, 90+tc.headingDeg)
+		}
+		t0 := w.Clock.SimTime
+		for w.Clock.SimTime.Sub(t0) < 9*time.Second {
+			w.Tick()
+		}
+		up := c.State.R.Unit()
+		if AscentHoldLabel(c) != "Ascent rise" || c.Landed || c.CurrentAttitudeDir.Unit().Dot(up) < 0.999 {
+			t.Errorf("lat %.0f at T+9: %q landed %v nose %.3f off up, want rising straight", tc.lat, AscentHoldLabel(c), c.Landed, c.CurrentAttitudeDir.Unit().Dot(up))
+		}
+		for w.Clock.SimTime.Sub(t0) < 12*time.Second {
+			w.Tick()
+		}
+		if AscentHoldLabel(c) != "Ascent insertion" {
+			t.Errorf("lat %.0f at T+12: %q", tc.lat, AscentHoldLabel(c))
+		}
+		w.Clock.WarpIdx = 1
+		flyAscent(w, c, 30*time.Minute)
+		pe, ap := orbitKm(c)
+		if spent := dv0 - c.RemainingDeltaV(); c.Crashed || len(c.Stages) != stages || math.Abs(pe-30) > 1 || math.Abs(ap-100) > 0.05 ||
+			math.Abs(spent-tc.dv) > 30 || planeErrDeg(plane, c) > 0.05 {
+			t.Errorf("lat %.0f: %.2f x %.2f km, spent %.0f (want %.0f), plane %.3f, stages %d", tc.lat, pe, ap, spent, tc.dv, planeErrDeg(plane, c), len(c.Stages))
+		}
+		finishAscent(t, w, c, 100)
+	}
+}
+
+// Under its own weight it sits on the ground burning, the autopilot still on,
+// and the 10 s rise starts when it leaves.
+func TestAscentWaitsOnThePadUntilItLifts(t *testing.T) {
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Lander-Crewed", ParentBodyID: "moon", Launchpad: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.RecomputeCommGraph()
+	c.Throttle = 0.5 // TWR 0.9 whole
+	if err := w.EngageAscent(100e3); err != nil {
+		t.Fatal(err)
+	}
+	for range 100 {
+		w.Tick()
+	}
+	if !c.Landed || c.Ascent == nil || !c.Ascent.RiseUntil.IsZero() || AscentHoldLabel(c) != "Ascent rise" {
+		t.Fatalf("on the pad: landed %v ascent %+v", c.Landed, c.Ascent)
+	}
+}
+
 // A short tank flies to dry and says what it got; the arrows turn the plane by
 // a compass bearing.
 func TestAscentRunsDryAndTurns(t *testing.T) {

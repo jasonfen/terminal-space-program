@@ -2388,7 +2388,8 @@ word), Registry, Tail number.
 
 **Ascent** (ADR 0081):
 The launch autopilot's flight of one **Vessel** to a typed orbit altitude,
-started with `L` above the air (or in flight over an airless world). It
+started with `L` above the air (or over an airless world, in flight or
+landed: straight up about 10 s, then over). It
 levels off low and cuts the engine when the high point is that altitude
 (first cutoff), then plants the finishing **Burn** at the high point, coasts
 (warp free) and flies it to a round orbit before turning itself off. It holds

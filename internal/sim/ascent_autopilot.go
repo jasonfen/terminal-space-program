@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/physics"
@@ -23,15 +24,16 @@ import (
 )
 
 const (
-	ascentLevelAirM      = 25_000.0 // level off this far above the Orbit Floor on a world with air (Earth 200 km)
-	ascentLevelAirlessM  = 5_000.0  // and on an airless one (Moon 30 km)
-	ascentPerigeeSlackM  = 1_000.0  // the low point at cutoff may sit this far under the level-off height
-	ascentFreezeSec      = 20.0     // under this time to go the profile is no longer re-fitted
-	ascentMaxPitchSin    = 0.9      // 64 degrees up
-	ascentMinPitchSin    = -0.5     // 30 degrees down
-	ascentMaxYawSin      = 0.5      // 30 degrees
-	ascentPlaneFromSpeed = 100.0    // m/s over the ground: below it the plane is the commanded heading's
-	ascentRoundM         = 5_000.0  // a first cutoff this round needs no finishing burn
+	ascentLevelAirM      = 25_000.0         // level off this far above the Orbit Floor on a world with air (Earth 200 km)
+	ascentLevelAirlessM  = 5_000.0          // and on an airless one (Moon 30 km)
+	ascentPerigeeSlackM  = 1_000.0          // the low point at cutoff may sit this far under the level-off height
+	ascentFreezeSec      = 20.0             // under this time to go the profile is no longer re-fitted
+	ascentMaxPitchSin    = 0.9              // 64 degrees up
+	ascentMinPitchSin    = -0.5             // 30 degrees down
+	ascentMaxYawSin      = 0.5              // 30 degrees
+	ascentPlaneFromSpeed = 100.0            // m/s over the ground: below it the plane is the commanded heading's
+	ascentRoundM         = 5_000.0          // a first cutoff this round needs no finishing burn
+	ascentRise           = 10 * time.Second // liftoff with no air: straight up, then the law noses over
 )
 
 // NewAscent refusals, shown as they read.
@@ -49,10 +51,10 @@ func (w *World) AscentRefusal() error {
 	if c == nil || c.Crashed {
 		return errors.New("ascent: no vessel")
 	}
-	if c.Landed {
+	atm := c.Primary.Atmosphere
+	if c.Landed && atm != nil { // through the air from the pad is slice 5
 		return ErrAscentLanded
 	}
-	atm := c.Primary.Atmosphere
 	safeR := c.Primary.RadiusMeters()
 	if atm != nil {
 		safeR += atm.CutoffAltitude
@@ -165,6 +167,7 @@ func (w *World) EngageAscent(altM float64) error {
 	}
 	c := w.ActiveCraft()
 	normal := ascentPlaneNow(c)
+	landed := c.Landed
 	w.DisengageLandingAutopilot(c)
 	c.EngineMode = spacecraft.EngineMain
 	c.PitchTrim, c.HeadingTrim = 0, 0
@@ -173,7 +176,7 @@ func (w *World) EngageAscent(altM float64) error {
 		return ErrAscentNoEngine
 	}
 	c.AttitudeMode = spacecraft.BurnPrograde // the hold left behind at cutoff and in a save
-	c.Ascent = &spacecraft.AscentAutopilot{TargetAltM: altM, PrimaryID: c.Primary.ID, Normal: normal}
+	c.Ascent = &spacecraft.AscentAutopilot{TargetAltM: altM, PrimaryID: c.Primary.ID, Normal: normal, Rising: landed}
 	w.ascentSteer(c)
 	return nil
 }
@@ -304,6 +307,16 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 
 	ap.PitchRad = math.Asin(sinP)
 	ap.Dir = up.Scale(sinP).Add(tHat.Scale(cosP * math.Sqrt(1-sinY*sinY))).Add(nHat.Scale(cosP * sinY)).Unit()
+	if ap.Rising {
+		if ap.RiseUntil.IsZero() && !c.Landed {
+			ap.RiseUntil = w.Clock.SimTime.Add(ascentRise)
+		}
+		if ap.RiseUntil.IsZero() || w.Clock.SimTime.Before(ap.RiseUntil) {
+			ap.Dir = up
+		} else {
+			ap.Rising = false
+		}
+	}
 }
 
 // tickAscent runs one tick of c's ascent, called for every vessel.
@@ -312,7 +325,7 @@ func (w *World) tickAscent(c *spacecraft.Spacecraft) {
 	if ap == nil {
 		return
 	}
-	if c.Landed || c.Crashed || c.Primary.ID != ap.PrimaryID {
+	if c.Landed && !ap.Rising || c.Crashed || c.Primary.ID != ap.PrimaryID {
 		c.Ascent = nil
 		return
 	}
@@ -407,6 +420,9 @@ func AscentHoldLabel(c *spacecraft.Spacecraft) string {
 	if c.Ascent.Coast && c.ActiveBurn == nil {
 		return "Ascent coast"
 	}
+	if c.Ascent.Rising {
+		return "Ascent rise"
+	}
 	return "Ascent insertion"
 }
 
@@ -426,6 +442,7 @@ type AscentStatus struct {
 	Name                               string
 	TargetAltM, AltM, SpeedMps, TGoSec float64
 	PeM, ApM                           float64
+	Rising                             bool
 }
 
 // AscentStatuses lists the ascents flying on other vessels.
@@ -440,7 +457,7 @@ func (w *World) AscentStatuses() []AscentStatus {
 		r := c.Primary.RadiusMeters()
 		out = append(out, AscentStatus{
 			Name: c.Name, TargetAltM: c.Ascent.TargetAltM, AltM: c.Altitude(), SpeedMps: c.State.V.Norm(),
-			TGoSec: c.Ascent.TGo, PeM: el.A*(1-el.E) - r, ApM: el.A*(1+el.E) - r,
+			TGoSec: c.Ascent.TGo, Rising: c.Ascent.Rising, PeM: el.A*(1-el.E) - r, ApM: el.A*(1+el.E) - r,
 		})
 	}
 	return out

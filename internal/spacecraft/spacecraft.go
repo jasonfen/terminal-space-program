@@ -28,6 +28,9 @@ type AscentAutopilot struct {
 	NodeID  uint64  // the planted finishing burn
 	Period  float64 // its round-orbit period, what tells its burn from another
 	Burning bool    // the finishing burn has ignited
+
+	Rising    bool      // liftoff with no air: straight up until RiseUntil
+	RiseUntil time.Time // zero until the vessel has left the ground
 }
 
 // Flying reports whether the autopilot holds the nose and the throttle: not in
@@ -185,7 +188,7 @@ type Spacecraft struct {
 	ActiveBurn *ActiveBurn
 	// swapped is true while onEngine has the SuperDraco figures in the lit
 	// stage (the state the old Thrust == SuperThrust comparison stood in for).
-	swapped bool
+	swapped    bool
 	ManualBurn *ManualBurn
 
 	// RendezvousPlan is the last Rendezvous Burn planted from the picker,
