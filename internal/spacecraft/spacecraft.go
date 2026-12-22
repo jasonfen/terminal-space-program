@@ -13,6 +13,18 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/physics"
 )
 
+// AscentAutopilot is one vessel's ascent to a round orbit (ADR 0081).
+type AscentAutopilot struct {
+	TargetAltM float64      // the typed orbit altitude: the high point at cutoff
+	PrimaryID  string       // the body it started over
+	Normal     orbital.Vec3 // unit normal of the plane it holds
+	Dir        orbital.Vec3 // commanded nose
+	A, B       float64      // radial acceleration profile: A now, B per second
+	TGo        float64      // seconds to cutoff
+	PitchRad   float64      // last commanded pitch above the horizon
+	Cut        bool         // the engine was cut at the target this tick
+}
+
 // Spacecraft is the player vessel. Mass split: DryMass is the bus, Fuel
 // is consumable. State is relative to Primary.
 type Spacecraft struct {
@@ -219,6 +231,10 @@ type Spacecraft struct {
 	// Landing is the Site+ autopilot's state (ADR 0067 decision 13); nil when
 	// the vessel never engaged it.
 	Landing *LandingAutopilot
+
+	// Ascent is the launch autopilot's state (ADR 0081); nil when it is off.
+	// Not saved: a load comes up with the engine off and the ordinary hold.
+	Ascent *AscentAutopilot
 
 	// LZClaim (ADR 0068) is the LZ this vessel is flying to. Not saved.
 	LZClaim LZClaim `json:"-"`

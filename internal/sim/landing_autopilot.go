@@ -559,6 +559,7 @@ func (w *World) DisengageLandingAutopilot(c *spacecraft.Spacecraft) {
 // as a hold key does. Reports whether it was engaged.
 func (w *World) LandingTakeEngine() bool {
 	c := w.ActiveCraft()
+	w.ascentHandBack(c) // b takes the launch autopilot's engine too (ADR 0081)
 	if c == nil || !c.Landing.Owns() {
 		return false
 	}
@@ -598,6 +599,7 @@ func (w *World) LandingROD(delta float64) bool {
 // back, steering is kept. Reports whether the autopilot was engaged.
 func (w *World) LandingHandOverThrottle() bool {
 	c := w.ActiveCraft()
+	w.ascentHandBack(c) // and z x Z X take the launch autopilot's throttle
 	if c == nil || !c.Landing.Owns() {
 		return false
 	}
