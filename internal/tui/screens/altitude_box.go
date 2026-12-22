@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// AltitudeBox is the L key's typed-altitude box (ADR 0059 decision 4): one
+// AltitudeBox is the L and alt+l typed-altitude box (ADR 0059 decision 4): one
 // number in km, in the maneuver planner's textinput idiom. App hosts it (it is
 // not a screen) and treats it as a free-text surface while it is open.
 type AltitudeBox struct {

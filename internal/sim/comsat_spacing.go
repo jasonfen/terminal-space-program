@@ -11,7 +11,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
-// Comsat spacing (#1169): L on a vessel with an ordinary engine plans the two
+// Comsat spacing (#1169): alt+l on a vessel with an ordinary engine plans the two
 // burns that move it one slot round its own orbit, so a carrier can release
 // the next comsat there with Y. It works on orbital period throughout: burn 1
 // raises the period so that the vessel slips one slot behind in the chosen
@@ -51,7 +51,7 @@ type SpacingList struct {
 	Rows       []SpacingRow
 }
 
-// KeepsRaise reports whether L on c is the commanded raise or the spread (ADR
+// KeepsRaise reports whether alt+l on c is the commanded raise or the spread (ADR
 // 0059) instead of comsat spacing: an electric vessel, a released batch and its
 // carrier, or a raise already ordered.
 func KeepsRaise(c *spacecraft.Spacecraft) bool {

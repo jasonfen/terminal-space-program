@@ -70,7 +70,8 @@ func NewCard(th Theme, title, note string, rows []CardRow, open int) *Card {
 }
 
 // OneStep makes the card's rows act at once (no second step) and returns it.
-// Only the quit flow uses it (#699); every other card keeps the confirm.
+// Only the quit flow (#699) and the ascent card (ADR 0081) use it; every other
+// card keeps the confirm.
 func (c *Card) OneStep() *Card {
 	c.oneStep = true
 	return c

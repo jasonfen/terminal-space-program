@@ -78,7 +78,6 @@ func climbing(t *testing.T, loadout string, vt, vr float64) (*World, *spacecraft
 	return w, c
 }
 
-
 // planeErrDeg is the angle between the planned plane and the one c flies.
 func planeErrDeg(plane orbital.Vec3, c *spacecraft.Spacecraft) float64 {
 	return math.Acos(clampF(plane.Dot(planeOf(c)), -1, 1)) * 180 / math.Pi

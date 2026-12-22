@@ -287,7 +287,7 @@ func (w *World) SetAttitudeMode(mode spacecraft.BurnMode) {
 	if w.dockMagnetPulls(c) || w.ghostMagnetPulls(c) { // ADR 0053 decision 5: the magnet owns the nose
 		return
 	}
-	c.Ascent = nil // ADR 0081: a hold key takes the vessel back
+	c.Ascent = nil                   // ADR 0081: a hold key takes the vessel back
 	if mode != spacecraft.BurnSite { // ADR 0067 decision 5: any hold key takes the nose
 		w.DisengageLandingAutopilot(c)
 	}

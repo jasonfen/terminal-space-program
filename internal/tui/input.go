@@ -208,6 +208,10 @@ type Keymap struct {
 	// Undock switches to the released vessel and Deploy keeps the carrier.
 	Deploy key.Binding
 
+	// Ascent (ADR 0081): type an orbit altitude and the vessel flies the
+	// climb to it; again while it flies: stop.
+	Ascent key.Binding
+
 	// SetOrbitAltitude (ADR 0059 decision 4): order the vessel to a typed
 	// orbit altitude, or stop the raise under way. Free in every flight view.
 	SetOrbitAltitude key.Binding
@@ -501,7 +505,8 @@ func DefaultKeymap() Keymap {
 		ReArmDock:           key.NewBinding(key.WithKeys(screens.ReArmKeyLabel), key.WithHelp(screens.ReArmKeyLabel, "re-arm docking (clear the local re-arm latch)")),
 		Transpose:           key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "transpose (SM → firing core, LM → nose payload)")),
 		Deploy:              key.NewBinding(key.WithKeys("Y"), key.WithHelp("Y", "deploy top payload (keep carrier)")),
-		SetOrbitAltitude:    key.NewBinding(key.WithKeys("L"), key.WithHelp("L", "orbit altitude, or comsat spacing on an ordinary engine")),
+		Ascent:              key.NewBinding(key.WithKeys("L"), key.WithHelp("L", "ascent to orbit")),
+		SetOrbitAltitude:    key.NewBinding(key.WithKeys("alt+l"), key.WithHelp("alt+l", "orbit altitude, or comsat spacing on an ordinary engine")),
 		TransferControl:     key.NewBinding(key.WithKeys("J"), key.WithHelp("J", "transfer control of a cross-player stack")),
 		CycleTarget:         key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "cycle target (body / vessel)")),
 		SurfaceMarks:        key.NewBinding(key.WithKeys("f3"), key.WithHelp("F3", "surface marks filter")),

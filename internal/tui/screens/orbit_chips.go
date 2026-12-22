@@ -932,6 +932,24 @@ func (v *OrbitView) buildVesselDestroyedChip(w *sim.World) []string {
 	}
 }
 
+// vehicleDeltaV is the whole stack's remaining Δv.
+func vehicleDeltaV(c *spacecraft.Spacecraft) float64 {
+	seams := make([]bool, len(c.Stages))
+	for _, i := range sim.DockSeams(c) {
+		seams[i] = true
+	}
+	return spacecraft.StackStatsSeams(c.Stages, seams).TotalDV
+}
+
+// DeltaVAboard is the whole stack's remaining Δv (the launcher chain, ADR
+// 0056 decision 9), as the ascent card prints it.
+func DeltaVAboard(c *spacecraft.Spacecraft) string {
+	if len(c.Stages) <= 1 {
+		return readout.DeltaV(c.RemainingDeltaV())
+	}
+	return readout.DeltaV(vehicleDeltaV(c))
+}
+
 // deltaVReadout renders the VESSEL chip's Δv row per ADR 0049 decision 7:
 // the active stage's remaining Δv, then the whole remaining stack's total
 // (the launcher chain only, ADR 0056 decision 9), sharing one
@@ -942,12 +960,7 @@ func deltaVReadout(c *spacecraft.Spacecraft) string {
 	if len(c.Stages) <= 1 {
 		return readout.DeltaV(stage)
 	}
-	seams := make([]bool, len(c.Stages))
-	for _, i := range sim.DockSeams(c) {
-		seams[i] = true
-	}
-	vehicle := spacecraft.StackStatsSeams(c.Stages, seams).TotalDV
-	return readout.DeltaVPair(stage, vehicle)
+	return readout.DeltaVPair(stage, vehicleDeltaV(c))
 }
 
 // stagePips renders one coloured glyph per stage, bottom stage first

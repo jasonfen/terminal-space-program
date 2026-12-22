@@ -89,12 +89,14 @@ func helpPhraseRows() []helpPhrase {
 		{name: "r and d act on your own site in the menu", section: "VESSEL", token: "r / d (target menu)", has: []string{"rename", "delete", "you own"}},
 		{name: "p makes a point in the target menu", section: "VESSEL", token: "p (target menu)", has: []string{"latitude then longitude", "north and east positive", "south pole", "Von Kármán"}},
 		{name: "slash finds in the target menu", section: "VESSEL", token: "/ (target menu)", has: []string{"find", "narrow", "esc clears"}},
+		// ADR 0081: L flies the ascent.
+		{name: "L flies the ascent", section: "VESSEL", token: "L", has: []string{"ascent", "asks first", "takes the vessel back", "stop"}},
 		// ADR 0059 decision 12: L orders an orbit altitude; a raise neither caps warp nor is chased by G.
-		{name: "L orders an orbit altitude, asks, again stops", section: "VESSEL", token: "L", has: []string{"altitude", "any warp", "asks first", "stop"}},
+		{name: "alt+l orders an orbit altitude, asks, again stops", section: "VESSEL", token: "alt+l", has: []string{"altitude", "any warp", "asks first", "stop"}},
 		// ADR 0059 decision 5: on a released batch L spreads it; again on the carrier stops the spread.
-		{name: "L on a released batch spreads it", section: "VESSEL", token: "L", has: []string{"released batch", "spreads every satellite evenly", "stop the spread"}},
+		{name: "alt+l on a released batch spreads it", section: "VESSEL", token: "alt+l", has: []string{"released batch", "spreads every satellite evenly", "stop the spread"}},
 		// #1169: on an ordinary engine L opens the comsat spacing list.
-		{name: "L on an ordinary engine spaces comsats", section: "VESSEL", token: "L", has: []string{"ordinary engine", "COMSAT SPACING"}},
+		{name: "alt+l on an ordinary engine spaces comsats", section: "VESSEL", token: "alt+l", has: []string{"ordinary engine", "COMSAT SPACING"}},
 		{name: "comsat spacing enter plants both burns", section: "COMSAT SPACING", token: "enter", has: []string{"both burns", "period", "Y releases"}},
 		{name: "a raise never caps warp", section: "TIME & WARP", token: "warp caps", has: []string{"a raise never caps"}},
 		{name: "G chases burns, not a raise", token: "G", section: "TIME & WARP", has: []string{"not a raise"}},
@@ -287,7 +289,7 @@ func TestHelpSectionOrder(t *testing.T) {
 		"NAVIGATION",
 		"PLAN BURNS",
 		"RENDEZVOUS PLANNER (map chip, opens from K)",
-		"COMSAT SPACING (map list, opens from L)", // #1169
+		"COMSAT SPACING (map list, opens from alt+l)", // #1169
 		"VESSEL",
 		"DOCKING (port to port)", // ADR 0053 slice F
 		"SPAWN FORM (n)",         // GK Q3, #589: the spawn form had no page

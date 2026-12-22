@@ -25,7 +25,7 @@ import (
 const (
 	ascentLevelAirM      = 25_000.0 // level off this far above the Orbit Floor on a world with air (Earth 200 km)
 	ascentLevelAirlessM  = 5_000.0  // and on an airless one (Moon 30 km)
-	ascentPerigeeSlackM  = 1_000.0 // the low point at cutoff may sit this far under the level-off height
+	ascentPerigeeSlackM  = 1_000.0  // the low point at cutoff may sit this far under the level-off height
 	ascentFreezeSec      = 20.0     // under this time to go the profile is no longer re-fitted
 	ascentMaxPitchSin    = 0.9      // 64 degrees up
 	ascentMinPitchSin    = -0.5     // 30 degrees down

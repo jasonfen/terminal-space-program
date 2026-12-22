@@ -14,17 +14,17 @@ For a Starlink-style batch the carrier does not have to phase at all.
    leaves at once in a slow sideways fan, a few cm/s apart, and the carrier
    keeps flying. The pieces are named `Starlink-1`, `Starlink-2` and so on and
    join the end of the vessel list.
-3. Press `L` on the carrier (or on any member) and type the altitude. The card
+3. Press `alt+l` on the carrier (or on any member) and type the altitude. The card
    `Spread 24 Starlink at 550 km?` says when the first and the last satellite
    start and what each climb costs. Answer `y` twice. Every satellite gets its
    own start, solved from where it is now, so they sit 15 degrees apart (360
    over 24) when the last one arrives. They climb on their own thrusters; warp is
    yours up to 100000x and is not capped by the climb.
 4. Watch the `SPREAD` notice: `arrived`, `climbing` and `waiting` counts and the
-   next start. `L` on the carrier while it runs asks `Stop the spread?`: the
-   waiting satellites are dropped, the climbing ones finish. `L` on a member
+   next start. `alt+l` on the carrier while it runs asks `Stop the spread?`: the
+   waiting satellites are dropped, the climbing ones finish. `alt+l` on a member
    offers `raise this one` (that satellite leaves the schedule and climbs now)
-   above `spread all 24`; `L` on a satellite that is already climbing asks
+   above `spread all 24`; `alt+l` on a satellite that is already climbing asks
    `Stop the raise?`.
 
 A spread is refused with `spread: not in one plane` (a member more than 0.5
@@ -42,17 +42,17 @@ member, `j` to it and press `enter`, or fly it with `]` and target from there.
 ## From an ordinary carrier
 
 A carrier with an ordinary engine (the Comsat Carrier x3) plans its own phasing
-burns with `L`. Three comsats on a round 550 km orbit over Earth, 3 laps a slot:
+burns with `alt+l`. Three comsats on a round 550 km orbit over Earth, 3 laps a slot:
 
 | # | Time | Who | What happens |
 |---|---|---|---|
 | 1 | 0 h | You | `Y`: comsat 1 is released at 0° |
-| 2 | 0 h | You | `L`, pick 3 laps, `Enter`. This plants burns 1 and 2 |
+| 2 | 0 h | You | `alt+l`, pick 3 laps, `Enter`. This plants burns 1 and 2 |
 | 3 | 0.2 h | Carrier | Burn 1: prograde until the period reads 1h46m06s (about 253 m/s) |
 | 4 | 0.2 to 5.5 h | Carrier | Coasts 3 laps and slips 40° behind comsat 1 on each: 120° in all |
 | 5 | 5.5 h | Carrier | Burn 2: retrograde until the period is back to 1h35m30s |
 | 6 | 5.5 h | You | `Y`: comsat 2 is released at 120° |
-| 7 | 5.5 h | You | `L`, pick 3 laps, `Enter`. This plants burns 3 and 4 |
+| 7 | 5.5 h | You | `alt+l`, pick 3 laps, `Enter`. This plants burns 3 and 4 |
 | 8 | 5.7 h | Carrier | Burn 3: prograde until the period reads 1h46m06s |
 | 9 | 5.7 to 11 h | Carrier | Coasts 3 laps and slips 120° behind comsat 2 |
 | 10 | 11 h | Carrier | Burn 4: retrograde until the period is back to 1h35m30s |
@@ -60,7 +60,7 @@ burns with `L`. Three comsats on a round 550 km orbit over Earth, 3 laps a slot:
 
 The carrier flies every burn; the comsats never burn. Fly the carrier to the
 ring's altitude and circularize it (`C`) first. The list and its refusals are in
-the [controls guide](controls.md#comsat-spacing-l).
+the [controls guide](controls.md#comsat-spacing-altl).
 
 The rest of this page is the math behind it, and how to fly it by hand.
 
@@ -236,7 +236,7 @@ what a comsat's own trim budget cares about.
   period; it reads to 0.1 km, and at a typical comsat orbit ~1 km of apoapsis is
   ~1 second of period (`dT/dr_apo = ¾·T/a`), so it's an even sharper lever. You'll
   rarely need it now that the period shows seconds.
-- On a round orbit `L` plans these burns for you ([above](#from-an-ordinary-carrier)).
+- On a round orbit `alt+l` plans these burns for you ([above](#from-an-ordinary-carrier)).
   On an ellipse the flow is manual.
 
 ## On an ellipse
@@ -251,7 +251,7 @@ too, with perilune doing the phasing instead of a circular orbit's one point.
    command line), or fly there: TLI from Earth orbit, then a lunar-orbit
    insertion at perilune into those elements.
 2. **`Y` at apolune.** The relay comes out 75 m away at 0.15 m/s on your exact
-   orbit, named `Lunar Relay-1`; the carrier stays active. `L` refuses on the
+   orbit, named `Lunar Relay-1`; the carrier stays active. `alt+l` refuses on the
    ellipse (`spacing: orbit not round: circularize [C] first`); a relay's own RCS does small trims.
 3. **Phase at perilune.** A prograde burn there lengthens the carrier's orbit;
    after one lap the first relay has moved on a slot. Burn back, `Y` again.
