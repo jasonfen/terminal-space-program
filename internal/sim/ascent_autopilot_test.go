@@ -314,3 +314,37 @@ func TestAscentDefaultAlt(t *testing.T) {
 		t.Errorf("targeted vessel at 420 km: %.0f", got)
 	}
 }
+
+// `space` mid-ascent keeps it flying on the next stage; the dropped stage gets
+// none of it. After a dry stage, `space` then L flies again.
+func TestAscentStaging(t *testing.T) {
+	for _, dry := range []bool{false, true} {
+		w, c := climbing(t, "Apollo-TLI", 5500, 300)
+		if err := w.EngageAscent(400e3); err != nil {
+			t.Fatal(err)
+		}
+		w.Tick()
+		if dry {
+			c.Stages[0].FuelMass = 0
+			c.SyncFields()
+			w.Tick()
+			w.Tick()
+			if c.Ascent != nil {
+				t.Fatal("dry stage: the autopilot is still on")
+			}
+		}
+		n := len(w.Crafts)
+		if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+			t.Fatal(err)
+		}
+		if dry {
+			if err := w.EngageAscent(400e3); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w.Tick()
+		if c.Ascent == nil || c.ManualBurn == nil || len(w.Crafts) <= n || w.Crafts[n].Ascent != nil {
+			t.Errorf("dry %v: flying %v lit %v", dry, c.Ascent != nil, c.ManualBurn != nil)
+		}
+	}
+}

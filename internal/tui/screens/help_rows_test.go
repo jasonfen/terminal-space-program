@@ -90,7 +90,8 @@ func helpPhraseRows() []helpPhrase {
 		{name: "p makes a point in the target menu", section: "VESSEL", token: "p (target menu)", has: []string{"latitude then longitude", "north and east positive", "south pole", "Von Kármán"}},
 		{name: "slash finds in the target menu", section: "VESSEL", token: "/ (target menu)", has: []string{"find", "narrow", "esc clears"}},
 		// ADR 0081: L flies the ascent.
-		{name: "L flies the ascent", section: "VESSEL", token: "L", has: []string{"ascent", "asks first", "takes the vessel back", "stop"}},
+		{name: "L flies the ascent", section: "VESSEL", token: "L", has: []string{"ascent", "asks first", "stop"}},
+		{name: "the ascent hands back", section: "VESSEL", token: "↑ / ↓ (ascent)", has: []string{"takes the vessel back"}},
 		// ADR 0059 decision 12: L orders an orbit altitude; a raise neither caps warp nor is chased by G.
 		{name: "alt+l orders an orbit altitude, asks, again stops", section: "VESSEL", token: "alt+l", has: []string{"altitude", "any warp", "asks first", "stop"}},
 		// ADR 0059 decision 5: on a released batch L spreads it; again on the carrier stops the spread.
