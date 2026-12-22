@@ -1,0 +1,54 @@
+name: depcheck
+
+# Monthly: outdated, deprecated or moved libraries, and a Go release we are
+# behind on (#1199). Findings go in one issue, edited in place.
+on:
+  schedule:
+    - cron: '23 9 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: depcheck
+
+jobs:
+  depcheck:
+    name: depcheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache: true
+
+      # Built, not `go run`, which hides the difference between exit 1 and 2.
+      - name: Build
+        run: go build -o "$RUNNER_TEMP/depcheck" tools/depcheck/main.go
+
+      # A frozen go.mod with known problems: an empty report from the real one
+      # means nothing unless this can still find them.
+      - name: Self-test
+        run: |
+          c=github.com/charmbracelet
+          "$RUNNER_TEMP/depcheck" -modfile=tools/depcheck/testdata/frozen.mod \
+            -workflows=tools/depcheck/testdata/workflows \
+            -expect="$c/bubbletea,$c/lipgloss,$c/bubbles,$c/wish,$c/log,$c/ssh,go"
+
+      # A failed lookup exits 2 and stops here, leaving the issue alone.
+      - name: Check
+        run: |
+          "$RUNNER_TEMP/depcheck" > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/depcheck/issue.sh "$RUNNER_TEMP/report.md"
