@@ -298,8 +298,8 @@ func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
 	if !strings.Contains(out, "no target, press t to aim at a planet") {
 		t.Errorf("P's no-target reason missing:\n%s", out)
 	}
-	if !strings.Contains(out, "deorbit onto target site") || !strings.Contains(out, "no site targeted, press t") {
-		t.Errorf("N's row or its no-site reason missing:\n%s", out)
+	if !strings.Contains(out, "deorbit onto target site") || !strings.Contains(out, "drop the S-IVB, then transpose (D)") {
+		t.Errorf("N's row or its refusal on the start stack missing:\n%s", out)
 	}
 }
 

@@ -32,6 +32,11 @@ func siteHoldApp(t *testing.T) (*App, *spacecraft.Spacecraft) {
 			c.Primary = b
 		}
 	}
+	// N refuses the default Apollo stack (#1128): fly the plain Lander.
+	c.Stages, c.DecouplePlan = spacecraft.NewFromLoadout(spacecraft.LoadoutLanderID).Stages, nil
+	c.SyncFields()
+	c.State.M = c.TotalMass()
+	c.Crewed, c.Controllable = true, true
 	mu, r := c.Primary.GravitationalParameter(), c.Primary.RadiusMeters()+100e3
 	c.State.R = orbital.Vec3{X: r}
 	c.State.V = orbital.Vec3{Y: math.Sqrt(mu / r)}
