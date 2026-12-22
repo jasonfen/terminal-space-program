@@ -230,6 +230,12 @@ func TestAscentFliesTheTurnedPlane(t *testing.T) {
 // A hold key, z, b and Stop the ascent take the vessel back; b cuts, the others
 // leave the engine lit and the nose where it was.
 func TestAscentHandBack(t *testing.T) {
+	var earthSite uint64
+	for _, s := range mustWorld(t).AllSites() {
+		if s.Body == "Earth" {
+			earthSite = s.ID
+		}
+	}
 	for _, tc := range []struct {
 		name string
 		do   func(*World)
@@ -238,6 +244,12 @@ func TestAscentHandBack(t *testing.T) {
 	}{
 		{"hold key", func(w *World) { w.SetAttitudeMode(spacecraft.BurnRadialOut) }, true, spacecraft.BurnRadialOut},
 		{"z x", func(w *World) { w.LandingHandOverThrottle(); w.SetThrottle(1) }, true, spacecraft.BurnInertial},
+		{"q in SITE", func(w *World) {
+			w.Target = spacecraft.Target{Kind: TargetSite, SiteID: earthSite}
+			if err := w.EngageLandingNoseHold(); err != nil {
+				panic(err)
+			}
+		}, true, spacecraft.BurnSite},
 		{"b", func(w *World) { w.LandingTakeEngine(); w.ToggleManualBurn() }, false, spacecraft.BurnInertial},
 		{"L stop", func(w *World) { w.StopAscent() }, false, spacecraft.BurnInertial},
 	} {

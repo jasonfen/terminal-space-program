@@ -418,6 +418,7 @@ func (w *World) engageLandingAutopilot(c *spacecraft.Spacecraft) error {
 			return err
 		}
 	}
+	c.Ascent = nil // ADR 0081: SITE's hold takes the vessel back like any other
 	c.AttitudeMode = spacecraft.BurnSite
 	c.SiteDir = apFrameOf(c).retro()
 	w.apRuntimeFor(c).checked = false
@@ -460,6 +461,7 @@ func (w *World) EngageLandingNoseHold() error {
 		ap.NavAlongM, ap.NavAcrossM, ap.NavSeeded, ap.NavFixed = old.NavAlongM, old.NavAcrossM, old.NavSeeded, old.NavFixed
 	}
 	c.Landing = ap
+	c.Ascent = nil // ADR 0081: SITE's hold takes the vessel back like any other
 	c.AttitudeMode = spacecraft.BurnSite
 	c.SiteDir = apFrameOf(c).retro()
 	return nil
