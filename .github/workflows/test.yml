@@ -50,6 +50,13 @@ jobs:
         if: matrix.suite == 'race'
         run: go vet ./... && go vet tools/genmaps/main.go
 
+      # Behind an ignore tag like genmaps, so ./... does not see it.
+      - name: depcheck tests
+        if: matrix.suite == 'race'
+        run: |
+          go vet tools/depcheck/main.go tools/depcheck/main_test.go
+          go test -count=1 tools/depcheck/main.go tools/depcheck/main_test.go
+
       # -json output is tee'd for the skip gate below and rendered back to
       # the usual quiet text by jq (RUN/PASS lines dropped; failures, skips and
       # package results stay).
