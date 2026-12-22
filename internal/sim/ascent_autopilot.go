@@ -31,6 +31,7 @@ const (
 	ascentMinPitchSin    = -0.5     // 30 degrees down
 	ascentMaxYawSin      = 0.5      // 30 degrees
 	ascentPlaneFromSpeed = 100.0    // m/s over the ground: below it the plane is the commanded heading's
+	ascentRoundM         = 5_000.0  // a first cutoff this round needs no finishing burn
 )
 
 // NewAscent refusals, shown as they read.
@@ -177,12 +178,20 @@ func (w *World) EngageAscent(altM float64) error {
 	return nil
 }
 
-// StopAscent is "Stop the ascent?": engine cut, autopilot off.
+// StopAscent is "Stop the ascent?": engine cut, autopilot off. Its own
+// planted finishing burn goes with it: nothing fires behind a "stop".
 func (w *World) StopAscent() {
-	if c := w.ActiveCraft(); c != nil && c.Ascent != nil {
-		w.ascentHandBack(c)
-		w.StopManualBurn()
+	c := w.ActiveCraft()
+	if c == nil || c.Ascent == nil {
+		return
 	}
+	if c.Ascent.Coast {
+		w.dropFinishingBurn(c)
+		c.Ascent = nil
+		return
+	}
+	w.ascentHandBack(c)
+	w.StopManualBurn()
 }
 
 // ascentHandBack turns the autopilot off when the pilot takes the vessel back:
@@ -191,7 +200,11 @@ func (w *World) ascentHandBack(c *spacecraft.Spacecraft) {
 	if c == nil || c.Ascent == nil {
 		return
 	}
+	coast := c.Ascent.Coast
 	c.Ascent = nil
+	if coast { // the nose is on an ordinary hold already; the planted burn stays, as N's does
+		return
+	}
 	c.AttitudeMode = spacecraft.BurnInertial
 	c.HoldInertial()
 }
@@ -200,7 +213,7 @@ func (w *World) ascentHandBack(c *spacecraft.Spacecraft) {
 // Reports whether an ascent took the key.
 func (w *World) AscentTurn(rad float64) bool {
 	c := w.ActiveCraft()
-	if c == nil || c.Ascent == nil {
+	if c == nil || !c.Ascent.Flying() {
 		return false
 	}
 	// bearing runs clockwise seen from above: the other way about local up
@@ -299,20 +312,102 @@ func (w *World) tickAscent(c *spacecraft.Spacecraft) {
 	if ap == nil {
 		return
 	}
+	if c.Landed || c.Crashed || c.Primary.ID != ap.PrimaryID {
+		c.Ascent = nil
+		return
+	}
 	switch {
 	case ap.Cut:
-		w.queueRaiseEvent(c, "cutoff  %s", apsidesText(c))
-		c.Ascent = nil
-	case c.Landed || c.Crashed || c.Primary.ID != ap.PrimaryID || c.ActiveBurn != nil:
+		w.ascentFirstCutoff(c)
+	case ap.Coast:
+		w.tickAscentCoast(c)
+	case c.ActiveBurn != nil:
 		c.Ascent = nil
 	case c.ActiveStageFuel() <= 0 || c.Thrust <= 0:
-		w.queueRaiseEvent(c, "propellant depleted  %s", apsidesText(c))
-		c.Ascent = nil
+		w.ascentDepleted(c)
 	case c.ManualBurn == nil: // the engine was taken (RCS mode, a cut)
 		c.Ascent = nil
 	default:
 		w.ascentSteer(c)
 	}
+}
+
+func (w *World) ascentDepleted(c *spacecraft.Spacecraft) {
+	w.queueRaiseEvent(c, "propellant depleted  %s", apsidesText(c))
+	c.Ascent = nil
+}
+
+// ascentFirstCutoff is the first of the two burns done: flash it, and unless
+// the orbit is round already, plant the finishing burn at the high point (the C
+// path) and coast to it.
+func (w *World) ascentFirstCutoff(c *spacecraft.Spacecraft) {
+	ap := c.Ascent
+	ap.Cut, ap.Coast = false, true
+	w.queueRaiseEvent(c, "cutoff  %s", apsidesText(c))
+	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+	if el.E < 1 && el.Apoapsis()-el.Periapsis() <= ascentRoundM {
+		c.Ascent = nil
+		return
+	}
+	if c.ActiveStageFuel() <= 0 || c.Thrust <= 0 {
+		w.ascentDepleted(c)
+		return
+	}
+	var err error
+	w.asVessel(c, func() { _, err = w.PlanCircularizeAtApoapsis() })
+	for _, n := range c.Nodes {
+		if err == nil && n.AdvisoryKey == AdvisoryKeyCircularize {
+			ap.NodeID, ap.Period = n.ID, n.EndPeriodSec
+			return
+		}
+	}
+	c.Ascent = nil // nothing planted (no signal, no high point to burn at)
+}
+
+// tickAscentCoast waits for the finishing burn and watches it to its end.
+func (w *World) tickAscentCoast(c *spacecraft.Spacecraft) {
+	ap := c.Ascent
+	for _, n := range c.Nodes {
+		if n.ID == ap.NodeID {
+			return // still to come
+		}
+	}
+	ours := c.ActiveBurn != nil && c.ActiveBurn.EndPeriodSec == ap.Period
+	switch {
+	case ours && c.ActiveStageFuel() <= 0:
+		w.stopFiringBurn(c)
+		w.ascentDepleted(c)
+	case ours:
+		ap.Burning = true
+	case ap.Burning: // it has ended
+		w.queueRaiseEvent(c, "cutoff  %s", apsidesText(c))
+		c.AttitudeMode = spacecraft.BurnPrograde
+		c.Ascent = nil
+	default: // deleted or replaced by the pilot, or another burn is firing
+		c.Ascent = nil
+	}
+}
+
+// dropFinishingBurn removes the autopilot's own planted or firing burn.
+func (w *World) dropFinishingBurn(c *spacecraft.Spacecraft) {
+	ap := c.Ascent
+	for i, n := range c.Nodes {
+		if n.ID == ap.NodeID {
+			c.Nodes = append(c.Nodes[:i], c.Nodes[i+1:]...)
+			return
+		}
+	}
+	if ap.Burning && c.ActiveBurn != nil {
+		w.stopFiringBurn(c)
+	}
+}
+
+// AscentHoldLabel is the GUIDANCE hold: phase of c's ascent.
+func AscentHoldLabel(c *spacecraft.Spacecraft) string {
+	if c.Ascent.Coast && c.ActiveBurn == nil {
+		return "Ascent coast"
+	}
+	return "Ascent insertion"
 }
 
 // apsidesText is an orbit as "200 x 403 km": low point, then high point.
@@ -338,7 +433,7 @@ func (w *World) AscentStatuses() []AscentStatus {
 	var out []AscentStatus
 	active := w.ActiveCraft()
 	for _, c := range w.Crafts {
-		if c == nil || c == active || c.Ascent == nil {
+		if c == nil || c == active || !c.Ascent.Flying() { // decision 8: gone at first cutoff
 			continue
 		}
 		el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())

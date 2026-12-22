@@ -197,7 +197,7 @@ var helpSections = []helpSection{
 		{"U (batch)", "a carrier with two or more payloads: asks, then releases them all in a fan, parting sideways at cm/s; refused within 10° of the velocity ([q] radial first)"},
 		{"batch", "U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick"},
 		{"U (cross-player)", "release your partner's vessel from a shared stack; theirs comes back even if they're offline"},
-		{"L", "ascent: type an orbit altitude above the air; asks first, flies and cuts there; again: stop"},
+		{"L", "ascent: type an orbit altitude above the air; asks first, cuts, then rounds it off; again: stop"},
 		{"↑ / ↓ (ascent)", "turn the plane it holds; ←/→ do nothing; a hold key, z x Z X or b takes the vessel back"},
 		{"alt+l", "orbit altitude: type an altitude and an electric vessel raises or lowers its orbit by itself at any warp; asks first; again while it climbs: stop. On a released batch it spreads every satellite evenly round the orbit, each starting at its own time; on the carrier again: stop the spread. With an ordinary engine (a comsat carrier) it opens the COMSAT SPACING list instead"},
 		{"u", "hand over cargo: while docked to a stack with a Cargo Hold, every cargo load aboard moves into it, one way; the flash states the mass"},

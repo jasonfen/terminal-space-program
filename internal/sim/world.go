@@ -2506,7 +2506,7 @@ func (w *World) ToggleInstantSAS() { w.InstantSAS = !w.InstantSAS }
 //     modes ignore it. v0.9.3+ logic, unchanged — just relocated.
 func (w *World) attitudeContext(c *spacecraft.Spacecraft) (mode spacecraft.BurnMode, rT, vT, aT orbital.Vec3, planeRad float64, burnDir orbital.Vec3) {
 	mode = c.AttitudeMode
-	if c.Ascent != nil && c.ActiveBurn == nil { // ADR 0081: the launch autopilot owns the nose
+	if c.Ascent.Flying() && c.ActiveBurn == nil { // ADR 0081: the launch autopilot owns the nose
 		mode, burnDir = spacecraft.BurnVector, c.Ascent.Dir
 	}
 	if c.ActiveBurn != nil {
@@ -2574,7 +2574,7 @@ func (w *World) TrimNoseDownDeg(c *spacecraft.Spacecraft) float64 {
 // craft is pinned to it. v0.10.0+.
 func (w *World) commandedDirFor(c *spacecraft.Spacecraft) orbital.Vec3 {
 	mode, rT, vT, aT, planeRad, burnDir := w.attitudeContext(c)
-	if c.ActiveBurn != nil || c.Ascent != nil { // a planted burn and the launch autopilot fly their direction, no trims (#1037)
+	if c.ActiveBurn != nil || c.Ascent.Flying() { // a planted burn and the launch autopilot fly their direction, no trims (#1037)
 		return c.BurnDirectionPlantedAtt(mode, rT, vT, aT, planeRad, burnDir)
 	}
 	return c.BurnDirectionForBurnAtt(mode, rT, vT, aT, planeRad, burnDir)
@@ -2643,7 +2643,7 @@ func (w *World) stepThrust(c *spacecraft.Spacecraft, mu, dt float64) {
 		// direction (recomputed per tick — ample for a short burn).
 		thrustFn = c.ThrustAccelFnFixedDir(
 			c.BurnDirectionPlantedAtt(mode, rT, vT, aT, planeRad, burnDir), mu, throttle)
-	case w.InstantSAS && c.Ascent != nil:
+	case w.InstantSAS && c.Ascent.Flying() && c.ActiveBurn == nil:
 		thrustFn = c.ThrustAccelFnFixedDir(burnDir, mu, throttle)
 	case w.InstantSAS && c.ActiveBurn != nil:
 		thrustFn = c.ThrustAccelFnPlantedAtt(mode, mu, throttle, rT, vT, aT) // #1037: no trims
@@ -2691,7 +2691,7 @@ func (w *World) stepThrust(c *spacecraft.Spacecraft, mu, dt float64) {
 		})
 	}
 	c.State = thrustStep(thrustDt)
-	if ap := c.Ascent; ap != nil && c.ActiveBurn == nil && ascentAtCutoff(c, ap, c.State) {
+	if ap := c.Ascent; ap.Flying() && c.ActiveBurn == nil && ascentAtCutoff(c, ap, c.State) {
 		lo, hi := 0.0, thrustDt // ADR 0081: the last sub-step thrusts only up to the target
 		for range 30 {
 			if mid := (lo + hi) / 2; ascentAtCutoff(c, ap, thrustStep(mid)) {

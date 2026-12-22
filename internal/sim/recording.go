@@ -280,7 +280,7 @@ func (w *World) recTPlus(c *spacecraft.Spacecraft, sim time.Time) (time.Duration
 // holdText is the GUIDANCE box's hold cell: name and frame tag.
 func (w *World) holdText(c *spacecraft.Spacecraft) string {
 	if c.Ascent != nil {
-		return "Ascent insertion"
+		return AscentHoldLabel(c)
 	}
 	name, frame := w.attitudeHoldPartsFor(c, c.AttitudeMode)
 	return fmt.Sprintf("%s (%s)", name, frame.Tag())

@@ -23,7 +23,16 @@ type AscentAutopilot struct {
 	TGo        float64      // seconds to cutoff
 	PitchRad   float64      // last commanded pitch above the horizon
 	Cut        bool         // the engine was cut at the target this tick
+
+	Coast   bool    // past first cutoff: the finishing burn is planted or firing
+	NodeID  uint64  // the planted finishing burn
+	Period  float64 // its round-orbit period, what tells its burn from another
+	Burning bool    // the finishing burn has ignited
 }
+
+// Flying reports whether the autopilot holds the nose and the throttle: not in
+// the coast, and not when it is off.
+func (a *AscentAutopilot) Flying() bool { return a != nil && !a.Coast }
 
 // Spacecraft is the player vessel. Mass split: DryMass is the bus, Fuel
 // is consumable. State is relative to Primary.

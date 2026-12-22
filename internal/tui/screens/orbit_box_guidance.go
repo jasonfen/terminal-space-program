@@ -50,7 +50,7 @@ func (v *OrbitView) buildGuidanceBox(w *sim.World) []string {
 	}
 	holdLabel := fmt.Sprintf("%s (%s)", holdName, frameWord)
 	if c.Ascent != nil {
-		holdLabel = v.theme.Warning.Render("Ascent insertion") // ADR 0081; nav: names the frame
+		holdLabel = v.theme.Warning.Render(sim.AscentHoldLabel(c)) // ADR 0081; nav: names the frame
 	}
 	navLabel := fmt.Sprintf("%s", w.NavMode)
 
@@ -60,7 +60,7 @@ func (v *OrbitView) buildGuidanceBox(w *sim.World) []string {
 			headingAbsDeg = hdg
 		}
 	}
-	if c.Ascent != nil {
+	if c.Ascent.Flying() {
 		headingAbsDeg = w.AscentHeadingDeg(c)
 	}
 	headingLabel := readout.Heading(headingAbsDeg)

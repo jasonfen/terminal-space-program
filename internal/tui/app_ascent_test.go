@@ -123,10 +123,18 @@ func TestAscentNoticeAndCutoffFlash(t *testing.T) {
 	}
 	a.Update(keyType(tea.KeyF2))
 	a.world.Clock.WarpIdx = 1
-	for i := 0; i < 20000 && c.Ascent != nil; i++ {
+	for i := 0; i < 20000 && c.Ascent.Flying(); i++ {
 		a.Update(sim.TickMsg{})
 	}
 	if view := a.View(); !strings.Contains(view, "S-IVB: cutoff  200 x 400 km") || strings.Contains(view, "ASCENT  ") {
 		t.Fatalf("no cutoff flash, or the notice stayed:\n%s", view)
+	}
+	a.world.SetActiveCraftIdx(0)
+	if view := a.View(); !strings.Contains(view, "Ascent coast") {
+		t.Fatalf("no coast hold line:\n%s", view)
+	}
+	a.Update(keyRunes("L"))
+	if view := a.View(); !strings.Contains(view, "Stop the ascent?") || !strings.Contains(view, "no finishing burn, S-IVB coasts") {
+		t.Fatalf("coast stop card:\n%s", view)
 	}
 }

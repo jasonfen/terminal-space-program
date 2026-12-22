@@ -5,6 +5,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,10 +23,32 @@ func orbitKm(c *spacecraft.Spacecraft) (pe, ap float64) {
 // planeOf is the unit normal of c's orbit.
 func planeOf(c *spacecraft.Spacecraft) orbital.Vec3 { return c.State.R.Cross(c.State.V).Unit() }
 
-// flyAscent ticks until c's autopilot is off or limit sim time passes.
+// flyAscent ticks to first cutoff: c's autopilot off or coasting, or limit sim
+// time passed.
 func flyAscent(w *World, c *spacecraft.Spacecraft, limit time.Duration) {
-	for t0 := w.Clock.SimTime; c.Ascent != nil && w.Clock.SimTime.Sub(t0) < limit; {
+	for t0 := w.Clock.SimTime; c.Ascent.Flying() && w.Clock.SimTime.Sub(t0) < limit; {
 		w.Tick()
+	}
+}
+
+// finishAscent flies the coast and the finishing burn at 100x and checks the
+// round orbit, its flash and what is left behind.
+func finishAscent(t *testing.T, w *World, c *spacecraft.Spacecraft, altKm float64) {
+	t.Helper()
+	warp := w.Clock.WarpIdx
+	w.Clock.WarpIdx = 2
+	for t0 := w.Clock.SimTime; c.Ascent != nil && w.Clock.SimTime.Sub(t0) < 3*time.Hour; {
+		w.Tick()
+	}
+	w.Clock.WarpIdx = warp
+	pe, ap := orbitKm(c)
+	if c.Ascent != nil || c.ActiveBurn != nil || len(c.Nodes) != 0 || c.AttitudeMode != spacecraft.BurnPrograde ||
+		math.Abs(pe-altKm) > 3 || math.Abs(ap-altKm) > 3 {
+		t.Errorf("finished: ascent %v, %d nodes, hold %v, orbit %.1f x %.1f km, want off, 0, prograde, %.0f round", c.Ascent != nil, len(c.Nodes), c.AttitudeMode, pe, ap, altKm)
+	}
+	want := fmt.Sprintf("%s: cutoff  %.0f x %.0f km", c.Name, pe, ap)
+	if n := len(w.PendingRaiseEvents); n == 0 || w.PendingRaiseEvents[n-1].Text != want {
+		t.Errorf("flashes %v, want last %q", w.PendingRaiseEvents, want)
 	}
 }
 
@@ -87,8 +110,10 @@ func planeErrDeg(plane orbital.Vec3, c *spacecraft.Spacecraft) float64 {
 func checkCutoff(t *testing.T, w *World, c *spacecraft.Spacecraft, plane orbital.Vec3, pe, ap, apTol float64) {
 	t.Helper()
 	gotPe, gotAp := orbitKm(c)
-	if c.Ascent != nil || c.ManualBurn != nil || c.AttitudeMode != spacecraft.BurnPrograde || c.PitchTrim != 0 || c.HeadingTrim != 0 {
-		t.Errorf("after cutoff: ascent %v, burn %v, hold %v, trims %v %v, want off, out, prograde, 0 0", c.Ascent != nil, c.ManualBurn != nil, c.AttitudeMode, c.PitchTrim, c.HeadingTrim)
+	round := gotAp-gotPe <= ascentRoundM/1000
+	if c.Ascent.Flying() || (c.Ascent == nil) != round || (!round && len(c.Nodes) != 1) ||
+		c.ManualBurn != nil || c.AttitudeMode != spacecraft.BurnPrograde || c.PitchTrim != 0 || c.HeadingTrim != 0 {
+		t.Errorf("after cutoff: ascent %+v, %d nodes, burn %v, hold %v, trims %v %v, want coasting (off when round), out, prograde, 0 0", c.Ascent, len(c.Nodes), c.ManualBurn != nil, c.AttitudeMode, c.PitchTrim, c.HeadingTrim)
 	}
 	// apTol 0.05 km: a cut a whole 0.05 s sub-step late is a kilometre of apogee
 	if math.Abs(gotAp-ap) > apTol || math.Abs(gotPe-pe) > 2 {
@@ -150,6 +175,7 @@ func TestAscentFalconUpperStageFliesAloneFromTheDrop(t *testing.T) {
 			if !b.Landed {
 				t.Errorf("booster landed=%v crashed=%v", b.Landed, b.Crashed)
 			}
+			finishAscent(t, w, c, 400) // still on the booster: the burn fires unwatched
 		}
 	}
 }
@@ -165,9 +191,10 @@ func TestAscentOrbitAcrossWorldsThrustAndWarp(t *testing.T) {
 		plane := c.Ascent.Normal
 		flyAscent(w, c, 30*time.Minute)
 		pe, ap := orbitKm(c)
-		if c.Ascent != nil || c.ManualBurn != nil || math.Abs(pe-tc.pe) > 2 || math.Abs(ap-tc.ap) > 1 || planeErrDeg(plane, c) > 0.05 {
+		if c.Ascent.Flying() || c.ManualBurn != nil || math.Abs(pe-tc.pe) > 2 || math.Abs(ap-tc.ap) > 1 || planeErrDeg(plane, c) > 0.05 {
 			t.Errorf("moon %.0f km: %.2f x %.2f km, plane %.3f deg, want %.0f x %.0f and off", tc.alt/1000, pe, ap, planeErrDeg(plane, c), tc.pe, tc.ap)
 		}
+		finishAscent(t, w, c, tc.alt/1000)
 	}
 	for _, x := range []struct {
 		id     string
@@ -222,8 +249,70 @@ func TestAscentFliesTheTurnedPlane(t *testing.T) {
 	turned := c.Ascent.Normal
 	flyAscent(w, c, 40*time.Minute)
 	t.Logf("turn %.2f deg asked, %.3f deg off the turned plane at cutoff", math.Acos(before.Dot(turned))*180/math.Pi, planeErrDeg(turned, c))
-	if d := planeErrDeg(turned, c); c.Ascent != nil || d > 0.2 {
+	if d := planeErrDeg(turned, c); c.Ascent.Flying() || d > 0.2 {
 		t.Errorf("ascent %v, %.3f deg off the turned plane", c.Ascent != nil, d)
+	}
+}
+
+// In the coast: Stop removes the planted burn; a hold key and z x leave it (as
+// N's deorbit burn stays) and only turn the autopilot off; a deleted node turns
+// it off. A tank dry in the coast or in the burn says what it got.
+func TestAscentCoast(t *testing.T) {
+	coast := func() (*World, *spacecraft.Spacecraft) {
+		w, c := climbing(t, "Apollo-TLI", 5500, 300)
+		w.Clock.WarpIdx = 1
+		if err := w.EngageAscent(400e3); err != nil {
+			t.Fatal(err)
+		}
+		flyAscent(w, c, 40*time.Minute)
+		if c.Ascent == nil || !c.Ascent.Coast || len(c.Nodes) != 1 || AscentHoldLabel(c) != "Ascent coast" || len(w.AscentStatuses()) != 0 {
+			t.Fatalf("no coast: %+v, %d nodes", c.Ascent, len(c.Nodes))
+		}
+		return w, c
+	}
+	for _, tc := range []struct {
+		name  string
+		do    func(*World, *spacecraft.Spacecraft)
+		nodes int
+	}{
+		{"L stop", func(w *World, _ *spacecraft.Spacecraft) { w.StopAscent() }, 0},
+		{"hold key", func(w *World, _ *spacecraft.Spacecraft) { w.SetAttitudeMode(spacecraft.BurnRadialOut) }, 1},
+		{"z x", func(w *World, _ *spacecraft.Spacecraft) { w.LandingHandOverThrottle() }, 1},
+		{"node deleted", func(w *World, _ *spacecraft.Spacecraft) { w.DeleteNode(0); w.Tick() }, 0},
+	} {
+		w, c := coast()
+		tc.do(w, c)
+		if c.Ascent != nil || len(c.Nodes) != tc.nodes {
+			t.Errorf("%s: ascent %v, %d nodes, want off and %d", tc.name, c.Ascent != nil, len(c.Nodes), tc.nodes)
+		}
+	}
+	for _, burning := range []bool{false, true} {
+		w, c := coast()
+		if burning {
+			w.Clock.WarpIdx = 2
+			for t0 := w.Clock.SimTime; c.ActiveBurn == nil && w.Clock.SimTime.Sub(t0) < 2*time.Hour; {
+				w.Tick()
+			}
+			w.Tick()
+			if c.ActiveBurn == nil || AscentHoldLabel(c) != "Ascent insertion" {
+				t.Fatalf("no finishing burn: %v", c.ActiveBurn)
+			}
+			w.StopAscent()
+			if c.ActiveBurn != nil || c.Ascent != nil {
+				t.Error("Stop left the finishing burn firing")
+			}
+			continue
+		}
+		c.Stages[0].FuelMass = 0
+		c.SyncFields()
+		w.Clock.WarpIdx = 2
+		for t0 := w.Clock.SimTime; c.Ascent != nil && w.Clock.SimTime.Sub(t0) < 2*time.Hour; {
+			w.Tick()
+		}
+		n := len(w.PendingRaiseEvents)
+		if c.Ascent != nil || len(c.Nodes) != 0 && c.ActiveBurn != nil || !strings.HasPrefix(w.PendingRaiseEvents[n-1].Text, c.Name+": propellant depleted  ") {
+			t.Errorf("dry in the coast: ascent %v, %d nodes, flashes %v", c.Ascent != nil, len(c.Nodes), w.PendingRaiseEvents)
+		}
 	}
 }
 
