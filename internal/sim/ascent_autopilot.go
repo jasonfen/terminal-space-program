@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -34,6 +35,7 @@ const (
 	ascentPlaneFromSpeed = 100.0            // m/s over the ground: below it the plane is the commanded heading's
 	ascentRoundM         = 5_000.0          // a first cutoff this round needs no finishing burn
 	ascentRise           = 10 * time.Second // liftoff with no air: straight up, then the law noses over
+	ascentMinThrustN     = 10_000.0         // a stage with no catalog tier is flown on only with an engine this big
 )
 
 // NewAscent refusals, shown as they read.
@@ -68,7 +70,7 @@ func (w *World) AscentRefusal() error {
 			return fmt.Errorf("ascent: below %.0f km", line/1000)
 		}
 	}
-	if c.Thrust <= 0 || c.Isp <= 0 || c.ActiveStageFuel() <= 0 {
+	if (c.Thrust <= 0 || c.Isp <= 0 || c.ActiveStageFuel() <= 0) && !ascentSpent(c) {
 		return ErrAscentNoEngine
 	}
 	if c.EffectiveThrottle() <= 0 {
@@ -171,6 +173,8 @@ func (w *World) EngageAscent(altM float64) error {
 	w.DisengageLandingAutopilot(c)
 	c.EngineMode = spacecraft.EngineMain
 	c.PitchTrim, c.HeadingTrim = 0, 0
+	// pressed on a spent stage (a reserve cut already taken): drop it first
+	w.ascentStage(c)
 	w.StartManualBurn()
 	if c.ManualBurn == nil {
 		return ErrAscentNoEngine
@@ -262,6 +266,65 @@ func ascentLinear(dr, dv, T float64) (a, b float64) {
 	return dv/T - b*T/2, b
 }
 
+// ascentTimeToGo is the seconds of burn that make dvGo, over every stage the
+// autopilot will fly, as the Saturn V's guidance summed them. The lit set's own
+// rocket equation when it is enough (or nothing above it will be lit); else the
+// stack is burnt down in coarse steps and dropped by the staging rule. A held
+// landing reserve cuts a stage early: once that cut is forecast, it counts.
+func (w *World) ascentTimeToGo(c *spacecraft.Spacecraft, dvGo float64) float64 {
+	core := c.EffectiveThrottle()
+	stageTime := func(mass, mdot, thrust, dv float64) float64 {
+		return mass / mdot * (1 - math.Exp(-dv/(thrust/mdot)))
+	}
+	mdot := c.MassFlowRateAt(core)
+	mass, thrust := c.TotalMass(), c.Thrust*c.LitThrottle(core)
+	t := stageTime(mass, mdot, thrust, dvGo)
+	n := 1
+	if len(c.DecouplePlan) > 0 {
+		n = c.DecouplePlan[0]
+	}
+	if !ascentMayLight(c.Stages, n) {
+		return t // the usual end: the stage going to orbit
+	}
+	sim := *c
+	sim.Stages = slices.Clone(c.Stages)
+	plan := c.DecouplePlan
+	if secs, ok := w.RecoveryCutIn(c); ok { // the reserve will not be burnt
+		if left := mdot * secs; left < sim.Stages[0].FuelMass {
+			sim.Stages[0].DryMass += sim.Stages[0].FuelMass - left
+			sim.Stages[0].FuelMass = left
+		}
+	}
+	const step = 2.0 // seconds; the time to go only has to be about right
+	elapsed := 0.0
+	for elapsed < 2000 {
+		mass, thrust = sim.TotalMass(), sim.Thrust*sim.LitThrottle(core)
+		if mass <= 0 || thrust <= 0 || sim.MassFlowRateAt(core) <= 0 {
+			break
+		}
+		dv := thrust / mass * step
+		if dv >= dvGo {
+			return elapsed + step*dvGo/dv
+		}
+		if sim.Stages[0].FuelMass <= 0 {
+			n = 1
+			if len(plan) > 0 {
+				n, plan = plan[0], plan[1:]
+			}
+			if !ascentMayLight(sim.Stages, n) {
+				break
+			}
+			sim.Stages = sim.Stages[n:]
+			sim.SyncFields()
+			continue
+		}
+		sim.BurnFuelAt(core, step)
+		dvGo -= dv
+		elapsed += step
+	}
+	return t
+}
+
 // ascentSteer writes the commanded nose and the time to go for this tick.
 func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 	ap := c.Ascent
@@ -287,8 +350,7 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 	endSin := clampF((mu/(rp*rp)-vtWant*vtWant/rp)/acc, -1, 1)
 	cosAvg := math.Max((math.Cos(ap.PitchRad)+math.Sqrt(1-endSin*endSin))/2, 0.3)
 	dvGo := math.Max(vtWant-vt, 0) / cosAvg
-	ve := thrust / mdot
-	T := math.Max(mass/mdot*(1-math.Exp(-dvGo/ve)), 1)
+	T := math.Max(w.ascentTimeToGo(c, dvGo), 1)
 
 	if T > ascentFreezeSec || ap.TGo == 0 {
 		fit := math.Max(T, ascentFreezeSec)
@@ -319,6 +381,63 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 	}
 }
 
+// ascentMayLight reports whether the autopilot may leave the bottom n stages of
+// a stack behind and fly on: never the payload, never the stage it is taking to
+// orbit (decision 5). The next engine must be a launcher's (booster, sustainer
+// or transfer tier), or a lander's ascent stage over its descent stage (both can
+// soft-land). A VAB composition has no tier: its engine must be 10 kN or more.
+func ascentMayLight(stages []spacecraft.Stage, n int) bool {
+	if len(stages) == 0 || stages[0].Thrust <= 0 || n >= len(stages) {
+		return false
+	}
+	next := stages[n+spacecraft.LitStageIdx(stages[n:])]
+	switch {
+	case next.Thrust <= 0:
+		return false
+	case stages[0].CanSoftLand && next.CanSoftLand:
+		return true
+	}
+	switch spacecraft.StageTier(next.Name) {
+	case "payload", "tug":
+		return false
+	case "":
+		return next.Thrust >= ascentMinThrustN
+	}
+	return true
+}
+
+// ascentSpent reports whether c's bottom stage has cut (dry, or at its landing
+// reserve) and the autopilot may drop it: what `space` would drop, if anything.
+func ascentSpent(c *spacecraft.Spacecraft) bool {
+	if len(c.Stages) == 0 || c.Stages[0].FuelMass > 0 {
+		return false
+	}
+	n, err := stagePressRefusal(c)
+	return err == nil && ascentMayLight(c.Stages, n)
+}
+
+// ascentStage drops c's spent stage and lights the next, watched or not.
+func (w *World) ascentStage(c *spacecraft.Spacecraft) {
+	if !ascentSpent(c) {
+		return
+	}
+	idx := slices.Index(w.Crafts, c)
+	dropped := c.Stages[0].Name
+	if _, _, err := w.StageActive(idx); err != nil {
+		return // no signal: the dry checks below say what it got
+	}
+	left := "stages"
+	if len(c.Stages) == 1 {
+		left = "stage"
+	}
+	w.queueRaiseEvent(c, "dropped %s, %d %s left", dropped, len(c.Stages), left)
+	c.DryOrder = false
+	// lit here, not by StartManualBurn: that is the pilot's key and would call off their rendezvous warp
+	if c.Ascent.Flying() && c.ManualBurn == nil && c.ActiveStageFuel() > 0 && c.Thrust > 0 {
+		c.ManualBurn = &ManualBurn{StartTime: w.Clock.SimTime}
+	}
+}
+
 // tickAscent runs one tick of c's ascent, called for every vessel.
 func (w *World) tickAscent(c *spacecraft.Spacecraft) {
 	ap := c.Ascent
@@ -329,6 +448,7 @@ func (w *World) tickAscent(c *spacecraft.Spacecraft) {
 		c.Ascent = nil
 		return
 	}
+	w.ascentStage(c) // staging is by engine cut, in every phase
 	switch {
 	case ap.Cut:
 		w.ascentFirstCutoff(c)
@@ -387,7 +507,7 @@ func (w *World) tickAscentCoast(c *spacecraft.Spacecraft) {
 	}
 	ours := c.ActiveBurn != nil && c.ActiveBurn.EndPeriodSec == ap.Period
 	switch {
-	case ours && c.ActiveStageFuel() <= 0:
+	case ours && c.ActiveStageFuel() <= 0: // and ascentStage could not drop it
 		w.stopFiringBurn(c)
 		w.ascentDepleted(c)
 	case ours:

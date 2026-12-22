@@ -2392,7 +2392,9 @@ started with `L` above the air (or over an airless world, in flight or
 landed: straight up about 10 s, then over). It
 levels off low and cuts the engine when the high point is that altitude
 (first cutoff), then plants the finishing **Burn** at the high point, coasts
-(warp free) and flies it to a round orbit before turning itself off. It holds
+(warp free) and flies it to a round orbit before turning itself off. It drops
+each spent stage and lights the next, never the payload or the stage it is
+taking to orbit; by hand nothing drops until `space`. It holds
 the plane it started in. While it steers, warp stays at 10x.
 _Avoid_: Raise (that is the **Commanded Raise**), Autopilot alone (the
 landing one is `Site+ auto`).

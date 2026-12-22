@@ -5,6 +5,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -523,6 +524,202 @@ func TestAscentStaging(t *testing.T) {
 		w.Tick()
 		if c.Ascent == nil || c.ManualBurn == nil || len(w.Crafts) <= n || w.Crafts[n].Ascent != nil {
 			t.Errorf("dry %v: flying %v lit %v", dry, c.Ascent != nil, c.ManualBurn != nil)
+		}
+	}
+}
+
+// What the autopilot may drop, for every loadout (ADR 0081 decision 5): the
+// stages it can leave behind, bottom first, and the engine it then stops on. A
+// new loadout has no row and fails here until someone decides.
+func TestAscentStagingTableEveryLoadout(t *testing.T) {
+	want := map[string]string{
+		"Apollo-TLI": "|S-IVB", "S-IVB-1": "|S-IVB", "ICPS": "|ICPS", "RCS-tug": "|RCS Tug",
+		"Lander": "Descent|Ascent", "Lander-Crewed": "Descent|Ascent",
+		"Saturn-V": "S-IC,S-II|S-IVB", "Apollo-Stack": "S-IC,S-II|S-IVB",
+		"SLS-Block1": "SRBs,Core|ICPS", "SLS-Orion": "SRBs,Core|ICPS", "Orion": "|ESM",
+		"Falcon-9": "F9-S1|F9-S2", "Falcon-9-Dragon": "F9-S1|F9-S2", "Falcon-9-Cargo-Dragon": "F9-S1|F9-S2", "Falcon-9-Starlink-24": "F9-S1|F9-S2",
+		"Falcon-Heavy": "Side Boosters,F9-S1|F9-S2", "Falcon-Heavy-Gateway": "Side Boosters,F9-S1|F9-S2", "Falcon-Heavy-Europa-Clipper": "Side Boosters,F9-S1|F9-S2",
+		"Capsule": "|Capsule", "Dragon": "|Dragon", "Cargo-Dragon": "|Cargo Dragon",
+		"Kern-Stack": "Boost|Transfer", "Vector-V": "Vector-1,Vector-2|Buffer", "Raster-LS": "Raster SRBs,Raster Core|Spool", "Packet-9": "Packet-1|Packet-2",
+		"Buffer": "|Buffer", "Spool": "|Spool", "Socket-Lander": "Descent|Ascent", "Token-Pod": "|Pod",
+		"Relay-Tug": "|NTR Tug", "Gateway": "|PPE", "Station-Keeper": "|Ion Keeper", "Deep-Space-Relay": "|Deep-Space Relay",
+		"Relay-Comsat": "|Relay Comsat", "Ground-Station-Lander": "|Ground Station", "Science-Probe": "|Science Probe",
+		"Comsat-Carrier-3": "|NTR Tug", "Lunar-Relay-Carrier-3": "|NTR Tug", "Survey-Pack": "|NTR Tug", "Europa-Clipper": "|Europa Clipper",
+		"Probe-Sat": "|Probe Sat", "Nudge-Tug": "|Nudge Tug", "Thread-Relay": "|Thread Relay", "Heartbeat-Keeper": "|Heartbeat Keeper",
+		"Uplink-Relay": "|Uplink Relay", "Relay-Node": "|Relay Node", "Endpoint-Station": "|Endpoint Station", "Scalar-Probe": "|Scalar Probe",
+		"Node-Carrier-3": "|Thread Relay", "Scan-Pack": "|Thread Relay",
+	}
+	for _, id := range spacecraft.LoadoutOrder {
+		c := spacecraft.NewFromLoadout(id)
+		stages, plan := c.Stages, c.DecouplePlan
+		var dropped []string
+		for {
+			n := 1
+			if len(plan) > 0 {
+				n, plan = plan[0], plan[1:]
+			}
+			if !ascentMayLight(stages, n) {
+				break
+			}
+			for _, s := range stages[:n] {
+				dropped = append(dropped, s.Name)
+			}
+			stages = stages[n:]
+		}
+		got := strings.Join(dropped, ",") + "|" + stages[spacecraft.LitStageIdx(stages)].Name
+		if got != want[id] {
+			t.Errorf("%s: drops and stops on %q, table says %q", id, got, want[id])
+		}
+	}
+	// a VAB stage has no tier: 10 kN is the smallest engine flown on, equal included
+	for thrust, ok := range map[float64]bool{ascentMinThrustN: true, ascentMinThrustN - 1: false} {
+		st := []spacecraft.Stage{{Name: "A S1", Thrust: 1e6}, {Name: "A S2", Thrust: thrust}}
+		if ascentMayLight(st, 1) != ok {
+			t.Errorf("unnamed stage of %.0f N: %v, want %v", thrust, !ok, ok)
+		}
+	}
+}
+
+// Falcon Heavy + Gateway from the pad, L on the side boosters at 51 km and no
+// key after it, the pilot gone to a booster before the core is spent: both
+// drops, the core and boosters recovered, a low point at 200 km (the stages to
+// come counted: without them it levelled at 253), then the round 400.
+func TestAscentStagesItselfFromThePad(t *testing.T) {
+	slowTest(t)
+	w := mustWorld(t)
+	w.Crafts, w.ActiveCraftIdx = nil, -1
+	stages := spacecraft.NewFromLoadout("Falcon-Heavy-Gateway").Stages
+	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Falcon-Heavy-Gateway", ParentBodyID: "earth", Launchpad: true,
+		Latitude: DefaultLaunchpadLatitude, LongitudeOffset: DefaultLaunchpadLongitudeEast,
+		Recover: w.defaultRecoverFor(stages, "earth", DefaultLaunchpadLatitude, -80.6)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.RecomputeCommGraph()
+	c.Throttle, c.EngineMode, c.AttitudeMode = 1, spacecraft.EngineMain, spacecraft.BurnRadialOut
+	w.StartManualBurn()
+	for t0 := w.Clock.SimTime; c.Altitude() < 51_100; {
+		switch el := w.Clock.SimTime.Sub(t0).Seconds(); {
+		case el > 8 && el < 14:
+			c.PitchTrim = 0.015
+		case el >= 14 && c.AttitudeMode == spacecraft.BurnRadialOut:
+			c.PitchTrim, c.AttitudeMode = 0, spacecraft.BurnSurfacePrograde
+		}
+		w.Tick()
+		if w.Clock.SimTime.Sub(t0) > 5*time.Minute {
+			t.Fatal("never reached 51 km")
+		}
+	}
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	w.Clock.WarpIdx = 1
+	for len(w.Crafts) < 3 && c.Ascent.Flying() {
+		w.Tick()
+	}
+	w.SetActiveCraftIdx(1) // a side booster
+	flyAscent(w, c, 30*time.Minute)
+	pe, ap := orbitKm(c)
+	if len(w.Crafts) != 4 || len(c.Stages) != 3 || c.Name != "F9-S2" || math.Abs(pe-200) > 2 || math.Abs(ap-400) > 1 {
+		t.Errorf("%d vessels, %q %d stages, %.1f x %.1f, want 4, F9-S2 with 3, 200 x 400", len(w.Crafts), c.Name, len(c.Stages), pe, ap)
+	}
+	var texts []string
+	for _, e := range w.PendingRaiseEvents {
+		texts = append(texts, e.Text)
+	}
+	for _, want := range []string{"F9-S1: dropped Side Boosters, 4 stages left", "F9-S2: dropped F9-S1, 3 stages left"} {
+		if !slices.Contains(texts, want) {
+			t.Errorf("flashes %v, want %q", texts, want)
+		}
+	}
+	flyDown(w, w.Crafts[1:]...)
+	for _, b := range w.Crafts[1:] {
+		if !b.Landed || b.Crashed {
+			t.Errorf("%s: landed %v crashed %v", b.Name, b.Landed, b.Crashed)
+		}
+	}
+	finishAscent(t, w, c, 400)
+}
+
+// The stage going to orbit is never dropped; a stage that is spent in the coast
+// or in the finishing burn hands the burn to the next launcher stage; L on a
+// spent first stage drops it first; by hand nothing drops.
+func TestAscentStagingEdges(t *testing.T) {
+	drain := func(c *spacecraft.Spacecraft) {
+		c.Stages[0].FuelMass = 0
+		c.SyncFields()
+	}
+	// Falcon 9 + Dragon on its second stage, dry: the Dragon's engine stays unlit
+	w, c := climbing(t, "Falcon-9-Dragon", 5500, 300)
+	if _, _, err := w.StageActive(0); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	drain(c)
+	w.Tick()
+	w.Tick()
+	if c.Ascent != nil || len(c.Stages) != 3 || !strings.HasPrefix(w.PendingRaiseEvents[0].Text, "F9-S2: propellant depleted") {
+		t.Errorf("dry orbit stage: ascent %v, %d stages, %v", c.Ascent != nil, len(c.Stages), w.PendingRaiseEvents)
+	}
+	// by hand a spent stage stays until space
+	w, c = climbing(t, "Falcon-9", 3000, 600)
+	drain(c)
+	w.Tick()
+	w.Tick()
+	if len(c.Stages) != 2 {
+		t.Errorf("by hand: %d stages", len(c.Stages))
+	}
+	// L on that spent stage drops it and lights the next
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Stages) != 1 || c.ManualBurn == nil || c.Ascent == nil {
+		t.Errorf("L on a spent stage: %d stages, lit %v", len(c.Stages), c.ManualBurn != nil)
+	}
+	// a tank burnt dry under the autopilot on a vessel nobody flies: dropped, next lit
+	w, c = climbing(t, "Falcon-9", 3000, 600)
+	c.Stages[0].FuelMass = 3000
+	c.SyncFields()
+	if _, err := w.SpawnCraft(SpawnSpec{LoadoutID: "ICPS", ParentBodyID: "earth", AltitudeM: 600e3}); err != nil {
+		t.Fatal(err)
+	}
+	w.ActiveCraftIdx = 0
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	w.SetActiveCraftIdx(1)
+	for range 200 {
+		w.Tick()
+	}
+	if len(c.Stages) != 1 || c.ManualBurn == nil || c.Ascent == nil {
+		t.Errorf("unwatched dry stage: %d stages, lit %v, ascent %v", len(c.Stages), c.ManualBurn != nil, c.Ascent != nil)
+	}
+	// SLS: the Core spent in the coast, or in the finishing burn, and the ICPS flies it
+	for _, inBurn := range []bool{false, true} {
+		w, c = climbing(t, "SLS-Block1", 5500, 300)
+		w.Clock.WarpIdx = 1
+		if _, _, err := w.StageActive(0); err != nil { // the boosters
+			t.Fatal(err)
+		}
+		if err := w.EngageAscent(400e3); err != nil {
+			t.Fatal(err)
+		}
+		flyAscent(w, c, 30*time.Minute)
+		if c.Ascent == nil || c.Name != "Core" {
+			t.Fatalf("no coast on the Core: %q %+v", c.Name, c.Ascent)
+		}
+		if inBurn {
+			w.Clock.WarpIdx = 2
+			for t0 := w.Clock.SimTime; c.ActiveBurn == nil && w.Clock.SimTime.Sub(t0) < 2*time.Hour; {
+				w.Tick()
+			}
+		}
+		drain(c)
+		finishAscent(t, w, c, 400)
+		if c.Name != "ICPS" {
+			t.Errorf("in burn %v: on %q, want the ICPS", inBurn, c.Name)
 		}
 	}
 }
