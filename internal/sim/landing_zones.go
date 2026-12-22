@@ -351,6 +351,9 @@ func (w *World) claimLZ(c *spacecraft.Spacecraft) (fresh bool, err error) {
 // (decision 5) and let go again if no burn was planted.
 func (w *World) PlanDeorbitOnly() (*DeorbitPlan, error) {
 	c := w.ActiveCraft()
+	if err := landingStackRefusal(c); err != nil {
+		return nil, err
+	}
 	fresh, err := w.claimLZ(c)
 	if err != nil {
 		return nil, err

@@ -84,6 +84,47 @@ var (
 	ErrDeorbitNoEngine   = errors.New("no engine")
 )
 
+// A stack that is not a landing configuration: each line names the next step.
+var (
+	ErrDeorbitDropSIVB  = errors.New("drop the S-IVB, then transpose (D)")
+	ErrDeorbitTranspose = errors.New("transpose first (D)")
+	ErrDeorbitUndockLM  = errors.New("undock the LM first (U)")
+	ErrDeorbitUndock    = errors.New("undock first (U)")
+)
+
+// landingStackRefusal is why N and B will not touch c's stack (#1128, #1131),
+// nil when they may. On the ground or crashed, the other refusals speak.
+func landingStackRefusal(c *spacecraft.Spacecraft) error {
+	if c == nil || c.Landed || c.Crashed {
+		return nil
+	}
+	if n := len(c.Stages); n > 4 && TransposeReady(&spacecraft.Spacecraft{Stages: c.Stages[n-4:]}) {
+		return ErrDeorbitDropSIVB // the Apollo stack with launch stages still under the LM
+	}
+	docked := len(c.DockedComponents) > 1
+	var lm, csm bool
+	for _, s := range c.Stages {
+		lm = lm || s.Name == "Descent" || s.Name == "Ascent"
+		csm = csm || s.Name == "SM" || s.Name == "CM"
+	}
+	switch {
+	case docked && lm && csm:
+		return ErrDeorbitUndockLM
+	case TransposeReady(c):
+		return ErrDeorbitTranspose
+	case docked && landingDrop(c):
+		// any other composite whose drop would take a whole docked vessel
+		drop := 0
+		for !c.Stages[drop].CanSoftLand {
+			drop++
+		}
+		if drop >= len(c.DockedComponents[0].Stages) {
+			return ErrDeorbitUndock
+		}
+	}
+	return nil
+}
+
 // ErrBoostbackNoSolution: no boostback, with any entry burn, lets the stage land
 // on the site.
 var ErrBoostbackNoSolution = errors.New("no boostback lands on the site")
@@ -278,6 +319,9 @@ func (w *World) DeorbitPreflight() error {
 	}
 	if c.Landed {
 		return ErrDeorbitLanded
+	}
+	if err := landingStackRefusal(c); err != nil {
+		return err
 	}
 	if _, _, _, err := w.deorbitSite(c); err != nil {
 		return err
