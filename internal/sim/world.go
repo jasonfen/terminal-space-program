@@ -2643,8 +2643,6 @@ func (w *World) stepThrust(c *spacecraft.Spacecraft, mu, dt float64) {
 		// direction (recomputed per tick — ample for a short burn).
 		thrustFn = c.ThrustAccelFnFixedDir(
 			c.BurnDirectionPlantedAtt(mode, rT, vT, aT, planeRad, burnDir), mu, throttle)
-	case w.InstantSAS && c.Ascent.Flying() && c.ActiveBurn == nil:
-		thrustFn = c.ThrustAccelFnFixedDir(burnDir, mu, throttle)
 	case w.InstantSAS && c.ActiveBurn != nil:
 		thrustFn = c.ThrustAccelFnPlantedAtt(mode, mu, throttle, rT, vT, aT) // #1037: no trims
 	case w.InstantSAS:

@@ -2395,7 +2395,8 @@ levels off low and cuts the engine when the high point is that altitude
 (warp free) and flies it to a round orbit before turning itself off. It drops
 each spent stage and lights the next, never the payload or the stage it is
 taking to orbit; by hand nothing drops until `space`. It holds
-the plane it started in. While it steers, warp stays at 10x.
+the plane it started in, is never cut on an escape path or a low point in the
+air or the ground, and ends if a planted burn fires mid-climb. While it steers, warp stays at 10x.
 _Avoid_: Raise (that is the **Commanded Raise**), Autopilot alone (the
 landing one is `Site+ auto`).
 

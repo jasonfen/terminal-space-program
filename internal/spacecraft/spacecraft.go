@@ -24,6 +24,11 @@ type AscentAutopilot struct {
 	PitchRad   float64      // last commanded pitch above the horizon
 	Cut        bool         // the engine was cut at the target this tick
 
+	Terminal bool // the speed is made short of the orbit: steer the low point to safety
+	Over     bool // Terminal: the high point was past the typed altitude this tick
+	Settle   time.Time // Terminal: from then on any safe orbit is cut on
+	Settled  bool      // Terminal: that time has passed
+
 	Coast   bool    // past first cutoff: the finishing burn is planted or firing
 	NodeID  uint64  // the planted finishing burn
 	Period  float64 // its round-orbit period, what tells its burn from another

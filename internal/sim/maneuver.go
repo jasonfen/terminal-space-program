@@ -115,6 +115,9 @@ func (w *World) ToggleManualBurn() {
 		return
 	}
 	if c.ManualBurn != nil {
+		if c.Ascent != nil && !w.canCommand(c) {
+			return // the engine is the ascent's, and it takes no command
+		}
 		if c.SolidLit() { // ADR 0058 decision 4: a solid can't be cut, so b is x on all
 			w.SetThrottleFor(ThrottleAll, 0)
 			return

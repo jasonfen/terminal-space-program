@@ -212,6 +212,46 @@ func TestAscentOrbitAcrossWorldsThrustAndWarp(t *testing.T) {
 			checkCutoff(t, w, c, plane, 200.4, 400, 0.05)
 		}
 	}
+	// engaged late: the speed made short of the orbit, or a state the profile
+	// fit loses. Each of these ran dry, escaped or cut on the surface.
+	for _, x := range []struct {
+		id                        string
+		hKm, vt, vr, typed, apMax float64
+	}{
+		{"Apollo-TLI", 175, 7400, 300, 400, 420},
+		{"Apollo-TLI", 175, 6500, -400, 400, 420},
+		{"ICPS", 175, 7400, 0, 400, 420},
+		{"Apollo-TLI", 150, 7000, 0, 400, 420},
+		{"Apollo-TLI", 300, 6000, 0, 200, 220},
+		{"Lander-Crewed", 10, 1500, 0, 100, 120},
+		{"Lander-Crewed", 10, 1600, 0, 100, 200}, // the nose cannot keep up: any safe orbit, after 90 s
+	} {
+		var w *World
+		var c *spacecraft.Spacecraft
+		if x.id == "Lander-Crewed" {
+			w, c = moonAscent(t)
+		} else {
+			w, c = climbing(t, x.id, x.vt, x.vr)
+		}
+		up := c.State.R.Unit()
+		along := c.State.V.Sub(up.Scale(c.State.V.Dot(up))).Unit()
+		c.State.R = up.Scale(c.Primary.RadiusMeters() + x.hKm*1000)
+		c.State.V = along.Scale(x.vt).Add(up.Scale(x.vr))
+		if err := w.EngageAscent(x.typed * 1000); err != nil {
+			t.Fatal(err)
+		}
+		w.Clock.WarpIdx = 1
+		flyAscent(w, c, 40*time.Minute)
+		safeKm := 10.0
+		if atm := c.Primary.Atmosphere; atm != nil {
+			safeKm = atm.CutoffAltitude / 1000
+		}
+		pe, ap := orbitKm(c)
+		flash := c.Name + ": cutoff  "
+		if c.Ascent.Flying() || pe < safeKm-0.5 || ap > x.apMax || ap < 0 || len(w.PendingRaiseEvents) != 1 || !strings.HasPrefix(w.PendingRaiseEvents[0].Text, flash) {
+			t.Errorf("%s %.0f km %.0f/%.0f typed %.0f: %.0f x %.0f km, flying %v, %v", x.id, x.hKm, x.vt, x.vr, x.typed, pe, ap, c.Ascent.Flying(), w.PendingRaiseEvents)
+		}
+	}
 }
 
 // L landed with no air (slice 3): straight up for 10 s, then the law, from the
@@ -439,6 +479,51 @@ func TestAscentHandBack(t *testing.T) {
 	}
 }
 
+// A planted burn that fires mid-climb takes the vessel: the engine is not left
+// lit behind it, and it is said.
+func TestAscentEndsOnAPlantedBurn(t *testing.T) {
+	w, c := climbing(t, "S-IVB-1", 3000, 600)
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	w.Tick()
+	if _, err := w.PlanCircularizeAtApoapsis(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 20000 && c.Ascent != nil; i++ {
+		w.Tick()
+	}
+	want := c.Name + ": ascent off, planted burn"
+	if c.Ascent != nil || c.ManualBurn != nil || c.ActiveBurn == nil || len(w.PendingRaiseEvents) == 0 || w.PendingRaiseEvents[len(w.PendingRaiseEvents)-1].Text != want {
+		t.Errorf("ascent %v, engine lit %v, planted %v, %v, want off, out, firing, %q", c.Ascent != nil, c.ManualBurn != nil, c.ActiveBurn != nil, w.PendingRaiseEvents, want)
+	}
+}
+
+// With no signal the ascent takes no command, as a hold key is refused.
+func TestAscentNoSignalTakesNoCommand(t *testing.T) {
+	for name, do := range map[string]func(*World){
+		"z x":    func(w *World) { w.LandingHandOverThrottle() },
+		"b":      func(w *World) { w.LandingTakeEngine(); w.ToggleManualBurn() },
+		"L stop": func(w *World) { w.StopAscent() },
+		"arrow":  func(w *World) { w.AscentTurn(spacecraft.HeadingTrimStepRad) },
+	} {
+		w, c := climbing(t, "S-IVB-1", 3000, 600)
+		if err := w.EngageAscent(400e3); err != nil {
+			t.Fatal(err)
+		}
+		w.Tick()
+		c.Controllable = false
+		plane := c.Ascent.Normal
+		do(w)
+		if c.Ascent == nil || c.ManualBurn == nil || c.Ascent.Normal != plane {
+			t.Errorf("%s: ascent %v lit %v turned %v, want untouched", name, c.Ascent != nil, c.ManualBurn != nil, c.Ascent != nil && c.Ascent.Normal != plane)
+		}
+		if _, blocked := w.CommBlockedFlash(); !blocked {
+			t.Errorf("%s: no NO SIGNAL flash", name)
+		}
+	}
+}
+
 // Refusals are facts, and each limit takes the equal case.
 func TestAscentRefusals(t *testing.T) {
 	refuse := func(w *World, alt float64) string {
@@ -448,10 +533,11 @@ func TestAscentRefusals(t *testing.T) {
 		return ""
 	}
 	w, c := climbing(t, "S-IVB-1", 3000, 600)
-	if got := refuse(w, 150e3); got != "" {
-		t.Errorf("typed at the atmosphere cutoff refused: %q", got)
+	floor := OrbitFloorForCraft(c)
+	if got := refuse(w, floor); got != "" {
+		t.Errorf("typed at the Orbit Floor refused: %q", got)
 	}
-	if got := refuse(w, 149e3); got != "ascent: 149 km is inside the air" {
+	if got := refuse(w, floor-1000); got != "ascent: 174 km is below the 175 km floor" {
 		t.Errorf("got %q", got)
 	}
 	for alt, want := range map[float64]string{51_000.001: "", 50e3: "ascent: below 51 km"} {

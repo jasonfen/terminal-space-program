@@ -35,7 +35,15 @@ const (
 	ascentPlaneFromSpeed = 100.0            // m/s over the ground: below it the plane is the commanded heading's
 	ascentRoundM         = 5_000.0          // a first cutoff this round needs no finishing burn
 	ascentRise           = 10 * time.Second // liftoff with no air: straight up, then the law noses over
+	ascentSettle         = 90 * time.Second // terminal mode: time to reach the typed high point before any safe orbit will do
 	ascentMinThrustN     = 10_000.0         // a stage with no catalog tier is flown on only with an engine this big
+	ascentApoOverM       = 20_000.0         // a high point this far past the typed altitude is an overshoot
+	ascentAirlessMarginM = 10_000.0         // least low point over an airless surface (half the typed altitude if less)
+	ascentClearM         = 5_000.0          // terminal mode: climb this far clear of the air or ground
+	ascentSpeedDead      = 5.0              // terminal mode: m/s of the wanted speed that needs no tangential thrust
+	ascentClimbSec       = 60.0             // terminal mode: seconds to close the height to the level-off
+	ascentClimbMax       = 150.0            // and the fastest it climbs or sinks doing it, m/s
+	ascentNullSec        = 5.0              // and the time constant of the vertical speed
 )
 
 // NewAscent refusals, shown as they read.
@@ -90,8 +98,8 @@ func (w *World) AscentAltRefusal(altM float64) error {
 	if err := w.AscentRefusal(); err != nil {
 		return err
 	}
-	if atm := w.ActiveCraft().Primary.Atmosphere; atm != nil && altM < atm.CutoffAltitude {
-		return fmt.Errorf("ascent: %.0f km is inside the air", altM/1000)
+	if floor := OrbitFloorForCraft(w.ActiveCraft()); altM < floor {
+		return fmt.Errorf("ascent: %.0f km is below the %.0f km floor", math.Floor(altM/1000), floor/1000)
 	}
 	return nil
 }
@@ -189,7 +197,7 @@ func (w *World) EngageAscent(altM float64) error {
 // planted finishing burn goes with it: nothing fires behind a "stop".
 func (w *World) StopAscent() {
 	c := w.ActiveCraft()
-	if c == nil || c.Ascent == nil {
+	if c == nil || c.Ascent == nil || !w.canCommand(c) {
 		return
 	}
 	if c.Ascent.Coast {
@@ -204,7 +212,7 @@ func (w *World) StopAscent() {
 // ascentHandBack turns the autopilot off when the pilot takes the vessel back:
 // the nose stays where it points and the engine stays as it is.
 func (w *World) ascentHandBack(c *spacecraft.Spacecraft) {
-	if c == nil || c.Ascent == nil {
+	if c == nil || c.Ascent == nil || !w.canCommand(c) {
 		return
 	}
 	coast := c.Ascent.Coast
@@ -223,6 +231,9 @@ func (w *World) AscentTurn(rad float64) bool {
 	if c == nil || !c.Ascent.Flying() {
 		return false
 	}
+	if !w.canCommand(c) {
+		return true // the key is the ascent's, and it is refused
+	}
 	// bearing runs clockwise seen from above: the other way about local up
 	c.Ascent.Normal = orbital.Rotate(c.Ascent.Normal, c.State.R.Unit(), -rad).Unit()
 	return true
@@ -238,24 +249,88 @@ func ascentSafeLevelM(c *spacecraft.Spacecraft, targetAltM float64) float64 {
 	return math.Min(targetAltM, OrbitFloorForCraft(c)+above)
 }
 
-// ascentAtCutoff reports whether state s is the orbit asked for: the high point
-// at the typed altitude with the low point out of the air.
+// ascentSafeR is the radius the low point must clear: the top of the air, or a
+// margin over an airless surface.
+func ascentSafeR(c *spacecraft.Spacecraft, targetAltM float64) float64 {
+	if atm := c.Primary.Atmosphere; atm != nil {
+		return c.Primary.RadiusMeters() + atm.CutoffAltitude
+	}
+	return c.Primary.RadiusMeters() + math.Min(ascentAirlessMarginM, targetAltM/2)
+}
+
+// ascentAim is the orbit steered for, level-off radius by typed radius, and its
+// speed at the low point.
+func ascentAim(c *spacecraft.Spacecraft, targetAltM float64) (rp, ra, v float64) {
+	radius := c.Primary.RadiusMeters()
+	// a vessel already higher levels off where it is, never above the typed altitude
+	level := math.Min(targetAltM, math.Max(ascentSafeLevelM(c, targetAltM), c.Altitude()))
+	rp, ra = radius+level, radius+targetAltM
+	return rp, ra, perigeeSpeed(c, rp, ra)
+}
+
+func perigeeSpeed(c *spacecraft.Spacecraft, rp, ra float64) float64 {
+	return math.Sqrt(2 * c.Primary.GravitationalParameter() * ra / (rp * (ra + rp)))
+}
+
+// ascentTerminalAim is the terminal mode's: level off where it is once that is
+// safely clear, since climbing to the level-off height throws the low point away.
+func ascentTerminalAim(c *spacecraft.Spacecraft, targetAltM float64) (rp, ra, v float64) {
+	rp, ra, _ = ascentAim(c, targetAltM)
+	clear := ascentSafeR(c, targetAltM) + ascentClearM
+	rp = math.Min(rp, math.Max(c.Primary.RadiusMeters()+c.Altitude(), clear))
+	return rp, ra, perigeeSpeed(c, rp, ra)
+}
+
+// ascentAtCutoff reports whether state s is an orbit to cut on: bound, the low
+// point clear of the air or the ground, and the high point at the typed
+// altitude. The terminal mode also cuts past it: on the way down to it, or with
+// nothing left to gain (the finishing burn rounds off what it got).
 func ascentAtCutoff(c *spacecraft.Spacecraft, ap *spacecraft.AscentAutopilot, s physics.StateVector) bool {
 	radius := c.Primary.RadiusMeters()
 	el := orbital.ElementsFromState(s.R, s.V, c.Primary.GravitationalParameter())
 	if el.E >= 1 || el.A <= 0 {
-		return true
-	}
-	safe := radius
-	if atm := c.Primary.Atmosphere; atm != nil {
-		safe += atm.CutoffAltitude
+		return false
 	}
 	rp, ra := el.A*(1-el.E), el.A*(1+el.E)
-	if rp < safe {
+	if rp < ascentSafeR(c, ap.TargetAltM) {
 		return false
 	}
 	wantRa, level := radius+ap.TargetAltM, radius+ascentSafeLevelM(c, ap.TargetAltM)
-	return ra >= wantRa && (rp >= level-ascentPerigeeSlackM || el.A >= (wantRa+level)/2)
+	if ap.Terminal {
+		_, _, vWant := ascentTerminalAim(c, ap.TargetAltM)
+		up := s.R.Unit()
+		vr := s.V.Dot(up)
+		// cut as the high point crosses the typed altitude, from either side
+		crossed := ra >= wantRa-ascentPerigeeSlackM
+		if ap.Over {
+			crossed = ra <= wantRa+ascentPerigeeSlackM
+		}
+		return crossed || ap.Settled ||
+			math.Abs(vr) < ascentSpeedDead && math.Abs(s.V.Sub(up.Scale(vr)).Norm()-vWant) <= ascentSpeedDead
+	}
+	return ra >= wantRa && (rp >= level-ascentPerigeeSlackM || el.A >= (wantRa+level)/2 && ra <= wantRa+ascentApoOverM)
+}
+
+// ascentTerminal nulls the vertical speed toward the level-off height; what
+// thrust is left goes along or against the orbit until the speed is the wanted
+// one, then straight up or down.
+func ascentTerminal(c *spacecraft.Spacecraft, rp, vtWant, acc, grav float64) {
+	ap := c.Ascent
+	up := c.State.R.Unit()
+	tHat := ap.Normal.Cross(up).Unit()
+	vr, vt := c.State.V.Dot(up), c.State.V.Dot(tHat)
+	vrWant := clampF((rp-c.State.R.Norm())/ascentClimbSec, -ascentClimbMax, ascentClimbMax)
+	sinP := clampF(((vrWant-vr)/ascentNullSec+grav)/acc, -1, 1)
+	cosP := math.Sqrt(1 - sinP*sinP)
+	switch {
+	case vt > vtWant+ascentSpeedDead:
+		cosP = -cosP
+	case vt >= vtWant-ascentSpeedDead:
+		cosP, sinP = 0, math.Copysign(1, sinP)
+	}
+	ap.TGo = math.Hypot(vt-vtWant, vr) / acc
+	ap.PitchRad = math.Asin(sinP)
+	ap.Dir = up.Scale(sinP).Add(tHat.Scale(cosP)).Unit()
 }
 
 // ascentLinear is the A and B of an acceleration A+B*t over T that moves the
@@ -334,18 +409,29 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 	if mass <= 0 || mdot <= 0 || thrust <= 0 {
 		return
 	}
-	mu, radius := c.Primary.GravitationalParameter(), c.Primary.RadiusMeters()
+	mu := c.Primary.GravitationalParameter()
 	r := c.State.R.Norm()
 	up := c.State.R.Unit()
 	tHat := ap.Normal.Cross(up).Unit() // prograde level direction in the held plane
 	nHat := up.Cross(tHat)
 	vr, vt := c.State.V.Dot(up), c.State.V.Dot(tHat)
-	// a vessel already higher levels off where it is, never above the typed altitude
-	level := math.Min(ap.TargetAltM, math.Max(ascentSafeLevelM(c, ap.TargetAltM), c.Altitude()))
-	rp, ra := radius+level, radius+ap.TargetAltM
-	vtWant := math.Sqrt(2 * mu * ra / (rp * (ra + rp))) // perigee speed of rp x ra
+	_, ra, vtWant := ascentAim(c, ap.TargetAltM)
 	acc := thrust / mass
 	grav := mu/(r*r) - vt*vt/r
+	// The speed made, or on an escape path, with no orbit to cut on: no time to
+	// go is left to fit a profile over, so steer the vertical speed itself.
+	if el := orbital.ElementsFromState(c.State.R, c.State.V, mu); !ap.Terminal && !ap.Rising && (vt > vtWant+ascentSpeedDead || el.E >= 1) {
+		ap.Terminal, ap.Settle = true, w.Clock.SimTime.Add(ascentSettle)
+	}
+	rp, _, _ := ascentAim(c, ap.TargetAltM)
+	if ap.Terminal {
+		rp, _, vtWant = ascentTerminalAim(c, ap.TargetAltM)
+		el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+		ap.Over = el.E >= 1 || el.A*(1+el.E) > ra
+		ap.Settled = !w.Clock.SimTime.Before(ap.Settle)
+		ascentTerminal(c, rp, vtWant, acc, grav)
+		return
+	}
 
 	endSin := clampF((mu/(rp*rp)-vtWant*vtWant/rp)/acc, -1, 1)
 	cosAvg := math.Max((math.Cos(ap.PitchRad)+math.Sqrt(1-endSin*endSin))/2, 0.3)
@@ -454,8 +540,9 @@ func (w *World) tickAscent(c *spacecraft.Spacecraft) {
 		w.ascentFirstCutoff(c)
 	case ap.Coast:
 		w.tickAscentCoast(c)
-	case c.ActiveBurn != nil:
-		c.Ascent = nil
+	case c.ActiveBurn != nil: // a planted burn takes the vessel, and nothing stays lit behind it
+		c.ManualBurn, c.Ascent = nil, nil
+		w.queueRaiseEvent(c, "ascent off, planted burn")
 	case c.ActiveStageFuel() <= 0 || c.Thrust <= 0:
 		w.ascentDepleted(c)
 	case c.ManualBurn == nil: // the engine was taken (RCS mode, a cut)
