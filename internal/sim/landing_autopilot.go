@@ -474,6 +474,9 @@ func (w *World) EngageLandingNoseHold() error {
 // refused the plan stays planted and is returned with the error.
 func (w *World) PlanDeorbitAndEngage() (*DeorbitPlan, error) {
 	c := w.ActiveCraft()
+	if err := landingStackRefusal(c); err != nil {
+		return nil, err
+	}
 	fresh, err := w.claimLZ(c) // before the plan, so the burn aims at the claimed LZ
 	if err != nil {
 		return nil, err

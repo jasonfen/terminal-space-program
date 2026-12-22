@@ -459,6 +459,10 @@ func TestDeorbitRefusalWords(t *testing.T) {
 		{&sim.DeorbitOffTrackError{OffDeg: 4.2, Reaches: true, UnderIn: 7*time.Hour + 40*time.Minute}, "site 4.2° off your track, under it in 7h40m"},
 		{&sim.DeorbitOffTrackError{OffDeg: 80, LatDeg: -78, ReachDeg: 51.6}, "site at 78°S, your orbit reaches 51.6°"},
 		{sim.ErrDeorbitFalling, "already falling, fly miss:"},
+		{sim.ErrDeorbitDropSIVB, "drop the S-IVB, then transpose (D)"}, // #1128
+		{sim.ErrDeorbitTranspose, "transpose first (D)"},
+		{sim.ErrDeorbitUndockLM, "undock the LM first (U)"}, // #1131
+		{sim.ErrDeorbitUndock, "undock first (U)"},
 		{&sim.BoostbackNoLandingError{CueAltM: 163225}, "landing burn lights 163.2 km up"}, // ADR 0069 decision 14
 		{sim.ErrBoostbackNoSolution, "no boostback lands on the site"},
 		{&sim.BoostbackShortError{Need: 3742, Have: 2934}, "needs 3742 m/s, stage has 2934 m/s"},

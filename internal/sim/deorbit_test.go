@@ -1158,3 +1158,123 @@ func TestStagelessVesselBoostbackPathsDoNotPanic(t *testing.T) {
 		t.Errorf("planBoostback over the site = %+v, %v, want nil, nil", p, err)
 	}
 }
+
+// loadoutOverSite is deorbitWorld's orbit and flag flown by a fresh catalog
+// vessel in place of the lander module.
+func loadoutOverSite(t *testing.T, loadout string) (*World, *spacecraft.Spacecraft) {
+	t.Helper()
+	w, old := deorbitWorld(t, 150, 0)
+	c := spacecraft.NewFromLoadout(loadout)
+	c.ID, c.Primary, c.State, c.CurrentAttitudeDir = old.ID, old.Primary, old.State, old.CurrentAttitudeDir
+	c.State.M = c.TotalMass()
+	w.Crafts[w.ActiveCraftIdx] = c
+	return w, c
+}
+
+func stageOnce(t *testing.T, w *World) {
+	t.Helper()
+	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func transposed(t *testing.T, w *World) {
+	t.Helper()
+	stageOnce(t, w) // the S-IVB
+	if err := w.Transpose(w.ActiveCraftIdx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// #1128, #1131: N, B and the planner row refuse a stack that is not a landing
+// configuration, and leave nothing planted, engaged, armed or claimed.
+func TestDeorbitRefusesUnreadyStack(t *testing.T) {
+	// a carrier and a nose payload, spawned as the game spawns them
+	pack := func(t *testing.T, w *World, core string, payload int) {
+		old := w.ActiveCraft()
+		var stages []spacecraft.Stage
+		for _, id := range []string{core, spacecraft.LoadoutLanderID} {
+			stages = append(stages, spacecraft.NewFromLoadout(id).Stages...)
+		}
+		c := newCustomCraft(stages, []int{payload})
+		c.ID, c.Primary, c.State = old.ID, old.Primary, old.State
+		c.State.M = c.TotalMass()
+		c.Crewed, c.Controllable = true, true
+		w.Crafts[w.ActiveCraftIdx] = c
+	}
+	cases := []struct {
+		name, loadout, want string
+		setup               func(t *testing.T, w *World)
+	}{
+		{"S-IVB on", "Apollo-TLI", "drop the S-IVB, then transpose (D)", func(*testing.T, *World) {}},
+		{"whole Saturn on", "Apollo-Stack", "drop the S-IVB, then transpose (D)", func(*testing.T, *World) {}},
+		{"S-IVB dropped", "Apollo-TLI", "transpose first (D)", stageOnce},
+		{"transposed, docked", "Apollo-TLI", "undock the LM first (U)", transposed},
+		{"SM staged, still docked", "Apollo-TLI", "undock the LM first (U)", func(t *testing.T, w *World) {
+			transposed(t, w)
+			stageOnce(t, w)
+		}},
+		{"carrier under a lander payload", "Apollo-TLI", "undock first (U)", func(t *testing.T, w *World) {
+			pack(t, w, spacecraft.LoadoutRCSTugID, 2)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _ := loadoutOverSite(t, tc.loadout)
+			tc.setup(t, w)
+			c := w.ActiveCraft()
+			w.SetTargetSite(w.Sites[0].ID)
+			nav, att, chute, stages := w.NavMode, c.AttitudeMode, c.ChuteState, len(c.Stages)
+			_, nErr := w.PlanDeorbitAndEngage()
+			_, bErr := w.PlanDeorbitOnly()
+			for key, err := range map[string]error{"N": nErr, "B": bErr, "preflight": w.DeorbitPreflight()} {
+				if err == nil || err.Error() != tc.want {
+					t.Errorf("%s: err = %v, want %q", key, err, tc.want)
+				}
+			}
+			if len(c.Nodes) != 0 || c.Landing != nil || c.LZClaim != (spacecraft.LZClaim{}) ||
+				w.NavMode != nav || c.AttitudeMode != att || c.ChuteState != chute || len(c.Stages) != stages {
+				t.Errorf("a refusal changed the vessel: nodes %d, landing %v, claim %+v, nav %v, hold %v",
+					len(c.Nodes), c.Landing, c.LZClaim, w.NavMode, c.AttitudeMode)
+			}
+		})
+	}
+
+	// And what must still fly: N plants, engages and claims (a Dragon with its
+	// Trunk is TestNDropsTheTrunkAfterTheBurn).
+	for _, tc := range []struct {
+		name, loadout string
+		setup         func(t *testing.T, w *World)
+	}{
+		{"LM after undock", "Apollo-TLI", func(t *testing.T, w *World) {
+			transposed(t, w)
+			if !w.Undock(w.ActiveCraftIdx) {
+				t.Fatal("undock")
+			}
+			for i, c := range w.Crafts {
+				if c.Name == "LM" {
+					w.SetActiveCraftIdx(i)
+					return
+				}
+			}
+			t.Fatal("no LM")
+		}},
+		{"drop stays inside the carrier", "Apollo-TLI", func(t *testing.T, w *World) { pack(t, w, "Dragon", 2) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _ := loadoutOverSite(t, tc.loadout)
+			tc.setup(t, w)
+			c := w.ActiveCraft()
+			w.SetTargetSite(w.Sites[0].ID)
+			if err := w.DeorbitPreflight(); err != nil {
+				t.Fatalf("preflight: %v", err)
+			}
+			if _, err := w.PlanDeorbitAndEngage(); err != nil {
+				t.Fatalf("N: %v", err)
+			}
+			if len(c.Nodes) == 0 || !c.Landing.Owns() || c.LZClaim == (spacecraft.LZClaim{}) {
+				t.Errorf("N: nodes %d, landing %v, claim %+v", len(c.Nodes), c.Landing, c.LZClaim)
+			}
+		})
+	}
+}
