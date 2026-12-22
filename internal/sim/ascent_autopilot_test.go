@@ -297,3 +297,20 @@ func TestAscentRefusals(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// The box's default: a targeted vessel's orbit altitude, else the Orbit Floor.
+func TestAscentDefaultAlt(t *testing.T) {
+	w, c := climbing(t, "S-IVB-1", 3000, 600)
+	if got := w.AscentDefaultAltM(); got != OrbitFloorForCraft(c) {
+		t.Errorf("no target: %.0f, want the floor %.0f", got, OrbitFloorForCraft(c))
+	}
+	o, err := w.SpawnCraft(SpawnSpec{LoadoutID: "ICPS", ParentBodyID: "earth", AltitudeM: 420e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.ActiveCraftIdx = 0
+	w.Target = spacecraft.Target{Kind: TargetCraft, CraftID: o.ID}
+	if got := w.AscentDefaultAltM(); math.Abs(got-420e3) > 1e3 {
+		t.Errorf("targeted vessel at 420 km: %.0f", got)
+	}
+}

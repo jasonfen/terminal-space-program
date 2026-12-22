@@ -1,6 +1,7 @@
 package save
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -42,5 +43,36 @@ func TestDryOrderIsTransientAcrossSaveLoad(t *testing.T) {
 	}
 	if c2.ManualBurn != nil || w2.AnyCraftThrusting() {
 		t.Error("loaded vessel is thrusting")
+	}
+}
+
+// ADR 0081 slice 1: the ascent is not saved. A file written mid-ascent loads
+// with the autopilot off, the engine out and an ordinary prograde hold.
+func TestAscentIsNotSaved(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	c.State.V = c.State.V.Scale(0.7)
+	c.HeadingTrim, c.PitchTrim = 0.3, 0.2
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	w.Tick()
+	path := filepath.Join(t.TempDir(), "save.json")
+	if env := os.Getenv("TSP_ASCENT_SAVE_OUT"); env != "" {
+		path = env // for the older-release read check
+	}
+	if err := Save(w, path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := got.ActiveCraft()
+	if b.Ascent != nil || b.ManualBurn != nil || b.AttitudeMode != spacecraft.BurnPrograde || b.HeadingTrim != 0 || b.PitchTrim != 0 {
+		t.Errorf("loaded ascent %v burn %v hold %v trims %v %v, want off, out, prograde, 0 0", b.Ascent != nil, b.ManualBurn != nil, b.AttitudeMode, b.HeadingTrim, b.PitchTrim)
 	}
 }
