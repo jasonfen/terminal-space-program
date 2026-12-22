@@ -211,6 +211,23 @@ func TestAscentRunsDryAndTurns(t *testing.T) {
 	}
 }
 
+// An arrow mid-climb turns the plane and the law flies onto it: the pilot's
+// heading change is in the orbit at cutoff, not only in the plan.
+func TestAscentFliesTheTurnedPlane(t *testing.T) {
+	w, c := climbing(t, "Apollo-TLI", 5500, 300)
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	before := c.Ascent.Normal
+	w.AscentTurn(spacecraft.HeadingTrimStepRad)
+	turned := c.Ascent.Normal
+	flyAscent(w, c, 40*time.Minute)
+	t.Logf("turn %.2f deg asked, %.3f deg off the turned plane at cutoff", math.Acos(before.Dot(turned))*180/math.Pi, planeErrDeg(turned, c))
+	if d := planeErrDeg(turned, c); c.Ascent != nil || d > 0.2 {
+		t.Errorf("ascent %v, %.3f deg off the turned plane", c.Ascent != nil, d)
+	}
+}
+
 // A hold key, z, b and Stop the ascent take the vessel back; b cuts, the others
 // leave the engine lit and the nose where it was.
 func TestAscentHandBack(t *testing.T) {
