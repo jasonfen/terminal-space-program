@@ -1,0 +1,7 @@
+# Frozen input for the depcheck self-test: Go 1.26 must always read as behind.
+jobs:
+  test:
+    steps:
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
