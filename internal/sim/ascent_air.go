@@ -28,8 +28,7 @@ func (w *World) ascentHandoverM(c *spacecraft.Spacecraft) float64 {
 }
 
 // ascentAirOver reports whether the pitch program is done: at the hand-over
-// height, falling, or with the high point already at the typed altitude (a
-// vessel with thrust to spare would loft past it).
+// height, or falling.
 func (w *World) ascentAirOver(c *spacecraft.Spacecraft) bool {
 	if c.Ascent.Rising {
 		return false
