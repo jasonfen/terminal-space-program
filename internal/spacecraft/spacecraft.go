@@ -34,8 +34,12 @@ type AscentAutopilot struct {
 	Period  float64 // its round-orbit period, what tells its burn from another
 	Burning bool    // the finishing burn has ignited
 
-	Rising    bool      // liftoff with no air: straight up until RiseUntil
+	Rising    bool      // liftoff: straight up (no air: until RiseUntil; air: until clear of the pad)
 	RiseUntil time.Time // zero until the vessel has left the ground
+
+	Air     bool    // through the air: the nose flies the pitch program, not the profile
+	Kicked  bool    // the flight path has tipped over to KickRad: from here the nose follows the airflow
+	KickRad float64 // the program's one number, chosen at engage
 }
 
 // Flying reports whether the autopilot holds the nose and the throttle: not in

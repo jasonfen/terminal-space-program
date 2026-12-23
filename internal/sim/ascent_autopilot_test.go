@@ -540,21 +540,10 @@ func TestAscentRefusals(t *testing.T) {
 	if got := refuse(w, floor-1000); got != "ascent: 174 km is below the 175 km floor" {
 		t.Errorf("got %q", got)
 	}
-	for alt, want := range map[float64]string{51_000.001: "", 50e3: "ascent: below 51 km"} {
-		c.State.R = c.State.R.Unit().Scale(c.Primary.RadiusMeters() + alt)
-		if got := refuse(w, 400e3); got != want {
-			t.Errorf("at %.0f m: %q, want %q", alt, got, want)
-		}
-	}
 	w, c = climbing(t, "S-IVB-1", 3000, 600)
 	c.Stages[0].FuelMass = 0
 	c.SyncFields()
 	if got := refuse(w, 400e3); got != "ascent: no engine" {
-		t.Errorf("got %q", got)
-	}
-	w, c = climbing(t, "S-IVB-1", 3000, 600)
-	c.Landed = true
-	if got := refuse(w, 400e3); got != "ascent: landed" {
 		t.Errorf("got %q", got)
 	}
 	w = mustWorld(t) // the default world starts in orbit
