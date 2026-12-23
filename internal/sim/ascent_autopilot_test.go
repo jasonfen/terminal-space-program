@@ -798,3 +798,21 @@ func TestAscentStagingEdges(t *testing.T) {
 		}
 	}
 }
+
+// Side boosters and core that run dry on the same tick (a Falcon Heavy with
+// nothing held for a landing) are both dropped, and the upper stage flies on.
+func TestAscentDropsTwoSpentStagesAtOnce(t *testing.T) {
+	w, c := climbing(t, "Falcon-Heavy", 2500, 800)
+	if err := w.EngageAscent(400e3); err != nil {
+		t.Fatal(err)
+	}
+	w.Tick()
+	upper := c.Stages[2].Name
+	c.Stages[0].FuelMass, c.Stages[1].FuelMass = 0, 0
+	c.SyncFields()
+	w.Tick()
+	w.Tick()
+	if c.Ascent == nil || c.ManualBurn == nil || c.Stages[0].Name != upper {
+		t.Errorf("ascent %v, lit %v, flying %s; want on, lit, %s", c.Ascent != nil, c.ManualBurn != nil, c.Stages[0].Name, upper)
+	}
+}

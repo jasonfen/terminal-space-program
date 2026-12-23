@@ -547,7 +547,10 @@ func (w *World) tickAscent(c *spacecraft.Spacecraft) {
 		c.Ascent = nil
 		return
 	}
-	w.ascentStage(c) // staging is by engine cut, in every phase
+	for n := 0; n != len(c.Stages); { // staging is by engine cut, in every phase; two sets can cut at once
+		n = len(c.Stages)
+		w.ascentStage(c)
+	}
 	switch {
 	case ap.Cut:
 		w.ascentFirstCutoff(c)
