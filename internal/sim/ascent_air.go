@@ -49,10 +49,16 @@ func (w *World) ascentEnterAir(c *spacecraft.Spacecraft) {
 		return
 	}
 	ap.Air, ap.Rising = true, c.Landed || v.Norm() < ascentClearSpeed
-	ap.KickRad = w.ascentSolve(c, ap, 0.5, ascentMaxKickDeg, 0.5, 0, func(a *spacecraft.AscentAutopilot, x float64) { a.KickRad = x })
+	tilt := 0.0
+	if !ap.Rising {
+		tilt = math.Acos(clampF(v.Unit().Dot(c.State.R.Unit()), -1, 1))
+	}
+	if tilt < ascentMaxKickDeg*math.Pi/180 {
+		ap.KickRad = w.ascentSolve(c, ap, 0.5, ascentMaxKickDeg, 0.5, 0, func(a *spacecraft.AscentAutopilot, x float64) { a.KickRad = x })
+	}
 	// Already tipped as far as that: the number is instead how far the nose is
 	// held above the flight path (a flat hand climb dives on a gravity turn).
-	if !ap.Rising && math.Acos(clampF(v.Unit().Dot(c.State.R.Unit()), -1, 1)) >= ap.KickRad {
+	if !ap.Rising && tilt >= ap.KickRad {
 		ap.Kicked = true
 		ap.Lift = w.ascentSolve(c, ap, -3, 15, 1.5, ascentLiftCost, func(a *spacecraft.AscentAutopilot, x float64) { a.Lift = x })
 	}
