@@ -3,6 +3,7 @@ package sim
 // One-line reason for a new file: ascent_air.go is a new production file.
 
 import (
+	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -234,5 +235,45 @@ func TestAscentPitchProgramEdges(t *testing.T) {
 		if d := math.Acos(clampF(got.Dot(up), -1, 1)); math.Abs(d-math.Min(a, limit)) > 1e-6 {
 			t.Errorf("asked %.3f rad off the flow (limit %.3f): %.3f", a, limit, d)
 		}
+	}
+}
+
+// A heavy payload makes orbit with its first stage home, at both warps: the cutoff
+// must not come early. What went wrong, second stage dry or booster lost: at 10x
+// the reserve line cut on a guessed rate (LZ); a change of engine count read as a rate,
+// and the drop's 60 m left out of the forecast, refused the landing (ship).
+func TestAscentHeavyDragonsMakeOrbitWithTheBoosterHome(t *testing.T) {
+	slowTest(t)
+	for _, tc := range []struct {
+		id      string
+		heading float64
+		mode    spacecraft.RecoverMode
+		warp    int
+	}{
+		{"Falcon-9-Cargo-Dragon", 90, spacecraft.RecoverLZ, 1},
+		{"Falcon-9-Cargo-Dragon", 45, spacecraft.RecoverShip, 0},
+		{"Falcon-9-Cargo-Dragon", 45, spacecraft.RecoverShip, 1},
+		{"Falcon-9-Dragon", 45, spacecraft.RecoverShip, 1},
+	} {
+		t.Run(fmt.Sprintf("%s %.0f mode %v warp %d", tc.id, tc.heading, tc.mode, tc.warp), func(t *testing.T) {
+			t.Parallel()
+			w, c := padVessel(t, tc.id, "earth", DefaultLaunchpadLatitude, tc.heading, RecoverPick{Mode: tc.mode})
+			if err := w.EngageAscent(200e3); err != nil {
+				t.Fatal(err)
+			}
+			w.Clock.WarpIdx = tc.warp
+			flyAscent(w, c, 20*time.Minute)
+			if pe, ap := orbitKm(c); pe < 198 || ap > 202 {
+				t.Errorf("%.0f x %.0f km, want 200 round", pe, ap)
+			}
+			if len(w.Crafts) != 2 {
+				t.Fatalf("%d vessels, want 2", len(w.Crafts))
+			}
+			b := w.Crafts[1]
+			flyDown(w, b)
+			if d := distToLZ(t, w, b, b.Stages[0].RecoverSiteID, 1); !b.Landed || d > SiteLZRadiusM {
+				t.Errorf("booster landed=%v %.0f m off (events %v)", b.Landed, d, w.PendingRecoveryEvents)
+			}
+		})
 	}
 }
