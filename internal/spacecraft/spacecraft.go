@@ -40,6 +40,7 @@ type AscentAutopilot struct {
 	Air     bool    // through the air: the nose flies the pitch program, not the profile
 	Kicked  bool    // the flight path has tipped over to KickRad: from here the nose follows the airflow
 	KickRad float64 // the program's one number, chosen at engage
+	Lift    float64 // taken over already tipped: the number instead, nose held this far above the flight path
 }
 
 // Flying reports whether the autopilot holds the nose and the throttle: not in

@@ -144,29 +144,33 @@ func TestAscentSameAtEveryWarpAndTicksTheOrbitMission(t *testing.T) {
 
 // L part way up a hand climb carries on from the flight path: no snap.
 func TestAscentTakesOverInTheAir(t *testing.T) {
-	w, c := padVessel(t, "Falcon-9-Dragon", "earth", DefaultLaunchpadLatitude, 90, RecoverPick{Mode: spacecraft.RecoverLZ})
-	c.EngineMode, c.AttitudeMode = spacecraft.EngineMain, spacecraft.BurnRadialOut
-	w.StartManualBurn()
-	for t0 := w.Clock.SimTime; c.Altitude() < 20e3; {
-		switch el := w.Clock.SimTime.Sub(t0).Seconds(); {
-		case el > 8 && el < 14:
-			c.PitchTrim = 0.015
-		case el >= 14 && c.AttitudeMode == spacecraft.BurnRadialOut:
-			c.PitchTrim, c.AttitudeMode = 0, spacecraft.BurnSurfacePrograde
+	// a climb near the program's own, and a flat one that a gravity turn alone
+	// flies into the ground
+	for _, hand := range []struct{ kick, takeAt float64 }{{0.015, 20e3}, {0.03, 5e3}} {
+		w, c := padVessel(t, "Falcon-9-Dragon", "earth", DefaultLaunchpadLatitude, 90, RecoverPick{Mode: spacecraft.RecoverLZ})
+		c.EngineMode, c.AttitudeMode = spacecraft.EngineMain, spacecraft.BurnRadialOut
+		w.StartManualBurn()
+		for t0 := w.Clock.SimTime; c.Altitude() < hand.takeAt; {
+			switch el := w.Clock.SimTime.Sub(t0).Seconds(); {
+			case el > 8 && el < 14:
+				c.PitchTrim = hand.kick
+			case el >= 14 && c.AttitudeMode == spacecraft.BurnRadialOut:
+				c.PitchTrim, c.AttitudeMode = 0, spacecraft.BurnSurfacePrograde
+			}
+			w.Tick()
 		}
-		w.Tick()
-	}
-	nose := c.CurrentAttitudeDir.Unit()
-	if err := w.EngageAscent(200e3); err != nil {
-		t.Fatal(err)
-	}
-	if d := math.Acos(clampF(nose.Dot(c.Ascent.Dir), -1, 1)) * 180 / math.Pi; d > 5 || AscentHoldLabel(c) != "Ascent pitch" {
-		t.Errorf("nose snaps %.1f deg, %q", d, AscentHoldLabel(c))
-	}
-	w.Clock.WarpIdx = 1
-	flyAscent(w, c, 30*time.Minute)
-	if pe, ap := orbitKm(c); math.Abs(ap-200) > 2 || pe < 190 {
-		t.Errorf("%.0f x %.0f km", pe, ap)
+		nose := c.CurrentAttitudeDir.Unit()
+		if err := w.EngageAscent(200e3); err != nil {
+			t.Fatal(err)
+		}
+		if d := math.Acos(clampF(nose.Dot(c.Ascent.Dir), -1, 1)) * 180 / math.Pi; d > 5 || AscentHoldLabel(c) != "Ascent pitch" {
+			t.Errorf("%v: nose snaps %.1f deg, %q", hand, d, AscentHoldLabel(c))
+		}
+		w.Clock.WarpIdx = 1
+		flyAscent(w, c, 30*time.Minute)
+		if pe, ap := orbitKm(c); math.Abs(ap-200) > 2 || pe < 190 {
+			t.Errorf("%v: %.0f x %.0f km", hand, pe, ap)
+		}
 	}
 }
 

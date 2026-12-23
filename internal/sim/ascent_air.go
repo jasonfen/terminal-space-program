@@ -15,8 +15,10 @@ import (
 )
 
 const (
-	ascentAirYawSin = 0.25 // 15 degrees of yaw while the pitch program flies
-	ascentFailed    = -5e6 // a forecast under this did not make orbit
+	ascentAirYawSin  = 0.25 // 15 degrees of yaw while the pitch program flies
+	ascentFailed     = -5e6 // a forecast under this did not make orbit
+	ascentMaxKickDeg = 9.0
+	ascentLiftCost   = 10.0 // m/s a degree: a take-over moves the nose only for what it buys
 )
 
 // ascentHandoverM is the height the pitch program ends at: the nav ball's own
@@ -47,7 +49,13 @@ func (w *World) ascentEnterAir(c *spacecraft.Spacecraft) {
 		return
 	}
 	ap.Air, ap.Rising = true, c.Landed || v.Norm() < ascentClearSpeed
-	ap.KickRad = w.ascentSolveKick(c, ap)
+	ap.KickRad = w.ascentSolve(c, ap, 0.5, ascentMaxKickDeg, 0.5, 0, func(a *spacecraft.AscentAutopilot, x float64) { a.KickRad = x })
+	// Already tipped as far as that: the number is instead how far the nose is
+	// held above the flight path (a flat hand climb dives on a gravity turn).
+	if !ap.Rising && math.Acos(clampF(v.Unit().Dot(c.State.R.Unit()), -1, 1)) >= ap.KickRad {
+		ap.Kicked = true
+		ap.Lift = w.ascentSolve(c, ap, -3, 15, 1.5, ascentLiftCost, func(a *spacecraft.AscentAutopilot, x float64) { a.Lift = x })
+	}
 }
 
 // ascentProgramPitch is the pitch program's commanded elevation: straight up
@@ -75,7 +83,7 @@ func ascentProgramPitch(c *spacecraft.Spacecraft, lead float64) (sinP float64) {
 		return math.Cos(ap.KickRad)
 	}
 	ap.Kicked = true
-	return sinFPA
+	return math.Sin(math.Asin(sinFPA) + ap.Lift)
 }
 
 // ascentAlongAir holds dir within ascentQAlpha/q of the airflow, so no phase
@@ -98,26 +106,28 @@ func ascentAlongAir(c *spacecraft.Spacecraft, dir orbital.Vec3) orbital.Vec3 {
 	return orbital.Rotate(flow, axis.Unit(), limit)
 }
 
-// ascentSolveKick flies the climb ahead for a spread of kicks and takes the one
+// ascentSolve flies the climb ahead for a spread of the program's one number
+// (degrees lo to hi, then half a step either side of the best) and takes the one
 // with the most Δv left at first cutoff. Flown once, at engage.
-func (w *World) ascentSolveKick(c *spacecraft.Spacecraft, ap *spacecraft.AscentAutopilot) float64 {
+func (w *World) ascentSolve(c *spacecraft.Spacecraft, ap *spacecraft.AscentAutopilot, lo, hi, step, cost float64, set func(*spacecraft.AscentAutopilot, float64)) float64 {
 	best, bestScore := 0.0, math.Inf(-1)
 	try := func(deg float64) float64 {
-		k := deg * math.Pi / 180
-		sc := w.ascentForecast(c, ap, k)
+		x, a := deg*math.Pi/180, *ap
+		set(&a, x)
+		sc := w.ascentForecast(c, a) - cost*math.Abs(deg)
 		if sc > bestScore {
-			best, bestScore = k, sc
+			best, bestScore = x, sc
 		}
 		return sc
 	}
-	for d := 0.5; d <= 9; d += 0.5 {
+	for d := lo; d <= hi; d += step {
 		if try(d) < ascentFailed && bestScore > ascentFailed {
-			break // past the best: a harder kick only dives
+			break // past the best: further only loses
 		}
 	}
 	mid := best * 180 / math.Pi
-	try(mid - 0.25)
-	try(mid + 0.25)
+	try(mid - step/2)
+	try(mid + step/2)
 	return best
 }
 
@@ -141,11 +151,9 @@ func ascentReserveKg(c *spacecraft.Spacecraft) float64 {
 // ascentForecast flies a copy of c up with the same pitch program, law and
 // staging rule, on a coarse step. More is better: the Δv left at first cutoff,
 // or for a climb that runs dry or falls, far below that by how badly.
-func (w *World) ascentForecast(c *spacecraft.Spacecraft, ap *spacecraft.AscentAutopilot, kick float64) float64 {
+func (w *World) ascentForecast(c *spacecraft.Spacecraft, a spacecraft.AscentAutopilot) float64 {
 	const dryScore, crashScore = 2 * ascentFailed, 4 * ascentFailed
 	s := *c
-	a := *ap
-	a.KickRad = kick
 	s.Ascent, s.ID, s.Landed = &a, 0, false
 	s.Stages = slices.Clone(c.Stages)
 	mu := s.Primary.GravitationalParameter()

@@ -442,7 +442,7 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 	}
 	ap.TGo = T
 	maxP := ascentMaxPitchSin
-	if ap.KickRad > 0 {
+	if ap.Kicked {
 		maxP = ascentClimbPitchSin
 	}
 	sinP := clampF((ap.A+grav)/acc, ascentMinPitchSin, maxP)
