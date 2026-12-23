@@ -64,7 +64,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `>` / `<` | Tilt the view up / down in 5° steps: in Follow, the camera's angle above your orbit (35° to start, 0° looks straight down at the ground, 90° straight down on the orbit, below 0° up from under it to -90°); in Tilted, the 3D tilt. Camera only: a missed shift can move the view, never the vessel |",
 		"| `F4` | **Chase view**: a camera behind and above your vessel, looking where it is going",
 		"`{` `}` swing the camera round the vessel, `>` `<` move it higher and lower, `+` `-` closer and farther",
-		"| `recover:` ship auto | Falcon Heavy core's default: starts 250 km out, then stays under the core's fall until the cutoff; `Enter` types a km |",
+		"| `recover:` ship auto | Falcon Heavy core, Starlink x24: starts 250 km out, then stays under the fall until the cutoff; `Enter` types a km |",
 		"| `↑` / `↓` | On VESSEL TYPE: the vessel above / below; on the other fields: previous / next field |",
 		"| `/` | On VESSEL TYPE: type to find a vessel by name; `↑` / `↓` walk the matches, `Enter` keeps the pick, `Esc` clears |",
 		"Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`; a docked vessel's own stages still drop |",

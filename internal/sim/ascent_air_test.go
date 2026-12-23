@@ -253,6 +253,9 @@ func TestAscentHeavyDragonsMakeOrbitWithTheBoosterHome(t *testing.T) {
 		{"Falcon-9-Cargo-Dragon", 90, spacecraft.RecoverLZ, 1},
 		{"Falcon-9-Cargo-Dragon", 45, spacecraft.RecoverShip, 1},
 		{"Falcon-9-Dragon", 45, spacecraft.RecoverShip, 1},
+		{"Falcon-9-Starlink-24", 90, spacecraft.RecoverShip, 0}, // these three burned the first stage
+		{"Falcon-9-Starlink-24", 45, spacecraft.RecoverShip, 1}, // dry between two solves
+		{"Falcon-9-Starlink-24", 120, spacecraft.RecoverShip, 1},
 	} {
 		t.Run(fmt.Sprintf("%s %.0f mode %v warp %d", tc.id, tc.heading, tc.mode, tc.warp), func(t *testing.T) {
 			t.Parallel()
