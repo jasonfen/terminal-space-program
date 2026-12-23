@@ -141,7 +141,7 @@ func TestFHBoostersPartDataTable(t *testing.T) {
 		p.FuelType != "kerolox" || p.CommandSource != "probe" || p.Antenna == nil || p.Antenna.Kind != "direct" || p.Antenna.RangeM != 1e7 {
 		t.Errorf("identity fields = %+v", p)
 	}
-	if p.DryMassKg != 51200 || p.FuelMassKg != 822000 || p.FuelCapacityKg != 822000 || p.ThrustN != 15214000 || p.IspS != 282 ||
+	if p.DryMassKg != 44400 || p.FuelMassKg != 822000 || p.FuelCapacityKg != 822000 || p.ThrustN != 15214000 || p.IspS != 282 ||
 		p.BallisticCoefficient != 0.0000074 || p.DiameterM != 3.7 {
 		t.Errorf("figures = dry %g fuel %g cap %g thrust %g isp %g bc %g d %g", p.DryMassKg, p.FuelMassKg, p.FuelCapacityKg, p.ThrustN, p.IspS, p.BallisticCoefficient, p.DiameterM)
 	}

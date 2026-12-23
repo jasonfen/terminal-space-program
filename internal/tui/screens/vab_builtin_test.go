@@ -228,7 +228,7 @@ func TestVABBuiltInTotalDVIsLauncherOnly(t *testing.T) {
 		id   string
 		want float64
 	}{
-		{"Falcon-9-Starlink-24", 9596},
+		{"Falcon-9-Starlink-24", 9641},
 		{"Saturn-V", 18872},
 		{"Comsat-Carrier-3", 10515},
 		{"Lunar-Relay-Carrier-3", 11891},
@@ -248,17 +248,18 @@ func TestVABBuiltInTotalDVIsLauncherOnly(t *testing.T) {
 }
 
 // ADR 0064 decision 7 guard 9: Falcon Heavy opens from the built-ins with the
-// three header lines of the ADR (Σ Δv 16946, the pair marked, core Δv 0).
+// three header lines of the ADR (Σ Δv 17081, was 16946 before the F9 cores went to
+// 22.2 t on 2026-12-23; the pair marked, core Δv 0).
 func TestVABFalconHeavyBuiltInHeaders(t *testing.T) {
 	v := subVAB(t)
 	v.HandleKey("o")
 	moveLoadTo(t, v, "Falcon-Heavy")
 	v.HandleKey("enter")
-	if s := v.Stats(); math.Abs(s.TotalDV-16946) > 2 {
-		t.Errorf("Σ Δv = %.0f, want 16946 ±2", s.TotalDV)
+	if s := v.Stats(); math.Abs(s.TotalDV-17081) > 2 {
+		t.Errorf("Σ Δv = %.0f, want 17081 ±2", s.TotalDV)
 	}
 	for i, want := range []string{
-		`^\s*S1  Side Boosters · 15214kN@282s · Δv 5590 · lights with S2`,
+		`^\s*S1  Side Boosters · 15214kN@282s · Δv 5724 · lights with S2`,
 		`^\s*S2  Falcon 9 Stage 1 · 7607kN@282s · Δv 0$`,
 		`^\s*S3  Falcon 9 Stage 2 · 981kN@348s · Δv 11357$`,
 	} {

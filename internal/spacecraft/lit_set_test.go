@@ -224,16 +224,17 @@ func TestRasterCoreOutlastsItsSolids(t *testing.T) {
 }
 
 // ADR 0064 guard 5 (decisions 4 and 9): the Falcon Heavy's phases with all 27
-// engines at 100%: pair 5,590, core 0 (it empties with the pair), S2 11,357.
+// engines at 100%: pair 5,724 (5,590 before the cores went to 22.2 t,
+// 2026-12-23), core 0 (it empties with the pair), S2 11,357.
 func TestFalconHeavyStackStats(t *testing.T) {
 	l := Loadouts["Falcon-Heavy"]
 	if len(l.Stages) != 3 || l.Stages[0].Name != "Side Boosters" || l.Stages[1].Name != "F9-S1" || l.Stages[2].Name != "F9-S2" {
 		t.Fatalf("Falcon-Heavy stages = %+v, want [Side Boosters F9-S1 F9-S2]", l.Stages)
 	}
 	vs := StackStats(l.Stages)
-	near(t, "pair Δv", vs.StageDV[0], 5590, 1)
+	near(t, "pair Δv", vs.StageDV[0], 5724, 1)
 	near(t, "core Δv", vs.StageDV[1], 0, 1)
 	near(t, "S2 Δv", vs.StageDV[2], 11357, 1)
-	near(t, "Σ Δv", vs.TotalDV, 16946, 2)
-	near(t, "TWR", vs.LiftoffTWR, 1.63, 0.005)
+	near(t, "Σ Δv", vs.TotalDV, 17081, 2)
+	near(t, "TWR", vs.LiftoffTWR, 1.644, 0.005)
 }
