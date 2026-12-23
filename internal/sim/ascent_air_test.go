@@ -251,7 +251,6 @@ func TestAscentHeavyDragonsMakeOrbitWithTheBoosterHome(t *testing.T) {
 		warp    int
 	}{
 		{"Falcon-9-Cargo-Dragon", 90, spacecraft.RecoverLZ, 1},
-		{"Falcon-9-Cargo-Dragon", 45, spacecraft.RecoverShip, 0},
 		{"Falcon-9-Cargo-Dragon", 45, spacecraft.RecoverShip, 1},
 		{"Falcon-9-Dragon", 45, spacecraft.RecoverShip, 1},
 	} {

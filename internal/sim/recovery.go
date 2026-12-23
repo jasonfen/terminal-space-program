@@ -36,8 +36,6 @@ const (
 	// copy the cutoff solved (the booster's own slew, the computer's site error): a
 	// stage cut on 1 t was refused at the drop for Falcon Heavy's boosters.
 	RecoveryPadKg = 2000.0
-	// recoveryNoiseKg is that noise: a `ship auto` cut solved this far over the pad waits.
-	recoveryNoiseKg = 500.0
 	// recoveryRetrySec is how long the climb waits to solve again while the
 	// stage is still too heavy to land (no plan closes yet); inside the window
 	// the interval follows the slack, down to recoveryMinSec.
@@ -771,12 +769,7 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 			return
 		}
 		if rt.onFall { // the cut can come seconds after the last solve: put the ship under the fall as it is now
-			// and its answer beats the line's: a one-engine fall sits near 3 t to spare for ten seconds
-			if slack, err := w.recoverySlackAuto(c, st.FuelMass, rt); err == nil && now.After(rt.at) && slack > RecoveryPadKg+recoveryNoiseKg {
-				rt.slack, rt.at, rt.havePrev = slack, now, false
-				rt.rate = math.Min(rt.rate, 0.4*st.Thrust/(st.Isp*stdGravityMps2))
-				return
-			}
+			w.recoverySlackAuto(c, st.FuelMass, rt)
 		}
 		if rt.lost { // the reserve line is the last fuel level that lands, and no plan closes at it
 			w.noWayHomeFlash(c, rt, rt.lostErr)
