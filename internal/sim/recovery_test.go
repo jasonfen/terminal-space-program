@@ -254,6 +254,28 @@ func TestRecoverableStages(t *testing.T) {
 	}
 }
 
+// What `recover:` starts on: a payload no first stage can carry and still come back
+// to the pad starts on `ship auto`, 17 t itself does not.
+func TestDefaultRecoverPick(t *testing.T) {
+	lz, auto := RecoverPick{Mode: spacecraft.RecoverLZ}, RecoverPick{Mode: spacecraft.RecoverShip}
+	for id, want := range map[string]RecoverPick{
+		"Falcon-9": lz, "Falcon-9-Dragon": lz, "Falcon-9-Cargo-Dragon": lz, "Falcon-9-Starlink-24": auto, "Falcon-Heavy-Gateway": lz,
+	} {
+		stages := spacecraft.NewFromLoadout(id).Stages
+		if got := DefaultRecoverPick(stages, RecoverableStages(stages), 0, true); got != want {
+			t.Errorf("%s starts on %+v, want %+v", id, got, want)
+		}
+		if got := DefaultRecoverPick(stages, RecoverableStages(stages), 0, false); got != (RecoverPick{}) {
+			t.Errorf("%s with no LZ near starts on %+v, want none", id, got)
+		}
+	}
+	for kg, want := range map[float64]bool{recoveryPadPayloadKg: false, recoveryPadPayloadKg + 1: true} {
+		if got := heavyPayload([]spacecraft.Stage{{}, {}, {DryMass: kg}}); got != want {
+			t.Errorf("payload %.0f kg heavy: %v, want %v", kg, got, want)
+		}
+	}
+}
+
 // An LZ pick resolves to the nearest LZ site within RecoveryLZMaxM of the pad; with
 // none near (Baikonur) it is dropped to none; a ship pick with no distance is `ship auto` (ADR 0071 decision 3).
 func TestRecoveryLZPickNeedsASiteNearThePad(t *testing.T) {
@@ -1771,7 +1793,7 @@ func TestCorrectionForCapsTheBurnToWhatTheTankPays(t *testing.T) {
 	s, _ := w.siteByID(b.Stages[0].RecoverSiteID)
 	lat, lon := s.lzLatLon(1, b.Primary.RadiusMeters())
 	lat, lon = w.computerSiteLatLon(b, lat, lon)
-	cp, ok := w.correctionFor(b, [2]float64{lat, lon})
+	cp, ok := w.correctionFor(b, [2]float64{lat, lon}, BoostbackMinLeadSec)
 	if !ok || cp.dv <= 0 {
 		t.Fatalf("uncapped plan ok=%v dv %.2f", ok, cp.dv)
 	}
@@ -1783,7 +1805,7 @@ func TestCorrectionForCapsTheBurnToWhatTheTankPays(t *testing.T) {
 	var capped correctionPlan
 	for drain := 0.0; drain < full; drain += 20 {
 		b.Stages[0].FuelMass = full - drain
-		if c2, ok2 := w.correctionFor(b, [2]float64{lat, lon}); ok2 && c2.dv < 0.7*cp.dv {
+		if c2, ok2 := w.correctionFor(b, [2]float64{lat, lon}, BoostbackMinLeadSec); ok2 && c2.dv < 0.7*cp.dv {
 			capped = c2
 			t.Logf("tank drained %.0f kg", drain)
 			break

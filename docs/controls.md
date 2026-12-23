@@ -572,7 +572,7 @@ inclination, and direction. `F1` here opens the SPAWN FORM help page and `F1` / 
 | `Enter` (box open) | Keep the typed number; the next `Enter` spawns (the form says so beside the number) |
 | `recover:` | Pad spawn: where each droppable stage flies home from the drop; `←` / `→` LZ, ship or none, `Space` the next stage |
 | `recover:` ship | `Enter` types its km downrange, along the launch heading; a stage with a place set cuts off at its landing reserve |
-| `recover:` ship auto | Falcon Heavy core's default: starts 250 km out, then stays under the core's fall until the cutoff; `Enter` types a km |
+| `recover:` ship auto | Falcon Heavy core, Starlink x24: starts 250 km out, then stays under the fall until the cutoff; `Enter` types a km |
 | `recover:` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |
 | `Esc` (box open) | Put the old number back; `Esc` again leaves the form |
 | `0-9` / `Backspace` | In the box: type / erase the number (INCLINATION also takes one decimal point) |

@@ -92,23 +92,46 @@ func RecoverableStages(stages []spacecraft.Stage) []int {
 	return out
 }
 
+// recoveryPadPayloadKg: a payload over this has no first stage that comes back to
+// the pad and still makes orbit. Cargo Dragon, 16 t, just does; 24 Starlink, 19 t,
+// ran dry even with a ship at 250 km.
+const recoveryPadPayloadKg = 17_000.0
+
+// heavyPayload: what a lone first stage and the stage above it carry is over
+// recoveryPadPayloadKg (not a stage with side boosters: those are the first group).
+func heavyPayload(stages []spacecraft.Stage) bool {
+	if len(stages) < 3 || stages[0].LitWithAbove {
+		return false
+	}
+	kg := 0.0
+	for _, s := range stages[2:] {
+		kg += s.DryMass + s.FuelMass + s.CargoKg
+	}
+	return kg > recoveryPadPayloadKg
+}
+
+// RecoverShipStartKm is the distance a new `ship` choice for group k starts at: 0,
+// `ship auto`, for the group under a booster pair (the Falcon Heavy core) and under
+// a heavy payload, else RecoveryShipDefaultKm.
+func RecoverShipStartKm(stages []spacecraft.Stage, groups []int, k int) float64 {
+	if k > 0 && k < len(groups) && stages[groups[k-1]].LitWithAbove || k == 0 && heavyPayload(stages) {
+		return 0
+	}
+	return RecoveryShipDefaultKm
+}
+
 // DefaultRecoverPick is group k's default `recover:` choice, the one rule the
 // spawn form and the CLI pad spawn share: the first group flies to the LZ when
-// one is in reach (lz), later groups to a ship. A ship starts at `ship auto`
-// (0 km) for the group under a booster pair (the Falcon Heavy core), else at
-// RecoveryShipDefaultKm. No LZ in reach: none.
+// one is in reach (lz) and the payload lets it, later groups to a ship. No LZ in
+// reach: none.
 func DefaultRecoverPick(stages []spacecraft.Stage, groups []int, k int, lz bool) RecoverPick {
 	switch {
-	case k == 0 && lz:
+	case !lz:
+		return RecoverPick{}
+	case k == 0 && !heavyPayload(stages):
 		return RecoverPick{Mode: spacecraft.RecoverLZ}
-	case k > 0 && lz:
-		km := RecoveryShipDefaultKm
-		if k < len(groups) && stages[groups[k-1]].LitWithAbove {
-			km = 0
-		}
-		return RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: km}
 	}
-	return RecoverPick{}
+	return RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoverShipStartKm(stages, groups, k)}
 }
 
 // defaultRecoverFor is the form's default picks for a pad spawn, indexed by stage.
@@ -742,6 +765,9 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 			// the same gap came ten times as often (R5). One per real second at most,
 			// a tick being BaseStep of real time.
 			dt = math.Max(dt, recoveryMinSec*tickWarp)
+			// a heavy payload's stage runs its line nearly to an empty tank: ask again well
+			// before it is dry (it burned out between two solves, 14 t to nothing in 6 s)
+			dt = math.Min(dt, 0.25*st.FuelMass*st.Isp*stdGravityMps2/st.Thrust)
 			rt.nextSolve = now.Add(time.Duration(dt * float64(time.Second)))
 		case rt.seenFeasible:
 			// a plan closed before and none does now. Whether one closes is not smooth in

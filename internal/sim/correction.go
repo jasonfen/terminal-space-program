@@ -51,10 +51,9 @@ func pendingEntryBurn(c *spacecraft.Spacecraft, now time.Time) entryBurn {
 // finds the impulse that zeroes it: a baseline and two probe forecasts give the
 // slope, one forecast checks the answer, one more refines it. A burn the tank
 // cannot pay for is cut to what it can pay (the plan's margin stays). ok=false:
-// no correction due, or none that helps.
-func (w *World) correctionFor(c *spacecraft.Spacecraft, site [2]float64) (cp correctionPlan, ok bool) {
+// no correction due, or none that helps. lead is the seconds until it burns.
+func (w *World) correctionFor(c *spacecraft.Spacecraft, site [2]float64, lead float64) (cp correctionPlan, ok bool) {
 	mu, now := c.Primary.GravitationalParameter(), w.Clock.SimTime
-	lead := BoostbackMinLeadSec
 	tS := now.Add(time.Duration(lead * float64(time.Second)))
 	st0, kok := physics.KeplerStep(c.State, mu, lead)
 	if !kok || c.Isp <= 0 {
@@ -131,7 +130,7 @@ func (w *World) correctionFor(c *spacecraft.Spacecraft, site [2]float64) (cp cor
 // when one is due, and records it. The caller has made c the Active Vessel.
 func (w *World) planCorrection(c *spacecraft.Spacecraft, lat, lon float64) {
 	lat, lon = w.computerSiteLatLon(c, lat, lon)
-	cp, ok := w.correctionFor(c, [2]float64{lat, lon})
+	cp, ok := w.correctionFor(c, [2]float64{lat, lon}, BoostbackMinLeadSec)
 	if !ok || cp.dv <= 0 {
 		return
 	}
@@ -141,6 +140,11 @@ func (w *World) planCorrection(c *spacecraft.Spacecraft, lat, lon float64) {
 	if cur.Norm() != 0 {
 		ang := math.Acos(math.Max(-1, math.Min(1, cur.Dot(cp.dir))))
 		lead = math.Max(BoostbackMinLeadSec, nodeLeadSlack*ang/c.SlewRateRad()+BoostbackLeadPadSec)
+	}
+	if lead > cp.lead { // sized for then: a burn 16 s later on a 160 s fall moves the stop a tenth less
+		if later, ok := w.correctionFor(c, [2]float64{lat, lon}, lead); ok && later.dv > 0 {
+			cp = later
+		}
 	}
 	tS := w.Clock.SimTime.Add(time.Duration(lead * float64(time.Second)))
 	n := spacecraft.ManeuverNode{
