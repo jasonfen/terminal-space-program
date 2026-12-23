@@ -591,6 +591,23 @@ func (w *World) recoverySlackAuto(c *spacecraft.Spacecraft, fuel float64, rt *re
 	return 0, lastErr
 }
 
+// halfTankSparesMore: on a `ship auto` fall the line is not the reserve when the
+// same fall with half the propellant has more to spare by over a quarter of the
+// tank. Where the window opens the plan needs almost the whole tank (1 to 5 t to
+// spare holding 170 to 270 t, 50 to 90 t to spare on half), and a line drawn there
+// cut the engines at 7 to 22 km (#1209). At a real reserve (under 50 t held) half
+// the tank gains at most 0.22 of the tank. The probe moves neither ship nor runtime.
+func (w *World) halfTankSparesMore(c *spacecraft.Spacecraft, rt *recoveryRuntime) bool {
+	fuel := c.Stages[0].FuelMass
+	probe, follow := *rt, w.noShipFollow
+	w.noShipFollow = true
+	spare, err := w.recoverySlackAuto(c, fuel/2, &probe)
+	w.noShipFollow = follow
+	return err == nil && halfTankGains(spare, rt.slack, fuel)
+}
+
+func halfTankGains(halfSpare, spare, fuel float64) bool { return halfSpare-spare > fuel/4 }
+
 // recoveryCutoff is decision 15, run once a tick on every vessel: while the
 // bottom stage burns with a recovery place set, solve the way home at most once
 // a second (sparser while far from the reserve, see the intervals above), predict
@@ -696,10 +713,11 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 			}
 			rt.slack, rt.at, rt.haveCut, rt.warmDV = slack, now, true, dv
 			rt.seenFeasible, rt.three = true, threeEngineLine{}
-			if rt.lost { // the plan closed again, on this very state: the drop will take it
+			if rt.lost && !rt.onFall { // the plan closed again, on this very state: the drop will take it
 				w.cutAtReserve(c)
 				return
 			}
+			rt.lost = false // `ship auto` closes with tonnes to spare: the line decides, not this
 			if rt.havePrev && now.After(rt.prevAt) {
 				rt.rate = (rt.prevSlack - slack) / now.Sub(rt.prevAt).Seconds()
 			}
@@ -742,6 +760,13 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 		w.noWayHomeFlash(c, rt, rt.noPlanErr)
 	}
 	if near() {
+		if rt.onFall && w.halfTankSparesMore(c, rt) {
+			rt.haveCut, rt.lost = false, false // not the reserve: no line until the next solve draws one
+			return
+		}
+		if rt.onFall { // the cut can come seconds after the last solve: put the ship under the fall as it is now
+			w.recoverySlackAuto(c, st.FuelMass, rt)
+		}
 		if rt.lost { // the reserve line is the last fuel level that lands, and no plan closes at it
 			w.noWayHomeFlash(c, rt, rt.lostErr)
 		}
