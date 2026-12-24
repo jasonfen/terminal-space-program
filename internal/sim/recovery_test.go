@@ -1007,7 +1007,7 @@ func TestRecoveryFlatClimbCutoffNeverLeavesARefusedDrop(t *testing.T) {
 	for _, tc := range []struct {
 		kick float64
 		want int
-	}{{8.0, land}, {8.25, land}, {8.5, land}, {8.75, land}, {9.0, land}} {
+	}{{8.25, land}, {8.5, land}, {8.75, land}, {9.0, land}, {9.25, land}} { // 8.0 landed at 25.6 t empty; 22.2 t needs 8.25
 		w, c := flatKickClimb(t, tc.kick, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoveryShipDefaultKm})
 		name := fmt.Sprintf("kick %.2f", tc.kick)
 		held, id := c.Stages[0].HeldKg, c.Stages[0].RecoverSiteID
@@ -1053,8 +1053,9 @@ func TestRecoveryThreeEngineFallback(t *testing.T) {
 		wantThree bool
 		east      bool // the ship stays due east, off the track (#994 was filed with it there; on the track one engine closes)
 	}{
-		{"#993 bare Falcon 9, ship 350 km", "Falcon-9", 350, 0, true, false},
-		{"#994 Falcon Heavy boosters, ship 250 km at 10x", "Falcon-Heavy", 250, 1, true, true},
+		// (350 and 250 km at 25.6 t empty; at 22.2 t one engine closes there)
+		{"#993 bare Falcon 9, ship 550 km", "Falcon-9", 550, 0, true, false},
+		{"#994 Falcon Heavy boosters, ship 350 km at 10x", "Falcon-Heavy", 350, 1, true, true},
 		// the equal case: today's one-engine solve closes these, they must not move
 		{"Falcon 9, ship 150 km (one engine closes)", "Falcon-9", 150, 0, false, false},
 		{"Falcon Heavy boosters, ship 250 km at 1x (one engine closes)", "Falcon-Heavy", 250, 0, false, false},
@@ -1670,7 +1671,7 @@ func TestRecoveryNoWayHomeFlashesOnce(t *testing.T) {
 	for _, tc := range []struct {
 		kick float64
 		want int
-	}{{7.0, 1}, {7.25, 1}, {8.0, 0}, {8.25, 0}, {8.5, 0}, {9.0, 0}} {
+	}{{6.75, 1}, {7.0, 1}, {8.25, 0}, {8.5, 0}, {8.75, 0}, {9.0, 0}} { // a quarter second earlier than at 25.6 t empty
 		w, c := flatKickClimb(t, tc.kick, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoveryShipDefaultKm})
 		if n := len(w.PendingRecoveryEvents); n != tc.want {
 			t.Errorf("kick %.2f: %d flashes %v, want %d", tc.kick, n, w.PendingRecoveryEvents, tc.want)
@@ -1983,7 +1984,7 @@ func TestRecoveryNoCutoffSolveOnADroppedStageLanding(t *testing.T) {
 func TestRecoveryShipAutoForecastCommitsThreeEngines(t *testing.T) {
 	slowTest(t)
 	defer func(d float64) { fhFinalPitchDeg = d }(fhFinalPitchDeg)
-	fhFinalPitchDeg = -20
+	fhFinalPitchDeg = -30 // -20 at 25.6 t empty: at 22.2 t one engine lands that fall
 	w, c, _ := fhAutoClimb(t, true, RecoverPick{Mode: spacecraft.RecoverShip})
 	if got := c.Stages[0].LandingThrottle; math.Abs(got-ThreeEngineLandingThrottle) > 1e-9 {
 		t.Fatalf("core landing throttle at MECO %.4f, want three engines %.4f", got, ThreeEngineLandingThrottle)

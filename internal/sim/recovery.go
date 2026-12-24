@@ -620,12 +620,21 @@ func (w *World) recoverySlackAuto(c *spacecraft.Spacecraft, fuel float64, rt *re
 // cut the engines at 7 to 22 km (#1209). At a real reserve (under 50 t held) half
 // the tank gains at most 0.22 of the tank. The probe moves neither ship nor runtime.
 func (w *World) halfTankSparesMore(c *spacecraft.Spacecraft, rt *recoveryRuntime) bool {
-	fuel := c.Stages[0].FuelMass
+	spare, err := w.halfTankSlack(c, rt)
+	return err == nil && halfTankGains(spare, rt.slack, c.Stages[0].FuelMass)
+}
+
+// fallLandsOnHalf: dropped here with half the propellant, the fall lands with the pad to spare.
+func (w *World) fallLandsOnHalf(c *spacecraft.Spacecraft, rt *recoveryRuntime) bool {
+	spare, err := w.halfTankSlack(c, rt)
+	return err == nil && spare > RecoveryPadKg
+}
+
+func (w *World) halfTankSlack(c *spacecraft.Spacecraft, rt *recoveryRuntime) (float64, error) {
 	probe, follow := *rt, w.noShipFollow
 	w.noShipFollow = true
-	spare, err := w.recoverySlackAuto(c, fuel/2, &probe)
-	w.noShipFollow = follow
-	return err == nil && halfTankGains(spare, rt.slack, fuel)
+	defer func() { w.noShipFollow = follow }()
+	return w.recoverySlackAuto(c, c.Stages[0].FuelMass/2, &probe)
 }
 
 func halfTankGains(halfSpare, spare, fuel float64) bool { return halfSpare-spare > fuel/4 }
@@ -680,6 +689,13 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 			if viaFall = err == nil; viaFall && (!was || three != rt.autoThree) {
 				rt.haveCut, rt.havePrev, rt.rate, rt.lost, rt.seenFeasible, rt.three = false, false, 0, false, false, threeEngineLine{}
 			}
+		}
+		// a light stage's boostback closes long before its fall does, and its line cut the
+		// Falcon Heavy core on 88 t: while the fall lands on half this tank, burn on for it
+		if auto && !viaFall && !rt.onFall && w.fallLandsOnHalf(c, rt) {
+			rt.haveCut, rt.havePrev, rt.lost = false, false, false
+			rt.nextSolve = now.Add(time.Duration(math.Max(recoveryRetrySec, recoveryMinSec*tickWarp) * float64(time.Second)))
+			return
 		}
 		if !viaFall && !rt.onFall {
 			slack, dv, rising, err = w.recoverySlack(c, st.FuelMass, rt.warmDV, rt.rising)
