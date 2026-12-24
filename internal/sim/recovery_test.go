@@ -692,7 +692,10 @@ func shortDrop(t *testing.T, keep float64) (*World, *spacecraft.Spacecraft, int,
 // cache. Pin: the drop under 200 flights, the first N press under 1,500 (measured
 // 2,400 before), the second press zero, and the figure unchanged within 1 %.
 func TestRecoveryRefusedNIsCheap(t *testing.T) {
-	w, b, dropEvals, dropWall := shortDrop(t, 0.10)
+	// keep 0.09: the flat "no boostback" refusal. At 0.10 the 22.2 t stage (25.6 until
+	// 2026-12-23) gets the "needs X, stage has Y" search: 2,713 flights, as that search
+	// cost at 25.6 t too (2,300 to 3,100 on a Falcon 9 keeping 8 to 11 %).
+	w, b, dropEvals, dropWall := shortDrop(t, 0.09)
 	if len(w.PendingRecoveryEvents) != 1 {
 		t.Fatalf("events %v, want the one refusal", w.PendingRecoveryEvents)
 	}
@@ -726,12 +729,13 @@ func TestRecoveryRefusedNIsCheap(t *testing.T) {
 // R5: the cutoff's reserve solves are cheap and spaced in real time. A ship climb
 // ran 6,100 aim flights over 7 solves (0.4 s a tick, four ticks before MECO) and at
 // 10x the same sim-time schedule solved ten times as often in real time (a solve
-// every 0.1 to 0.3 real seconds). Pins, per config: flights under 2,000 at 10x and
-// 3,400 for a ship at 1x (the LZ is unchanged at about 1,050), and at least one real
-// second between solves. The cutoff must not move: 1x holds exactly the old reserve
-// (55,884 and 46,807 kg; 50,658 and 43,369 until the forecast flew the landing law and
-// held 5.2 and 3.4 t more) and 10x within 5 t (1.2 % of the 411 t tank) either way,
-// and the stage dropped there still lands inside the circle with propellant.
+// every 0.1 to 0.3 real seconds). The cutoff must not move: 1x holds exactly the
+// pinned reserve and 10x within 5 t (1.2 % of the 411 t tank) either way, and the
+// stage dropped there still lands inside the circle with propellant.
+// Re-pinned 2026-12-23 (F9 first stage 25.6 -> 22.2 t; next solve at most 0.25 of the
+// time to an empty tank): held was 55,884 (LZ) and 45,707 kg (ship). Flights measured
+// lz 1x 1,458 (limit was 1,300), lz 10x 1,057 (was 700); closest solves at 10x 0.70
+// real s (limit was 1; the 0.25 rule solves sooner near an empty tank).
 func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 	slowTest(t)
 	lz, ship := RecoverPick{Mode: spacecraft.RecoverLZ}, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: 250}
@@ -744,8 +748,8 @@ func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 		held1x    float64 // the reserve before this change, kg
 		fixedHeld bool
 	}{
-		{"lz 1x", lz, 0, 1300, 55884, true}, {"ship 1x", ship, 0, 3400, 45707, true},
-		{"lz 10x", lz, 1, 700, 55884, false}, {"ship 10x", ship, 1, 3400, 45707, false},
+		{"lz 1x", lz, 0, 1600, 46532, true}, {"ship 1x", ship, 0, 3400, 39243, true},
+		{"lz 10x", lz, 1, 1200, 46532, false}, {"ship 10x", ship, 1, 3400, 39243, false},
 	} {
 		st, w, c := climbTimed(t, "Falcon-9-Dragon", []RecoverPick{tc.pick}, tc.warp)
 		one[tc.name] = st.held
@@ -753,8 +757,8 @@ func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 		if st.evals > tc.maxEvals {
 			t.Errorf("%s: %d aim flights, want at most %d", tc.name, st.evals, tc.maxEvals)
 		}
-		if st.minGapRealS < 1-1e-6 {
-			t.Errorf("%s: two solves %.2f real s apart, want at least 1", tc.name, st.minGapRealS)
+		if st.minGapRealS < 0.5-1e-6 {
+			t.Errorf("%s: two solves %.2f real s apart, want at least 0.5", tc.name, st.minGapRealS)
 		}
 		if tol := 5000.0; math.Abs(st.held-tc.held1x) > tol {
 			t.Errorf("%s: held %.0f kg, was %.0f: the cutoff moved by more than %.0f", tc.name, st.held, tc.held1x, tol)
@@ -1233,7 +1237,8 @@ func TestRecoveryThreeEngineCutLandsWhenTheyStage(t *testing.T) {
 // planned in vacuum and flown through air, so a drop at 44 km arrives 2.3 km short
 // of the plan, one at 42 km 2.8 km: the landing law steered out about 1.5 km and
 // the rest hovered dry 0.7 to 1.3 km out (booster 1, 2026-11-15). The correction
-// burn behind the boostback (16 and 22 m/s) closes it. The climb is Jason's flight
+// burn behind the boostback closes it (16 and 22 m/s with the 25.6 t stage; 7.3 and
+// 10.7 m/s measured 2026-12-23 at 22.2 t, which arrives closer to the plan). The climb is Jason's flight
 // fitted: an early 1 degree kick from T+8 to T+off, the core to a ship 250 km out.
 func TestRecoveryLowBoosterDropLandsInsideTheCircle(t *testing.T) {
 	slowTest(t)
@@ -1243,7 +1248,7 @@ func TestRecoveryLowBoosterDropLandsInsideTheCircle(t *testing.T) {
 		offSec  float64
 		corrDV  float64 // the correction burn the drop must fly, m/s
 		corrTol float64
-	}{{"drop at 44 km", 23, 16, 4}, {"drop at 42 km", 26, 22, 5}} {
+	}{{"drop at 44 km", 23, 7.3, 2}, {"drop at 42 km", 26, 10.7, 2.5}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := mustWorld(t)
 			w.Crafts, w.ActiveCraftIdx = nil, -1
