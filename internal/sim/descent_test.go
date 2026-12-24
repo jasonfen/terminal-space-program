@@ -346,15 +346,15 @@ func TestForecastFliesTheArmedChuteAndFindsAShortCue(t *testing.T) {
 }
 
 // ADR 0071 flight 2: with three engines the brake runs dry in the thick middle of a
-// fast coast, so the safe lights are not one run. The F9 flown to ship 350 km (cut on
-// 30.9 t, the cliff of the cut) is safe at the apogee, fuel-limited from about 130 to
+// fast coast, so the safe lights are not one run. The F9 flown to ship flownF9ShipKm
+// (cut on 27.0 t; 30.9 t at 350 km with the 25.6 t stage, before 2026-12-23) is safe at the apogee, fuel-limited from about 130 to
 // 50 km, safe again in the denser air and crashes at the last sample. The cue must be
 // the LAST safe light; a bisection from the safe first sample lit 169 km up and burned
 // dry. The one-engine pin is the Dragon fall in the test above and the deorbit pins.
 func TestBurnAtCueThreeEngineTakesTheLastSafeLight(t *testing.T) {
 	slowTest(t)
 	_, b, _, _ := flownF9(t, 0)
-	b.Stages[0].FuelMass = 30853
+	b.Stages[0].FuelMass = 27002
 	b.OnLandingBrake(func() {
 		fc, ok := forwardBallisticPathSampled(b, deorbitHorizon, oneBurn(b))
 		if !ok || !fc.ImpactFound {

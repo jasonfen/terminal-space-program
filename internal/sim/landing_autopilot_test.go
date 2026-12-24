@@ -1398,10 +1398,10 @@ func TestOneBurnLateralLimitCapsOnlyAHardThrustingStage(t *testing.T) {
 
 // fhBoosterDrop flies an LZ+ship Falcon Heavy to BECO, holds one second and drops the
 // side boosters at 44 km (the 2026-11-15 recording's drop), returning the first booster.
-func fhBoosterDrop(t *testing.T) (*World, *spacecraft.Spacecraft) {
+func fhBoosterDrop(t *testing.T, offSec float64) (*World, *spacecraft.Spacecraft) {
 	t.Helper()
 	const deg = math.Pi / 180
-	steps := []struct{ at, deg float64 }{{8, 1}, {23, 0}, {65, -5}, {74, 0}, {114, -1}, {128, 0}}
+	steps := []struct{ at, deg float64 }{{8, 1}, {offSec, 0}, {65, -5}, {74, 0}, {114, -1}, {128, 0}}
 	w := mustWorld(t)
 	w.Crafts, w.ActiveCraftIdx = nil, -1
 	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Falcon-Heavy", ParentBodyID: "earth", Launchpad: true,
@@ -1445,7 +1445,11 @@ func fhBoosterDrop(t *testing.T) (*World, *spacecraft.Spacecraft) {
 // 2026-11-15 booster 1 held 4 % throttle for 36 s sliding home and hit at the crash
 // threshold with the tank dry (1229 m out at 50 m; the pull only ended when it ran dry).
 func TestRecoveringBoosterThatCannotReachLandsWhereItIs(t *testing.T) {
-	w, b := fhBoosterDrop(t)
+	// kick off at T+30, not the T+23 the other guards use: with the 22.2 t booster
+	// (25.6 until 2026-12-23) that one lands 242 m out. No drop tried at 22.2 t
+	// crashes when the pull ignores the tank, it only lands closer (1,395 m here),
+	// so the distance floor below is the guard.
+	w, b := fhBoosterDrop(t, 30)
 	// hold the correction burn off: it brings this drop home (5 m out), which is not the case under test (#1011)
 	w.apRuntimeFor(b).corrected = true
 	var speed float64
@@ -1465,14 +1469,14 @@ func TestRecoveringBoosterThatCannotReachLandsWhereItIs(t *testing.T) {
 	}
 	if len(ev) == 0 || ev[len(ev)-1].DistanceM <= 0 || ev[len(ev)-1].Crashed {
 		t.Errorf("landing events %+v, want one with the distance from the site", ev)
-	} else if d := ev[len(ev)-1].DistanceM; d < 500 { // measured 1,382 m; a pull that reached the site would be metres
-		t.Errorf("landed %.0f m from the site, want over 500 m: it must land where it is, not slide home", d)
+	} else if d := ev[len(ev)-1].DistanceM; d < 1500 { // measured 1,569 m (2026-12-23); a pull that reached the site would be metres
+		t.Errorf("landed %.0f m from the site, want over 1500 m: it must land where it is, not slide home", d)
 	}
 	t.Logf("touchdown %.2f m/s, fuel %.0f kg, %.0f m from the site", speed, b.ActiveStageFuel(), ev[len(ev)-1].DistanceM)
 }
 
 func TestRecoveryCanReachSpendsTheTankOnTheLandingFirst(t *testing.T) {
-	_, b := fhBoosterDrop(t)
+	_, b := fhBoosterDrop(t, 23)
 	f := apFrameOf(b)
 	m := b.TotalMass()
 	const tgo = 10.0

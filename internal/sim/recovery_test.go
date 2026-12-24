@@ -1144,6 +1144,11 @@ func TestRecoveryCoreThreeEngineFallback(t *testing.T) {
 	}
 }
 
+// flownF9ShipKm: the recording's ship stood 350 km out. Since 2026-12-23 (first stage
+// 22.2 t, was 25.6) one engine closes there (38.7 t held), so the three-engine guards
+// that fly this climb put the ship 450 km out: three engines, 27.0 t held.
+const flownF9ShipKm = 450
+
 // flownF9 flies the pilot's recorded bare Falcon 9 to a ship 350 km out (ADR 0071
 // playtest, 2026-11-15, flight 2) and stages delay after the cutoff (0 is the tick
 // after it). The climb is the recording's: prograde hold at T+10.5 with a 1 degree
@@ -1158,7 +1163,7 @@ func flownF9(t *testing.T, delay time.Duration) (w *World, b *spacecraft.Spacecr
 	w.Crafts, w.ActiveCraftIdx = nil, -1
 	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Falcon-9", ParentBodyID: "earth", Launchpad: true,
 		Latitude: DefaultLaunchpadLatitude, LongitudeOffset: DefaultLaunchpadLongitudeEast,
-		Recover: []RecoverPick{{Mode: spacecraft.RecoverShip, ShipKm: 350}}})
+		Recover: []RecoverPick{{Mode: spacecraft.RecoverShip, ShipKm: flownF9ShipKm}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1217,8 +1222,8 @@ func TestRecoveryThreeEngineCutLandsWhenTheyStage(t *testing.T) {
 	for _, delay := range []time.Duration{0, time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second} {
 		t.Run(delay.String(), func(t *testing.T) {
 			w, b, held, id := flownF9(t, delay)
-			if held < 30000 || held > 40000 {
-				t.Errorf("cut on %.0f kg held, want the 30 to 40 t the recording's climb gives", held)
+			if held < 25000 || held > 30000 {
+				t.Errorf("cut on %.0f kg held, want the 25 to 30 t this climb gives", held)
 			}
 			flyDown(w, b)
 			d := distToLZ(t, w, b, id, 1)
@@ -1784,7 +1789,7 @@ func TestCutAtReserveCommitsThreeEnginesOnlyWhenTheForecastNeededThem(t *testing
 // correction burn planted; the same state asked again with the tank cut so the burn
 // is affordable by only half gets a smaller one, and no more than the tank pays.
 func TestCorrectionForCapsTheBurnToWhatTheTankPays(t *testing.T) {
-	w, b := fhBoosterDrop(t)
+	w, b := fhBoosterDrop(t, 23)
 	for i := 0; i < 20*3600 && !(b.Landed || b.Crashed); i++ {
 		w.Tick()
 		if hasCorrectionNode(b) {
@@ -1846,7 +1851,7 @@ func TestThreeEngineCutHoldsWhenThePlanShutsInsideTheGrace(t *testing.T) {
 			w.Crafts, w.ActiveCraftIdx = nil, -1
 			c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Falcon-9", ParentBodyID: "earth", Launchpad: true,
 				Latitude: DefaultLaunchpadLatitude, LongitudeOffset: DefaultLaunchpadLongitudeEast,
-				Recover: []RecoverPick{{Mode: spacecraft.RecoverShip, ShipKm: 350}}})
+				Recover: []RecoverPick{{Mode: spacecraft.RecoverShip, ShipKm: flownF9ShipKm}}})
 			if err != nil {
 				t.Fatal(err)
 			}
