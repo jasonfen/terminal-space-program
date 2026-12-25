@@ -1460,8 +1460,8 @@ const (
 	spawnLegendVessel      = "[tab] field · [↑/↓] vessel · [/] find · [f] system filter · [enter] spawn · [esc] cancel"
 	spawnLegendFind        = "[type] a name · [↑/↓] pick · [enter] keep it · [esc] clear"
 	spawnLegendNumberField = "[tab] field · [←/→] step · [enter] type a number · [f] system filter · [esc] cancel"
-	spawnLegendRecover     = "[tab] field · [←/→] LZ · ship · none · [space] next stage · [f] system filter · [enter] spawn · [esc] cancel"
-	spawnLegendRecoverShip = "[tab] field · [←/→] LZ · ship · none · [space] next stage · [enter] type km · [esc] cancel"
+	spawnLegendRecover     = "[tab] field · [←/→] LZ · drone ship · none · [space] next stage · [f] system filter · [enter] spawn · [esc] cancel"
+	spawnLegendRecoverShip = "[tab] field · [←/→] LZ · drone ship · none · [space] next stage · [enter] type km · [esc] cancel"
 	spawnLegendNumberBox   = "[0-9] type · [backspace] erase · [enter] keep this number · [esc] put the old one back"
 )
 
