@@ -171,32 +171,10 @@ func TestReprievedSessionOutlivesTheIdleTimeout(t *testing.T) {
 
 	signer, fp := newClientKey(t)
 	enrollDirect(t, srv, fp, "vex")
-	client, err := cssh.Dial("tcp", srv.Addr(), &cssh.ClientConfig{
-		User:            "guest",
-		Auth:            []cssh.AuthMethod{cssh.PublicKeys(signer)},
-		HostKeyCallback: cssh.InsecureIgnoreHostKey(),
-		Timeout:         5 * time.Second,
-	})
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	defer func() { _ = client.Close() }()
-	sess, err := client.NewSession()
-	if err != nil {
-		t.Fatalf("session: %v", err)
-	}
-	if err := sess.RequestPty("xterm-256color", 30, 120, cssh.TerminalModes{}); err != nil {
-		t.Fatalf("pty: %v", err)
-	}
-	if _, err := sess.StdoutPipe(); err != nil {
-		t.Fatalf("stdout pipe: %v", err)
-	}
-	if err := sess.Shell(); err != nil {
-		t.Fatalf("shell: %v", err)
-	}
-	// From here the client never drains stdout and never types: a laptop
-	// with the lid shut.
+	guest := dialGuest(t, srv, signer, true)
 	waitPresence(t, srv, fp, true, 10*time.Second, "the session never came online")
+	time.Sleep(200 * time.Millisecond) // let it answer a keepalive
+	close(guest.frozen)                // a laptop with the lid shut
 
 	// Hold a live Commitment across the wire. The session's own reports
 	// would otherwise overwrite this with its armless truth, so it is

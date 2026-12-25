@@ -188,6 +188,7 @@ func TestDisplaceGivesUpIfThePayloadNeverLands(t *testing.T) {
 // worst for the players most likely to want back in — the ones mid-coast,
 // whose lockout would last as long as the encounter they committed to.
 func TestReconnectDisplacesItsOwnReprievedSession(t *testing.T) {
+	forceColour(t) // a real host writes constantly; that must not matter
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	srv, err := New(Config{
 		Addr:        "127.0.0.1:0",
@@ -208,12 +209,13 @@ func TestReconnectDisplacesItsOwnReprievedSession(t *testing.T) {
 	enrollDirect(t, srv, fp, "vex")
 
 	// The laptop that went to sleep mid-coast.
-	asleep := dialShell(t, srv, signer, false)
+	asleep := dialGuest(t, srv, signer, true)
 	waitPresence(t, srv, fp, true, 10*time.Second, "the session never came online")
 	first, ok := srv.live.snapshot()[fp]
 	if !ok {
 		t.Fatal("the live session is not in the registry")
 	}
+	close(asleep.frozen)
 
 	stopArming := make(chan struct{})
 	arming := make(chan struct{})

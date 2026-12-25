@@ -10,10 +10,9 @@ import (
 // defaultAwayAfter is how long a session's peer must be silent before the
 // session reads as Away (ADR 0036).
 //
-// Far shorter than the idle timeout on purpose. activityConn stamps on
-// every frame the client drains, so an attended player is normally fresh
-// within a second or two; this only has to clear a briefly static screen,
-// not the ten minutes a reap needs. The asymmetry with the reclaim test
+// Far shorter than the idle timeout on purpose. An attended client answers a
+// keepalive every defaultKeepaliveEvery, so this only has to clear a few of
+// those, not the ten minutes a reap needs. The asymmetry with the reclaim test
 // is deliberate: this drives display, where being wrong for a moment
 // costs nothing and self-corrects on the player's next frame, while
 // displacing a session is destructive and keeps the strict test.
