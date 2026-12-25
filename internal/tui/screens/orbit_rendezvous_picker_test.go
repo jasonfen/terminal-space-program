@@ -185,10 +185,8 @@ func TestRendezvousPickerNav_UpDownClamp(t *testing.T) {
 // canvas contract every other chip builder is checked against
 // (assertChipCellWidthConsistent, orbit_chips_test.go): every line the
 // builder emits must measure identically via lipgloss.Width and
-// splitStyledCells, under a REAL themed style (not chipTestTheme's
-// no-op), so an ANSI-styled row can't silently widen the overlay. Forces
-// termenv.TrueColor so DefaultTheme-shaped colors actually emit ANSI
-// here rather than degrading to no-color in a non-TTY test binary.
+// splitStyledCells, under a REAL themed style (not chipTestTheme's no-op),
+// so an ANSI-styled row can't silently widen the overlay.
 func TestRendezvousPickerChip_CellWidthConsistent(t *testing.T) {
 
 	th := Theme{

@@ -188,7 +188,6 @@ func TestDisplaceGivesUpIfThePayloadNeverLands(t *testing.T) {
 // worst for the players most likely to want back in — the ones mid-coast,
 // whose lockout would last as long as the encounter they committed to.
 func TestReconnectDisplacesItsOwnReprievedSession(t *testing.T) {
-	forceColour(t) // a real host writes constantly; that must not matter
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	srv, err := New(Config{
 		Addr:        "127.0.0.1:0",

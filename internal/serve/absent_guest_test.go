@@ -13,12 +13,6 @@ import (
 	cssh "golang.org/x/crypto/ssh"
 )
 
-// forceColour makes the server write as a host at a real terminal does: the
-// vessel marker's pulse goes out about once a second however still the scene.
-func forceColour(t *testing.T) {
-	t.Helper()
-}
-
 // freezableConn is a client machine that can be put to sleep: once frozen it
 // processes nothing and sends nothing, like `kill -STOP` on ssh, while the TCP
 // connection stays open.
@@ -122,7 +116,6 @@ func guestServer(t *testing.T) (*Server, cssh.Signer, string) {
 
 // The server writing to a guest is no evidence that the guest is there.
 func TestSilentGuestIsGoneThoughTheServerKeepsWriting(t *testing.T) {
-	forceColour(t)
 	srv, signer, fp := guestServer(t)
 	guest := dialGuest(t, srv, signer, true)
 	waitPresence(t, srv, fp, true, 10*time.Second, "the session never came online")
@@ -142,7 +135,6 @@ func TestPresentGuestWhoNeverTypesIsKept(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			if colour {
-				forceColour(t)
 			}
 			srv, signer, fp := guestServer(t)
 			dialGuest(t, srv, signer, true)
@@ -162,7 +154,6 @@ func TestPresentGuestWhoNeverTypesIsKept(t *testing.T) {
 // A client that ignores requests instead of refusing them can only be judged
 // the old way, or a present one would be thrown out for not typing.
 func TestPresentGuestWhoIgnoresKeepalivesIsKept(t *testing.T) {
-	forceColour(t)
 	srv, signer, fp := guestServer(t)
 	dialGuest(t, srv, signer, false)
 	waitPresence(t, srv, fp, true, 10*time.Second, "the session never came online")

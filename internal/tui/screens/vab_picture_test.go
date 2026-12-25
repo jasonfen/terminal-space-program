@@ -12,8 +12,8 @@ import (
 // #596: the VAB gains a picture of the rocket, drawn by the same function
 // that draws the pad rocket.
 
-// fgEscape is the foreground escape lipgloss writes for a #RRGGBB under the
-// forced profile (taken from lipgloss itself, which rounds channels).
+// fgEscape is the foreground escape lipgloss writes for a #RRGGBB (taken
+// from lipgloss itself).
 func fgEscape(hex string) string {
 	out := lipgloss.NewStyle().Foreground(lipgloss.Color(hex)).Render("x")
 	return strings.TrimSuffix(strings.SplitN(out, "x", 2)[0], "m")
@@ -63,7 +63,6 @@ func TestVABPicture_Geometry(t *testing.T) {
 // The stage built from parts shows up in the picture in its own colour, and
 // taking it out makes the picture shorter (it used to be skipped).
 func TestVABPicture_PartsBuiltStageIsInThePicture(t *testing.T) {
-	forceTrueColor(t)
 	v := partsVAB(t)
 	mid := v.resolveStage(v.stages[1])
 	if mid.LaunchSpriteColor == "" {
@@ -94,7 +93,6 @@ func TestVABPicture_SameStackAsLaunchComposer(t *testing.T) {
 
 // A stack taller than the box is scaled to fit, not clipped.
 func TestVABPicture_TallStackScalesToFit(t *testing.T) {
-	forceTrueColor(t)
 	v := NewVAB(Theme{})
 	v.Reset(spacecraft.Components)
 	v.stages = nil

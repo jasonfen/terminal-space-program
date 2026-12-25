@@ -487,8 +487,7 @@ func TestProximityGhostTargetPortUnknown(t *testing.T) {
 }
 
 // ADR 0072 slice 3: the Proximity View's hulls are filled areas in the solid
-// looks (full blocks), and stay braille in the dots look. Forced colour
-// profile, or lipgloss would render the frame without any escapes.
+// looks (full blocks), and stay braille in the dots look.
 func TestProximityHullsDrawAsBlocksInTheSolidLooks(t *testing.T) {
 	blocks := func(look settings.Look) int {
 		w := portedPairWorld(t, []string{"rcs-tug"}, []string{"rcs-tug"}, orbital.Vec3{X: 3}, 0)

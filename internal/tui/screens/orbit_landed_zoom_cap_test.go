@@ -167,8 +167,8 @@ func TestLandedVesselZoomsToLZCircles(t *testing.T) {
 
 // closeZoomEarth renders the map zoomed onto a Mercury launchpad past the
 // textured disc's cap (the flat-ground path, #1102) in the given look and
-// (Mercury has no texture, so only the light varies) and returns how often each 24-bit colour appears in the frame. lipgloss is
-// colourless under go test, so the profile is forced to TrueColor.
+// (Mercury has no texture, so only the light varies) and returns how often
+// each 24-bit colour appears in the frame.
 func closeZoomEarth(t *testing.T, look settings.Look, view sim.ViewMode) map[string]int {
 	t.Helper()
 	v := NewOrbitView(plainTheme())

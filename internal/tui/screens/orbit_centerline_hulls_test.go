@@ -459,8 +459,7 @@ func TestCenterlineHullsClipAtTheRim(t *testing.T) {
 	}
 }
 
-// Colours: theirs in the TARGET colour, yours in your vessel's. The profile
-// is forced, or the escape codes are not there to read.
+// Colours: theirs in the TARGET colour, yours in your vessel's.
 func TestCenterlineHullColours(t *testing.T) {
 	w := hullWorld(t, "dragon-crew", "dragon-cargo", 5, 0, 0)
 	w.ActiveCraft().Color = "#AA00FF"

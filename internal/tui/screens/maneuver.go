@@ -249,7 +249,7 @@ type NodeDeleteMsg struct {
 type NodeClearAllMsg struct{}
 
 func NewManeuver(th Theme) *Maneuver {
-	dv := textinput.New()
+	dv := newInput()
 	dv.Placeholder = "0"
 	dv.CharLimit = 8
 	dv.SetWidth(10)
@@ -258,7 +258,7 @@ func NewManeuver(th Theme) *Maneuver {
 	// crashes the game; nothing here needs it.
 	dv.KeyMap.DeleteWordForward.SetEnabled(false)
 
-	throttle := textinput.New()
+	throttle := newInput()
 	throttle.Placeholder = "100"
 	throttle.CharLimit = 3
 	throttle.SetWidth(5)

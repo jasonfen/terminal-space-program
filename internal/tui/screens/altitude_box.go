@@ -22,7 +22,7 @@ type AltitudeBox struct {
 
 // NewAltitudeBox returns a closed box.
 func NewAltitudeBox(th Theme) *AltitudeBox {
-	in := textinput.New()
+	in := newInput()
 	in.CharLimit = 8
 	in.SetWidth(10)
 	// bubbles deleteWordForward indexes out of range on the last rune and

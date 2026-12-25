@@ -9,14 +9,14 @@ import (
 )
 
 // vabColourTheme is a theme whose styles render to DISTINCT escape sequences
-// under a forced colour profile (the zero Theme renders plain text, which
-// makes any style assertion vacuous).
+// (the zero Theme renders plain text, which makes any style assertion
+// vacuous).
 func vabColourTheme(t *testing.T) Theme {
 	t.Helper()
 	st := func(c string) lipgloss.Style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
 	th := Theme{Primary: st("51"), Warning: st("214"), Alert: st("203"), Dim: st("59"), Footer: st("59"), Title: st("51")}
 	if th.Warning.Render("x") == th.Dim.Render("x") {
-		t.Fatal("test setup broken: forced colour profile did not colour the styles")
+		t.Fatal("test setup broken: the styles did not colour")
 	}
 	return th
 }

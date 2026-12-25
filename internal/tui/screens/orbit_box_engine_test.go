@@ -351,15 +351,9 @@ func TestEngineBoxReadsThePlantedBurnsThrottle(t *testing.T) {
 // glyph and the colour carry the "it's firing" cue together, never a
 // literal colour at the call site.
 //
-// Colour assertions are vacuous under `go test` unless the lipgloss
-// colour profile is forced (a repo-wide trap: two other tests here have
-// already shipped asserting nothing this way), so this test forces
-// TrueColor and restores the prior profile after. Sabotage-checked by
-// hand: rendering engineBurnLine's line through a bare
-// lipgloss.NewStyle() (no Foreground) instead of v.theme.Warning goes
-// red against this test (the open escape sequence is absent from the
-// node row); the real call site, which does wrap it in v.theme.Warning,
-// is green.
+// Sabotage-checked by hand: rendering engineBurnLine's line through a bare
+// lipgloss.NewStyle() (no Foreground) instead of v.theme.Warning goes red
+// against this test.
 func TestEngineNodeRowOrangeWhileBurning(t *testing.T) {
 
 	warn := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorWarning)))

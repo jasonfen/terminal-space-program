@@ -79,36 +79,12 @@ func TestTexturedDiskRasterSelfHealsAfterPan(t *testing.T) {
 // TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan is the
 // review-specified end-to-end regression test: a cache-HIT render must
 // be byte-identical to the same frame rendered with the cache dropped
-// (a fresh OrbitView), with lipgloss forced to emit real ANSI color
-// (Go tests have no TTY, so lipgloss strips color by default — the
-// very reason the original bug's earlier tests, which compared
-// cache-hit COUNTERS rather than rendered pixels/bytes, never caught
-// this). Uses a disk radius larger than the canvas (zoomed past the
-// viewport) so every frame is necessarily clipped, and pans the canvas
-// center between frames so the two frames clip DIFFERENT halves of the
-// disk while sharing an identical raster key.
-//
-// Forces color via lipgloss.SetColorProfile rather than
-// t.Setenv("CLICOLOR_FORCE", "1"): lipgloss's global renderer detects
-// (and permanently caches, via sync.Once) its color profile on the
-// FIRST Style.Render() call in the process — in the full `screens`
-// package test binary, many earlier tests already render through
-// Canvas.String() without CLICOLOR_FORCE set, so by the time this test
-// runs the profile is already cached as colorless and a plain env-var
-// change here arrives too late to matter (verified: this test flaked
-// exactly that way under `go test ./internal/tui/screens/...`, passing
-// alone but failing as part of the full package run).
-// SetColorProfile bypasses that lazy detection outright, so it's
-// immune to execution order. It has no dedicated "restore" API, but
-// leaving TrueColor forced for the rest of the process is NOT safe —
-// verified: doing so broke TestHyperbolicGhostGlyphOnly /
-// TestOrbitViewRendersGhosts / TestLaunchHUDRendersOrbitReadyOnApAboveFloor,
-// which depend on the default colorless profile for their assertions.
-// So this reads (and lazily triggers, if nothing has yet) the
-// process's natural ambient profile via lipgloss.ColorProfile() FIRST,
-// then restores exactly that value in t.Cleanup — same effective
-// color output for every test that runs after this one, whether the
-// renderer got there by lazy env detection or an explicit restore.
+// (a fresh OrbitView), colour included (the original bug's earlier tests
+// compared cache-hit COUNTERS rather than rendered bytes and never caught
+// it). Uses a disk radius larger than the canvas (zoomed past the viewport)
+// so every frame is necessarily clipped, and pans the canvas center between
+// frames so the two frames clip DIFFERENT halves of the disk while sharing
+// an identical raster key.
 func TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan(t *testing.T) {
 
 	body := diskCacheTestBody()
@@ -170,7 +146,7 @@ func TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan(t *testing.T) {
 	// on its own if color forcing ever stops working, independent of
 	// whatever the cache under test does.
 	if !containsANSI(want) {
-		t.Fatal("test setup broken: expected lipgloss.SetColorProfile(termenv.TrueColor) to produce ANSI-colored output")
+		t.Fatal("test setup broken: the frame carries no colour")
 	}
 }
 

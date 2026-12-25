@@ -126,7 +126,6 @@ func (c *Canvas) referenceString() string {
 // label). Any divergence here is a real visual regression, not a
 // harmless implementation-detail change.
 func TestStringCoalescedMatchesPerCellReference(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1") // force lipgloss to emit ANSI in tests
 
 	c := NewCanvas(40, 20)
 	c.SetScale(1)
@@ -158,7 +157,6 @@ func TestStringCoalescedMatchesPerCellReference(t *testing.T) {
 // coalescing bug that a single fixed scene might not trigger — e.g. an
 // off-by-one at a run boundary that only shows up at certain widths.
 func TestStringCoalescedMatchesReferenceAcrossPalette(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1")
 
 	colors := []render.Color{"#FF0000", "#00FF00", "#0000FF", "#FFFF00"}
 	for _, r := range []int{1, 3, 6, 10, 15} {
@@ -185,7 +183,6 @@ func TestStringCoalescedMatchesReferenceAcrossPalette(t *testing.T) {
 // to batch anything — a bug there could otherwise hide behind the
 // "long same-color run" scenes every other test in this file uses.
 func TestStringCoalescedMatchesReferenceEveryCellDistinctColor(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1")
 
 	c := NewCanvas(30, 15)
 	c.SetScale(1)

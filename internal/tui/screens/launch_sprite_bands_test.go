@@ -116,8 +116,7 @@ func fhOnPad(t testing.TB, look settings.Look, throttle float64, burn bool) (*si
 	return w, NewLaunchView(th, hud)
 }
 
-// Colours counted off the real chase-cam canvas, with the colour profile forced
-// so the rendered string is coloured too (lipgloss is colourless under go test).
+// Colours counted off the real chase-cam canvas.
 //
 // The engine-section band went with the flat sprite (ADR 0080 decision 3): the
 // turned hull draws the engines themselves, the same in every look.

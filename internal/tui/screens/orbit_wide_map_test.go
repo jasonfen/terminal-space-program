@@ -96,14 +96,8 @@ func TestWideMapPlanetGlyphsNotOverwrittenByMoons(t *testing.T) {
 }
 
 // coronaOnScreen reports whether any corona-coloured ink is in the frame.
-// Needs a forced colour profile: under `go test` lipgloss is colourless and
-// the check would be vacuous.
 func coronaOnScreen(out string) bool {
 	return strings.Contains(out, "38;2;255;224;112") // render.ColorSunCorona #FFE070
-}
-
-func forceTrueColor(t *testing.T) {
-	t.Helper()
 }
 
 // TestWideMapStarDrawnAtHonestSize: at the "g" fit the Sun's true radius is
@@ -111,7 +105,6 @@ func forceTrueColor(t *testing.T) {
 // star fallback that swallowed Mercury..Mars (Earth's whole orbit is ~2 px
 // across), and no corona ring is drawn over the inner orbits.
 func TestWideMapStarDrawnAtHonestSize(t *testing.T) {
-	forceTrueColor(t)
 	v, w, out := wideMapRender(t, "Sol", 140, 40)
 	sun := w.System().Bodies[0]
 	if got := mapBodyPixelRadius(sun, true, v.canvas.Scale(), 1000); got > 2 {
@@ -127,7 +120,6 @@ func TestWideMapStarDrawnAtHonestSize(t *testing.T) {
 // clear of the innermost orbit's periapsis on screen. Walks the zoom through
 // the real Render so the radius and the gate both come from production.
 func TestWideMapZoomInNeverBringsCoronaOverOrbits(t *testing.T) {
-	forceTrueColor(t)
 	v, w, _ := wideMapRender(t, "Sol", 140, 40)
 	sun := w.System().Bodies[0]
 	mercury := w.System().Bodies[1]
@@ -328,9 +320,8 @@ func TestWideMapNamesHiddenByDeclutter(t *testing.T) {
 
 // TestWideMapNameColourIsDimBodyColour: a name is drawn in its body's
 // palette colour pulled toward grey, not the terminal default and not a
-// third grey. Needs a forced colour profile.
+// third grey.
 func TestWideMapNameColourIsDimBodyColour(t *testing.T) {
-	forceTrueColor(t)
 	v, w, out := wideMapRender(t, "Sol", 140, 40)
 	_ = v
 	for _, b := range w.System().Bodies {

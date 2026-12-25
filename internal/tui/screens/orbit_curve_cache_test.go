@@ -149,7 +149,7 @@ func TestOrbitViewCurveCacheHitMatchesUncachedAfterPan(t *testing.T) {
 		t.Errorf("panned render diverges from a fresh reference\ngot:  %q\nwant: %q", got, want)
 	}
 	if !containsANSI(want) {
-		t.Fatal("test setup broken: expected lipgloss.SetColorProfile(termenv.TrueColor) to produce ANSI-colored output")
+		t.Fatal("test setup broken: the frame carries no colour")
 	}
 }
 

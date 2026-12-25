@@ -161,8 +161,7 @@ func TestNavballNoseLineAlertsOutsideContactTol(t *testing.T) {
 
 // ADR 0072 slice 4: the composed navball follows the player's Look. In a solid
 // look the disk has background colours, the frame keeps its width on every
-// row, and the dots look has no background anywhere in the panel. Forced
-// colour profile: without it the frame has no escapes at all.
+// row, and the dots look has no background anywhere in the panel.
 func TestNavballPanelFollowsTheLook(t *testing.T) {
 	const cols, rows = 138, 37
 	for _, tc := range []struct {

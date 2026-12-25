@@ -156,16 +156,6 @@ func TestOrbitChipApsisTimesLiveOnSlightlyEccentricOrbit(t *testing.T) {
 // sub-surface, the control) must not, proving the colouring is targeted
 // rather than a blanket style leaking onto every row.
 func TestOrbitChipSubSurfacePeriapsisIsWarningColoured(t *testing.T) {
-	// go test's stdout is not a TTY, so termenv's lazy env detection
-	// (cached process-wide via sync.Once) settles on the colorless
-	// Ascii profile the first time anything asks, which makes every
-	// theme's Render a no-op regardless of what color it was given.
-	// SetColorProfile bypasses that detection outright. Same idiom as
-	// TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan: read the
-	// process's ambient profile first (lazily triggering detection if
-	// nothing has yet) and restore exactly that in t.Cleanup, so every
-	// test that runs after this one sees the same color output it
-	// would have without this test existing.
 
 	v := NewOrbitView(plainThemeColored())
 	v.Resize(120, 40)
@@ -216,10 +206,9 @@ func TestOrbitChipSubSurfacePeriapsisIsWarningColoured(t *testing.T) {
 		t.Fatalf("setup broken: Pe cell does not read as sub-surface (no signed depth): %q", pePortion)
 	}
 	// plainThemeColored's Warning style is Foreground(Color("3")), which
-	// termenv.ANSI renders as the literal SGR sequence "\x1b[33m", pinned
-	// specifically rather than "carries some colour at all", so swapping
-	// in a different style (e.g. Dim, "\x1b[90m") still fails this check
-	// instead of passing as "some style was applied".
+	// renders as the literal SGR sequence "\x1b[33m", pinned specifically
+	// rather than "carries some colour at all", so swapping in a different
+	// style (e.g. Dim, "\x1b[90m") still fails this check.
 	const wantWarningPrefix = "\x1b[33m"
 	if !strings.Contains(pePortion, wantWarningPrefix) {
 		t.Errorf("sub-surface Pe cell not wrapped in Warning (%q): %q", wantWarningPrefix, pePortion)

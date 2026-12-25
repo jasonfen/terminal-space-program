@@ -116,6 +116,12 @@ func TestSSHSmoke(t *testing.T) {
 	sessA.waitFor(t, "Sol")
 	sessB.waitFor(t, "Sol")
 
+	// Every guest gets full colour (#1199), although this pty says only
+	// xterm-256color and sends no COLORTERM.
+	if raw := sessA.sent(); !strings.Contains(raw, "38;2;") || strings.Contains(raw, "38;5;") {
+		t.Errorf("guest colour is not 24-bit: 38;2 %d, 38;5 %d", strings.Count(raw, "38;2;"), strings.Count(raw, "38;5;"))
+	}
+
 	// Warp up session A only; B's clock chip must stay at 1x.
 	if _, err := sessA.stdin.Write([]byte(".")); err != nil {
 		t.Fatalf("write warp key: %v", err)
@@ -145,6 +151,7 @@ type gameSession struct {
 
 	mu   sync.Mutex
 	term *cvt.Emulator
+	raw  strings.Builder // the bytes as sent, for colour depth
 
 	// errBuf is the session's stderr (ADR 0054: the dropped friend's one
 	// line); exited closes when the remote session has ended.
@@ -163,6 +170,13 @@ func (g *gameSession) stderr() string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.errBuf.String()
+}
+
+// sent is everything the server has written to the guest so far.
+func (g *gameSession) sent() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.raw.String()
 }
 
 // screen is the text on the guest's terminal right now.
@@ -257,6 +271,7 @@ func dialGameSession(t *testing.T, addr string, signer cssh.Signer) *gameSession
 			if n > 0 {
 				g.mu.Lock()
 				_, _ = g.term.Write(chunk[:n])
+				g.raw.Write(chunk[:n])
 				g.mu.Unlock()
 			}
 			if err != nil {

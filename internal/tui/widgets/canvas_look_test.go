@@ -91,7 +91,6 @@ func planetScene(l Look) *Canvas {
 // Guard: a solid line across a body keeps the body behind it. Red on the dots
 // rule, which knocks the body out of the line's cells.
 func TestSolidLookLineOverBodyKeepsBodyBehind(t *testing.T) {
-	trueColour(t)
 	for _, l := range solidLooks {
 		n := 0
 		for _, row := range parseCells(planetScene(l).String()) {
@@ -121,7 +120,6 @@ func TestSolidLookLineOverBodyKeepsBodyBehind(t *testing.T) {
 // Guard: a cell at a body's edge draws the body's exact pixels. The scene has
 // no line, so every lit pixel is the disk's.
 func TestSolidLookEdgeCellIsTheDisksOwnPixels(t *testing.T) {
-	trueColour(t)
 	for _, l := range solidLooks {
 		testEdgeCellIsTheDisksOwnPixels(t, l)
 	}
@@ -159,7 +157,6 @@ func testEdgeCellIsTheDisksOwnPixels(t *testing.T, l Look) {
 
 // Guard: a dotted or dashed line over a body is not drawn there, in each look.
 func TestDottedLineOverBodyIsNotDrawnInAnyLook(t *testing.T) {
-	trueColour(t)
 	acrossBody := []orbital.Vec3{{X: -18, Y: 0}, {X: -2, Y: 0}}
 	for _, class := range []LineClass{ClassScenery, ClassPlanned} {
 		testDottedOverBody(t, acrossBody, class)
@@ -219,7 +216,6 @@ func edgeCell(t *testing.T, l Look, bodyPx [][2]int) bool {
 // Guard: the edge-cell majority rule, with the equal case. A line takes the
 // top row (2 pixels); body vs empty share the other 6.
 func TestSolidLookEdgeCellMajorityRule(t *testing.T) {
-	trueColour(t)
 	cases := []struct {
 		name string
 		body [][2]int
@@ -242,7 +238,6 @@ func TestSolidLookEdgeCellMajorityRule(t *testing.T) {
 // measures one cell. Every one of the 256 masks is drawn, as an edge cell
 // (no background) and with a background (a line over a body).
 func TestSolidLookNeverEmitsTheLateBlocksAndEveryBlockIsOneCell(t *testing.T) {
-	trueColour(t)
 	forbidden := map[rune]bool{0x1CEA0: true, 0x1CEA3: true, 0x1CEA8: true, 0x1CEAB: true, 0x1FBE6: true, 0x1FBE7: true}
 	for _, withBG := range []bool{false, true} {
 		c := NewCanvas(16, 16)
@@ -320,7 +315,6 @@ func TestDotsLookKeepsNoUnderLayer(t *testing.T) {
 // Guard: a marker glyph over a solid body sits on the body's colour, not on a
 // black square. The cell is in the body's interior.
 func TestSolidLookMarkerOverBodyTakesBodyBackground(t *testing.T) {
-	trueColour(t)
 	for _, l := range []Look{LookDots, LookSolidCoarse, LookSolidFine} {
 		c := NewCanvas(40, 12)
 		c.SetLook(l)
@@ -346,7 +340,6 @@ func TestSolidLookMarkerOverBodyTakesBodyBackground(t *testing.T) {
 // cell's majority colour, the body colour. It must not also get that colour as
 // its background.
 func TestSolidLookUnpinnedGlyphOverItsOwnBodyStaysVisible(t *testing.T) {
-	trueColour(t)
 	for _, l := range []Look{LookSolidCoarse, LookSolidFine} {
 		c := NewCanvas(40, 12)
 		c.SetLook(l)
@@ -372,7 +365,6 @@ func TestSolidLookUnpinnedGlyphOverItsOwnBodyStaysVisible(t *testing.T) {
 // tried at every sub-cell offset: how many of its pixels land in the glyph's
 // cell depends on the alignment, and 4 or more is what used to fill it.
 func TestSolidLookVesselGlyphKeepsItsLookInOpenSpaceAndOverABody(t *testing.T) {
-	trueColour(t)
 	for _, look := range solidLooks {
 		testVesselGlyph(t, look)
 	}
@@ -455,7 +447,6 @@ func testVesselGlyph(t *testing.T, look Look) {
 // 1 or 2, 3 onto sextant rows 0, 1, 2 with every block one cell wide and no
 // octant anywhere in the frame.
 func TestSolidCoarseSextantTableRowFoldAndNoOctants(t *testing.T) {
-	trueColour(t)
 	want := [64]rune{0x20, 0x1FB00, 0x1FB01, 0x1FB02, 0x1FB03, 0x1FB04, 0x1FB05, 0x1FB06, 0x1FB07, 0x1FB08, 0x1FB09, 0x1FB0A, 0x1FB0B, 0x1FB0C, 0x1FB0D, 0x1FB0E, 0x1FB0F, 0x1FB10, 0x1FB11, 0x1FB12, 0x1FB13, 0x258C, 0x1FB14, 0x1FB15, 0x1FB16, 0x1FB17, 0x1FB18, 0x1FB19, 0x1FB1A, 0x1FB1B, 0x1FB1C, 0x1FB1D, 0x1FB1E, 0x1FB1F, 0x1FB20, 0x1FB21, 0x1FB22, 0x1FB23, 0x1FB24, 0x1FB25, 0x1FB26, 0x1FB27, 0x2590, 0x1FB28, 0x1FB29, 0x1FB2A, 0x1FB2B, 0x1FB2C, 0x1FB2D, 0x1FB2E, 0x1FB2F, 0x1FB30, 0x1FB31, 0x1FB32, 0x1FB33, 0x1FB34, 0x1FB35, 0x1FB36, 0x1FB37, 0x1FB38, 0x1FB39, 0x1FB3A, 0x1FB3B, 0x2588}
 	for m := range want {
 		if got := sextantRune(uint8(m)); got != want[m] {
@@ -510,7 +501,6 @@ func TestSolidCoarseSextantTableRowFoldAndNoOctants(t *testing.T) {
 // as scanlines) and dot ink in the dots look; a Backdrop-and-Sparse scenery
 // line (the Proximity V-bar) is never an area, so it stays braille.
 func TestSolidLookHullIsAnAreaButSceneryLinesAreNot(t *testing.T) {
-	trueColour(t)
 	const hullHex = "#C04040"
 	hullAt := func(c *Canvas, scan bool) {
 		if scan {
@@ -634,7 +624,6 @@ func litBy(cells [][]styledCell, px, py int, col string) bool {
 // some terminals lack; every one of its pixels is lit in its colour. Red when
 // OwnLine is off (the far side is dotted, the off-disk ink is braille).
 func TestOwnOrbitIsSolidOffTheDiskInBothSolidLooks(t *testing.T) {
-	trueColour(t)
 	forbidden := map[rune]bool{0x1CEA0: true, 0x1CEA3: true, 0x1CEA8: true, 0x1CEAB: true, 0x1FBE6: true, 0x1FBE7: true}
 	for _, l := range solidLooks {
 		c := ownOrbitScene(l, true, nil)
@@ -682,7 +671,6 @@ func TestOwnOrbitIsSolidOffTheDiskInBothSolidLooks(t *testing.T) {
 // exist off the disk, and the near arc has the same pixel count as in the dots
 // look (the equal case: solid changes the far side only).
 func TestOwnOrbitFarSideHiddenOnlyBehindTheDisk(t *testing.T) {
-	trueColour(t)
 	cx, cy := 60, 40 // canvas centre, px
 	inDisk := func(p [2]int) bool {
 		dx, dy := p[0]-cx, p[1]-cy
@@ -761,7 +749,6 @@ func TestOwnOrbitFarSideHiddenOnlyBehindTheDisk(t *testing.T) {
 // body used to fall back to U+2801. Red when the nearest-piece fallback is
 // taken out (the corner masks come out as braille).
 func TestOwnLineCellNeverBrailleAtTheDiskEdge(t *testing.T) {
-	trueColour(t)
 	forbidden := map[rune]bool{0x1CEA0: true, 0x1CEA3: true, 0x1CEA8: true, 0x1CEAB: true, 0x1FBE6: true, 0x1FBE7: true}
 	areas := []uint8{0x00, 0x01, 0x80, 0x0F, 0xF0, 0x55, 0xAA, 0x3C, 0xFE, 0xFF}
 	for _, l := range solidLooks {
@@ -823,7 +810,6 @@ func TestOwnLineCellNeverBrailleAtTheDiskEdge(t *testing.T) {
 // cell. Red without the pixel-tag rule (ring ink takes the pixel) and without
 // the own-first cell rule (another line's pixels turn the cell back to braille).
 func TestOwnLineWinsASharedCell(t *testing.T) {
-	trueColour(t)
 	own := [][2]int{{0, 0}, {1, 1}}
 	other := [][2]int{{0, 2}, {1, 3}}
 	kinds := []struct {
@@ -878,7 +864,6 @@ func TestOwnLineWinsASharedCell(t *testing.T) {
 // byte, with and without it, far side stipple included. Red if the flag changes
 // the dots look's spacing or cells.
 func TestOwnLineFlagChangesNothingInTheDotsLook(t *testing.T) {
-	trueColour(t)
 	a := ownOrbitScene(LookDots, true, nil).String()
 	b := ownOrbitScene(LookDots, false, nil).String()
 	if a != b {
@@ -909,7 +894,6 @@ func TestOwnLineFlagChangesNothingInTheDotsLook(t *testing.T) {
 // side is not replayed in a solid look, nor the solid one in dots. Red if the
 // far spacing is left out of the cache key.
 func TestOwnOrbitFarSideFollowsALookChangeThroughTheCurveCache(t *testing.T) {
-	trueColour(t)
 	c := ownOrbitScene(LookDots, true, nil)
 	dots := c.String()
 	_, dotSparse := ownPixels(c)
@@ -1020,7 +1004,6 @@ func abs8(a int) int {
 // Drawn through the canvas, so a table of extra pixels slipped into the coarse
 // path shows. Red if the coarse path took the nearest-piece table.
 func TestCoarseOwnLineLightsOnlySextantsHoldingItsPixels(t *testing.T) {
-	trueColour(t)
 	c := NewCanvas(64, 4)
 	c.SetLook(LookSolidCoarse)
 	c.Clear()
@@ -1056,7 +1039,6 @@ func TestCoarseOwnLineLightsOnlySextantsHoldingItsPixels(t *testing.T) {
 // three sizes in both solid looks: every edge cell that holds a haze pixel is
 // drawn in the haze.
 func TestSolidLookEdgeCellsOfAHazedDiskAreDrawnInTheHaze(t *testing.T) {
-	trueColour(t)
 	hazes := []string{"#6FA8D6", "#F7D3A8", "#BFE6A0"}
 	for _, l := range solidLooks {
 		for hi, haze := range hazes {
@@ -1198,7 +1180,6 @@ func TestDotsLookVesselMarkIsNotClippedToItsCell(t *testing.T) {
 // glyph and one as the background (decision 3 rule 3). Red when the second
 // colour is dropped in the all-body branch.
 func TestSolidLookAllBodyCellShowsTwoTextureColours(t *testing.T) {
-	trueColour(t)
 	for _, l := range solidLooks {
 		c := NewCanvas(40, 12)
 		c.SetLook(l)
@@ -1224,7 +1205,6 @@ func TestSolidLookAllBodyCellShowsTwoTextureColours(t *testing.T) {
 // pixel of a hull's shaded side, between the lit side and the planet behind,
 // stays hull (ADR 0080). Equally close, it takes the second colour.
 func TestSolidLookThirdColourTakesTheCloserOfTwo(t *testing.T) {
-	trueColour(t)
 	for _, tc := range []struct {
 		third string
 		hull  int // pixels of the cell in the hull's colour
@@ -1257,7 +1237,6 @@ func TestSolidLookThirdColourTakesTheCloserOfTwo(t *testing.T) {
 // whatever tones share the cell (#1175: blue gaps in a grey Falcon over the sea,
 // where dark grey is closer to blue than to light grey).
 func TestSolidLookHullNeverShowsThePlanetThroughIt(t *testing.T) {
-	trueColour(t)
 	const sea = "#1F5F95"
 	tones := []string{"#141416", "#555555", "#9A9AA0", "#E8E8EE"}
 	for shape := 1; shape < 255; shape++ { // which of the 8 dots are hull; neither none nor all
@@ -1290,7 +1269,6 @@ func TestSolidLookHullNeverShowsThePlanetThroughIt(t *testing.T) {
 // pixels over the body (decision 3 rule 2). Red when the `lineMask` branch of
 // solidCell is deleted.
 func TestSolidLookRingLineOverAllBodyCellKeepsBodyBehind(t *testing.T) {
-	trueColour(t)
 	for _, l := range solidLooks {
 		c := NewCanvas(40, 12)
 		c.SetLook(l)
@@ -1316,7 +1294,6 @@ func TestSolidLookRingLineOverAllBodyCellKeepsBodyBehind(t *testing.T) {
 // the cell holds at least four body pixels: 3 no, 4 yes (the equal case), 5
 // yes. Red on `> 4` (4 fails) and on `>= 3` (3 fails).
 func TestSolidLookOverlayBackgroundThresholdIsFourPixels(t *testing.T) {
-	trueColour(t)
 	for _, tc := range []struct {
 		pixels int
 		wantBG bool

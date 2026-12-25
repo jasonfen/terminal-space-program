@@ -17,13 +17,6 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
-// trueColour forces 24-bit output for the test: lipgloss renders no escapes
-// under `go test` otherwise and every colour/background assertion would be
-// vacuous.
-func trueColour(t *testing.T) {
-	t.Helper()
-}
-
 // noBackdropScene is a deterministic frame that exercises every String()
 // branch that exists without a background layer: a backdrop disk, solid and
 // sparse lines, a pinned-colour label, a plain overlay glyph and untagged
@@ -44,17 +37,17 @@ func noBackdropScene() *Canvas {
 
 // TestNoBackdropCanvasIsByteIdenticalToBeforeTheBackdropLayer pins the exact
 // bytes a canvas with no background set produced BEFORE #639 added the layer
-// (hash taken from main at 1c8b97c). Every other screen draws on this canvas;
+// (hash taken from main at 1c8b97c; re-pinned at the Charm v2 move,
+// #1199, after showing every cell the same: v2 writes other escape bytes). Every other screen draws on this canvas;
 // none may gain or lose a byte.
 func TestNoBackdropCanvasIsByteIdenticalToBeforeTheBackdropLayer(t *testing.T) {
-	trueColour(t)
 	out := noBackdropScene().String()
 	if len(out) < 200 {
 		t.Fatalf("scene rendered almost nothing (%d bytes); fixture is broken", len(out))
 	}
 	sum := sha256.Sum256([]byte(out))
 	got := hex.EncodeToString(sum[:])
-	const want = "9f874cbc34de95b047c5883dff9482feaf91c38506f8a54a43090d8047e17068"
+	const want = "10948b9315de80aaf600f2ff484f4b881423621b424eff12d44156c683905c71"
 	if got != want {
 		t.Errorf("no-backdrop output changed: sha256 %s, want %s\n%q", got, want, out)
 	}
@@ -73,7 +66,6 @@ const (
 )
 
 func TestBackgroundOnlyCellRendersASpaceWithThatBackground(t *testing.T) {
-	trueColour(t)
 	c := NewCanvas(10, 5)
 	c.Clear()
 	c.SetCellBackground(3, 2, bgA)
@@ -90,7 +82,6 @@ func TestBackgroundOnlyCellRendersASpaceWithThatBackground(t *testing.T) {
 }
 
 func TestDotsDrawOverTheirCellBackgroundInOneSequence(t *testing.T) {
-	trueColour(t)
 	c := NewCanvas(10, 5)
 	c.SetScale(1)
 	c.Clear()
@@ -109,7 +100,6 @@ func TestDotsDrawOverTheirCellBackgroundInOneSequence(t *testing.T) {
 }
 
 func TestRunsCoalesceOnForegroundAndBackgroundTogether(t *testing.T) {
-	trueColour(t)
 	build := func(second render.Color) string {
 		c := NewCanvas(10, 5)
 		c.SetScale(1)
@@ -130,7 +120,6 @@ func TestRunsCoalesceOnForegroundAndBackgroundTogether(t *testing.T) {
 }
 
 func TestOverlayGlyphKeepsItsCellBackground(t *testing.T) {
-	trueColour(t)
 	c := NewCanvas(20, 5)
 	c.Clear()
 	for x := 0; x < 20; x++ {
@@ -149,7 +138,6 @@ func TestOverlayGlyphKeepsItsCellBackground(t *testing.T) {
 }
 
 func TestClearResetsTheBackgroundLayer(t *testing.T) {
-	trueColour(t)
 	c := NewCanvas(10, 5)
 	c.Clear()
 	c.SetCellBackground(1, 1, bgA)
@@ -165,7 +153,6 @@ func TestClearResetsTheBackgroundLayer(t *testing.T) {
 // The layer is paint, not ink: it must never vote in a cell's colour or
 // answer a hit test.
 func TestBackgroundNeverVotesOrHits(t *testing.T) {
-	trueColour(t)
 	scene := func(withBG bool) *Canvas {
 		c := noBackdropScene()
 		if withBG {
@@ -391,7 +378,6 @@ func TestBackdropWithoutARampLeavesTheSkyBlack(t *testing.T) {
 // styledRunBG must emit exactly what lipgloss renders for the same
 // foreground/background pair, on a cold and a warm cache.
 func TestStyledRunBGMatchesLipgloss(t *testing.T) {
-	trueColour(t)
 	var s inkScratch
 	for _, tc := range []struct {
 		fg color.Color
@@ -522,7 +508,6 @@ func TestAirByHeightOnADomeStaysWithinOneCellOfTheAir(t *testing.T) {
 // dots: the line stays one dot thick instead of painting the whole 2x4 cell
 // green with the hull dots beside it. Redundant with: none.
 func TestJointCellShowsOnlyTheLineDots(t *testing.T) {
-	trueColour(t)
 	c := NewCanvas(20, 6)
 	c.SetScale(1)
 	c.Clear()
@@ -566,7 +551,6 @@ func TestJointCellShowsOnlyTheLineDots(t *testing.T) {
 // plain background (the surface view's ground) is not a tint and leaves the
 // body alone. In dots a tint is just the cell's background.
 func TestTintLiftsSolidBodyBlocks(t *testing.T) {
-	trueColour(t)
 	lifted := rgb("#7BAE7E") // bodyHex #6B8E4E + bgA #102030
 	scene := func(l Look, tint bool) [][]styledCell {
 		c := planetScene(l)

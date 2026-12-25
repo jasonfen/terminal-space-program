@@ -484,17 +484,6 @@ func dimMarkerTheme() Theme {
 // the cursor row's own highlight (Primary/Warning) and the new-node
 // row's hint are allowed to differ.
 func TestManeuverPlannedNodeRowsNotDimmed(t *testing.T) {
-	// go test's stdout is not a TTY, so termenv's lazy env detection
-	// (cached process-wide via sync.Once) settles on the colorless
-	// Ascii profile the first time anything asks, which makes every
-	// theme's Render a no-op regardless of what color it was given:
-	// dimMarkerTheme's Dim style would never emit the escape code this
-	// test looks for. SetColorProfile bypasses that detection outright.
-	// Same idiom as TestOrbitChipSubSurfacePeriapsisIsWarningColoured /
-	// TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan: read the
-	// process's ambient profile first and restore exactly that in
-	// t.Cleanup, so every test that runs after this one sees the same
-	// color output it would have without this test existing.
 
 	w, err := sim.NewWorld()
 	if err != nil {

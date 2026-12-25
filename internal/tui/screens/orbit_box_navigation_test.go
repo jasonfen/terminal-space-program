@@ -511,7 +511,7 @@ func fastLowMoonDescentCraft(t *testing.T, altM, vDownMps, vHorizMps float64) *s
 }
 
 // alertMark wraps whatever theme.Alert renders, so a test can see the alert
-// colour without forcing a terminal colour profile.
+// colour.
 const alertMark = "<alert>"
 
 func alertMarkTheme() Theme {

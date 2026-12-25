@@ -154,8 +154,7 @@ func TestPorkchopPendingPlantCarriesOptions(t *testing.T) {
 // "█" (the cursor); the click position of that glyph, read from the actual
 // render, must hit-test to the selection.
 func TestPorkchopHitCellLandsOnTheDrawnCell(t *testing.T) {
-	// The cursor is the only Warning-coloured cell; under go test lipgloss
-	// is colourless unless the profile is forced.
+	// The cursor is the only Warning-coloured cell.
 	p := NewPorkchop(Theme{Warning: lipgloss.NewStyle().Foreground(lipgloss.Color("#FFAF00"))})
 	w, err := sim.NewWorld()
 	if err != nil {

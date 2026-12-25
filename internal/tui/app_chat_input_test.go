@@ -82,6 +82,21 @@ func TestChatTildeOpensAndCaptures(t *testing.T) {
 	}
 }
 
+// A paste is text for the open field, never a command (#1199).
+func TestPasteIsTextNeverACommand(t *testing.T) {
+	a := newChatApp(t)
+	warp := a.world.Clock.Warp()
+	a.Update(tea.PasteMsg{Content: ".~`"})
+	if a.world.Clock.Warp() != warp || a.capturingText() || a.active != screenOrbit {
+		t.Fatalf("a paste with no field open acted: warp %v, capturing %v, screen %v", a.world.Clock.Warp(), a.capturingText(), a.active)
+	}
+	openChat(t, a)
+	a.Update(tea.PasteMsg{Content: "go .\nnow\x07"})
+	if got := string(a.chatInput); got != "go . now" {
+		t.Errorf("chat input = %q, want %q", got, "go . now")
+	}
+}
+
 func TestChatSoloToastsInsteadOfOpening(t *testing.T) {
 	a := newChatApp(t)
 	a.world.Session = nil // solo

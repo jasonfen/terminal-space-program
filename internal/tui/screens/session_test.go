@@ -872,9 +872,7 @@ func TestSessionScreenRestartRefusalToast(t *testing.T) {
 	}
 }
 
-// dimCSI wraps text in a real dim/reset pair, hand-built so the test
-// doesn't depend on lipgloss's environment-dependent color profile
-// (same technique as the navball panel tests).
+// dimCSI wraps text in a real dim/reset pair, hand-built.
 func dimCSI(s string) string { return "\x1b[2m" + s + "\x1b[m" }
 
 // displayCol reports where needle starts in TERMINAL CELLS, not bytes —

@@ -13,13 +13,6 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
-// forceTrueColour pins the lipgloss profile for the test and restores the
-// ambient one (go test is not a TTY, so every style renders colourless
-// otherwise and a colour assertion is vacuous).
-func forceTrueColour(t *testing.T) {
-	t.Helper()
-}
-
 // warnMarkerTheme gives Warning a colour no other style in the theme
 // uses, so its escape code in a row means "this row rendered Warning".
 func warnMarkerTheme() Theme {
@@ -53,7 +46,6 @@ func focusRow(t *testing.T, m *Maneuver, n int) {
 // iterate render in Warning when focused; the two number rows used to
 // give no cue at all.
 func TestPlannerDvAndThrottleRowsShowFocus(t *testing.T) {
-	forceTrueColour(t)
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatal(err)

@@ -20,7 +20,6 @@ import (
 // dots now yield: a cell holding any non-backdrop ink shows only that ink,
 // in its colour.
 func TestLineAcrossBackdropDiskWinsItsCells(t *testing.T) {
-	forceANSIColor(t)
 
 	const planet, line = render.Color("#2060C0"), render.Color("#3DDC84")
 	c := NewCanvas(40, 20) // 80 x 80 px
@@ -371,7 +370,6 @@ func TestSceneryIsBackdropUnderLiveInk(t *testing.T) {
 // the same bytes lipgloss does, for every kind of colour the canvas paints
 // with and every kind of run it writes.
 func TestStyledRunMatchesLipgloss(t *testing.T) {
-	forceANSIColor(t)
 	var s inkScratch
 	colours := []color.Color{
 		lipgloss.Color("#E8D940"), lipgloss.Color("#000000"), lipgloss.Color("9"), lipgloss.Color("240"),
@@ -393,7 +391,7 @@ func TestStyledRunMatchesLipgloss(t *testing.T) {
 		}
 	}
 	if !sawEscape {
-		t.Fatal("setup: lipgloss emitted no escape sequence, so the comparison is vacuous (profile not forced)")
+		t.Fatal("setup: lipgloss emitted no escape sequence, so the comparison is vacuous (no colour)")
 	}
 	if len(s.sgr) == 0 {
 		t.Fatal("setup: nothing was cached, the fast path never ran")

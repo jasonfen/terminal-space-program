@@ -106,9 +106,8 @@ func stagePipSGR(line, glyph string) string {
 // TestStagePipsDistinguishLitSpentAndTankless (#600): the lit stage
 // (Stages[0], fuel aboard), a fuelled stage waiting above it, a spent
 // stage and a tankless stage (payload, pod) read as four different pips,
-// each its own glyph in its own colour. Colour assertions
-// are vacuous without a forced profile, so TrueColor is forced and the
-// instrument is proven to emit an escape before any negative is trusted.
+// each its own glyph in its own colour. The instrument is proven to emit an
+// escape before any negative is trusted.
 func TestStagePipsDistinguishLitSpentAndTankless(t *testing.T) {
 
 	theme := launchThemeForTest()

@@ -6,25 +6,6 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 )
 
-// forceANSIColor makes lipgloss emit real ANSI color in a test binary (no
-// TTY) instead of stripping it. Uses t.Setenv("CLICOLOR_FORCE", "1"), the
-// convention every other color-sensitive test in THIS package already
-// uses (canvas_test.go, canvas_string_coalesce_test.go,
-// lighting_pipeline_test.go) — deliberately NOT the
-// lipgloss.SetColorProfile approach screens/orbit_disk_cache_pan_test.go
-// uses: SetColorProfile explicitly overrides lipgloss's lazy env-based
-// detection for the rest of the process, which is exactly what that
-// screens-package test needs (its own sync.Once ordering problem is
-// documented there) but would instead BREAK every t.Setenv-based test
-// in this package that runs afterward, since the sync.Once would already
-// be pinned by the time they set CLICOLOR_FORCE (verified: swapping this
-// in caused TestColoredDiskEmitsAnsiOnRender and three sibling tests to
-// fail). Same env var, same package convention, no cross-file footgun.
-func forceANSIColor(t *testing.T) {
-	t.Helper()
-	t.Setenv("CLICOLOR_FORCE", "1")
-}
-
 // testEllipse is a modest inclined, eccentric orbit sized to fill a chunk
 // of a small test canvas — big enough that flattening actually subdivides,
 // small enough the test stays fast.
@@ -44,7 +25,6 @@ func newCurveCacheTestCanvas() *Canvas {
 // DrawEllipseClassTagged — the cache must never change what gets drawn,
 // only whether it's recomputed.
 func TestDrawEllipseClassCachedTaggedMatchesUncached(t *testing.T) {
-	forceANSIColor(t)
 	el := testEllipse()
 	tag := CellTag{Color: "#00FF00", Owner: "test"}
 
@@ -63,7 +43,6 @@ func TestDrawEllipseClassCachedTaggedMatchesUncached(t *testing.T) {
 // second call is a cache hit (no recompute) and still renders the same
 // picture.
 func TestDrawEllipseClassCachedTaggedHitsOnRepeat(t *testing.T) {
-	forceANSIColor(t)
 	el := testEllipse()
 	tag := CellTag{Color: "#00FF00", Owner: "test"}
 
@@ -92,7 +71,6 @@ func TestDrawEllipseClassCachedTaggedHitsOnRepeat(t *testing.T) {
 // two otherwise-identical calls still hits (reuses the flattened pixel
 // list) but the rendered color reflects the new tag, not the stale one.
 func TestDrawEllipseClassCachedTaggedColorOnlyChangeStillHits(t *testing.T) {
-	forceANSIColor(t)
 	el := testEllipse()
 
 	c := newCurveCacheTestCanvas()
@@ -140,7 +118,6 @@ func TestDrawEllipseClassCachedTaggedEmptyCurveIDNeverCaches(t *testing.T) {
 // detects a miss but still blits the OLD geometry would pass a
 // hit/miss-counter-only test while still being visibly broken.
 func TestDrawEllipseClassCachedTaggedBustsOnViewChange(t *testing.T) {
-	forceANSIColor(t)
 	el := testEllipse()
 
 	cases := []struct {
@@ -189,7 +166,6 @@ func TestDrawEllipseClassCachedTaggedBustsOnViewChange(t *testing.T) {
 // the geometry side of what predictRenderKey already protects on the
 // physics side.
 func TestDrawEllipseClassCachedTaggedBustsOnElementChange(t *testing.T) {
-	forceANSIColor(t)
 	el1 := testEllipse()
 	el2 := el1
 	el2.A *= 1.5 // well beyond any sub-pixel quantum at this canvas's scale
@@ -281,7 +257,6 @@ func TestDrawEllipseClassCachedTaggedBoundedAcrossManyCurveIDs(t *testing.T) {
 // TestDrawEllipseArcClassCachedTaggedWindow: a window draws fewer pixels than
 // the whole ellipse (but some), and moving the window end busts the cache entry.
 func TestDrawEllipseArcClassCachedTaggedWindow(t *testing.T) {
-	forceANSIColor(t)
 	el := testEllipse()
 	tag := CellTag{Color: "#00FF00", Owner: "test"}
 	whole := newCurveCacheTestCanvas()

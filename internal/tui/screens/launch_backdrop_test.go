@@ -16,10 +16,6 @@ import (
 // Issue #639: the launch view's sky and ground are a tinted backdrop over the
 // WHOLE canvas (a per-cell background), with every dot drawn on top.
 
-func backdropTrueColour(t *testing.T) {
-	t.Helper()
-}
-
 func hexRGB(t *testing.T, c render.Color) (r, g, b int) {
 	t.Helper()
 	var ok bool
@@ -175,7 +171,6 @@ func arcCellsOverSky(out string, arc, ground render.Color) int {
 // keeps its own cells over the sky. With the sky as dots the majority rule
 // handed those cells to the sky.
 func TestAscentArcStaysVisibleInItsOwnColourOverTheSky(t *testing.T) {
-	backdropTrueColour(t)
 	th := launchThemeForTest()
 	v := NewLaunchView(th, NewOrbitView(th))
 	v.Resize(DesignWidth, DesignHeight)

@@ -76,7 +76,7 @@ func TestMissionBoxDoneRowGreenOnlyDuringFlash(t *testing.T) {
 
 	// Positive first: the instrument sees colour at all.
 	if out := rungTheme().Alert.Render("x"); !strings.Contains(out, "38;2;255;95;95") {
-		t.Fatalf("colour profile not forced, Alert rendered %q", out)
+		t.Fatalf("no colour, Alert rendered %q", out)
 	}
 
 	w := finishedOrientationWorld(t)

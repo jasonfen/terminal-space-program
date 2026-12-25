@@ -26,8 +26,7 @@ var ansiRE = regexp.MustCompile("\x1b\\[[0-9;]*m")
 func stripANSI(s string) string { return ansiRE.ReplaceAllString(s, "") }
 
 // Real CSI sequences, the way the canvas's colored String() emits
-// them (per-cell set + reset). Hand-built so the test is independent
-// of lipgloss's environment-dependent color profile.
+// them (per-cell set + reset), hand-built.
 const (
 	tRed   = "\x1b[38;2;255;0;0m"
 	tReset = "\x1b[m"

@@ -13,8 +13,7 @@ import (
 )
 
 // sgrHas reports whether the escape sequence esc sets a 24-bit foreground
-// within one unit per channel of c (termenv rounds through its own colour
-// conversion, so #FFD93D is emitted as 255;217;60).
+// within one unit per channel of c.
 func sgrHas(esc string, c render.Color) bool {
 	var r, g, b int
 	fmt.Sscanf(strings.TrimPrefix(string(c), "#"), "%02x%02x%02x", &r, &g, &b)

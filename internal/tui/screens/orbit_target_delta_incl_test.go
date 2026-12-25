@@ -191,16 +191,14 @@ func TestBuildTargetChipNoDeltaInclForVesselLandedAtPole(t *testing.T) {
 
 // TestDeltaInclRowWarningColouredPastThreshold: round 2 review R2-F3.
 // deltaInclLabel (the shared helper behind TARGET's Δincl cell, the only
-// place it lives now) colours the value Warning past 30 degrees, but
-// every existing Δincl test uses chipTestTheme's no-op styles or a value
-// that never crosses the threshold, so neutralising that colouring left
-// every Δincl test green. Mirrors TestDepartRowNeverWarningColoured's
-// idiom (plainThemeColored + the color profile forced to ANSI, since go
-// test's non-TTY stdout otherwise makes every Render a no-op regardless
-// of style) but asserts the opposite: unlike depart:, which the ADR
-// says never takes Warning, Δincl: is meant to warn past 30 degrees.
-// KSC-active / Baikonur-latitude-landed-target fixture, whose Δincl
-// value (~70.6 degrees) sits well past the threshold.
+// place it lives now) colours the value Warning past 30 degrees, but every
+// existing Δincl test uses chipTestTheme's no-op styles or a value that
+// never crosses the threshold, so neutralising that colouring left every
+// Δincl test green. Mirrors TestDepartRowNeverWarningColoured's idiom
+// (plainThemeColored) but asserts the opposite: unlike depart:, which the
+// ADR says never takes Warning, Δincl: is meant to warn past 30 degrees.
+// KSC-active / Baikonur-latitude-landed-target fixture, whose Δincl value
+// (~70.6 degrees) sits well past the threshold.
 func TestDeltaInclRowWarningColouredPastThreshold(t *testing.T) {
 
 	v := NewOrbitView(plainThemeColored())

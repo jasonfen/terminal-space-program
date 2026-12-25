@@ -43,7 +43,7 @@ func TestSceneryOrbitDotsPaintInLighterGrey(t *testing.T) {
 			v.ZoomOut()
 		}
 		out := v.Render(w, 0, 140, 40)
-		// Instrument check: forced colour yields truecolor foregrounds at all.
+		// Instrument check: colour yields truecolor foregrounds at all.
 		if !strings.Contains(out, "38;2;") {
 			t.Fatal("test setup broken: no truecolor foreground in the frame")
 		}

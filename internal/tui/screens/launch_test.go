@@ -1454,7 +1454,6 @@ func chaseHorizontalAxis(c *spacecraft.Spacecraft, body bodies.CelestialBody, ca
 // ground background.
 func shipV(t *testing.T, kind sim.SiteKind, altM float64) (frame string, ground render.Color) {
 	t.Helper()
-	forceTrueColor(t)
 	w := moonSiteDescentWorld(t, false)
 	w.Sites[0].Kind = kind
 	st, ok := w.ProximityState()

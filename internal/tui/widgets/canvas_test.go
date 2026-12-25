@@ -140,7 +140,6 @@ func TestPlotArrowProducesNonEmptyRender(t *testing.T) {
 // escape sequence. Sanity-check that the SGR (ESC [ 38 ;) substring
 // appears in the output when colored, and is absent when not.
 func TestColoredDiskEmitsAnsiOnRender(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1") // force lipgloss to emit ANSI in tests
 	c := NewCanvas(20, 10)
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})
@@ -164,7 +163,6 @@ func TestColoredDiskEmitsAnsiOnRender(t *testing.T) {
 // label glyph in the requested foreground — even though the label sits
 // on untagged background cells. Guards the HUD "view:" readout color.
 func TestSetCellLabelColored(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1") // force lipgloss to emit ANSI in tests
 
 	c := NewCanvas(20, 10)
 	c.Clear()
@@ -220,7 +218,6 @@ func TestSetCellLabelColored(t *testing.T) {
 // cell's pixelTag majority — the body's disk pixels outvote the marker's
 // own tag — so the marker flipped to the body's color in low orbit.
 func TestSetCellOverlayColoredWinsOverBodyColor(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1") // force lipgloss to emit ANSI in tests
 
 	bodyColor := render.Color("#3A7BD5")   // "Earth" blue
 	vesselColor := render.Color("#FFD93D") // craft-marker yellow
@@ -306,7 +303,6 @@ func TestRingOutlineHugeRadiusDoesNotHang(t *testing.T) {
 // cell-rectangle approach colored the Plot cell when it fell inside
 // the disk's bounding box.
 func TestPerPixelTagDoesNotBleed(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1")
 	c := NewCanvas(40, 20)
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})

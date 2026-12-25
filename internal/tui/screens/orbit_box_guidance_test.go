@@ -67,7 +67,7 @@ func TestGuidanceHoldFrameWordIsMarkedWhenItDiffersFromNav(t *testing.T) {
 	th := plainThemeColored()
 	marked := th.Warning.Render("SURF")
 	if marked == "SURF" {
-		t.Fatal("instrument is blind: the Warning style adds no escape under this colour profile")
+		t.Fatal("instrument is blind: the Warning style adds no escape in this render")
 	}
 
 	w, c := spawnSaturnVOnPad(t)

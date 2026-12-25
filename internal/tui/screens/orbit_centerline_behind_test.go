@@ -103,8 +103,7 @@ func TestCenterlineChipPortRowUnsignedBothWays(t *testing.T) {
 	}
 }
 
-// The glyph is TARGET-coloured like the ring it replaces. lipgloss is
-// colourless under go test, so force a profile or the assert is vacuous.
+// The glyph is TARGET-coloured like the ring it replaces.
 func TestCenterlineBehindGlyphIsTargetColoured(t *testing.T) {
 	_, out := renderSplit(t, axialWorld(t, -4.12))
 	cx, cy := cellAt(0, 0)

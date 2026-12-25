@@ -8,13 +8,6 @@ import (
 	"testing"
 )
 
-// forceTrueColor pins the lipgloss colour profile for the test. Without it
-// `go test` renders every style as bare text and any colour assertion is
-// vacuous (the UX-review lesson; see project_lipgloss_notty_vacuous_tests).
-func forceTrueColor(t *testing.T) {
-	t.Helper()
-}
-
 var navballCellRE = regexp.MustCompile(`(?:\x1b\[([0-9;]*)m)?([^\x1b])(?:\x1b\[0?m)?`)
 
 // navballCell is one rendered cell: its glyph and the SGR parameter string
@@ -33,14 +26,13 @@ func navballCells(line string) []navballCell {
 }
 
 // horizonSGR is the SGR parameter string lipgloss emits for the horizon
-// colour (#E6D2A0) under the TrueColor profile.
+// colour (#E6D2A0).
 const horizonSGR = "38;2;230;210;160"
 
-// TestNavballHorizonSanity proves the instrument: with the profile forced,
-// the horizon colour string is findable in a tilted ball (where the old
-// balance rule did fire) and the cell parser sees full rows.
+// TestNavballHorizonSanity proves the instrument: the horizon colour string
+// is findable in a tilted ball (where the old balance rule did fire) and the
+// cell parser sees full rows.
 func TestNavballHorizonSanity(t *testing.T) {
-	forceTrueColor(t)
 	out := NavballString(24, 12, 20, 0, nil)
 	if !strings.Contains(out, horizonSGR) {
 		t.Fatalf("horizon SGR %q not found in a tilted ball; instrument broken: %q", horizonSGR, out)
@@ -66,7 +58,6 @@ func limbSliver(glyph string) bool {
 // row, every occupied column of it, in the horizon colour, and no other
 // row may carry that colour.
 func TestNavballHorizonIsContinuousRow(t *testing.T) {
-	forceTrueColor(t)
 	const cols, rows = 24, 12
 	for _, tc := range []struct {
 		name   string
@@ -99,7 +90,6 @@ func TestNavballHorizonIsContinuousRow(t *testing.T) {
 // horizon row throughout, so the line never changes colour or row between
 // near-identical attitudes (the 06 vs 07 capture flicker).
 func TestNavballHorizonStableAcrossSubDegreeDrift(t *testing.T) {
-	forceTrueColor(t)
 	for i := -10; i <= 10; i++ {
 		lat := float64(i) / 10
 		lines := strings.Split(NavballString(24, 12, lat, 0, nil), "\n")
