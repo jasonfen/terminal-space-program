@@ -469,3 +469,17 @@ func TestSpaceOnGatewayStaysRefusedAfterAVisit(t *testing.T) {
 		t.Errorf("space on the Gateway after a visit = %v (slate %d -> %d vessels), want ErrStageOnlyOne", err, n, len(w.Crafts))
 	}
 }
+
+// ADR 0081 slice 6: a dock ends the ascent of the vessel that led it. Flying,
+// its engine is cut; coasting, a burn the pilot lit stays.
+func TestDockingEndsTheAscent(t *testing.T) {
+	for _, coast := range []bool{false, true} {
+		p := newPortPair(t, "rcs-tug", "ntr-tug", 0.4, 0.05, 2)
+		p.a.Ascent = &spacecraft.AscentAutopilot{PrimaryID: p.a.Primary.ID, Coast: coast}
+		p.a.ManualBurn = &spacecraft.ManualBurn{}
+		p.w.DockCrafts(0, 1)
+		if c := p.w.Crafts[0]; len(p.w.Crafts) != 1 || c.Ascent != nil || (c.ManualBurn != nil) != coast {
+			t.Errorf("coast %v: %d vessels, ascent %v, burn %v, want 1, none, %v", coast, len(p.w.Crafts), c.Ascent != nil, c.ManualBurn != nil, coast)
+		}
+	}
+}

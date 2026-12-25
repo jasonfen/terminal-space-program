@@ -19,6 +19,10 @@ package spacecraft
 // ref can silently resolve against an unrelated craft that happens to hold
 // the same numeric ID on the other side.
 //
+// The launch autopilot goes too (ADR 0081): the new owner never asked for that
+// orbit, and its times are on the sender's clock. An engine it was steering is
+// cut; a planted finishing burn travels as any node does.
+//
 // A craft delivered back into the SAME owner's World (a live undock/release
 // handback, or an abort that returns a guest's own craft) must NOT go
 // through this — every ref on it stayed valid the whole time, and stripping
@@ -29,6 +33,10 @@ func StripCrossOwnerTargetRefs(c *Spacecraft) *Spacecraft {
 	}
 	cp := *c
 	cp.DeployedBy = 0 // the carrier's id means another vessel in the other world
+	if cp.Ascent.Flying() {
+		cp.ManualBurn = nil
+	}
+	cp.Ascent = nil
 	if cp.Target.Kind == TargetCraft || cp.Target.Kind == TargetGhost {
 		cp.Target = Target{}
 	}
