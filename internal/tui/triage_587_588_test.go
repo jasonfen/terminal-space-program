@@ -14,6 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func triageBodyIdx(t *testing.T, a *App, name string) int {
@@ -109,7 +110,7 @@ func TestPlannerClearAllLeavesNoBurnRunning(t *testing.T) {
 	if a.active != screenManeuver {
 		t.Fatal("setup: planner did not open")
 	}
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
+	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
 	if cmd == nil {
 		t.Fatal("setup: ctrl+k produced no Cmd")
 	}

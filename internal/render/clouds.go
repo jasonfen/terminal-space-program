@@ -3,8 +3,6 @@ package render
 import (
 	"math"
 	"time"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Earth's clouds (ADR 0080 decision 7, reshaped in #1195): invented, not
@@ -33,7 +31,7 @@ const (
 	cloudStorms   = 8              // swirls, half in each hemisphere
 	cloudStormCos = 0.97           // a swirl's edge: about 14 degrees out
 	cloudTurn     = 3.5            // radians a swirl's middle is wound, at most
-	cloudColor    = lipgloss.Color("#F2F4F7")
+	cloudColor    = Color("#F2F4F7")
 )
 
 var cloudEpoch = time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -163,7 +161,7 @@ func cloudFade(mPerDot float64) float64 {
 }
 
 // mixHex is a toward b by f in [0, 1].
-func mixHex(a, b lipgloss.Color, f float64) lipgloss.Color {
+func mixHex(a, b Color, f float64) Color {
 	sa, sb := string(a), string(b)
 	if len(sa) != 7 || len(sb) != 7 {
 		return a
@@ -175,5 +173,5 @@ func mixHex(a, b lipgloss.Color, f float64) lipgloss.Color {
 		v := int(math.Round(va + (vb-va)*f))
 		out[i], out[i+1] = hexUpper[v>>4], hexUpper[v&15]
 	}
-	return lipgloss.Color(out)
+	return Color(out)
 }

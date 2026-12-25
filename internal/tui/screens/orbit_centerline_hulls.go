@@ -3,8 +3,6 @@ package screens
 import (
 	"math"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -28,7 +26,7 @@ func (v *OrbitView) drawCenterlineHulls(c *widgets.Canvas, w *sim.World, st sim.
 	rimM := (float64(c.Cols()*2)/2 - centerlineRimInsetPx) / scale // the rim, in metres
 	own := render.ColorCraftMarker
 	if a := w.ActiveCraft(); a != nil && a.Color != "" {
-		own = lipgloss.Color(a.Color)
+		own = render.Color(a.Color)
 	}
 	x, y := orbital.Vec3{X: 1}, orbital.Vec3{Y: 1}
 
@@ -77,7 +75,7 @@ func proximityRingPointsN(center, e1, e2 orbital.Vec3, radiusM float64, n int) [
 
 // plotClipped draws the runs of pts that lie within rimM of the crosshair as
 // polylines of the given class in colour.
-func plotClipped(c *widgets.Canvas, pts []orbital.Vec3, colour lipgloss.Color, rimM float64, class widgets.LineClass) {
+func plotClipped(c *widgets.Canvas, pts []orbital.Vec3, colour render.Color, rimM float64, class widgets.LineClass) {
 	var run []orbital.Vec3
 	flush := func() {
 		if len(run) > 1 {

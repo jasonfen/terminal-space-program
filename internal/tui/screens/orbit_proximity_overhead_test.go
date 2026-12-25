@@ -272,7 +272,7 @@ func TestOverheadStandingVesselAndPartnerColour(t *testing.T) {
 	if !strings.ContainsRune(rowsText(rows), overheadStandGlyph) {
 		t.Errorf("no %c for the vessel standing on LZ-1:\n%s", overheadStandGlyph, rowsText(rows))
 	}
-	if n := v.ov.CountOverlayColor(lipgloss.Color("#FF00FF")); n != 1 {
+	if n := v.ov.CountOverlayColor(render.Color("#FF00FF")); n != 1 {
 		t.Errorf("standing vessel in its own colour: %d cells, want 1", n)
 	}
 	own := v.ov.CountOverlayColor(render.ColorTarget)

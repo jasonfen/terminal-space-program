@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // App-level guards for #602: the bar is in what App.View() returns, in every
@@ -32,7 +33,7 @@ func sizedApp(t *testing.T, cols, rows int) *App {
 	return a
 }
 
-func runeKey(r rune) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}} }
+func runeKey(r rune) tea.KeyMsg { return keytest.Runes([]rune{r}) }
 
 var scaleBarSizes = [][2]int{{140, 40}, {181, 49}}
 
@@ -76,7 +77,7 @@ func TestScaleBarAppFollowsZoomAndFocusKeys(t *testing.T) {
 			t.Errorf("%dx%d: the bar is gone after [g]", sz[0], sz[1])
 		}
 		before := appBar(a)
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}, Alt: true})
+		a.Update(keytest.Alt(keytest.Runes([]rune{'s'})))
 		after := appBar(a)
 		if after == "" || after == before {
 			t.Errorf("%dx%d: [alt+s] (focus: system) left the bar at %q (was %q)", sz[0], sz[1], after, before)

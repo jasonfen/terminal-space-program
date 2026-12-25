@@ -16,9 +16,8 @@ package widgets
 // dashed" were indistinguishable. This file is the ONE place that states
 // what solid / dashed / dotted mean, in canvas pixels.
 import (
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // LineClass is the three-way vocabulary a drawn trajectory's line STYLE
@@ -85,7 +84,7 @@ const (
 // ClassPlanned here draws with Real's spacing (documented fallback, not a
 // panic, since a caller passing it is a mistake to fix, not a state worth
 // crashing the render loop over).
-func (c *Canvas) DrawEllipseClass(el orbital.Elements, offset orbital.Vec3, minSpans int, class LineClass, bodyPos orbital.Vec3, bodyPxR int, color lipgloss.Color) {
+func (c *Canvas) DrawEllipseClass(el orbital.Elements, offset orbital.Vec3, minSpans int, class LineClass, bodyPos orbital.Vec3, bodyPxR int, color render.Color) {
 	c.DrawEllipseClassTagged(el, offset, minSpans, class, bodyPos, bodyPxR, CellTag{Color: color})
 }
 
@@ -149,7 +148,7 @@ func classEllipseSpacings(class LineClass) (near, far int) {
 // for ClassPlanned, across separate calls sharing the same curve is NOT
 // supported — each call restarts its own phase at 0, matching how every
 // current Planned call site already draws one call per connected run).
-func (c *Canvas) PlotPolylineClass(pts []orbital.Vec3, color lipgloss.Color, class LineClass) {
+func (c *Canvas) PlotPolylineClass(pts []orbital.Vec3, color render.Color, class LineClass) {
 	c.PlotPolylineClassTagged(pts, CellTag{Color: color}, class)
 }
 

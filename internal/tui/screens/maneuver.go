@@ -533,7 +533,7 @@ func (m *Maneuver) HandleKey(msg tea.KeyMsg, nodes []sim.ManeuverNode) (tea.Cmd,
 			m.iterateForTarget = !m.iterateForTarget
 			return nil, false
 		}
-	case " ":
+	case KeySpace:
 		// Space toggles the iterate field — no other field uses it
 		// (the dv / throttle inputs filter to digits), so the
 		// dispatch is unambiguous.

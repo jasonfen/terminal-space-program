@@ -3,10 +3,9 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -45,7 +44,7 @@ func TestSemicolonIntoPortFlashesNavPortAndHoldsNothing(t *testing.T) {
 			w.NavMode = sim.NavTarget
 			a.statusMsg = ""
 			if via == "key" {
-				a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{';'}})
+				a.Update(keytest.Runes([]rune{';'}))
 			} else {
 				a.dispatchNavballControl(screens.NavballControlMode)
 			}

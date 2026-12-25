@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // advanceSimSeconds ticks the REAL update path (a.Update(sim.TickMsg)) until
@@ -70,7 +71,7 @@ func TestRendezvousPickerEnter_AfterClockMoved_PlantsTheRowRead(t *testing.T) {
 	advanceSimSeconds(t, a, 90)
 	a.world.Clock.WarpIdx = 0
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if len(c.Nodes) != 1 {
 		t.Fatalf("Enter planted %d nodes, want 1", len(c.Nodes))
 	}
@@ -100,7 +101,7 @@ func TestRendezvousPickerEnter_ExpiredRow_RefusesPlantsNothing(t *testing.T) {
 	advanceSimSeconds(t, a, 400) // past the 300 s lead
 	a.world.Clock.WarpIdx = 0
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if len(c.Nodes) != 0 {
 		t.Fatalf("expired row planted %d nodes, want 0", len(c.Nodes))
 	}
@@ -124,7 +125,7 @@ func TestRendezvousPickerK_AfterExpiry_ReSolvesAndEnterPlants(t *testing.T) {
 	advanceSimSeconds(t, a, 400) // past the 300 s lead
 	a.world.Clock.WarpIdx = 0
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if len(c.Nodes) != 0 {
 		t.Fatalf("expired row planted %d nodes, want 0", len(c.Nodes))
 	}
@@ -136,7 +137,7 @@ func TestRendezvousPickerK_AfterExpiry_ReSolvesAndEnterPlants(t *testing.T) {
 	if !fresh.After(staleSolved.Add(300 * time.Second)) {
 		t.Fatalf("K did not re-solve: SolvedAt %v, stale %v, clock %v", fresh, staleSolved, a.world.Clock.SimTime)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if len(c.Nodes) != 1 {
 		t.Fatalf("Enter after K planted %d nodes, want 1", len(c.Nodes))
 	}

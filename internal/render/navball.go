@@ -15,24 +15,24 @@ import (
 // with a bright pale-tan horizon band so the equator reads as an
 // explicit drawn line rather than just the blue/brown boundary.
 const (
-	ColorNavballSky    = lipgloss.Color("#2E74C0") // upper-hemisphere sky (KSP blue)
-	ColorNavballGround = lipgloss.Color("#9C6B3F") // lower-hemisphere ground (KSP tan-brown)
-	ColorNavballGrid   = lipgloss.Color("#C8C8C8") // structural labels (compass ticks)
+	ColorNavballSky    = Color("#2E74C0") // upper-hemisphere sky (KSP blue)
+	ColorNavballGround = Color("#9C6B3F") // lower-hemisphere ground (KSP tan-brown)
+	ColorNavballGrid   = Color("#C8C8C8") // structural labels (compass ticks)
 	// ColorNavballCentreRung: the dashes of a pitch number on the reticle's row.
-	ColorNavballCentreRung = lipgloss.Color("#FFFFFF")
+	ColorNavballCentreRung = Color("#FFFFFF")
 
 	// Limb shading — darker hemisphere tints used on cells at the
 	// disk edge (few in-disk dots) so the ball reads as a sphere
 	// with depth, not a flat color disk. Roughly 60% brightness of
 	// the parent hemisphere color.
-	ColorNavballSkyEdge    = lipgloss.Color("#1C4A82") // darker sky for limb cells
-	ColorNavballGroundEdge = lipgloss.Color("#5E3F26") // darker ground for limb cells
+	ColorNavballSkyEdge    = Color("#1C4A82") // darker sky for limb cells
+	ColorNavballGroundEdge = Color("#5E3F26") // darker ground for limb cells
 
 	// Horizon band — bright pale tan used on cells where sky/ground
 	// dot counts are nearly balanced (the cell straddles the
 	// equator). KSP draws a crisp horizon line; the brightness here
 	// makes it pop against both the blue sky and brown ground.
-	ColorNavballHorizon = lipgloss.Color("#E6D2A0") // bright horizon line
+	ColorNavballHorizon = Color("#E6D2A0") // bright horizon line
 
 	// Grid tints — slightly brighter versions of each hemisphere,
 	// used on cells whose dots fall on or near a 30° parallel /
@@ -40,18 +40,18 @@ const (
 	// disk doesn't wash out — the 357937f bug was a single bright
 	// grid color winning ties and turning the whole disk white +
 	// flickery. These stay tonally adjacent to their hemisphere.
-	ColorNavballSkyGrid    = lipgloss.Color("#5AA0E0") // brighter sky for grid-line cells
-	ColorNavballGroundGrid = lipgloss.Color("#C2925A") // brighter ground for grid-line cells
+	ColorNavballSkyGrid    = Color("#5AA0E0") // brighter sky for grid-line cells
+	ColorNavballGroundGrid = Color("#C2925A") // brighter ground for grid-line cells
 
 	// Marker colors. Prograde / retrograde mirror KSP's yellow; normal
 	// vectors are pink (KSP magenta-ish); radial markers are cyan;
 	// target markers are pink-purple to read distinctly against the
 	// the orbit markers when both render in target mode.
-	ColorNavballMarkerPrograde  = lipgloss.Color("#E0D040") // prograde / retrograde yellow
-	ColorNavballMarkerNormal    = lipgloss.Color("#D08CC8") // normal+ / normal- pink
-	ColorNavballMarkerRadial    = lipgloss.Color("#5CC8D0") // radial+ / radial- cyan
-	ColorNavballMarkerTarget    = lipgloss.Color("#C880E8") // target / anti-target purple
-	ColorNavballMarkerNoseFront = lipgloss.Color("#FFFFFF") // craft nose, front hemisphere
+	ColorNavballMarkerPrograde  = Color("#E0D040") // prograde / retrograde yellow
+	ColorNavballMarkerNormal    = Color("#D08CC8") // normal+ / normal- pink
+	ColorNavballMarkerRadial    = Color("#5CC8D0") // radial+ / radial- cyan
+	ColorNavballMarkerTarget    = Color("#C880E8") // target / anti-target purple
+	ColorNavballMarkerNoseFront = Color("#FFFFFF") // craft nose, front hemisphere
 )
 
 // NavballMarker is a glyph drawn at a fixed (lat, lon) on the navball
@@ -65,7 +65,7 @@ const (
 type NavballMarker struct {
 	LatDeg, LonDeg float64
 	Glyph          rune
-	Color          lipgloss.Color
+	Color          Color
 	// Held marks the direction the vessel's attitude hold points the nose at
 	// (set by sim). RungFrame is the TUI's half-second blink phase: when both
 	// are set and the glyph lands on a pitch rung segment, the glyph is
@@ -295,13 +295,13 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		}
 	}
 
-	skyStyle := lipgloss.NewStyle().Foreground(ColorNavballSky)
-	groundStyle := lipgloss.NewStyle().Foreground(ColorNavballGround)
-	skyEdgeStyle := lipgloss.NewStyle().Foreground(ColorNavballSkyEdge)
-	groundEdgeStyle := lipgloss.NewStyle().Foreground(ColorNavballGroundEdge)
-	horizonStyle := lipgloss.NewStyle().Foreground(ColorNavballHorizon)
-	skyGridStyle := lipgloss.NewStyle().Foreground(ColorNavballSkyGrid)
-	groundGridStyle := lipgloss.NewStyle().Foreground(ColorNavballGroundGrid)
+	skyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballSky))
+	groundStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGround))
+	skyEdgeStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballSkyEdge))
+	groundEdgeStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGroundEdge))
+	horizonStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballHorizon))
+	skyGridStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballSkyGrid))
+	groundGridStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGroundGrid))
 
 	// Pre-pass: project every in-disk dot once. The horizon line needs to
 	// compare a dot with its neighbours, so the (lat, lon) field is
@@ -364,15 +364,15 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// Solid looks only: the grid as one-pixel lines, and each cell's ball
 	// colour, which rungs, the reticle and markers take as their background.
 	var gridPx []bool
-	var ballBG [][]lipgloss.Color
+	var ballBG [][]Color
 	if block != nil {
 		gridPx = navballGridDots(field, dotsW, dotsH)
-		ballBG = make([][]lipgloss.Color, rows)
+		ballBG = make([][]Color, rows)
 	}
 	// paint draws overlay glyph g on a cell, on the ball's colour in a solid look.
 	paint := func(row, col int, style lipgloss.Style, g string) string {
 		if ballBG != nil && ballBG[row][col] != "" {
-			style = style.Background(ballBG[row][col])
+			style = style.Background(lipgloss.Color(ballBG[row][col]))
 		}
 		return style.Render(g)
 	}
@@ -380,7 +380,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		cells[row] = make([]string, cols)
 		horizonCell[row] = make([]bool, cols)
 		if block != nil {
-			ballBG[row] = make([]lipgloss.Color, cols)
+			ballBG[row] = make([]Color, cols)
 		}
 		for col := 0; col < cols; col++ {
 			if block != nil {
@@ -474,7 +474,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// (#1082), so the rungs sit exactly one row apart. Rungs are placed nearest
 	// the centre first and a row already holding a rung is skipped.
 	// Markers and the reticle are painted after and win a contested cell.
-	rungStyle := lipgloss.NewStyle().Foreground(ColorNavballGrid)
+	rungStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGrid))
 	type rungCand struct {
 		lat      int
 		col, row int
@@ -525,7 +525,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		l0 := rg.col - 1
 		dash, dashStyle := "─", rungStyle
 		if rg.row == dotCy/4 {
-			dash, dashStyle = "━", lipgloss.NewStyle().Foreground(ColorNavballCentreRung)
+			dash, dashStyle = "━", lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballCentreRung))
 		}
 		put := func(c int, g string, st lipgloss.Style) {
 			// Rungs never paint over the horizon line or the blank margin.
@@ -559,7 +559,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	centerCol := dotCx / 2
 	centerRow := dotCy / 4
 	if centerCol >= 0 && centerCol < cols && centerRow >= 0 && centerRow < rows && cells[centerRow][centerCol] != " " && !rungRowTaken[centerRow] {
-		cells[centerRow][centerCol] = paint(centerRow, centerCol, lipgloss.NewStyle().Foreground(ColorNavballGrid).Faint(true), "+")
+		cells[centerRow][centerCol] = paint(centerRow, centerCol, lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGrid)).Faint(true), "+")
 	}
 
 	// Resolve each marker to a cell once, projecting through the same
@@ -657,7 +657,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		if p.m.Glyph == 0 {
 			glyph = "•"
 		}
-		cells[p.row][p.col] = paint(p.row, p.col, lipgloss.NewStyle().Foreground(p.m.Color).Bold(true), glyph)
+		cells[p.row][p.col] = paint(p.row, p.col, lipgloss.NewStyle().Foreground(lipgloss.Color(p.m.Color)).Bold(true), glyph)
 	}
 
 	// A glyph that won one digit cell of a rung leaves the other digit

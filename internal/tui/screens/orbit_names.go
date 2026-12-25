@@ -315,13 +315,13 @@ func dimBodyColor(b bodies.CelestialBody) lipgloss.TerminalColor {
 	c := render.ColorFor(b)
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
-		return c
+		return lipgloss.Color(c)
 	}
 	var ch [3]int
 	for i := 0; i < 3; i++ {
 		x, err := strconv.ParseUint(s[1+2*i:3+2*i], 16, 8)
 		if err != nil {
-			return c
+			return lipgloss.Color(c)
 		}
 		ch[i] = int(float64(x)*0.7 + 95*0.3)
 	}

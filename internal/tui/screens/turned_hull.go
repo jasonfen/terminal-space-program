@@ -4,9 +4,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
@@ -32,16 +31,16 @@ const jointMinGapDots = 1.4
 type hullRound struct {
 	base, axis   orbital.Vec3 // middle of the r0 end; unit direction to the r1 end
 	lenM, r0, r1 float64
-	color        lipgloss.Color
-	mouth        lipgloss.Color // the r0 end's own colour (a nozzle seen from behind); "" = color
-	glow         bool           // a flame or a dock joint: no shading
-	thin         bool           // never narrower than a dot (a leg)
+	color        render.Color
+	mouth        render.Color // the r0 end's own colour (a nozzle seen from behind); "" = color
+	glow         bool         // a flame or a dock joint: no shading
+	thin         bool         // never narrower than a dot (a leg)
 }
 
 // hullPlate is a flat panel: its middle and two half-spans.
 type hullPlate struct {
 	mid, u, v orbital.Vec3
-	color     lipgloss.Color
+	color     render.Color
 	facesSun  bool // a solar wing: it turns about its boom to the Sun, and is drawn fully lit
 	panels    int  // how many panels a solar wing unfolds into, from hull to tip
 }
@@ -205,7 +204,7 @@ func hullFoot(s spacecraft.Stage) (z, r float64) {
 // addPart draws one part: its outline (a plain cylinder when it has none), its
 // pieces, and its flame. bottom is false for a part that rides on another, whose
 // wings and legs are still folded.
-func (h *turnedHull) addPart(c *spacecraft.Spacecraft, s spacecraft.Stage, b hullBlock, lenM, rad float64, color lipgloss.Color, bottom bool, throttle float64) {
+func (h *turnedHull) addPart(c *spacecraft.Spacecraft, s spacecraft.Stage, b hullBlock, lenM, rad float64, color render.Color, bottom bool, throttle float64) {
 	for _, z := range []float64{0, lenM} {
 		for _, x := range []float64{-rad, rad} {
 			p := b.at(z, x, 0)
@@ -239,7 +238,7 @@ func (h *turnedHull) addPart(c *spacecraft.Spacecraft, s spacecraft.Stage, b hul
 			col := color
 			for _, bd := range sh.Bands {
 				if mid := (z0 + z1) / 2; mid > bd.From && mid < bd.To {
-					col = lipgloss.Color(bd.Color)
+					col = render.Color(bd.Color)
 				}
 			}
 			h.rounds = append(h.rounds, hullRound{base: b.at(z0*lenM, 0, 0), axis: b.ax, lenM: (z1 - z0) * lenM, r0: at(z0), r1: at(z1), color: col})
@@ -255,7 +254,7 @@ func (h *turnedHull) addPart(c *spacecraft.Spacecraft, s spacecraft.Stage, b hul
 		}
 		z := p.Z0 * lenM
 		l := (p.Z1 - p.Z0) * lenM
-		col := lipgloss.Color(p.Color)
+		col := render.Color(p.Color)
 		for k := range max(1, p.Count) {
 			az := (p.AzDeg + 360*float64(k)/float64(max(1, p.Count))) * math.Pi / 180
 			switch p.Kind {
@@ -362,7 +361,7 @@ const (
 // of its cell, so dark paint and the shadow side vanished against the sky and
 // the ground: a colour under brightness 160 is lifted toward white, the darker
 // the more, never past one that was brighter (brightness b reads 112 + 0.3b).
-func dotsHullInk(c lipgloss.Color) lipgloss.Color {
+func dotsHullInk(c render.Color) render.Color {
 	r, g, b, ok := parseHexColor(string(c))
 	if !ok {
 		return c
@@ -385,7 +384,7 @@ const hullShades = 6
 // frames.
 type hullPainter struct {
 	depth  []float64
-	color  []lipgloss.Color
+	color  []render.Color
 	rounds []screenRound
 	plates []screenPlate
 	drawn  dotBox // where the last hull drawn can be: see covers
@@ -396,7 +395,7 @@ type hullPainter struct {
 	// dots look too.
 	open bool
 	// flames are this draw's glowing colours: light, drawn as they are.
-	flames []lipgloss.Color
+	flames []render.Color
 }
 
 // seamInCell reports whether dot (x, y) shares its cell with a dock joint,
@@ -447,7 +446,7 @@ type screenRound struct {
 	dotBox
 	base, axis  orbital.Vec3
 	l, r0, r1   float64
-	body, mouth [hullShades + 1]lipgloss.Color
+	body, mouth [hullShades + 1]render.Color
 	glow        bool
 }
 
@@ -455,7 +454,7 @@ type screenPlate struct {
 	dotBox
 	mid, n orbital.Vec3
 	u, v   orbital.Vec3 // half-spans over their length squared: |p.u| <= 1 is inside
-	color  lipgloss.Color
+	color  render.Color
 	// A solar wing's ribs: how many gaps there are between the ones drawn, and
 	// how many dots apart they are. 0 when there are none to draw.
 	gaps, gap float64
@@ -479,7 +478,7 @@ func (s *screenPlate) rib(d orbital.Vec3) bool {
 // how far apart the ribs must be: closer, they are all you would see, so only
 // every second one is drawn, then every fourth.
 const (
-	wingRibColor   = lipgloss.Color("#7F8DB8")
+	wingRibColor   = render.Color("#7F8DB8")
 	wingRibMinDots = 4.0
 	// wingRibMinWide is how wide the wing itself must look. Nearly edge on, its
 	// ribs would run along it, not across.
@@ -503,7 +502,7 @@ func hullShade(n, sun orbital.Vec3) int {
 	return int(math.Round((0.38 + 0.62*math.Max(0, n.Dot(sun))) * hullShades))
 }
 
-func hullTones(c lipgloss.Color) (t [hullShades + 1]lipgloss.Color) {
+func hullTones(c render.Color) (t [hullShades + 1]render.Color) {
 	for i := range t {
 		t[i] = shadeHex(c, 1-float64(i)/hullShades)
 	}
@@ -517,7 +516,7 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 	toEye := basis.DepthAxis()
 	w, ht := cv.Cols()*2, cv.Rows()*4
 	if len(hp.depth) != w*ht {
-		hp.depth, hp.color = make([]float64, w*ht), make([]lipgloss.Color, w*ht)
+		hp.depth, hp.color = make([]float64, w*ht), make([]render.Color, w*ht)
 	}
 	cam := func(p orbital.Vec3) orbital.Vec3 {
 		return orbital.Vec3{X: p.Dot(basis.X), Y: p.Dot(basis.Y), Z: p.Dot(toEye)}
@@ -666,7 +665,7 @@ func (hp *hullPainter) draw(cv *widgets.Canvas, h *turnedHull, pos, ax, side, ac
 func (hp *hullPainter) backCells(cv *widgets.Canvas, b dotBox, w int) {
 	for cy := b.y0 / 4; cy*4 < b.y1; cy++ {
 		for cx := b.x0 / 2; cx*2 < b.x1; cx++ {
-			var cols [8]lipgloss.Color
+			var cols [8]render.Color
 			var cnt [8]int
 			n, kinds := 0, 0
 			for y := cy * 4; y < cy*4+4; y++ {
@@ -707,7 +706,7 @@ func (hp *hullPainter) round(s *screenRound, w int, light orbital.Vec3) {
 	qa := 1 - A.Z*A.Z*(1+k*k)
 	ends := [2]struct {
 		h, r2 float64
-		col   lipgloss.Color
+		col   render.Color
 	}{
 		{0, s.r0 * s.r0, s.mouth[hullShade(A.Scale(-1), light)]},
 		{s.l, s.r1 * s.r1, s.body[hullShade(A, light)]},

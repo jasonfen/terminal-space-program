@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ADR 0056 S2: the palette find row is a free-text surface, so it joins
@@ -44,7 +44,7 @@ func TestVABFindTakesRunsOfTypedCharacters(t *testing.T) {
 	press(a, "esc")
 	press(a, "b")
 	press(a, "/")
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("rel")})
+	a.Update(keytest.Runes([]rune("rel")))
 	if !strings.Contains(a.View(), "find: rel") {
 		t.Errorf("a multi-rune message did not type into find:\n%s", a.View())
 	}

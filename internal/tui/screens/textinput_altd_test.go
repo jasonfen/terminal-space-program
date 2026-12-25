@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // Audit 2026-10-18 #3: bubbles textinput.deleteWordForward indexes past the
@@ -11,9 +13,9 @@ import (
 // whole game down. Every textinput in the TUI (planner dv, planner throttle,
 // saves name box) must survive both chords.
 func TestTextInputsSurviveDeleteWordForward(t *testing.T) {
-	altD := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}, Alt: true}
-	altDel := tea.KeyMsg{Type: tea.KeyDelete, Alt: true}
-	left := tea.KeyMsg{Type: tea.KeyLeft}
+	altD := keytest.Alt(keytest.Runes([]rune{'d'}))
+	altDel := keytest.Alt(keytest.Code(tea.KeyDelete))
+	left := keytest.Code(tea.KeyLeft)
 
 	for name, chord := range map[string]tea.KeyMsg{"alt+d": altD, "alt+delete": altDel} {
 		for _, row := range []int{2, 3} {
@@ -33,7 +35,7 @@ func TestTextInputsSurviveDeleteWordForward(t *testing.T) {
 
 		sc := NewSavesScreen(savesTheme())
 		sc.Open(SavesModeSave, savesFixture(), "Default name")
-		sc.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}) // New-save row opens the name box
+		sc.HandleKey(keytest.Code(tea.KeyEnter)) // New-save row opens the name box
 		func() {
 			defer func() {
 				if p := recover(); p != nil {

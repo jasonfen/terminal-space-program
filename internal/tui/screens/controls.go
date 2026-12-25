@@ -49,7 +49,7 @@ func (c *ControlsScreen) HandleKey(key string) ControlsAction {
 	switch key {
 	case "up", "k", "down", "j":
 		// One row today; movement is a no-op but reserved.
-	case " ", "enter", "left", "right":
+	case KeySpace, "enter", "left", "right":
 		return ControlsActionCycleLayout
 	case "esc":
 		return ControlsActionCancel

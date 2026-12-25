@@ -133,7 +133,7 @@ func (v *OrbitView) drawCenterline(w *sim.World, st sim.ProximityState, g center
 
 	own := render.ColorCraftMarker
 	if a := w.ActiveCraft(); a != nil && a.Color != "" {
-		own = lipgloss.Color(a.Color)
+		own = render.Color(a.Color)
 	}
 
 	// Rim and its four edge ticks (the ODS monitor's tick marks, R[4]).
@@ -166,7 +166,7 @@ func (v *OrbitView) drawCenterline(w *sim.World, st sim.ProximityState, g center
 	}
 	ringCells := centerlineRingPx(scale) // diameter in cells = radius in dots
 	if ringCells < centerlineGlyphCells || e > centerlineStepOutFrac*v.clStepM/2 {
-		c.SetCellOverlayColored(centre, proximityPortMarkGlyph, render.ColorTarget)
+		c.SetCellOverlayColored(centre, proximityPortMarkGlyph, lipgloss.Color(render.ColorTarget))
 	} else {
 		pts := proximityRingPoints(centre, x, y, centerlineRingRadiusM)
 		c.PlotPolylineClass(pts, render.ColorTarget, proximityPortLineClass(w, st))
@@ -176,7 +176,7 @@ func (v *OrbitView) drawCenterline(w *sim.World, st sim.ProximityState, g center
 	if ringCells >= centerlineCrossCells && e <= centerlineStepOutFrac*v.clStepM/2 {
 		dr, du := centerlineCrossOffsetM(st)
 		cross := centerlineClampToWindow(g, scale, centre, orbital.Vec3{X: dr, Y: du})
-		c.SetCellOverlayColored(centre.Add(cross), '+', own)
+		c.SetCellOverlayColored(centre.Add(cross), '+', lipgloss.Color(own))
 	}
 	return v.clStepM
 }

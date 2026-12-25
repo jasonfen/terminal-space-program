@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // brailleDotBit is the braille-pattern bit for a pixel at (dx, dy) inside
@@ -33,7 +35,7 @@ func (t *colorTally) add(id uint16) {
 
 // dominant is pickDominantColor over the tally: highest count, ties broken
 // on the colour string so the choice is stable frame to frame.
-func (t *colorTally) dominant(palette []lipgloss.Color) uint16 {
+func (t *colorTally) dominant(palette []render.Color) uint16 {
 	var best uint16
 	var bestN uint8
 	for i := uint8(0); i < t.n; i++ {
@@ -66,16 +68,16 @@ type cellInk struct {
 // frame. A Canvas is single-owner already (every draw mutates it), so the
 // scratch needs no lock.
 type inkScratch struct {
-	cells     []cellInk        // cols*rows, zero except at touched
-	touched   []int32          // cell indices written this call
-	palette   []lipgloss.Color // palette id -> colour; id 0 = ""
-	tagColor  []uint16         // pixel tag index (0-based) -> palette id
-	tagBack   []bool           // pixel tag index (0-based) -> Backdrop
-	tagStrong []bool           // pixel tag index (0-based) -> solid ink: wins over Backdrop
-	tagOwn    []bool           // pixel tag index (0-based) -> OwnLine
-	tagJoint  []bool           // pixel tag index (0-based) -> Joint
-	tagUnder  []bool           // pixel tag index (0-based) -> Under
-	paletteOf map[lipgloss.Color]uint16
+	cells     []cellInk      // cols*rows, zero except at touched
+	touched   []int32        // cell indices written this call
+	palette   []render.Color // palette id -> colour; id 0 = ""
+	tagColor  []uint16       // pixel tag index (0-based) -> palette id
+	tagBack   []bool         // pixel tag index (0-based) -> Backdrop
+	tagStrong []bool         // pixel tag index (0-based) -> solid ink: wins over Backdrop
+	tagOwn    []bool         // pixel tag index (0-based) -> OwnLine
+	tagJoint  []bool         // pixel tag index (0-based) -> Joint
+	tagUnder  []bool         // pixel tag index (0-based) -> Under
+	paletteOf map[render.Color]uint16
 	sgr       map[sgrKey]sgrWrap // styledRun's per-colour escape cache
 }
 
@@ -84,8 +86,8 @@ type inkScratch struct {
 // must not serve stale escapes). bg is "" for the foreground-only styles
 // every canvas without a backdrop layer uses.
 type sgrKey struct {
-	color   lipgloss.Color
-	bg      lipgloss.Color
+	color   render.Color
+	bg      render.Color
 	profile int
 }
 
@@ -101,7 +103,7 @@ type sgrWrap struct {
 // keyed on (fg, bg) together, so a run is a stretch of cells that share BOTH.
 // fg nil means no foreground (a blank cell that only carries a tint); bg ""
 // means no background, which is exactly styledRun.
-func (s *inkScratch) styledRunBG(fg lipgloss.TerminalColor, bg lipgloss.Color, text string) string {
+func (s *inkScratch) styledRunBG(fg lipgloss.TerminalColor, bg render.Color, text string) string {
 	if w := s.wrapFor(fg, bg); w.ok {
 		return w.prefix + text + w.suffix
 	}
@@ -109,26 +111,27 @@ func (s *inkScratch) styledRunBG(fg lipgloss.TerminalColor, bg lipgloss.Color, t
 }
 
 // runStyle is the lipgloss style of a run: fg nil and bg "" are left unset.
-func runStyle(fg lipgloss.TerminalColor, bg lipgloss.Color) lipgloss.Style {
+func runStyle(fg lipgloss.TerminalColor, bg render.Color) lipgloss.Style {
 	st := lipgloss.NewStyle()
 	if fg != nil {
 		st = st.Foreground(fg)
 	}
 	if bg != "" {
-		st = st.Background(bg)
+		st = st.Background(lipgloss.Color(bg))
 	}
 	return st
 }
 
 // wrapFor is the escape prefix and suffix lipgloss wraps a (fg, bg) run in,
 // learned once per pair; ok false means the caller renders through lipgloss.
-func (s *inkScratch) wrapFor(fg lipgloss.TerminalColor, bg lipgloss.Color) sgrWrap {
-	var col lipgloss.Color
+func (s *inkScratch) wrapFor(fg lipgloss.TerminalColor, bg render.Color) sgrWrap {
+	var col render.Color
 	if fg != nil {
-		var isPlain bool
-		if col, isPlain = fg.(lipgloss.Color); !isPlain {
+		plain, isPlain := fg.(lipgloss.Color)
+		if !isPlain {
 			return sgrWrap{}
 		}
+		col = render.Color(plain)
 	}
 	key := sgrKey{col, bg, int(lipgloss.ColorProfile())}
 	w, seen := s.sgr[key]
@@ -147,7 +150,7 @@ func (s *inkScratch) wrapFor(fg lipgloss.TerminalColor, bg lipgloss.Color) sgrWr
 }
 
 // colorAt is the resolved colour of the cell at idx, "" when unstyled.
-func (s *inkScratch) colorAt(idx int) lipgloss.Color { return s.palette[s.cells[idx].color] }
+func (s *inkScratch) colorAt(idx int) render.Color { return s.palette[s.cells[idx].color] }
 
 // runeAt applies the cell's knockout to ch, the cell's own rune.
 func (s *inkScratch) runeAt(idx int, ch rune) rune {
@@ -193,7 +196,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 	// Palette: one id per distinct colour in this frame's tag table, so the
 	// per-pixel work below is array indexing, never a string compare.
 	if s.paletteOf == nil {
-		s.paletteOf = make(map[lipgloss.Color]uint16)
+		s.paletteOf = make(map[render.Color]uint16)
 	}
 	clear(s.paletteOf)
 	s.palette = append(s.palette[:0], "")
@@ -280,7 +283,7 @@ func (c *Canvas) resolveCellInk() *inkScratch {
 // CountColorIn is CountColor limited to the cells in the inclusive cell
 // rectangle [col0, col1] x [row0, row1]: how much of a colour shows on a
 // given patch of the canvas (a planet's disk), not anywhere on it.
-func (c *Canvas) CountColorIn(color lipgloss.Color, col0, row0, col1, row1 int) int {
+func (c *Canvas) CountColorIn(color render.Color, col0, row0, col1, row1 int) int {
 	ink := c.resolveCellInk()
 	defer ink.release()
 	n := 0

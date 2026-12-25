@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func planeAngleBetween(a, b *spacecraft.Spacecraft) float64 {
@@ -31,11 +32,11 @@ func TestSpawnFormDefaultPartnerIsCoplanarWithSeed(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	seed := a.world.ActiveCraft()
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	pressMsg(a, keytest.Runes([]rune{'n'}))
 	if a.active != screenSpawn {
 		t.Fatalf("'n' did not open the spawn form")
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	if len(a.world.Crafts) != 2 || a.world.ActiveCraft() == seed {
 		t.Fatalf("Enter did not spawn a partner (crafts=%d)", len(a.world.Crafts))
 	}

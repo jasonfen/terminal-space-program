@@ -1,8 +1,11 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // Review finding #5: capturingText()'s own doc comment says "Extend here
@@ -20,7 +23,7 @@ func newSpawnApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	pressMsg(a, keytest.Runes([]rune{'n'}))
 	if a.active != screenSpawn {
 		t.Fatalf("setup: 'n' did not open the spawn form (active=%v)", a.active)
 	}
@@ -38,9 +41,9 @@ func openSpawnAltitudeBox(t *testing.T, a *App) {
 	t.Helper()
 	// VESSEL TYPE, POSITION, INCLINATION (#566), PARENT BODY, ALTITUDE.
 	for i := 0; i < 4; i++ {
-		pressMsg(a, tea.KeyMsg{Type: tea.KeyTab})
+		pressMsg(a, keytest.Code(tea.KeyTab))
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	if !a.spawn.CapturingText() {
 		t.Fatalf("setup: tab x4 + enter did not open the ALTITUDE edit box")
 	}
@@ -61,7 +64,7 @@ func TestCapturingTextTrueWhileAltitudeBoxOpen(t *testing.T) {
 	if !a.capturingText() {
 		t.Fatalf("capturingText() = false while the ALTITUDE edit box is open")
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter}) // commit + close (empty buffer reverts)
+	pressMsg(a, keytest.Code(tea.KeyEnter)) // commit + close (empty buffer reverts)
 	if a.capturingText() {
 		t.Fatalf("capturingText() = true after the ALTITUDE box closed")
 	}
@@ -74,7 +77,7 @@ func TestBossKeyInertWhileTypingAltitude(t *testing.T) {
 	a := newSpawnApp(t)
 	openSpawnAltitudeBox(t, a)
 
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'`'}})
+	pressMsg(a, keytest.Runes([]rune{'`'}))
 
 	if a.active == screenBoss {
 		t.Fatalf("a backtick typed while the ALTITUDE box was open opened the boss shell")
@@ -93,12 +96,12 @@ func TestBossKeyInertWhileTypingAltitude(t *testing.T) {
 func TestBossKeyLiveAgainAfterAltitudeBoxCloses(t *testing.T) {
 	a := newSpawnApp(t)
 	openSpawnAltitudeBox(t, a)
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter}) // close the box (empty buffer reverts)
+	pressMsg(a, keytest.Code(tea.KeyEnter)) // close the box (empty buffer reverts)
 	if a.spawn.CapturingText() {
 		t.Fatalf("setup: ALTITUDE box still open after Enter on an empty buffer")
 	}
 
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'`'}})
+	pressMsg(a, keytest.Runes([]rune{'`'}))
 	if a.active != screenBoss {
 		t.Fatalf("backtick after the ALTITUDE box closed did not open the boss shell (active=%v)", a.active)
 	}
@@ -109,13 +112,13 @@ func TestBossKeyLiveAgainAfterAltitudeBoxCloses(t *testing.T) {
 func TestBossKeyInertWhileTypingInclination(t *testing.T) {
 	a := newSpawnApp(t)
 	for i := 0; i < 2; i++ {
-		pressMsg(a, tea.KeyMsg{Type: tea.KeyTab})
+		pressMsg(a, keytest.Code(tea.KeyTab))
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	if !a.capturingText() {
 		t.Fatalf("capturingText() = false while the INCLINATION edit box is open")
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'`'}})
+	pressMsg(a, keytest.Runes([]rune{'`'}))
 	if a.active != screenSpawn {
 		t.Fatalf("a backtick mid-inclination left the spawn screen (active=%v)", a.active)
 	}

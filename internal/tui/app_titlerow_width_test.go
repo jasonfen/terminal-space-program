@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // B11 review fixes (H1, M2, L6): the Title Row must never be wider than the
@@ -125,7 +125,7 @@ func TestProximityTitleRowNamesTheActiveVessel(t *testing.T) {
 	a.world.ActiveCraft().Name = "Saturn V-1"
 	a.world.SetTargetCraft(1)
 	a.world.ViewMode = sim.ViewTop
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}})
+	a.Update(keytest.Runes([]rune{'o'}))
 	if a.world.ViewMode != sim.ViewProximity {
 		t.Fatalf("not in proximity: %s", a.world.ViewMode)
 	}

@@ -70,7 +70,7 @@ func TestSettingsCursorNavigation(t *testing.T) {
 	} else if c != "" {
 		t.Fatalf("down returned chip %q (want zero)", c)
 	}
-	if a, c := s.HandleKey(" "); a != SettingsActionToggle || c != settings.AllChips[1] {
+	if a, c := s.HandleKey(KeySpace); a != SettingsActionToggle || c != settings.AllChips[1] {
 		t.Errorf("toggle after one down = (%v,%q), want (Toggle,%q)", a, c, settings.AllChips[1])
 	}
 
@@ -84,23 +84,23 @@ func TestSettingsCursorNavigation(t *testing.T) {
 	// one more up is the Look row (ADR 0072), then Empty readings (ADR 0051
 	// W6), then the recording window, then the autosave-interval row.
 	s.HandleKey("up")
-	if a, _ := s.HandleKey(" "); a != SettingsActionCycleGround {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionCycleGround {
 		t.Errorf("up-wrap toggle action = %v, want CycleGround (last row)", a)
 	}
 	s.HandleKey("up")
-	if a, _ := s.HandleKey(" "); a != SettingsActionCycleLook {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionCycleLook {
 		t.Errorf("up toggle action = %v, want CycleLook", a)
 	}
 	s.HandleKey("up")
-	if a, _ := s.HandleKey(" "); a != SettingsActionCycleEmptyReadings {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionCycleEmptyReadings {
 		t.Errorf("second up toggle action = %v, want CycleEmptyReadings", a)
 	}
 	s.HandleKey("up")
-	if a, _ := s.HandleKey(" "); a != SettingsActionCycleRecordingWindow {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionCycleRecordingWindow {
 		t.Errorf("third up toggle action = %v, want CycleRecordingWindow", a)
 	}
 	s.HandleKey("up")
-	if a, _ := s.HandleKey(" "); a != SettingsActionCycleAutosave {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionCycleAutosave {
 		t.Errorf("fourth up toggle action = %v, want CycleAutosave", a)
 	}
 	_ = n
@@ -118,22 +118,22 @@ func TestSettingsTabSwitchesColumn(t *testing.T) {
 	if a, _ := s.HandleKey("tab"); a != SettingsActionNone {
 		t.Fatalf("tab returned action %v (want None)", a)
 	}
-	if a, _ := s.HandleKey(" "); a != SettingsActionToggleTutorial {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionToggleTutorial {
 		t.Errorf("after tab from chip 2, toggle = %v, want ToggleTutorial", a)
 	}
 	s.HandleKey("shift+tab")
-	if _, c := s.HandleKey(" "); c != settings.AllChips[2] {
+	if _, c := s.HandleKey(KeySpace); c != settings.AllChips[2] {
 		t.Errorf("after tab back, toggle = %q, want chip %q", c, settings.AllChips[2])
 	}
 
 	// Boundary: the last chip is in the left column, Tutorial in the right.
 	s.cursor = n - 1
 	s.HandleKey("tab")
-	if a, _ := s.HandleKey(" "); a != SettingsActionToggleTutorial {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionToggleTutorial {
 		t.Errorf("tab from last chip = %v, want ToggleTutorial", a)
 	}
 	s.HandleKey("tab")
-	if _, c := s.HandleKey(" "); c != settings.AllChips[n-1] {
+	if _, c := s.HandleKey(KeySpace); c != settings.AllChips[n-1] {
 		t.Errorf("tab from Tutorial = %q, want last chip %q", c, settings.AllChips[n-1])
 	}
 
@@ -142,7 +142,7 @@ func TestSettingsTabSwitchesColumn(t *testing.T) {
 	s.HandleKey("down")
 	s.HandleKey("down")
 	s.HandleKey("tab")
-	if _, c := s.HandleKey(" "); c != settings.AllChips[n-1] {
+	if _, c := s.HandleKey(KeySpace); c != settings.AllChips[n-1] {
 		t.Errorf("tab from autosave row = %q, want last chip %q", c, settings.AllChips[n-1])
 	}
 }
@@ -155,7 +155,7 @@ func TestSettingsGameplayToggles(t *testing.T) {
 	for i := 0; i < n; i++ { // walk down onto the first gameplay row (Tutorial)
 		s.HandleKey("down")
 	}
-	if a, _ := s.HandleKey(" "); a != SettingsActionToggleTutorial {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionToggleTutorial {
 		t.Errorf("toggle at tutorial row = %v, want ToggleTutorial", a)
 	}
 	s.HandleKey("down")
@@ -172,7 +172,7 @@ func TestSettingsAutosaveIntervalRow(t *testing.T) {
 	for i := 0; i < n; i++ { // walk down onto the autosave row (last)
 		s.HandleKey("down")
 	}
-	if a, _ := s.HandleKey(" "); a != SettingsActionCycleAutosave {
+	if a, _ := s.HandleKey(KeySpace); a != SettingsActionCycleAutosave {
 		t.Errorf("action at autosave row = %v, want CycleAutosave", a)
 	}
 	if a, _ := s.HandleKey("enter"); a != SettingsActionCycleAutosave {
@@ -242,7 +242,7 @@ func TestSettingsReset(t *testing.T) {
 	s.HandleKey("down")
 	s.HandleKey("down")
 	s.Reset()
-	if _, c := s.HandleKey(" "); c != settings.AllChips[0] {
+	if _, c := s.HandleKey(KeySpace); c != settings.AllChips[0] {
 		t.Errorf("after Reset, toggle = %q, want first chip %q", c, settings.AllChips[0])
 	}
 }
@@ -331,7 +331,7 @@ func TestSettingsRecordingWindowRow(t *testing.T) {
 	for i := 0; i < len(settings.AllChips)+gameplayRows+1; i++ {
 		s2.HandleKey("down")
 	}
-	if a, _ := s2.HandleKey(" "); a != SettingsActionCycleRecordingWindow {
+	if a, _ := s2.HandleKey(KeySpace); a != SettingsActionCycleRecordingWindow {
 		t.Errorf("cursor on row below Autosave = %v, want CycleRecordingWindow", a)
 	}
 	prefs := settings.Default()

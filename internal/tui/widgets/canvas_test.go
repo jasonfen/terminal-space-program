@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 func TestProjectCenterMapsToMiddle(t *testing.T) {
@@ -151,7 +152,7 @@ func TestColoredDiskEmitsAnsiOnRender(t *testing.T) {
 	}
 
 	c.Clear()
-	c.FillColoredDisk(orbital.Vec3{}, 3, lipgloss.Color("#FF0000"))
+	c.FillColoredDisk(orbital.Vec3{}, 3, render.Color("#FF0000"))
 	colored := c.String()
 	if !strings.Contains(colored, "\x1b[") {
 		t.Error("colored canvas missing ANSI escape sequence")
@@ -176,9 +177,9 @@ func TestSetCellLabelColored(t *testing.T) {
 		t.Errorf("label text missing from output: %q", plain)
 	}
 
-	fg := lipgloss.Color("#5FD7FF")
+	fg := render.Color("#5FD7FF")
 	c.Clear()
-	c.SetCellLabelColored(0, 0, "view: top", fg)
+	c.SetCellLabelColored(0, 0, "view: top", lipgloss.Color(fg))
 	colored := c.String()
 	if !strings.Contains(colored, "\x1b[") {
 		t.Error("colored label missing ANSI escape sequence")
@@ -195,7 +196,7 @@ func TestSetCellLabelColored(t *testing.T) {
 	// of coalescing, and still holds regardless of the test env's color
 	// profile (truecolor vs ANSI256 downsample) since it's derived from
 	// a real lipgloss render.
-	sample := lipgloss.NewStyle().Foreground(fg).Render("v")
+	sample := lipgloss.NewStyle().Foreground(lipgloss.Color(fg)).Render("v")
 	idx := strings.IndexByte(sample, 'v')
 	if idx <= 0 {
 		t.Fatalf("could not derive an ANSI open code from lipgloss sample render %q", sample)
@@ -221,8 +222,8 @@ func TestSetCellLabelColored(t *testing.T) {
 func TestSetCellOverlayColoredWinsOverBodyColor(t *testing.T) {
 	t.Setenv("CLICOLOR_FORCE", "1") // force lipgloss to emit ANSI in tests
 
-	bodyColor := lipgloss.Color("#3A7BD5")   // "Earth" blue
-	vesselColor := lipgloss.Color("#FFD93D") // craft-marker yellow
+	bodyColor := render.Color("#3A7BD5")   // "Earth" blue
+	vesselColor := render.Color("#FFD93D") // craft-marker yellow
 
 	c := NewCanvas(20, 10)
 	c.SetScale(1)
@@ -232,15 +233,15 @@ func TestSetCellOverlayColoredWinsOverBodyColor(t *testing.T) {
 	// pixels with the body color (the majority for that cell).
 	c.FillColoredDisk(orbital.Vec3{}, 6, bodyColor)
 	// Stamp the vessel glyph at the same world point with a pinned color.
-	c.SetCellOverlayColored(orbital.Vec3{}, '^', vesselColor)
+	c.SetCellOverlayColored(orbital.Vec3{}, '^', lipgloss.Color(vesselColor))
 
 	out := c.String()
 	// The glyph must be wrapped in the vessel foreground, not the body's.
-	wantVessel := lipgloss.NewStyle().Foreground(vesselColor).Render("^")
+	wantVessel := lipgloss.NewStyle().Foreground(lipgloss.Color(vesselColor)).Render("^")
 	if !strings.Contains(out, wantVessel) {
 		t.Errorf("glyph not rendered in pinned vessel color %q:\n%q", wantVessel, out)
 	}
-	bodyGlyph := lipgloss.NewStyle().Foreground(bodyColor).Render("^")
+	bodyGlyph := lipgloss.NewStyle().Foreground(lipgloss.Color(bodyColor)).Render("^")
 	if strings.Contains(out, bodyGlyph) {
 		t.Errorf("glyph rendered in body color (should be pinned to vessel):\n%q", out)
 	}
@@ -258,11 +259,11 @@ func TestCountOverlayColor(t *testing.T) {
 	c.Center(orbital.Vec3{})
 	c.Clear()
 
-	bright := lipgloss.Color("#5FD75F")
-	dim := lipgloss.Color("#2F6B2F")
-	c.SetCellOverlayColored(orbital.Vec3{X: 0, Y: 0}, '▲', bright)
-	c.SetCellOverlayColored(orbital.Vec3{X: 4, Y: 0}, '▼', dim)
-	c.SetCellOverlayColored(orbital.Vec3{X: -4, Y: 0}, '▼', dim)
+	bright := render.Color("#5FD75F")
+	dim := render.Color("#2F6B2F")
+	c.SetCellOverlayColored(orbital.Vec3{X: 0, Y: 0}, '▲', lipgloss.Color(bright))
+	c.SetCellOverlayColored(orbital.Vec3{X: 4, Y: 0}, '▼', lipgloss.Color(dim))
+	c.SetCellOverlayColored(orbital.Vec3{X: -4, Y: 0}, '▼', lipgloss.Color(dim))
 
 	if got := c.CountOverlayColor(bright); got != 1 {
 		t.Errorf("CountOverlayColor(bright) = %d, want 1", got)
@@ -270,7 +271,7 @@ func TestCountOverlayColor(t *testing.T) {
 	if got := c.CountOverlayColor(dim); got != 2 {
 		t.Errorf("CountOverlayColor(dim) = %d, want 2", got)
 	}
-	if got := c.CountOverlayColor(lipgloss.Color("#000000")); got != 0 {
+	if got := c.CountOverlayColor(render.Color("#000000")); got != 0 {
 		t.Errorf("CountOverlayColor(unused color) = %d, want 0", got)
 	}
 }
@@ -289,7 +290,7 @@ func TestRingOutlineHugeRadiusDoesNotHang(t *testing.T) {
 	go func() {
 		// 1e9 px radius: uncapped, 8e9 loop iterations. The ring is wholly
 		// off-canvas by design; the oracle is that the call returns.
-		c.RingColoredOutline(orbital.Vec3{}, 1_000_000_000, lipgloss.Color("#FF0000"))
+		c.RingColoredOutline(orbital.Vec3{}, 1_000_000_000, render.Color("#FF0000"))
 		close(done)
 	}()
 	select {
@@ -311,7 +312,7 @@ func TestPerPixelTagDoesNotBleed(t *testing.T) {
 	c.Center(orbital.Vec3{})
 	c.Clear()
 	// Tagged disk at origin, radius 2 (4×4 px box → ~2×1 cells).
-	c.FillColoredDisk(orbital.Vec3{}, 2, lipgloss.Color("#FF0000"))
+	c.FillColoredDisk(orbital.Vec3{}, 2, render.Color("#FF0000"))
 	// Untagged Plot 8 px to the right (4 cells away, well clear of disk).
 	c.Plot(orbital.Vec3{X: 8})
 	out := c.String()
@@ -421,7 +422,7 @@ func TestHitAtResolvesBodyTag(t *testing.T) {
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})
 	c.FillColoredDiskTagged(orbital.Vec3{}, 5, CellTag{
-		Color:  lipgloss.Color("#FF0000"),
+		Color:  render.Color("#FF0000"),
 		BodyID: "moon",
 	})
 	// Disk center maps to canvas pixel (40, 40), terminal cell (20, 10).
@@ -440,7 +441,7 @@ func TestHitAtUntaggedReturnsZero(t *testing.T) {
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})
 	// PlotColored only sets Color — no BodyID / NodeIdx / IsVessel.
-	c.PlotColored(orbital.Vec3{}, lipgloss.Color("#00FF00"))
+	c.PlotColored(orbital.Vec3{}, render.Color("#00FF00"))
 	hit := c.HitAt(20, 10)
 	if hit.BodyID != "" || hit.NodeIdx != 0 || hit.IsVessel {
 		t.Errorf("untagged cell hit non-zero CellTag: %+v", hit)
@@ -451,11 +452,11 @@ func TestHitAtUntaggedReturnsZero(t *testing.T) {
 // returns the color with the highest pixel count in a cell. Used by
 // String() to resolve the per-cell color from per-pixel tags.
 func TestPickDominantColorMajority(t *testing.T) {
-	counts := map[lipgloss.Color]int{
-		lipgloss.Color("#FF0000"): 5,
-		lipgloss.Color("#0000FF"): 3,
+	counts := map[render.Color]int{
+		render.Color("#FF0000"): 5,
+		render.Color("#0000FF"): 3,
 	}
-	if got := pickDominantColor(counts); got != lipgloss.Color("#FF0000") {
+	if got := pickDominantColor(counts); got != render.Color("#FF0000") {
 		t.Errorf("got %q, want #FF0000 (majority)", string(got))
 	}
 }
@@ -467,15 +468,15 @@ func TestPickDominantColorMajority(t *testing.T) {
 // "winner" of a tie flipped frame-to-frame, causing visible flicker
 // on textured-body cells (Earth coastlines, Moon mare boundaries).
 func TestPickDominantColorTieBreak(t *testing.T) {
-	counts := map[lipgloss.Color]int{
-		lipgloss.Color("#FF0000"): 4,
-		lipgloss.Color("#0000FF"): 4,
+	counts := map[render.Color]int{
+		render.Color("#FF0000"): 4,
+		render.Color("#0000FF"): 4,
 	}
 	// Run many times — Go's map iteration is randomized per range.
 	// Each call must return the same answer regardless of seed.
 	for i := 0; i < 100; i++ {
 		got := pickDominantColor(counts)
-		if got != lipgloss.Color("#0000FF") {
+		if got != render.Color("#0000FF") {
 			t.Fatalf("iter %d: got %q, want #0000FF (lex-smaller)", i, string(got))
 		}
 	}
@@ -732,7 +733,7 @@ func TestFillProjectedSpherePlanetScaleDoesNotHang(t *testing.T) {
 	// Radius 1 km, distance 10 m → top of sphere is way above canvas
 	// and bottom is way below; the canvas falls inside the sphere
 	// everywhere, so every pixel must end up filled.
-	c.FillProjectedSphere(orbital.Vec3{Y: -10}, 1000.0, lipgloss.Color("#FF0000"))
+	c.FillProjectedSphere(orbital.Vec3{Y: -10}, 1000.0, render.Color("#FF0000"))
 	rendered := c.String()
 	if onlyWhitespace(rendered) {
 		t.Fatal("expected non-whitespace output, got empty canvas")
@@ -745,7 +746,7 @@ func TestFillProjectedSphereOutsideCanvas(t *testing.T) {
 	c := NewCanvas(40, 20)
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})
-	c.FillProjectedSphere(orbital.Vec3{X: 1e9, Y: 1e9}, 1.0, lipgloss.Color("#FF0000"))
+	c.FillProjectedSphere(orbital.Vec3{X: 1e9, Y: 1e9}, 1.0, render.Color("#FF0000"))
 	if !onlyWhitespace(c.String()) {
 		t.Errorf("sphere off-canvas should paint nothing")
 	}
@@ -757,8 +758,8 @@ func TestFillProjectedSphereOutsideCanvas(t *testing.T) {
 // Go's randomized map iteration order. Without this tie-break,
 // textured-body cells with mixed-color pixel sets (v0.7.2.1+)
 // flicker as a different "first" color wins each render.
-func pickDominantColor(counts map[lipgloss.Color]int) lipgloss.Color {
-	var best lipgloss.Color
+func pickDominantColor(counts map[render.Color]int) render.Color {
+	var best render.Color
 	bestN := 0
 	for color, n := range counts {
 		if n > bestN || (n == bestN && string(color) < string(best)) {

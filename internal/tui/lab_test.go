@@ -5,16 +5,16 @@ import (
 	"math"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // labDistance is the CIE76 colour difference between two "#RRGGBB" colours.
-func labDistance(a, b lipgloss.Color) float64 {
+func labDistance(a, b render.Color) float64 {
 	la, lb := toLab(a), toLab(b)
 	return math.Sqrt(math.Pow(la[0]-lb[0], 2) + math.Pow(la[1]-lb[1], 2) + math.Pow(la[2]-lb[2], 2))
 }
 
-func toLab(c lipgloss.Color) [3]float64 {
+func toLab(c render.Color) [3]float64 {
 	var ri, gi, bi int
 	fmt.Sscanf(strings.TrimPrefix(string(c), "#"), "%02x%02x%02x", &ri, &gi, &bi)
 	lin := func(v int) float64 {

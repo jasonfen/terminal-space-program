@@ -512,7 +512,7 @@ func DefaultKeymap() Keymap {
 		SurfaceMarks:        key.NewBinding(key.WithKeys("f3"), key.WithHelp("F3", "surface marks filter")),
 		ClearTarget:         key.NewBinding(key.WithKeys("T"), key.WithHelp("T", "clear target")),
 		CycleNavMode:        key.NewBinding(key.WithKeys(";"), key.WithHelp(";", "nav: surface / orbit / target")),
-		Stage:               key.NewBinding(key.WithKeys(" "), key.WithHelp("space", "decouple bottom stage")),
+		Stage:               key.NewBinding(key.WithKeys(screens.KeySpace), key.WithHelp("space", "decouple bottom stage")),
 
 		AttitudeSurfacePrograde:   key.NewBinding(key.WithKeys("W"), key.WithHelp("W", "attitude: surface prograde")),
 		AttitudeSurfaceRetrograde: key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "attitude: surface retrograde")),

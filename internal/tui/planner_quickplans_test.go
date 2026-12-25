@@ -9,6 +9,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -74,7 +75,7 @@ func TestManeuverPlannerCtrlKStillClearsAll(t *testing.T) {
 	// HandleKey's ctrl+k path returns a tea.Cmd (NodeClearAllMsg) rather
 	// than mutating state directly — the same two-step a real bubbletea
 	// run loop performs: execute the Cmd, feed its Msg back through Update.
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
+	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
 	if cmd == nil {
 		t.Fatal("ctrl+k produced no Cmd")
 	}
@@ -122,8 +123,8 @@ func TestManeuverPlannerQuickPlanGatedOffWhileTextFieldFocused(t *testing.T) {
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: 1}
 	a.active = screenManeuver
 	// Tab twice from the default focus (mode=0) to reach the Δv field (2).
-	a.Update(tea.KeyMsg{Type: tea.KeyTab})
-	a.Update(tea.KeyMsg{Type: tea.KeyTab})
+	a.Update(keytest.Code(tea.KeyTab))
+	a.Update(keytest.Code(tea.KeyTab))
 	if !a.maneuver.TextFieldFocused() {
 		t.Fatal("setup: Δv field should have focus after two tabs")
 	}

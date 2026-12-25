@@ -8,25 +8,26 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // helpKey makes a KeyMsg from a key name for driving Help.HandleKey.
 func helpKey(s string) tea.KeyMsg {
 	switch s {
 	case "up":
-		return tea.KeyMsg{Type: tea.KeyUp}
+		return keytest.Code(tea.KeyUp)
 	case "down":
-		return tea.KeyMsg{Type: tea.KeyDown}
+		return keytest.Code(tea.KeyDown)
 	case "pgdown":
-		return tea.KeyMsg{Type: tea.KeyPgDown}
+		return keytest.Code(tea.KeyPgDown)
 	case "pgup":
-		return tea.KeyMsg{Type: tea.KeyPgUp}
+		return keytest.Code(tea.KeyPgUp)
 	case "end":
-		return tea.KeyMsg{Type: tea.KeyEnd}
+		return keytest.Code(tea.KeyEnd)
 	case "home":
-		return tea.KeyMsg{Type: tea.KeyHome}
+		return keytest.Code(tea.KeyHome)
 	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		return keytest.Runes([]rune(s))
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 )
@@ -82,7 +83,7 @@ func renderStackPicture(th Theme, stages []spacecraft.Stage, labels []string, fo
 	cx := (w - labelRoom) / 2 // centre cell of the rocket
 	type cell struct {
 		bits   rune
-		counts map[lipgloss.Color]int
+		counts map[render.Color]int
 	}
 	cells := map[[2]int]*cell{}
 	for _, p := range px {
@@ -94,7 +95,7 @@ func renderStackPicture(th Theme, stages []spacecraft.Stage, labels []string, fo
 		key := [2]int{ix / 2, iy / 4}
 		c := cells[key]
 		if c == nil {
-			c = &cell{counts: map[lipgloss.Color]int{}}
+			c = &cell{counts: map[render.Color]int{}}
 			cells[key] = c
 		}
 		c.bits |= brailleBit[3-iy%4][ix%2]
@@ -108,14 +109,14 @@ func renderStackPicture(th Theme, stages []spacecraft.Stage, labels []string, fo
 		}
 	}
 	for key, c := range cells {
-		best, bestN := lipgloss.Color(""), -1
+		best, bestN := render.Color(""), -1
 		for col, n := range c.counts {
 			if n > bestN || (n == bestN && col < best) {
 				best, bestN = col, n
 			}
 		}
 		row := h - 1 - key[1]
-		lines[row][key[0]] = lipgloss.NewStyle().Foreground(best).Render(string(rune(0x2800) + c.bits))
+		lines[row][key[0]] = lipgloss.NewStyle().Foreground(lipgloss.Color(best)).Render(string(rune(0x2800) + c.bits))
 	}
 
 	// Stage labels to the right of the rocket, at each stage's middle row.

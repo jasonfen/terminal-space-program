@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -188,7 +186,7 @@ func TestLandedOtherVesselDrawsNoEllipse(t *testing.T) {
 	// A distinctive color unused elsewhere on the canvas, so the ellipse
 	// count below can't be confused with dim UI chrome / RCS trails that
 	// also default to render.ColorDim.
-	const otherColor = lipgloss.Color("#123456")
+	const otherColor = render.Color("#123456")
 	other.Color = string(otherColor)
 	// SpawnCraft made `other` active; restore the real-orbit craft as
 	// active so this exercises the "every OTHER landed vessel" path.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 const testFP = "SHA256:flowtest"
@@ -29,13 +30,13 @@ func newFlowFixture(t *testing.T) (*sessiondir.Store, tea.Model) {
 
 func typeString(m tea.Model, s string) tea.Model {
 	for _, r := range s {
-		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m, _ = m.Update(keytest.Runes([]rune{r}))
 	}
 	return m
 }
 
 func pressEnter(m tea.Model) tea.Model {
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m, _ = m.Update(keytest.Code(tea.KeyEnter))
 	return m
 }
 
@@ -51,7 +52,7 @@ func TestFlowCardDecline(t *testing.T) {
 	if out := stripANSI(m.View()); !strings.Contains(out, "braille glyphs") {
 		t.Fatalf("expected font/TERM help after decline, got:\n%s", out)
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	_, cmd := m.Update(keytest.Runes([]rune{'x'}))
 	if cmd == nil {
 		t.Fatal("expected quit after any key on the help text")
 	}
@@ -83,7 +84,7 @@ func TestFlowEnrollHappyPath(t *testing.T) {
 	}
 
 	// Edit "dave" → "david" (backspace the e, append id) and join.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	m, _ = m.Update(keytest.Code(tea.KeyBackspace))
 	m = typeString(m, "id")
 	m = pressEnter(m)
 
@@ -147,7 +148,7 @@ func TestFlowHandleCollisionReturnsToHandlePrompt(t *testing.T) {
 	// Clear the prefilled "dave" and type a handle that collides
 	// (case-insensitively) with the already-enrolled "gern".
 	for i := 0; i < 10; i++ {
-		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		m, _ = m.Update(keytest.Code(tea.KeyBackspace))
 	}
 	m = typeString(m, "GERN")
 	m = pressEnter(m)
@@ -170,7 +171,7 @@ func TestFlowHandleCollisionReturnsToHandlePrompt(t *testing.T) {
 	}
 
 	for i := 0; i < 10; i++ {
-		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		m, _ = m.Update(keytest.Code(tea.KeyBackspace))
 	}
 	m = typeString(m, "davey")
 	m = pressEnter(m)

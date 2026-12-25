@@ -14,20 +14,21 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func keyMsg(s string) tea.KeyMsg {
 	switch s {
 	case "ctrl+k":
-		return tea.KeyMsg{Type: tea.KeyCtrlK}
+		return keytest.Code(tea.KeyCtrlK)
 	case "up":
-		return tea.KeyMsg{Type: tea.KeyUp}
+		return keytest.Code(tea.KeyUp)
 	case "down":
-		return tea.KeyMsg{Type: tea.KeyDown}
+		return keytest.Code(tea.KeyDown)
 	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return keytest.Code(tea.KeyEnter)
 	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		return keytest.Runes([]rune(s))
 	}
 }
 
@@ -202,7 +203,7 @@ func TestPlanCursorCtrlDDeletesCursorNode(t *testing.T) {
 		t.Fatalf("cursor after up = %d, want 0", got)
 	}
 
-	cmd, done := m.HandleKey(tea.KeyMsg{Type: tea.KeyCtrlD}, c.Nodes)
+	cmd, done := m.HandleKey(keytest.Code(tea.KeyCtrlD), c.Nodes)
 	if !done || cmd == nil {
 		t.Fatalf("ctrl+d on cursor node with nothing mouse-loaded: got done=%v cmd=%v, want a NodeDeleteMsg", done, cmd)
 	}

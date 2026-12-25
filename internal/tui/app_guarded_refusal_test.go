@@ -14,10 +14,11 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func pressKey(a *App, r rune) (tea.Model, tea.Cmd) {
-	return a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	return a.Update(keytest.Runes([]rune{r}))
 }
 
 // #282: guarded keys refuse inconsistently — some (the settings host-guard)

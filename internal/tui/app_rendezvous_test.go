@@ -5,10 +5,9 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -75,7 +74,7 @@ func TestRendezvousRespondKey(t *testing.T) {
 
 	// No invite: y is a free key: nothing arms, and it does not open the
 	// surface-marks card (that is F3).
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	a.Update(keytest.Runes([]rune{'y'}))
 	if w.RendezvousArm != nil {
 		t.Fatal("y with no invite armed a rendezvous")
 	}
@@ -87,7 +86,7 @@ func TestRendezvousRespondKey(t *testing.T) {
 	w.RendezvousInvite = &sim.RendezvousInvite{
 		Owner: "SHA256:guest", Handle: "gern", Tau: tau, CA: 900,
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	a.Update(keytest.Runes([]rune{'y'}))
 	arm := w.RendezvousArm
 	if arm == nil || arm.TargetOwner != "SHA256:guest" || !arm.Tau.Equal(tau) || arm.CommittedCA != 900 {
 		t.Fatalf("arm after respond = %+v, want gern's committed τ+CA adopted verbatim", arm)
@@ -116,7 +115,7 @@ func TestRendezvousRespondKeyRefusesBlockedInvite(t *testing.T) {
 	}
 
 	// Viewer behind the initiator: Sync forward is the way in.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	a.Update(keytest.Runes([]rune{'y'}))
 	if w.RendezvousArm != nil {
 		t.Fatal("y armed a rendezvous across a subspace gap (coast can never start)")
 	}
@@ -127,7 +126,7 @@ func TestRendezvousRespondKeyRefusesBlockedInvite(t *testing.T) {
 	// Viewer ahead of the initiator: Sync into the past is impossible —
 	// the refusal must not instruct it.
 	w.RendezvousInvite.AheadBy = 3 * time.Minute
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	a.Update(keytest.Runes([]rune{'y'}))
 	if w.RendezvousArm != nil {
 		t.Fatal("y armed a rendezvous across a viewer-ahead subspace gap")
 	}
@@ -152,7 +151,7 @@ func TestCancelWarpCancelsRendezvous(t *testing.T) {
 	w.EngageRendezvousWarp("SHA256:guest", "gern", tau, 0)
 	w.AutoWarp = &sim.AutoWarpTarget{T: tau, Rendezvous: true, RendezvousOwner: "SHA256:guest", RendezvousHandle: "gern"}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	a.Update(keytest.Runes([]rune{'/'}))
 	if w.RendezvousArm != nil {
 		t.Error("/ left the rendezvous arm set (coast would restart next tick)")
 	}
@@ -178,7 +177,7 @@ func TestWarpKeysInertDuringRendezvousCoast(t *testing.T) {
 
 	for _, r := range []rune{'.', ','} {
 		a.statusMsg = ""
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		a.Update(keytest.Runes([]rune{r}))
 		if w.RendezvousArm == nil {
 			t.Fatalf("%q cleared the rendezvous arm", r)
 		}
@@ -207,7 +206,7 @@ func TestWarpKeysStillCancelPlainAutoWarp(t *testing.T) {
 	// Node-chase: `.` cancels the driver and warps up.
 	w.AutoWarp = &sim.AutoWarpTarget{T: w.Clock.SimTime.Add(time.Hour)}
 	idx := w.Clock.WarpIdx
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	a.Update(keytest.Runes([]rune{'.'}))
 	if w.AutoWarp != nil {
 		t.Error(". left a node-chase Auto-Warp engaged")
 	}
@@ -217,7 +216,7 @@ func TestWarpKeysStillCancelPlainAutoWarp(t *testing.T) {
 
 	// Sync: `,` cancels the driver and warps down.
 	w.AutoWarp = &sim.AutoWarpTarget{T: w.Clock.SimTime.Add(time.Hour), Sync: true, SyncHandle: "gern", SyncOwner: "SHA256:guest"}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{','}})
+	a.Update(keytest.Runes([]rune{','}))
 	if w.AutoWarp != nil {
 		t.Error(", left a Sync Auto-Warp engaged")
 	}
@@ -244,7 +243,7 @@ func TestToggleAutoWarpInertDuringRendezvousCoast(t *testing.T) {
 
 	// The G key.
 	a.statusMsg = ""
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	a.Update(keytest.Runes([]rune{'G'}))
 	if w.RendezvousArm == nil {
 		t.Fatal("G cleared the rendezvous arm")
 	}
@@ -282,7 +281,7 @@ func TestToggleAutoWarpStillTogglesPlainAutoWarp(t *testing.T) {
 	}
 	w := a.world
 	w.AutoWarp = &sim.AutoWarpTarget{T: w.Clock.SimTime.Add(time.Hour)}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	a.Update(keytest.Runes([]rune{'G'}))
 	if w.AutoWarp != nil {
 		t.Error("G left a plain node-chase Auto-Warp engaged")
 	}

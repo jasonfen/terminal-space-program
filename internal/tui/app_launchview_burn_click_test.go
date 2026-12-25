@@ -12,6 +12,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // findHitCol scans row 0's columns [0, width) for the first one where
@@ -234,7 +235,7 @@ func TestAltGWarpsToAnApsis(t *testing.T) {
 	c := a.world.ActiveCraft()
 	c.Landed = false
 	c.State.V = c.State.V.Scale(1.05).Add(c.State.R.Unit().Scale(200))
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}, Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune{'g'})))
 	if !a.world.ApsisWarpEngaged(true) && !a.world.ApsisWarpEngaged(false) {
 		t.Error("alt+g did not start an apsis warp")
 	}

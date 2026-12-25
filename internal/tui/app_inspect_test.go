@@ -11,6 +11,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -34,7 +35,7 @@ func inspectApp(t *testing.T) *App {
 }
 
 func pressRune(a *App, r rune) {
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	a.Update(keytest.Runes([]rune{r}))
 }
 
 // TestInspectKeyIsFreeElsewhereInTheKeymap pins the key choice: `j` must
@@ -87,7 +88,7 @@ func TestEscExitsInspectWithoutOpeningTheMenu(t *testing.T) {
 	}
 	orbit := a.active
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEscape})
+	a.Update(keytest.Code(tea.KeyEscape))
 	if a.orbitView.Inspecting() {
 		t.Error("esc did not exit Inspect")
 	}
@@ -96,7 +97,7 @@ func TestEscExitsInspectWithoutOpeningTheMenu(t *testing.T) {
 	}
 
 	// With nothing inspected, Esc keeps its existing meaning.
-	a.Update(tea.KeyMsg{Type: tea.KeyEscape})
+	a.Update(keytest.Code(tea.KeyEscape))
 	if a.active == orbit {
 		t.Error("esc with nothing inspected no longer opens the menu")
 	}
@@ -126,7 +127,7 @@ func TestEnterCommitsInspectedBodyAsTarget(t *testing.T) {
 	}
 	ref, _, _ := a.orbitView.InspectedRef()
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 
 	if a.world.Target.Kind != sim.TargetBody {
 		t.Fatalf("Target.Kind after commit = %v, want TargetBody", a.world.Target.Kind)
@@ -175,7 +176,7 @@ func TestEnterCommitsInspectedVesselAsTarget(t *testing.T) {
 		t.Skip("the sister vessel did not render into the inspectable set")
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if a.world.Target.Kind != sim.TargetCraft || a.world.Target.CraftID != sister.ID {
 		t.Errorf("Target after commit = %+v, want the sister vessel (id %d)", a.world.Target, sister.ID)
 	}
@@ -212,7 +213,7 @@ func TestEnterOnOwnVesselIsANoOpThatSaysSo(t *testing.T) {
 	}
 
 	a.statusMsg = ""
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 
 	if a.world.Target != before {
 		t.Errorf("Enter on your own vessel changed the Target: %+v -> %+v", before, a.world.Target)
@@ -237,7 +238,7 @@ func TestEnterIsInertWhenNothingIsInspected(t *testing.T) {
 		target sim.Target
 	}{a.active, a.world.Target}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if a.active != before.active {
 		t.Errorf("enter with nothing inspected changed screen: %v -> %v", before.active, a.active)
 	}

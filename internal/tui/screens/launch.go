@@ -1006,7 +1006,7 @@ func (v *LaunchView) drawHorizonAndFill(body bodies.CelestialBody, bodyPos orbit
 // to black by the atmosphere's CutoffAltitude (the cutoff itself is already
 // black), nil for an airless body. The launch view and the landing view both
 // draw it (#1077).
-func skyRampFor(body bodies.CelestialBody, altitudeM float64) []lipgloss.Color {
+func skyRampFor(body bodies.CelestialBody, altitudeM float64) []render.Color {
 	atmo := body.Atmosphere
 	if atmo == nil {
 		return nil
@@ -1030,12 +1030,12 @@ func skyRampFor(body bodies.CelestialBody, altitudeM float64) []lipgloss.Color {
 // (1 - fade). fade is 1 on the ground and falls to 0 at the atmosphere's
 // cutoff altitude. Malformed haze hex falls back to the unblended input
 // through blendHex, so the ramp is never empty.
-func skyRamp(haze string, fade float64) []lipgloss.Color {
-	ramp := make([]lipgloss.Color, skyRampSteps)
+func skyRamp(haze string, fade float64) []render.Color {
+	ramp := make([]render.Color, skyRampSteps)
 	r, g, b, ok := parseHexColor(haze)
 	if !ok {
 		for i := range ramp {
-			ramp[i] = lipgloss.Color(haze)
+			ramp[i] = render.Color(haze)
 		}
 		return ramp
 	}
@@ -1049,10 +1049,10 @@ func skyRamp(haze string, fade float64) []lipgloss.Color {
 // haze by up (0 at the horizon, 1 overhead), then blended toward black by
 // (1 - fade). skyRamp's every entry and the landing view's air use it, so the
 // two skies are one function (#1077).
-func skyTone(r, g, b int, up, fade float64) lipgloss.Color {
+func skyTone(r, g, b int, up, fade float64) render.Color {
 	top := 1 - skyTopDarkenFrac
 	k := (1 + (top-1)*up) * fade // haze -> darkened haze, then toward black
-	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X",
+	return render.Color(fmt.Sprintf("#%02X%02X%02X",
 		int(math.Round(float64(r)*k)), int(math.Round(float64(g)*k)), int(math.Round(float64(b)*k))))
 }
 
@@ -1069,18 +1069,18 @@ func hazeHex(body bodies.CelestialBody) string {
 // single authored SurfaceColor / atmosphere haze colour (issue #424).
 // Malformed input (wrong length, non-hex digits) returns it unchanged:
 // this is cosmetic-only and never worth a panic over catalog data.
-func lightenHex(hex string, frac float64) lipgloss.Color {
+func lightenHex(hex string, frac float64) render.Color {
 	return blendHex(hex, 255, 255, 255, frac)
 }
 
-func darkenHex(hex string, frac float64) lipgloss.Color {
+func darkenHex(hex string, frac float64) render.Color {
 	return blendHex(hex, 0, 0, 0, frac)
 }
 
-func blendHex(hex string, tr, tg, tb int, frac float64) lipgloss.Color {
+func blendHex(hex string, tr, tg, tb int, frac float64) render.Color {
 	r, g, b, ok := parseHexColor(hex)
 	if !ok {
-		return lipgloss.Color(hex)
+		return render.Color(hex)
 	}
 	mix := func(c, t int) int {
 		v := int(math.Round(float64(c) + (float64(t)-float64(c))*frac))
@@ -1092,7 +1092,7 @@ func blendHex(hex string, tr, tg, tb int, frac float64) lipgloss.Color {
 		}
 		return v
 	}
-	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", mix(r, tr), mix(g, tg), mix(b, tb)))
+	return render.Color(fmt.Sprintf("#%02X%02X%02X", mix(r, tr), mix(g, tg), mix(b, tb)))
 }
 
 func parseHexColor(hex string) (r, g, b int, ok bool) {
@@ -1510,7 +1510,7 @@ const vesselSubPixelM = 1.5
 
 // launchTowerColor is the launch tower's: a cool slate, apart in hue from every
 // vessel body (issue #424 / ADR 0048 section 4).
-const launchTowerColor = lipgloss.Color("#6E7C8C")
+const launchTowerColor = render.Color("#6E7C8C")
 
 // The tower's size: the stylised 60 m by 8 m it has always had (half the real
 // LC-39A's height), now standing towerGapM east of the pad, clear of a Saturn
@@ -1609,13 +1609,13 @@ func (v *LaunchView) drawSOICraft(w *sim.World, active *spacecraft.Spacecraft, b
 			if i == targetIdx {
 				ax, side, _, _ := hullAxes(c)
 				nose := cellWorld.Add(ax.Scale(h.hi.X + targetGlyphGapDots/v.canvas.Scale())).Add(side.Scale(h.middle().Y))
-				v.canvas.SetCellOverlayColored(nose, glyph, render.ColorTarget)
+				v.canvas.SetCellOverlayColored(nose, glyph, lipgloss.Color(render.ColorTarget))
 			}
 			continue
 		}
 		if i == targetIdx {
 			v.canvas.PlotColored(cellWorld, render.ColorTarget)
-			v.canvas.SetCellOverlayColored(cellWorld, glyph, render.ColorTarget)
+			v.canvas.SetCellOverlayColored(cellWorld, glyph, lipgloss.Color(render.ColorTarget))
 			continue
 		}
 		v.canvas.PlotColored(cellWorld, render.ColorDim)
@@ -1788,16 +1788,16 @@ func (v *LaunchView) drawTargetSiteMarks(w *sim.World, bodyPos, camFromBody orbi
 	}
 	differs := cs.Sub(flag).Norm() > 0.5
 	if differs {
-		v.canvas.SetCellOverlayColored(bodyPos.Add(cs), computerSiteGlyph, render.ColorTarget)
+		v.canvas.SetCellOverlayColored(bodyPos.Add(cs), computerSiteGlyph, lipgloss.Color(render.ColorTarget))
 	}
 	if flagRevealed(differs, st.RangeM) { // the landing view's reveal rule
 		if vShipSea(w) { // the deck: one cell either side of the flag along the screen's horizontal
 			cell := v.canvas.Basis().X.Scale(2 / v.canvas.Scale())
 			for _, d := range []orbital.Vec3{flag.Sub(cell), flag.Add(cell)} {
-				v.canvas.SetCellOverlayColored(bodyPos.Add(d), landingDeckGlyph, render.ColorTarget)
+				v.canvas.SetCellOverlayColored(bodyPos.Add(d), landingDeckGlyph, lipgloss.Color(render.ColorTarget))
 			}
 		}
-		v.canvas.SetCellOverlayColored(bodyPos.Add(flag), flagGlyph, render.ColorTarget)
+		v.canvas.SetCellOverlayColored(bodyPos.Add(flag), flagGlyph, lipgloss.Color(render.ColorTarget))
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ADR 0045 S6 (#399): K's modal decision, driven end-to-end through
@@ -164,13 +165,13 @@ func TestRendezvousPickerLeftRight_WalksPlace(t *testing.T) {
 	}
 	start := a.orbitView.RendezvousPickerOrbit()
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRight})
+	a.Update(keytest.Code(tea.KeyRight))
 	afterRight := a.orbitView.RendezvousPickerOrbit()
 	if afterRight == start {
 		t.Errorf("right arrow did not change the Rendezvous Orbit from %v", start)
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	a.Update(keytest.Code(tea.KeyLeft))
 	afterLeft := a.orbitView.RendezvousPickerOrbit()
 	if afterLeft != start {
 		t.Errorf("left arrow after right did not return to the start Place: got %v, want %v", afterLeft, start)
@@ -188,7 +189,7 @@ func TestRendezvousPickerUpDown_WalksRow(t *testing.T) {
 		t.Fatalf("setup: no row selected after opening")
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyDown})
+	a.Update(keytest.Code(tea.KeyDown))
 	downLaps, ok := a.orbitView.RendezvousPickerSelectedLaps()
 	if !ok {
 		t.Fatalf("down arrow left no row selected")
@@ -197,7 +198,7 @@ func TestRendezvousPickerUpDown_WalksRow(t *testing.T) {
 		t.Errorf("down arrow did not change the selected row's laps (still %d)", startLaps)
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyUp})
+	a.Update(keytest.Code(tea.KeyUp))
 	upLaps, _ := a.orbitView.RendezvousPickerSelectedLaps()
 	if upLaps != startLaps {
 		t.Errorf("up arrow after down did not return to the start row: got %d laps, want %d", upLaps, startLaps)
@@ -217,7 +218,7 @@ func TestRendezvousPickerEnter_PlantsExactlyOneNode(t *testing.T) {
 		t.Fatalf("precondition: %d nodes before Enter, want 0", len(c.Nodes))
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 
 	if a.orbitView.RendezvousPickerOpen() {
 		t.Errorf("picker still open after Enter — should close on plant")
@@ -237,7 +238,7 @@ func TestRendezvousPickerEsc_PlantsNothing(t *testing.T) {
 		t.Fatalf("setup: picker did not open")
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 
 	if a.orbitView.RendezvousPickerOpen() {
 		t.Errorf("picker still open after Esc")
@@ -265,7 +266,7 @@ func TestRendezvousPickerJoinsCapturingText(t *testing.T) {
 		t.Fatalf("capturingText() = false while the Rendezvous Planner picker is open")
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.capturingText() {
 		t.Fatalf("capturingText() = true after the picker closed")
 	}
@@ -325,7 +326,7 @@ func TestRendezvousPickerArrowKeysLeaveNoResidualPan(t *testing.T) {
 	before := a.View()
 
 	for i := 0; i < 3; i++ {
-		a.Update(tea.KeyMsg{Type: tea.KeyLeft})
+		a.Update(keytest.Code(tea.KeyLeft))
 	}
 
 	if got := a.orbitView.RendezvousPickerOrbit(); got != startPlace {

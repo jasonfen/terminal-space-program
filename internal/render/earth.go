@@ -4,8 +4,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 )
 
@@ -19,14 +17,14 @@ import (
 // rendering. The existing public palette entry (#5BB3FF) stays
 // the HUD-label face.
 const (
-	ColorEarthOcean         = lipgloss.Color("#1F5F94") // deeper saturated blue
-	ColorEarthLand          = lipgloss.Color("#5C8C4A") // temperate green (default land)
-	ColorEarthLandTropical  = lipgloss.Color("#3E7A35") // tropical jungle, deeper / saturated
-	ColorEarthLandBoreal    = lipgloss.Color("#6B7A56") // boreal taiga, browner / drabber
-	ColorEarthDesert        = lipgloss.Color("#C8A06A") // brighter Sahara tan
-	ColorEarthIce           = lipgloss.Color("#E5EEF6") // slightly bluer ice
-	ColorEarthCloud         = lipgloss.Color("#F2F5FA")
-	ColorEarthAtmosphere    = lipgloss.Color("#6FA8D6") // atmospheric limb tint
+	ColorEarthOcean        = Color("#1F5F94") // deeper saturated blue
+	ColorEarthLand         = Color("#5C8C4A") // temperate green (default land)
+	ColorEarthLandTropical = Color("#3E7A35") // tropical jungle, deeper / saturated
+	ColorEarthLandBoreal   = Color("#6B7A56") // boreal taiga, browner / drabber
+	ColorEarthDesert       = Color("#C8A06A") // brighter Sahara tan
+	ColorEarthIce          = Color("#E5EEF6") // slightly bluer ice
+	ColorEarthCloud        = Color("#F2F5FA")
+	ColorEarthAtmosphere   = Color("#6FA8D6") // atmospheric limb tint
 )
 
 // BodyTextureMinRadius is the minimum body pixel radius at which the
@@ -48,7 +46,7 @@ const EarthTextureMinRadius = BodyTextureMinRadius
 // projection clamps cleanly. The closure returned by TextureFor
 // bakes the body's sub-observer longitude (lon0) in, so the canvas
 // painter doesn't need to thread sim time through every pixel call.
-type BodyTexture func(dx, dy, pxRadius int) lipgloss.Color
+type BodyTexture func(dx, dy, pxRadius int) Color
 
 // EarthCenterLonEpoch is the sub-observer longitude at J2000 — the
 // longitude that sat dead-center on the visible hemisphere when
@@ -64,10 +62,10 @@ const EarthCenterLonEpoch = -30.0
 // so shapes read as recognisable rather than amorphous blobs. Color
 // lets each ellipse pick land / desert / ice independently.
 type continentEllipse struct {
-	lat, lon float64        // ellipse center, degrees
-	aLat     float64        // semi-axis along latitude, degrees
-	aLon     float64        // semi-axis along longitude, degrees
-	color    lipgloss.Color // fill color (land / desert / ice / etc.)
+	lat, lon float64 // ellipse center, degrees
+	aLat     float64 // semi-axis along latitude, degrees
+	aLon     float64 // semi-axis along longitude, degrees
+	color    Color   // fill color (land / desert / ice / etc.)
 }
 
 // earthContinents (the v0.7.6 ellipse-table approximation) was
@@ -127,14 +125,14 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	// (ADR 0024 PR3, e.g. Lumen) is exempt the same way.
 	isStar := b.ID == "sun" || (b.Texture != nil && b.Texture.Star != nil)
 	if isStar || light == nil {
-		return func(dx, dy, r int) lipgloss.Color {
+		return func(dx, dy, r int) Color {
 			return ct.colorAt(dx, dy, r, subLatDeg, subLonDeg, screenUpX, screenUpY)
 		}
 	}
 	// One projection a pixel serves the surface colour and the light (#1118).
 	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
 	sun := light.sun()
-	var last lipgloss.Color
+	var last Color
 	pat := newGroundPattern(ct, b.RadiusMeters(), light)
 	if pat != nil {
 		pat.fade = true // the map hides clouds close in
@@ -142,7 +140,7 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	if pat != nil && pat.adds(b.RadiusMeters()/float64(pxRadius)) {
 		mPerDot := b.RadiusMeters() / float64(pxRadius)
 		var bl *blocks
-		return func(dx, dy, r int) lipgloss.Color {
+		return func(dx, dy, r int) Color {
 			if r < 1 {
 				r = 1
 			}
@@ -165,7 +163,7 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 			return pat.tone(c, class, d)
 		}
 	}
-	return func(dx, dy, r int) lipgloss.Color {
+	return func(dx, dy, r int) Color {
 		lat, lon, ok := proj.latLon(dx, dy, r)
 		last = shadeReuse(ct.surfaceAt(lat, lon, ok, dx, dy, r), sun.factor(lat, lon, ok), last)
 		return last
@@ -177,10 +175,10 @@ func TextureFor(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 // middle to the point. The same surface and light as DiskShader, without the
 // haze on the disk's edge. mPerDot is how much ground the dot covers, for the
 // ground pattern's finest wave.
-func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight) func(n Vec3, mPerDot float64) lipgloss.Color {
+func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight) func(n Vec3, mPerDot float64) Color {
 	ct := compileBodyTexture(b)
 	if light == nil || ct != nil && ct.star != nil {
-		return func(Vec3, float64) lipgloss.Color { return ColorFor(b) }
+		return func(Vec3, float64) Color { return ColorFor(b) }
 	}
 	pat := newGroundPattern(ct, b.RadiusMeters(), light)
 	ax, ay, az := BodyAxesWorld(b, simTime)
@@ -188,8 +186,8 @@ func SurfaceShader(b bodies.CelestialBody, simTime time.Time, light *SolarLight)
 	toSun := add(add(scale(ax, math.Cos(lat)*math.Cos(lon)), scale(ay, math.Cos(lat)*math.Sin(lon))), scale(az, math.Sin(lat)))
 	sun := light.sun()
 	base := ColorFor(b)
-	var last lipgloss.Color
-	return func(n Vec3, mPerDot float64) lipgloss.Color {
+	var last Color
+	return func(n Vec3, mPerDot float64) Color {
 		c, lit := base, sun.at(dot(n, toSun))
 		if ct != nil {
 			x, y, z := dot(n, ax), dot(n, ay), dot(n, az)
@@ -262,12 +260,12 @@ func DiskShader(b bodies.CelestialBody, pxRadius int, subLatDeg, subLonDeg, scre
 	base := ColorFor(b)
 	haze := AtmosphereHazeColor(b)
 	if b.Texture != nil && b.Texture.LimbTint != "" && b.Atmosphere != nil {
-		haze = lipgloss.Color(b.Texture.LimbTint)
+		haze = Color(b.Texture.LimbTint)
 	}
 	proj := newPixelProj(subLatDeg, subLonDeg, screenUpX, screenUpY)
 	sun := light.sun()
-	var last lipgloss.Color
-	return func(dx, dy, r int) lipgloss.Color {
+	var last Color
+	return func(dx, dy, r int) Color {
 		c := base
 		// A small disk with air keeps its haze on the edge (#1077).
 		if haze != "" && inLimbRing(dx, dy, r) {

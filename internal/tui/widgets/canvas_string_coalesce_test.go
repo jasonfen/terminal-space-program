@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // expandRunsToPerChar undoes the #364 run-length coalescing: every
@@ -68,15 +69,15 @@ func (c *Canvas) referenceString() string {
 	if c.pixelTags.count() == 0 && len(c.cellOverlays) == 0 {
 		return plain
 	}
-	cellColor := make(map[[2]int]lipgloss.Color)
-	cellCounts := make(map[[2]int]map[lipgloss.Color]int)
+	cellColor := make(map[[2]int]render.Color)
+	cellCounts := make(map[[2]int]map[render.Color]int)
 	c.pixelTags.each(func(px, py int, tag CellTag) {
 		if tag.Color == "" {
 			return
 		}
 		key := [2]int{px / 2, py / 4}
 		if cellCounts[key] == nil {
-			cellCounts[key] = make(map[lipgloss.Color]int)
+			cellCounts[key] = make(map[render.Color]int)
 		}
 		cellCounts[key][tag.Color]++
 	})
@@ -99,7 +100,7 @@ func (c *Canvas) referenceString() string {
 				ch = overlay
 			}
 			color, hasColor := cellColor[[2]int{x, i}]
-			var fg lipgloss.TerminalColor = color
+			var fg lipgloss.TerminalColor = lipgloss.Color(color)
 			if oc, ok := c.cellOverlayColors[[2]int{x, i}]; ok {
 				fg, hasColor = oc, true
 			}
@@ -159,7 +160,7 @@ func TestStringCoalescedMatchesPerCellReference(t *testing.T) {
 func TestStringCoalescedMatchesReferenceAcrossPalette(t *testing.T) {
 	t.Setenv("CLICOLOR_FORCE", "1")
 
-	colors := []lipgloss.Color{"#FF0000", "#00FF00", "#0000FF", "#FFFF00"}
+	colors := []render.Color{"#FF0000", "#00FF00", "#0000FF", "#FFFF00"}
 	for _, r := range []int{1, 3, 6, 10, 15} {
 		for _, color := range colors {
 			c := NewCanvas(30, 15)
@@ -191,10 +192,10 @@ func TestStringCoalescedMatchesReferenceEveryCellDistinctColor(t *testing.T) {
 	c.Center(orbital.Vec3{})
 
 	const r = 10
-	c.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) lipgloss.Color {
+	c.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) render.Color {
 		// A distinct color per (dx, dy) offset — no run is ever more
 		// than one cell wide.
-		return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X",
+		return render.Color(fmt.Sprintf("#%02X%02X%02X",
 			byte(dx+128), byte(dy+128), byte((dx*3+dy*7)+128)))
 	}, CellTag{})
 

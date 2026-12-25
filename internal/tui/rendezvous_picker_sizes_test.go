@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // rendezvousPickerSizesApp: you at 500 km, partner at 700 km, both circular
@@ -55,7 +56,7 @@ func TestRendezvousK_DifferentSizes_ShowsRowsNotRefusal(t *testing.T) {
 	if !ok || !row.Ok {
 		t.Fatalf("picker opened without a plantable selected row: %+v ok=%v rows=%+v", row, ok, ladder.Rows)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	c := a.world.ActiveCraft()
 	if len(c.Nodes) != 1 {
 		t.Fatalf("Enter planted %d nodes, want 1", len(c.Nodes))

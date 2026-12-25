@@ -781,7 +781,7 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 		o.State.V = orbital.Vec3{Y: math.Sqrt(a.Primary.GravitationalParameter() / r)}
 		w.Crafts = append(w.Crafts, &o)
 
-		dim, yellow := lipgloss.Color(render.ColorDim), lipgloss.Color("#FFD93D")
+		dim, yellow := render.Color(render.ColorDim), render.Color("#FFD93D")
 		v.Render(w, 0, 200, 60)
 		if n := v.canvas.CountColor(dim); n < 15 {
 			t.Errorf("other vessel colour %s: %d dim cells, want its orbit and arrow dim", own, n)
@@ -790,11 +790,11 @@ func TestOtherVesselDrawsDimNotOwnColour(t *testing.T) {
 		if y1 < 15 {
 			t.Errorf("own orbit lost its yellow: %d cells", y1)
 		}
-		if own == "#FF00FF" && v.canvas.CountColor(lipgloss.Color(own)) != 0 {
+		if own == "#FF00FF" && v.canvas.CountColor(render.Color(own)) != 0 {
 			t.Errorf("other vessel still inked in its own colour %s", own)
 		}
 		// the arrow glyph is an overlay, which CountColor does not see
-		if own == "#FF00FF" && v.canvas.CountOverlayColor(lipgloss.Color(own)) != 0 {
+		if own == "#FF00FF" && v.canvas.CountOverlayColor(render.Color(own)) != 0 {
 			t.Errorf("other vessel's arrow still inked in its own colour %s", own)
 		}
 

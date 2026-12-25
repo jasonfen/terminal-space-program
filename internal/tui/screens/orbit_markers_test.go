@@ -220,7 +220,7 @@ func TestEncounterArcEndsAtGroundInDimImpact(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	impact := string(render.MarkerGlyph(render.MarkerImpact))
-	colorBefore := func(out string, c lipgloss.Color) bool {
+	colorBefore := func(out string, c render.Color) bool {
 		r, g, b := hexRGB(t, c)
 		return strings.Contains(out, fmt.Sprintf("38;2;%d;%d;%dm%s", r, g, b, impact))
 	}

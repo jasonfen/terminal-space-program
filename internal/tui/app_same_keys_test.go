@@ -9,22 +9,24 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ADR 0052 (#493, slice B1): same keys in every flight view, arrows trim,
 // pan moves to shift+arrows, tilt/yaw to < > { }, and D / Y ask first.
 // Every key here is driven through the real App.Update path.
 
-func keyType(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t} }
+func keyType(t tea.KeyType) tea.KeyMsg { return keytest.Code(t) }
 
-func keyAlt(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t, Alt: true} }
+func keyAlt(t tea.KeyType) tea.KeyMsg { return keytest.Alt(keytest.Code(t)) }
 
-func keyRunes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+func keyRunes(s string) tea.KeyMsg { return keytest.Runes([]rune(s)) }
 
 // padApp is a 140x40 App with a Saturn V on the pad as the active vessel.
 func padApp(t *testing.T) (*App, *spacecraft.Spacecraft) {
@@ -507,12 +509,12 @@ func TestAltZXFineThrottle(t *testing.T) {
 	if !near(c.Throttle, 0.6) {
 		t.Fatalf("Z: throttle %v, want 0.6", c.Throttle)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Z"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("Z"))))
 	if !near(c.Throttle, 0.61) {
 		t.Errorf("alt+Z: throttle %v, want 0.61", c.Throttle)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("X"), Alt: true})
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("X"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("X"))))
+	a.Update(keytest.Alt(keytest.Runes([]rune("X"))))
 	if !near(c.Throttle, 0.59) {
 		t.Errorf("alt+X x2: throttle %v, want 0.59", c.Throttle)
 	}
@@ -592,12 +594,12 @@ func TestPadWindowHeadingCommandableToTheDegreeAndZeroesDeltaIncl(t *testing.T) 
 func TestOptionZXFineThrottleWithoutShift(t *testing.T) {
 	a, c := padApp(t)
 	c.Throttle = 0.5
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("z"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("z"))))
 	if !near(c.Throttle, 0.51) {
 		t.Errorf("alt+z: throttle %v, want 0.51", c.Throttle)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x"), Alt: true})
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("x"))))
+	a.Update(keytest.Alt(keytest.Runes([]rune("x"))))
 	if !near(c.Throttle, 0.49) {
 		t.Errorf("alt+x x2: throttle %v, want 0.49", c.Throttle)
 	}
@@ -842,7 +844,7 @@ func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
 	if a.altBox.CapturingText() || a.card != nil || !a.orbitView.SpacingPickerOpen() || !a.capturingText() {
 		t.Fatalf("L did not open the spacing list alone (flash %q)", a.statusMsg)
 	}
-	view := a.View()
+	view := ansi.Strip(a.View())
 	for _, want := range []string{"COMSAT SPACING  period 1h35m30s", "← 3 satellites, 120.0° apart →", "1h46m06s", "506 m/s  5h18m"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("list lacks %q:\n%s", want, view)
@@ -1074,7 +1076,7 @@ func TestArrowsWriteNoTrimUnderEngagedSite(t *testing.T) {
 	press := func() {
 		for _, k := range []tea.KeyType{tea.KeyLeft, tea.KeyRight, tea.KeyUp, tea.KeyDown} {
 			a.Update(keyType(k))
-			a.Update(tea.KeyMsg{Type: k, Alt: true})
+			a.Update(keytest.Alt(keytest.Code(k)))
 		}
 	}
 	press()
@@ -1133,7 +1135,7 @@ func TestCCardPicksHighOrLowPoint(t *testing.T) {
 	if !a.orbitView.CircularizePickerOpen() || !a.capturingText() || len(c.Nodes) != 0 {
 		t.Fatalf("C did not open the card alone (flash %q, nodes %d)", a.statusMsg, len(c.Nodes))
 	}
-	view := a.View()
+	view := ansi.Strip(a.View())
 	for _, want := range []string{"CIRCULARIZE", "200 x 600 km", "> high point", "low point"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("card lacks %q:\n%s", want, view)
@@ -1182,7 +1184,7 @@ func TestCOnLaunchViewPlantsHighPointAtOnce(t *testing.T) {
 func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 	a, c := circApp(t, 300e3, 300e3, true)
 	a.Update(keyRunes("C"))
-	view := a.View()
+	view := ansi.Strip(a.View())
 	for _, want := range []string{"flyby, low point 300 km", "high point  none (escape path)", "> low point"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("flyby card lacks %q:\n%s", want, view)
@@ -1197,4 +1199,4 @@ func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 }
 
 // altL is the raise / comsat spacing key (ADR 0081 decision 4).
-func altL() tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l"), Alt: true} }
+func altL() tea.KeyMsg { return keytest.Alt(keytest.Runes([]rune("l"))) }

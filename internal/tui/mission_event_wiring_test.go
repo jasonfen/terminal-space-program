@@ -9,6 +9,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // v0.21 Slice 4 (ADR 0025 §6/§7) — the full tui→sim→missions path. Pressing a
@@ -29,7 +30,7 @@ func TestKeypressRecordsActionForEventObjective(t *testing.T) {
 	}}
 
 	// Press 'v' (CycleView) — the handler must record cycle_view downward.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'v'}})
+	a.Update(keytest.Runes([]rune{'v'}))
 	// Next tick drains the sink into the evaluator; the event objective passes.
 	a.world.Tick()
 	if a.world.Missions[0].Status != missions.Passed {

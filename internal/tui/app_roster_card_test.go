@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -25,7 +26,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 			{"kick", keyRunes("x"), "Kick pilot2?", []string{"kick", "kick and delete vessels", "cancel"}},
 			{"disconnect", keyRunes("d"), "Disconnect pilot2?", []string{"disconnect", "cancel"}},
 			{"stop hosting", keyRunes("h"), "Stop hosting?", []string{"stop hosting", "cancel"}},
-			{"restart", tea.KeyMsg{Type: tea.KeyF4}, "Restart the server?", []string{"restart", "cancel"}},
+			{"restart", keytest.Code(tea.KeyF4), "Restart the server?", []string{"restart", "cancel"}},
 		} {
 			a := rosterApp(t)
 			a.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
@@ -61,7 +62,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 func TestRosterCardSwallowsStrayKeys(t *testing.T) {
 	a := rosterApp(t)
 	a.Update(keyRunes("x"))
-	for _, k := range []tea.KeyMsg{keyRunes("q"), keyRunes("O"), keyRunes("t"), keyRunes("m"), {Type: tea.KeyTab}} {
+	for _, k := range []tea.KeyMsg{keyRunes("q"), keyRunes("O"), keyRunes("t"), keyRunes("m"), keytest.Code(tea.KeyTab)} {
 		a.Update(k)
 		if a.active != screenSession {
 			t.Fatalf("%q left the roster under a card", k.String())
@@ -141,6 +142,6 @@ func TestRosterAnswersMapOntoTheServerSeam(t *testing.T) {
 		}
 	}
 	want("x,y,y", run(keyRunes("x"), keyRunes("y"), keyRunes("y")), screens.SessionCmdKick, false)
-	want("kick and delete", run(keyRunes("x"), tea.KeyMsg{Type: tea.KeyDown}, enterKey(), tea.KeyMsg{Type: tea.KeyUp}, enterKey()), screens.SessionCmdKick, true)
+	want("kick and delete", run(keyRunes("x"), keytest.Code(tea.KeyDown), enterKey(), keytest.Code(tea.KeyUp), enterKey()), screens.SessionCmdKick, true)
 	want("d,y,y", run(keyRunes("d"), keyRunes("y"), keyRunes("y")), screens.SessionCmdDisconnect, false)
 }

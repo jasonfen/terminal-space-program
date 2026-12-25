@@ -3,9 +3,8 @@ package widgets
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // TestFillTexturedDiskTaggedMatchesColoredShape confirms FillTexturedDiskTagged
@@ -21,7 +20,7 @@ func TestFillTexturedDiskTaggedMatchesColoredShape(t *testing.T) {
 
 	center := orbital.Vec3{}
 	const r = 20
-	texturedCanvas.FillTexturedDiskTagged(center, r, func(dx, dy int) lipgloss.Color {
+	texturedCanvas.FillTexturedDiskTagged(center, r, func(dx, dy int) render.Color {
 		return "#123456"
 	}, CellTag{})
 	coloredCanvas.FillColoredDiskTagged(center, r, CellTag{Color: "#123456"})
@@ -69,7 +68,7 @@ func TestDiskIntersectsCanvas(t *testing.T) {
 // per pixel, and a disk whose edge cuts the canvas must stay inside the disk:
 // compared pixel for pixel with a plain per-pixel fill.
 func TestFillGroundTexturedTaggedMatchesPerPixel(t *testing.T) {
-	tex := func(dx, dy int) lipgloss.Color {
+	tex := func(dx, dy int) render.Color {
 		if dx < 3 { // an edge that is not on a block boundary
 			return "#FF0000"
 		}

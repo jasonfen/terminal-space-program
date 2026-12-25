@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // TestPixelTagGridSetGetRoundTrips confirms the basic map-replacement
@@ -290,11 +290,11 @@ func TestPixelTagGridClearZeroesTheUnderLayer(t *testing.T) {
 // repeats (the equal case: the pen keeps its index) and one that changes.
 func TestAreaPenMatchesSetArea(t *testing.T) {
 	const w, h = 12, 4
-	colors := []lipgloss.Color{"#111111", "#111111", "#222222", "", "#111111", "#333333"}
+	colors := []render.Color{"#111111", "#111111", "#222222", "", "#111111", "#333333"}
 	// Two colours that share a slot of the pen's memory of colours, so one
 	// must not be taken for the other when the pen comes back to it.
 	for i := 0; len(colors) < 8; i++ {
-		if c := lipgloss.Color(fmt.Sprintf("#%06X", i)); c != colors[0] && colorSlot(c) == colorSlot(colors[0]) {
+		if c := render.Color(fmt.Sprintf("#%06X", i)); c != colors[0] && colorSlot(c) == colorSlot(colors[0]) {
 			colors = append(colors, c, colors[0])
 		}
 	}

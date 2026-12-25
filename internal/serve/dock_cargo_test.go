@@ -3,13 +3,12 @@ package serve
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/jasonfen/terminal-space-program/internal/relay"
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ownerStackWithRiderDragon builds the stack owner's World (ownerFP's seat): a
@@ -79,7 +78,7 @@ func TestRiderUKeyReachesTheOwnersHoldThroughServe(t *testing.T) {
 	}
 
 	// The real key, and the real intent it emits, routed through the wrapper.
-	model, cmd := model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'u'}})
+	model, cmd := model.Update(keytest.Runes([]rune{'u'}))
 	if cmd == nil {
 		t.Fatal("rider u produced no intent")
 	}

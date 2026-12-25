@@ -537,7 +537,7 @@ func proximityGateRingCentre(st sim.ProximityState) orbital.Vec3 {
 
 // proximityGateRingColor is the ring's colour for a scene. Pure, so a test
 // can read the state itself rather than infer it from canvas cells.
-func proximityGateRingColor(w *sim.World, st sim.ProximityState) lipgloss.Color {
+func proximityGateRingColor(w *sim.World, st sim.ProximityState) render.Color {
 	switch {
 	case w.ProximityDockGateReady(st):
 		return render.ColorTarget
@@ -709,12 +709,12 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		}
 		if drew {
 			if st.Target.HasPort() {
-				v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, render.ColorTarget)
+				v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(render.ColorTarget))
 			}
 		} else {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', render.ColorTarget)
+			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(render.ColorTarget))
 		}
 	} else {
 		drew := false
@@ -726,9 +726,9 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		if !drew {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', render.ColorTarget)
+			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(render.ColorTarget))
 		} else if st.Target.HasPort() {
-			v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, render.ColorTarget)
+			v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(render.ColorTarget))
 		}
 	}
 
@@ -744,7 +744,7 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 	active := w.ActiveCraft()
 	if active != nil {
 		if active.Color != "" {
-			activeColor = lipgloss.Color(active.Color)
+			activeColor = render.Color(active.Color)
 		}
 		if g := []rune(active.Glyph); len(g) > 0 {
 			glyph = g[0]
@@ -754,14 +754,14 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 	if onCanvas || (active != nil && v.hullReachesFrame(st.CraftWorld, active.Stages)) {
 		if active != nil && v.drawProximityHull(&v.proxOwnSpriteShown, active, st.CraftWorld) {
 			if st.Own.HasPort() {
-				v.drawProximityPortMarks(st.CraftWorld, st.Own, st.OwnPort, activeColor)
+				v.drawProximityPortMarks(st.CraftWorld, st.Own, st.OwnPort, lipgloss.Color(activeColor))
 			}
 			return
 		}
 		if onCanvas {
 			v.canvas.FillColoredDiskTagged(st.CraftWorld, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, activeColor)
+			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, lipgloss.Color(activeColor))
 			return
 		}
 	}

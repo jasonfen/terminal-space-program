@@ -7,14 +7,12 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 )
 
 // channelSum parses "#RRGGBB" and returns R+G+B (0..765). Test-only
 // brightness proxy for "is this color darker".
-func channelSum(t *testing.T, c lipgloss.Color) int {
+func channelSum(t *testing.T, c Color) int {
 	t.Helper()
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
@@ -28,9 +26,9 @@ func channelSum(t *testing.T, c lipgloss.Color) int {
 
 func TestShade(t *testing.T) {
 	cases := []struct {
-		in   lipgloss.Color
+		in   Color
 		f    float64
-		want lipgloss.Color
+		want Color
 	}{
 		{"#808080", 0.5, "#404040"},
 		{"#FFFFFF", 1, "#FFFFFF"},
@@ -243,7 +241,7 @@ func TestNightSideStaysAboveFloor(t *testing.T) {
 
 // Add caps each channel at 255 (the equal case included) and leaves bad input alone.
 func TestAddSumsAndCaps(t *testing.T) {
-	for _, c := range []struct{ a, b, want lipgloss.Color }{
+	for _, c := range []struct{ a, b, want Color }{
 		{"#6B8E4E", "#102030", "#7BAE7E"},
 		{"#F0F0F0", "#0F1000", "#FFFFF0"}, // F0+0F is exactly FF; F0+10 caps
 		{"#f0a0b0", "#010203", "#F1A2B3"},
@@ -258,7 +256,7 @@ func TestAddSumsAndCaps(t *testing.T) {
 
 // shadeRef is Shade as it was before the by-hand hex path (strconv + fmt);
 // the optimised Shade must return the same string for every input.
-func shadeRef(c lipgloss.Color, f float64) lipgloss.Color {
+func shadeRef(c Color, f float64) Color {
 	f = clampF(f, 0, 1)
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
@@ -279,7 +277,7 @@ func shadeRef(c lipgloss.Color, f float64) lipgloss.Color {
 		}
 		return out
 	}
-	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", sc(rv), sc(gv), sc(bv)))
+	return Color(fmt.Sprintf("#%02X%02X%02X", sc(rv), sc(gv), sc(bv)))
 }
 
 func TestShadeMatchesReference(t *testing.T) {
@@ -290,7 +288,7 @@ func TestShadeMatchesReference(t *testing.T) {
 	hexd := "0123456789abcdefABCDEF"
 	for v := 0; v < 256; v++ {
 		for _, tpl := range []string{"#%02X%02X%02X", "#%02x%02x%02x", "#%02X%02x%02X"} {
-			c := lipgloss.Color(fmt.Sprintf(tpl, v, 255-v, (v*7)%256))
+			c := Color(fmt.Sprintf(tpl, v, 255-v, (v*7)%256))
 			for _, f := range factors {
 				if got, want := Shade(c, f), shadeRef(c, f); got != want {
 					t.Fatalf("Shade(%q, %v) = %q, want %q", c, f, got, want)
@@ -298,7 +296,7 @@ func TestShadeMatchesReference(t *testing.T) {
 			}
 		}
 	}
-	for _, c := range []lipgloss.Color{"", "#", "#12345", "#1234567", "123456", "#12345G", "#GG0000", "#12 456", "#+12345", "red", "#ﬀ1234"} {
+	for _, c := range []Color{"", "#", "#12345", "#1234567", "123456", "#12345G", "#GG0000", "#12 456", "#+12345", "red", "#ﬀ1234"} {
 		for _, f := range factors {
 			if Shade(c, f) != shadeRef(c, f) {
 				t.Fatalf("malformed %q f=%v: %q vs %q", c, f, Shade(c, f), shadeRef(c, f))
@@ -307,7 +305,7 @@ func TestShadeMatchesReference(t *testing.T) {
 	}
 	for _, a := range hexd {
 		for _, b := range hexd {
-			c := lipgloss.Color("#" + string(a) + string(b) + "8080")
+			c := Color("#" + string(a) + string(b) + "8080")
 			if Shade(c, 0.37) != shadeRef(c, 0.37) {
 				t.Fatalf("digit pair %c%c differs", a, b)
 			}
@@ -315,16 +313,16 @@ func TestShadeMatchesReference(t *testing.T) {
 	}
 }
 
-var shadeSink lipgloss.Color
+var shadeSink Color
 
 // #1118: shadeReuse is Shade whatever colour it is offered to reuse, and it
 // hands the offered string back, allocating nothing, exactly when that string
 // is the answer; offered any other colour it must make a new one.
 func TestShadeReuseIsShadeAndReusesOnlyTheAnswer(t *testing.T) {
-	for _, c := range []lipgloss.Color{"#1F5F94", "#c8a06a", "#FFFFFF", "bad"} {
+	for _, c := range []Color{"#1F5F94", "#c8a06a", "#FFFFFF", "bad"} {
 		for _, f := range []float64{0, 0.2, 0.5, 1} {
 			want := Shade(c, f)
-			for _, prev := range []lipgloss.Color{"", "#000000", want} {
+			for _, prev := range []Color{"", "#000000", want} {
 				if got := shadeReuse(c, f, prev); got != want {
 					t.Errorf("shadeReuse(%q, %v, %q) = %q, want Shade's %q", c, f, prev, got, want)
 				}
