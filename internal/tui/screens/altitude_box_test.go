@@ -62,3 +62,25 @@ func TestAltitudeKm(t *testing.T) {
 		}
 	}
 }
+
+// Typing replaces the default the box opened on; any other key edits it.
+func TestAltitudeBoxTypingReplacesTheDefault(t *testing.T) {
+	b := NewAltitudeBox(Theme{})
+	for _, tc := range []struct {
+		name string
+		keys []tea.KeyMsg
+		want string
+	}{
+		{"digits", []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("4")}, {Type: tea.KeyRunes, Runes: []rune("00")}}, "400"},
+		{"a letter is not a start", []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("q")}}, "175"},
+		{"backspace edits", []tea.KeyMsg{{Type: tea.KeyBackspace}, {Type: tea.KeyRunes, Runes: []rune("0")}}, "170"},
+	} {
+		b.Open("ascent to:", 175)
+		for _, k := range tc.keys {
+			b.HandleKey(k)
+		}
+		if got := b.Value(); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

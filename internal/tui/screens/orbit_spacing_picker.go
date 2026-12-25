@@ -9,7 +9,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
 )
 
-// The comsat spacing list (#1169), L on an ordinary engine: the Rendezvous
+// The comsat spacing list (#1169), alt+l on an ordinary engine: the Rendezvous
 // Planner picker's twin. ←/→ changes the satellite count, ↑/↓ walks the laps,
 // Enter plans, Esc closes. tui.App owns every call into World; this is the
 // selection and the chip's lines.

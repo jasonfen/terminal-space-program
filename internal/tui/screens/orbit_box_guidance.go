@@ -49,6 +49,9 @@ func (v *OrbitView) buildGuidanceBox(w *sim.World) []string {
 		holdName = v.theme.Warning.Render(holdName) // ADR 0067 P2: Warning is the theme's armed/active accent
 	}
 	holdLabel := fmt.Sprintf("%s (%s)", holdName, frameWord)
+	if c.Ascent != nil {
+		holdLabel = v.theme.Warning.Render("Ascent insertion") // ADR 0081; nav: names the frame
+	}
 	navLabel := fmt.Sprintf("%s", w.NavMode)
 
 	headingAbsDeg := (spacecraft.HeadingTrimDueEastRad + c.HeadingTrim) * 180 / math.Pi
@@ -56,6 +59,9 @@ func (v *OrbitView) buildGuidanceBox(w *sim.World) []string {
 		if _, hdg, ok := w.NavballNoseReading(); ok {
 			headingAbsDeg = hdg
 		}
+	}
+	if c.Ascent != nil {
+		headingAbsDeg = w.AscentHeadingDeg(c)
 	}
 	headingLabel := readout.Heading(headingAbsDeg)
 	if math.Abs(c.HeadingTrim)*180/math.Pi > 0.05 { // P34: same threshold and colour as trim:

@@ -50,7 +50,7 @@ func (w *World) CommandRaise(idx int, altM float64) error {
 }
 
 // RaiseRefusal is CommandRaise's checks without the order: nil when craft idx
-// could be ordered to altM now. The L key asks it before opening the box and
+// could be ordered to altM now. The alt+l key asks it before opening the box and
 // again before the card, so a refusal never leaves a box or a card behind.
 func (w *World) RaiseRefusal(idx int, altM float64) error {
 	if idx < 0 || idx >= len(w.Crafts) || w.Crafts[idx] == nil {
@@ -238,7 +238,7 @@ func (w *World) endRaise(c *spacecraft.Spacecraft, format string) {
 	c.Raise = nil
 }
 
-// The spread (ADR 0059 decision 5): L on a released batch gives every member a
+// The spread (ADR 0059 decision 5): alt+l on a released batch gives every member a
 // raise order whose start is solved from its own state, so that when the last
 // one arrives the members sit evenly around the orbit.
 const (

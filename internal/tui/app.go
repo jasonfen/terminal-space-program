@@ -188,11 +188,15 @@ type App struct {
 	// or a flight ask (end flight, transpose, deploy, quickload), drawn
 	// over the dimmed screen. nil = no question is up.
 	card     *appCard
-	// altBox is the L key's typed-altitude box (ADR 0059 decision 4); altStamp
+	// altBox is the L and alt+l typed-altitude box (ADR 0059 decision 4); altStamp
 	// is what it, or L's comsat spacing list, was opened about, lastRaiseKm the
 	// altitude last typed.
 	altBox      *screens.AltitudeBox
 	altStamp    askContext
+	// altAscent says the box was opened by L (the ascent), not alt+l;
+	// lastAscentKm is the last altitude typed into it.
+	altAscent    bool
+	lastAscentKm float64
 	lastRaiseKm float64
 	missions *screens.Missions
 	spawn    *screens.SpawnCraft
@@ -2291,6 +2295,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			a.flash("transfer: not flying a cross-player stack")
 			return a, nil
+		case key.Matches(m, a.keys.Ascent):
+			a.startAscent()
+			return a, nil
 		case key.Matches(m, a.keys.SetOrbitAltitude):
 			a.startOrbitAltitude()
 			return a, nil
@@ -2379,6 +2386,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.world.NudgeLandingAim(+1, 0, false)
 				return a, nil
 			}
+			if a.ascending() { // ADR 0081: the autopilot owns the pitch
+				return a, nil
+			}
 			if a.world.NudgeInertialHold(-spacecraft.HeadingTrimStepRad, 0) { // ADR 0063: under Inertial → turns the held nose right
 				return a, nil
 			}
@@ -2398,6 +2408,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if a.siteAimHeld() { // ADR 0067 decision 6: under Site+ auto the arrows move the aim
 				a.world.NudgeLandingAim(-1, 0, false)
+				return a, nil
+			}
+			if a.ascending() {
 				return a, nil
 			}
 			if a.world.NudgeInertialHold(+spacecraft.HeadingTrimStepRad, 0) {
@@ -2426,6 +2439,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// with HeadingTrimSouth's is exactly the risk
 			// TestHeadingArrowsReadTheCorrectCompassDirection
 			// sabotage-proves in app_same_keys_test.go.
+			if a.world.AscentTurn(-spacecraft.HeadingTrimStepRad) { // ADR 0081: ↑/↓ turn the plane it holds
+				return a, nil
+			}
 			if a.world.NudgeInertialHold(0, +spacecraft.PitchTrimStepRad) {
 				return a, nil
 			}
@@ -2446,6 +2462,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if a.siteAimHeld() { // ADR 0067 decision 6: under Site+ auto the arrows move the aim
 				a.world.NudgeLandingAim(0, +1, false)
+				return a, nil
+			}
+			if a.world.AscentTurn(+spacecraft.HeadingTrimStepRad) {
 				return a, nil
 			}
 			if a.world.NudgeInertialHold(0, -spacecraft.PitchTrimStepRad) {
@@ -2496,6 +2515,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				pitch = pf
 			default:
 				pitch = -pf
+			}
+			if a.ascending() {
+				switch {
+				case key.Matches(m, a.keys.HeadingTrimNorthFine):
+					a.world.AscentTurn(-hf)
+				case key.Matches(m, a.keys.HeadingTrimSouthFine):
+					a.world.AscentTurn(+hf)
+				}
+				return a, nil
 			}
 			if a.world.NudgeInertialHold(yaw, pitch) { // ADR 0063: alt = fine, under Inertial too
 				return a, nil
@@ -2833,6 +2861,8 @@ const (
 	cardQuickload
 	cardResume
 	cardDeleteSite
+	cardAscent
+	cardStopAscent
 )
 
 // card row IDs for the flight asks.
@@ -3111,7 +3141,64 @@ func (a *App) askReleaseBatch(name string, n int, note string) {
 	c.stamp, c.stamped = a.currentAskContext(), true
 }
 
-// startOrbitAltitude is the L key (ADR 0059 decision 4): a raise in progress
+// ascending is whether the launch autopilot flies the active vessel.
+func (a *App) ascending() bool {
+	c := a.world.ActiveCraft()
+	return c != nil && c.Ascent != nil
+}
+
+// startAscent is the L key (ADR 0081): an ascent in progress asks to stop;
+// otherwise the altitude box, or the fact that refuses.
+func (a *App) startAscent() {
+	c := a.world.ActiveCraft()
+	if c != nil && c.Ascent != nil {
+		k := a.raiseCard(cardStopAscent, screens.NewCard(a.screensTheme(), "Stop the ascent?", "engine cut, "+c.Name+" coasts",
+			[]screens.CardRow{yesRow("stop"), outRow("keep climbing")}, 0),
+			func(a *App, id string) (tea.Model, tea.Cmd) {
+				if id == rowYes {
+					a.world.StopAscent()
+				}
+				return a, nil
+			})
+		k.stamp, k.stamped = a.currentAskContext(), true
+		return
+	}
+	if err := a.world.AscentRefusal(); err != nil {
+		a.flash(err.Error())
+		return
+	}
+	def := a.lastAscentKm
+	if def <= 0 {
+		def = math.Round(a.world.AscentDefaultAltM() / 1000)
+	}
+	a.altStamp, a.altAscent = a.currentAskContext(), true
+	a.altBox.Open("ascent to:", def)
+}
+
+// askAscent raises the ascent card: the altitude, then the plane and the Δv
+// aboard.
+func (a *App) askAscent(altM float64) {
+	if err := a.world.AscentAltRefusal(altM); err != nil {
+		a.flash(err.Error())
+		return
+	}
+	heading, incl := a.world.AscentPlane()
+	note := fmt.Sprintf("heading %s · incl %s\nΔv aboard %s", readout.Heading(heading), readout.Angle(incl), screens.DeltaVAboard(a.world.ActiveCraft()))
+	k := a.raiseCard(cardAscent, screens.NewCard(a.screensTheme(), fmt.Sprintf("Ascent to %s?", screens.AltitudeKm(altM)), note,
+		[]screens.CardRow{yesRow("ascent"), outRow("cancel")}, 0).OneStep(), // ADR 0081: enter lights the engine
+		func(a *App, id string) (tea.Model, tea.Cmd) {
+			if id != rowYes {
+				return a, nil
+			}
+			if err := a.world.EngageAscent(altM); err != nil {
+				a.flash(err.Error())
+			}
+			return a, nil
+		})
+	k.stamp, k.stamped = a.currentAskContext(), true
+}
+
+// startOrbitAltitude is the alt+l key (ADR 0059 decision 4): a raise in progress
 // asks to stop; otherwise a vessel that could climb gets the altitude box,
 // and one that could not says why and opens nothing. An ordinary engine gets the
 // comsat spacing list instead (#1169).
@@ -3157,7 +3244,7 @@ func (a *App) startOrbitAltitude() {
 	if def <= 0 {
 		def = math.Round(now)
 	}
-	a.altStamp = a.currentAskContext()
+	a.altStamp, a.altAscent = a.currentAskContext(), false
 	a.altBox.Open("raise to:", def)
 }
 
@@ -3166,6 +3253,11 @@ func (a *App) startOrbitAltitude() {
 func (a *App) handleAltBoxKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 	done, ok, altM := a.altBox.HandleKey(m)
 	if !done || !ok {
+		return a, nil
+	}
+	if a.altAscent {
+		a.lastAscentKm = altM / 1000
+		a.askAscent(altM)
 		return a, nil
 	}
 	idx, c := a.world.ActiveCraftIdx, a.world.ActiveCraft()
@@ -3187,7 +3279,7 @@ func (a *App) handleAltBoxKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 // askRaise raises the raise card: the order, then what it costs. It has no
-// undo to speak of (L again stops it), but the ▸ opens on the action as the
+// undo to speak of (alt+l again stops it), but the ▸ opens on the action as the
 // box already was the deliberate step.
 func (a *App) askRaise(c *spacecraft.Spacecraft, altM float64) {
 	dv, prop, dur := sim.RaisePlan(c, altM)

@@ -1,0 +1,352 @@
+// Package sim - the launch autopilot (ADR 0081), slice 1: from above the air to
+// first cutoff. A new file because it is a second guidance law with its own
+// per-vessel state, as landing_autopilot.go is.
+//
+// The law is a linear-acceleration closed loop, the family of the Saturn V's
+// Iterative Guidance Mode and the Shuttle's Powered Explicit Guidance: every
+// tick it fits a radial acceleration that is linear in time and arrives at the
+// insertion height with no vertical speed when the horizontal speed is made,
+// pitches the thrust to supply it against gravity less the centrifugal term,
+// and fits the same profile across the orbit plane for yaw.
+
+package sim
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/physics"
+	"github.com/jasonfen/terminal-space-program/internal/render"
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+)
+
+const (
+	ascentLevelAirM      = 25_000.0 // level off this far above the Orbit Floor on a world with air (Earth 200 km)
+	ascentLevelAirlessM  = 5_000.0  // and on an airless one (Moon 30 km)
+	ascentPerigeeSlackM  = 1_000.0  // the low point at cutoff may sit this far under the level-off height
+	ascentFreezeSec      = 20.0     // under this time to go the profile is no longer re-fitted
+	ascentMaxPitchSin    = 0.9      // 64 degrees up
+	ascentMinPitchSin    = -0.5     // 30 degrees down
+	ascentMaxYawSin      = 0.5      // 30 degrees
+	ascentPlaneFromSpeed = 100.0    // m/s over the ground: below it the plane is the commanded heading's
+)
+
+// NewAscent refusals, shown as they read.
+var (
+	ErrAscentOrbit    = errors.New("ascent: already in orbit")
+	ErrAscentLanded   = errors.New("ascent: landed")
+	ErrAscentNoEngine = errors.New("ascent: no engine")
+	ErrAscentThrottle = errors.New("ascent: throttle 0%")
+	ErrAscentBurning  = errors.New("ascent: planted burn firing")
+)
+
+// AscentRefusal is the L key's refusal before any altitude is typed, or nil.
+func (w *World) AscentRefusal() error {
+	c := w.ActiveCraft()
+	if c == nil || c.Crashed {
+		return errors.New("ascent: no vessel")
+	}
+	if c.Landed {
+		return ErrAscentLanded
+	}
+	atm := c.Primary.Atmosphere
+	safeR := c.Primary.RadiusMeters()
+	if atm != nil {
+		safeR += atm.CutoffAltitude
+	}
+	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+	if el.A*(1-el.E) > safeR { // true for a hyperbola too: A<0, E>1
+		return ErrAscentOrbit
+	}
+	if atm != nil {
+		if line := w.NavAutoAscentAltitudeFor(c.Primary); c.Altitude() < line {
+			return fmt.Errorf("ascent: below %.0f km", line/1000)
+		}
+	}
+	if c.Thrust <= 0 || c.Isp <= 0 || c.ActiveStageFuel() <= 0 {
+		return ErrAscentNoEngine
+	}
+	if c.EffectiveThrottle() <= 0 {
+		return ErrAscentThrottle
+	}
+	if c.ActiveBurn != nil {
+		return ErrAscentBurning
+	}
+	if !w.canCommand(c) {
+		return errors.New("NO SIGNAL")
+	}
+	return nil
+}
+
+// AscentAltRefusal adds the typed altitude's refusal.
+func (w *World) AscentAltRefusal(altM float64) error {
+	if err := w.AscentRefusal(); err != nil {
+		return err
+	}
+	if atm := w.ActiveCraft().Primary.Atmosphere; atm != nil && altM < atm.CutoffAltitude {
+		return fmt.Errorf("ascent: %.0f km is inside the air", altM/1000)
+	}
+	return nil
+}
+
+// AscentDefaultAltM is the box's default when nothing was typed before: a
+// targeted vessel's orbit altitude, else the Orbit Floor.
+func (w *World) AscentDefaultAltM() float64 {
+	c := w.ActiveCraft()
+	if c == nil {
+		return 0
+	}
+	if w.Target.Kind == TargetCraft || w.Target.Kind == TargetGhost {
+		if r, v, ok := w.TargetStateRelativeToActivePrimary(); ok {
+			el := orbital.ElementsFromState(r, v, c.Primary.GravitationalParameter())
+			if alt := el.A - c.Primary.RadiusMeters(); el.E < 1 && alt > 0 {
+				return alt
+			}
+		}
+	}
+	return OrbitFloorForCraft(c)
+}
+
+// AscentPlane is the heading and inclination (degrees) of the plane an ascent
+// started now would hold.
+func (w *World) AscentPlane() (headingDeg, inclDeg float64) {
+	c := w.ActiveCraft()
+	if c == nil {
+		return 0, 0
+	}
+	return planeHeadingIncl(c, ascentPlaneNow(c))
+}
+
+func spinAxisOf(c *spacecraft.Spacecraft) orbital.Vec3 {
+	a := render.BodyRotationAxisWorld(c.Primary)
+	return orbital.Vec3{X: a.X, Y: a.Y, Z: a.Z}
+}
+
+// ascentPlaneNow is the unit normal of the plane the vessel is flying, or of
+// the commanded heading's while it barely moves over the ground.
+func ascentPlaneNow(c *spacecraft.Spacecraft) orbital.Vec3 {
+	up := c.State.R.Unit()
+	ground := physics.AirRelativeVelocity(c.State.R, c.State.V, c.Primary)
+	if ground.Sub(up.Scale(ground.Dot(up))).Norm() < ascentPlaneFromSpeed {
+		if h, ok := spacecraft.HeadingOrbitNormal(c.State.R, spinAxisOf(c), c.HeadingTrim); ok {
+			return h.Unit()
+		}
+	}
+	return c.State.R.Cross(c.State.V).Unit()
+}
+
+// planeHeadingIncl reads plane normal n as the compass bearing flown at the
+// vessel and the inclination to the body's equator.
+func planeHeadingIncl(c *spacecraft.Spacecraft, n orbital.Vec3) (headingDeg, inclDeg float64) {
+	axis, up := spinAxisOf(c).Unit(), c.State.R.Unit()
+	if a := n.Dot(axis); a >= -1 && a <= 1 {
+		inclDeg = math.Acos(a) * 180 / math.Pi
+	}
+	east := axis.Cross(up).Unit()
+	north := up.Cross(east)
+	t := n.Cross(up)
+	headingDeg = math.Mod(math.Atan2(t.Dot(east), t.Dot(north))*180/math.Pi+360, 360)
+	return headingDeg, inclDeg
+}
+
+// AscentHeadingDeg is the heading GUIDANCE shows while the autopilot flies.
+func (w *World) AscentHeadingDeg(c *spacecraft.Spacecraft) float64 {
+	h, _ := planeHeadingIncl(c, c.Ascent.Normal)
+	return h
+}
+
+// EngageAscent starts the active vessel's ascent to altM, lighting the engine.
+func (w *World) EngageAscent(altM float64) error {
+	if err := w.AscentAltRefusal(altM); err != nil {
+		return err
+	}
+	c := w.ActiveCraft()
+	normal := ascentPlaneNow(c)
+	w.DisengageLandingAutopilot(c)
+	c.EngineMode = spacecraft.EngineMain
+	c.PitchTrim, c.HeadingTrim = 0, 0
+	w.StartManualBurn()
+	if c.ManualBurn == nil {
+		return ErrAscentNoEngine
+	}
+	c.AttitudeMode = spacecraft.BurnPrograde // the hold left behind at cutoff and in a save
+	c.Ascent = &spacecraft.AscentAutopilot{TargetAltM: altM, PrimaryID: c.Primary.ID, Normal: normal}
+	w.ascentSteer(c)
+	return nil
+}
+
+// StopAscent is "Stop the ascent?": engine cut, autopilot off.
+func (w *World) StopAscent() {
+	if c := w.ActiveCraft(); c != nil && c.Ascent != nil {
+		w.ascentHandBack(c)
+		w.StopManualBurn()
+	}
+}
+
+// ascentHandBack turns the autopilot off when the pilot takes the vessel back:
+// the nose stays where it points and the engine stays as it is.
+func (w *World) ascentHandBack(c *spacecraft.Spacecraft) {
+	if c == nil || c.Ascent == nil {
+		return
+	}
+	c.Ascent = nil
+	c.AttitudeMode = spacecraft.BurnInertial
+	c.HoldInertial()
+}
+
+// AscentTurn turns the held plane by rad of compass bearing (up/down arrows).
+// Reports whether an ascent took the key.
+func (w *World) AscentTurn(rad float64) bool {
+	c := w.ActiveCraft()
+	if c == nil || c.Ascent == nil {
+		return false
+	}
+	// bearing runs clockwise seen from above: the other way about local up
+	c.Ascent.Normal = orbital.Rotate(c.Ascent.Normal, c.State.R.Unit(), -rad).Unit()
+	return true
+}
+
+// ascentSafeLevelM is the safe low height the ascent levels off at, capped at
+// the typed altitude.
+func ascentSafeLevelM(c *spacecraft.Spacecraft, targetAltM float64) float64 {
+	above := ascentLevelAirlessM
+	if c.Primary.Atmosphere != nil {
+		above = ascentLevelAirM
+	}
+	return math.Min(targetAltM, OrbitFloorForCraft(c)+above)
+}
+
+// ascentAtCutoff reports whether state s is the orbit asked for: the high point
+// at the typed altitude with the low point out of the air.
+func ascentAtCutoff(c *spacecraft.Spacecraft, ap *spacecraft.AscentAutopilot, s physics.StateVector) bool {
+	radius := c.Primary.RadiusMeters()
+	el := orbital.ElementsFromState(s.R, s.V, c.Primary.GravitationalParameter())
+	if el.E >= 1 || el.A <= 0 {
+		return true
+	}
+	safe := radius
+	if atm := c.Primary.Atmosphere; atm != nil {
+		safe += atm.CutoffAltitude
+	}
+	rp, ra := el.A*(1-el.E), el.A*(1+el.E)
+	if rp < safe {
+		return false
+	}
+	wantRa, level := radius+ap.TargetAltM, radius+ascentSafeLevelM(c, ap.TargetAltM)
+	return ra >= wantRa && (rp >= level-ascentPerigeeSlackM || el.A >= (wantRa+level)/2)
+}
+
+// ascentLinear is the A and B of an acceleration A+B*t over T that moves the
+// position by dr beyond where the present rate carries it and changes the rate
+// by dv.
+func ascentLinear(dr, dv, T float64) (a, b float64) {
+	b = 12 * (dv*T/2 - dr) / (T * T * T)
+	return dv/T - b*T/2, b
+}
+
+// ascentSteer writes the commanded nose and the time to go for this tick.
+func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
+	ap := c.Ascent
+	core := c.EffectiveThrottle()
+	mass, mdot := c.TotalMass(), c.MassFlowRateAt(core)
+	thrust := c.Thrust * c.LitThrottle(core)
+	if mass <= 0 || mdot <= 0 || thrust <= 0 {
+		return
+	}
+	mu, radius := c.Primary.GravitationalParameter(), c.Primary.RadiusMeters()
+	r := c.State.R.Norm()
+	up := c.State.R.Unit()
+	tHat := ap.Normal.Cross(up).Unit() // prograde level direction in the held plane
+	nHat := up.Cross(tHat)
+	vr, vt := c.State.V.Dot(up), c.State.V.Dot(tHat)
+	// a vessel already higher levels off where it is, never above the typed altitude
+	level := math.Min(ap.TargetAltM, math.Max(ascentSafeLevelM(c, ap.TargetAltM), c.Altitude()))
+	rp, ra := radius+level, radius+ap.TargetAltM
+	vtWant := math.Sqrt(2 * mu * ra / (rp * (ra + rp))) // perigee speed of rp x ra
+	acc := thrust / mass
+	grav := mu/(r*r) - vt*vt/r
+
+	endSin := clampF((mu/(rp*rp)-vtWant*vtWant/rp)/acc, -1, 1)
+	cosAvg := math.Max((math.Cos(ap.PitchRad)+math.Sqrt(1-endSin*endSin))/2, 0.3)
+	dvGo := math.Max(vtWant-vt, 0) / cosAvg
+	ve := thrust / mdot
+	T := math.Max(mass/mdot*(1-math.Exp(-dvGo/ve)), 1)
+
+	if T > ascentFreezeSec || ap.TGo == 0 {
+		fit := math.Max(T, ascentFreezeSec)
+		ap.A, ap.B = ascentLinear(rp-r-vr*fit, -vr, fit)
+	} else {
+		ap.A += ap.B * math.Max(ap.TGo-T, 0)
+	}
+	ap.TGo = T
+	sinP := clampF((ap.A+grav)/acc, ascentMinPitchSin, ascentMaxPitchSin)
+	cosP := math.Sqrt(1 - sinP*sinP)
+
+	fit := math.Max(T, ascentFreezeSec)
+	y, vy := c.State.R.Dot(ap.Normal), c.State.V.Dot(ap.Normal)
+	ay, _ := ascentLinear(-y-vy*fit, -vy, fit)
+	sinY := clampF(ay/(acc*cosP), -ascentMaxYawSin, ascentMaxYawSin)
+
+	ap.PitchRad = math.Asin(sinP)
+	ap.Dir = up.Scale(sinP).Add(tHat.Scale(cosP * math.Sqrt(1-sinY*sinY))).Add(nHat.Scale(cosP * sinY)).Unit()
+}
+
+// tickAscent runs one tick of c's ascent, called for every vessel.
+func (w *World) tickAscent(c *spacecraft.Spacecraft) {
+	ap := c.Ascent
+	if ap == nil {
+		return
+	}
+	switch {
+	case ap.Cut:
+		w.queueRaiseEvent(c, "cutoff  %s", apsidesText(c))
+		c.Ascent = nil
+	case c.Landed || c.Crashed || c.Primary.ID != ap.PrimaryID || c.ActiveBurn != nil:
+		c.Ascent = nil
+	case c.ActiveStageFuel() <= 0 || c.Thrust <= 0:
+		w.queueRaiseEvent(c, "propellant depleted  %s", apsidesText(c))
+		c.Ascent = nil
+	case c.ManualBurn == nil: // the engine was taken (RCS mode, a cut)
+		c.Ascent = nil
+	default:
+		w.ascentSteer(c)
+	}
+}
+
+// apsidesText is an orbit as "200 x 403 km": low point, then high point.
+func apsidesText(c *spacecraft.Spacecraft) string {
+	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+	r := c.Primary.RadiusMeters()
+	if el.E >= 1 || el.A <= 0 {
+		return fmt.Sprintf("%.0f x escape", (el.A*(1-el.E)-r)/1000)
+	}
+	return fmt.Sprintf("%.0f x %.0f km", (el.A*(1-el.E)-r)/1000, (el.A*(1+el.E)-r)/1000)
+}
+
+// AscentStatus is one line of the ASCENT notice: an ascent on a vessel the
+// pilot is not flying.
+type AscentStatus struct {
+	Name                               string
+	TargetAltM, AltM, SpeedMps, TGoSec float64
+	PeM, ApM                           float64
+}
+
+// AscentStatuses lists the ascents flying on other vessels.
+func (w *World) AscentStatuses() []AscentStatus {
+	var out []AscentStatus
+	active := w.ActiveCraft()
+	for _, c := range w.Crafts {
+		if c == nil || c == active || c.Ascent == nil {
+			continue
+		}
+		el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+		r := c.Primary.RadiusMeters()
+		out = append(out, AscentStatus{
+			Name: c.Name, TargetAltM: c.Ascent.TargetAltM, AltM: c.Altitude(), SpeedMps: c.State.V.Norm(),
+			TGoSec: c.Ascent.TGo, PeM: el.A*(1-el.E) - r, ApM: el.A*(1+el.E) - r,
+		})
+	}
+	return out
+}

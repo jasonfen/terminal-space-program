@@ -701,7 +701,7 @@ func starlinkApp(t *testing.T, altM float64) (*App, *spacecraft.Spacecraft) {
 
 // typeAltitude presses L, types s into the box, and presses enter.
 func typeAltitude(a *App, s string) {
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	for i := 0; i < 12; i++ { // clear the default
 		a.Update(keyType(tea.KeyBackspace))
 	}
@@ -732,7 +732,7 @@ func TestLRaiseCardNamesXenonForPPE(t *testing.T) {
 // rounded 147 m/s (S4 log).
 func TestLRaiseBoxThenCardThenOrder(t *testing.T) {
 	a, c := starlinkApp(t, 290e3)
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if !a.altBox.CapturingText() || !a.capturingText() {
 		t.Fatal("L did not open the altitude box as a free-text surface")
 	}
@@ -769,7 +769,7 @@ func TestLRaiseBoxThenCardThenOrder(t *testing.T) {
 	}
 	// The next L opens at the altitude last typed, once the order is stopped.
 	c.Raise = nil
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if got := a.altBox.Value(); got != "550" {
 		t.Errorf("default = %q, want the last typed 550", got)
 	}
@@ -779,7 +779,7 @@ func TestLRaiseBoxThenCardThenOrder(t *testing.T) {
 func TestLRaiseBoxSwallowsFlightKeys(t *testing.T) {
 	a, c := starlinkApp(t, 290e3)
 	c.Throttle = 0.5
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	a.Update(keyRunes("z"))
 	a.Update(keyRunes("x"))
 	if c.Throttle != 0.5 {
@@ -798,7 +798,7 @@ func TestLWhileRaisingAsksToStop(t *testing.T) {
 	if err := a.world.CommandRaise(0, 550e3); err != nil {
 		t.Fatal(err)
 	}
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if !cardKindUp(a, cardStopRaise) || a.altBox.CapturingText() {
 		t.Fatal("L on a climbing sat did not raise the stop card")
 	}
@@ -812,7 +812,7 @@ func TestLWhileRaisingAsksToStop(t *testing.T) {
 	if c.Raise == nil {
 		t.Fatal("keep climbing dropped the order")
 	}
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	pressTwice(a, 'y')
 	if c.Raise != nil {
 		t.Fatal("stop left the order")
@@ -838,7 +838,7 @@ func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
 	c.Stages = []spacecraft.Stage{spacecraft.NewFromLoadout("Falcon-9-Starlink-24").Stages[1]} // F9-S2
 	c.SyncFields()
 	c.State.M = c.TotalMass()
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if a.altBox.CapturingText() || a.card != nil || !a.orbitView.SpacingPickerOpen() || !a.capturingText() {
 		t.Fatalf("L did not open the spacing list alone (flash %q)", a.statusMsg)
 	}
@@ -871,14 +871,14 @@ func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
 	if a.orbitView.SpacingPickerOpen() || len(c.Nodes) != 0 {
 		t.Fatal("esc left the list up or planted a burn")
 	}
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	a.Update(keyType(tea.KeyEnter))
 	if a.orbitView.SpacingPickerOpen() || len(c.Nodes) != 2 {
 		t.Fatalf("enter planted %d burns (flash %q), want 2 and the list closed", len(c.Nodes), a.statusMsg)
 	}
 
 	// The list belongs to the vessel it was opened on.
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	other := *c
 	other.ID = 99
 	a.world.Crafts = append(a.world.Crafts, &other)
@@ -895,7 +895,7 @@ func TestLSpacingRefusalFlashes(t *testing.T) {
 	c.Stages = []spacecraft.Stage{spacecraft.NewFromLoadout("Falcon-9-Starlink-24").Stages[1]}
 	c.SyncFields()
 	c.State.V = c.State.V.Scale(1.05)
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if a.orbitView.SpacingPickerOpen() || a.altBox.CapturingText() || a.statusMsg != "spacing: orbit not round: circularize [C] first" {
 		t.Errorf("flash = %q, list open %v", a.statusMsg, a.orbitView.SpacingPickerOpen())
 	}
@@ -975,7 +975,7 @@ func TestLSpreadCardsFromTheCarrier(t *testing.T) {
 		t.Fatalf("after y y: %+v ok=%v", st, ok)
 	}
 
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if !cardKindUp(a, cardStopSpread) || a.altBox.CapturingText() {
 		t.Fatal("L on the carrier of a running spread did not ask to stop")
 	}
@@ -989,7 +989,7 @@ func TestLSpreadCardsFromTheCarrier(t *testing.T) {
 	if st, _ := a.world.SpreadStatus(id); st.Waiting != 23 {
 		t.Fatalf("esc dropped orders: %+v", st)
 	}
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	pressTwice(a, 'y')
 	st, ok = a.world.SpreadStatus(id)
 	if !ok || st.Waiting != 0 || st.Climbing != 1 {
@@ -1033,7 +1033,7 @@ func TestLSpreadCardFromAMember(t *testing.T) {
 	if c == nil {
 		t.Fatal("no waiting member after spread all")
 	}
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if cardKindUp(a, cardStopRaise) || !a.altBox.CapturingText() {
 		t.Fatal("L on a waiting member did not open the altitude box")
 	}
@@ -1047,7 +1047,7 @@ func TestLSpreadCardFromAMember(t *testing.T) {
 		t.Errorf("the hand-raised member is still in the schedule: %+v", st)
 	}
 	// ...and now that it climbs, L asks to stop it.
-	a.Update(keyRunes("L"))
+	a.Update(altL())
 	if !cardKindUp(a, cardStopRaise) {
 		t.Error("L on a climbing member did not ask to stop the raise")
 	}
@@ -1195,3 +1195,6 @@ func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 		t.Errorf("nodes = %+v, want the low-point burn", c.Nodes)
 	}
 }
+
+// altL is the raise / comsat spacing key (ADR 0081 decision 4).
+func altL() tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l"), Alt: true} }

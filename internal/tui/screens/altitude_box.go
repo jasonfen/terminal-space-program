@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// AltitudeBox is the L key's typed-altitude box (ADR 0059 decision 4): one
+// AltitudeBox is the L and alt+l typed-altitude box (ADR 0059 decision 4): one
 // number in km, in the maneuver planner's textinput idiom. App hosts it (it is
 // not a screen) and treats it as a free-text surface while it is open.
 type AltitudeBox struct {
@@ -17,6 +17,7 @@ type AltitudeBox struct {
 	label string
 	input textinput.Model
 	open  bool
+	fresh bool // the default is untouched: the first digit typed replaces it
 }
 
 // NewAltitudeBox returns a closed box.
@@ -30,9 +31,10 @@ func NewAltitudeBox(th Theme) *AltitudeBox {
 	return &AltitudeBox{theme: th, input: in}
 }
 
-// Open shows the box with label ("raise to:") and def (km) typed in.
+// Open shows the box with label ("raise to:") and def (km) typed in; the
+// first digit replaces it, any other key edits it.
 func (b *AltitudeBox) Open(label string, defKm float64) {
-	b.label, b.open = label, true
+	b.label, b.open, b.fresh = label, true, true
 	b.input.SetValue(strconv.FormatFloat(defKm, 'f', -1, 64))
 	b.input.CursorEnd()
 	b.input.Focus()
@@ -73,7 +75,11 @@ func (b *AltitudeBox) HandleKey(m tea.KeyMsg) (done, ok bool, altM float64) {
 			return false, false, 0
 		}
 		m.Runes = keep
+		if b.fresh {
+			b.input.SetValue("")
+		}
 	}
+	b.fresh = false
 	b.input, _ = b.input.Update(m)
 	return false, false, 0
 }

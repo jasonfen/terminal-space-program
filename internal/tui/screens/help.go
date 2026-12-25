@@ -182,7 +182,7 @@ var helpSections = []helpSection{
 		{"K", "re-solve every row from now (once a row's burn time has passed)"},
 		{"esc", "close without planting"},
 	}},
-	{"COMSAT SPACING (map list, opens from L)", [][2]string{
+	{"COMSAT SPACING (map list, opens from alt+l)", [][2]string{
 		{"↑ / ↓", "laps to the next slot: more laps cost less Δv and take longer"},
 		{"← / →", "satellites in the ring"},
 		{"enter", "plant both burns: the first raises the period so you slip back one slot, the second brings it back. Then Y releases the next comsat"},
@@ -197,7 +197,9 @@ var helpSections = []helpSection{
 		{"U (batch)", "a carrier with two or more payloads: asks, then releases them all in a fan, parting sideways at cm/s; refused within 10° of the velocity ([q] radial first)"},
 		{"batch", "U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick"},
 		{"U (cross-player)", "release your partner's vessel from a shared stack; theirs comes back even if they're offline"},
-		{"L", "orbit altitude: type an altitude and an electric vessel raises or lowers its orbit by itself at any warp; asks first; again while it climbs: stop. On a released batch it spreads every satellite evenly round the orbit, each starting at its own time; on the carrier again: stop the spread. With an ordinary engine (a comsat carrier) it opens the COMSAT SPACING list instead"},
+		{"L", "ascent: type an orbit altitude above the air; asks first, flies and cuts there; again: stop"},
+		{"↑ / ↓ (ascent)", "turn the plane it holds; ←/→ do nothing; a hold key, z x Z X or b takes the vessel back"},
+		{"alt+l", "orbit altitude: type an altitude and an electric vessel raises or lowers its orbit by itself at any warp; asks first; again while it climbs: stop. On a released batch it spreads every satellite evenly round the orbit, each starting at its own time; on the carrier again: stop the spread. With an ordinary engine (a comsat carrier) it opens the COMSAT SPACING list instead"},
 		{"u", "hand over cargo: while docked to a stack with a Cargo Hold, every cargo load aboard moves into it, one way; the flash states the mass"},
 		{"alt+u", "re-arm docking: clear the local re-arm latch for the [t] target (or every latch naming the active vessel) so a just-undocked pair can dock again"},
 		{"Y", "deploy the top carried payload (keep flying the carrier); asks first"},
@@ -440,7 +442,7 @@ var helpWhen = map[string]string{
 	"NAVIGATION":         "you want info on a body, a target, or your mission progress",
 	"PLAN BURNS":         "you are planning a transfer, a circularisation or a node",
 	"RENDEZVOUS PLANNER": "you are closing on another vessel and the planner opened",
-	"COMSAT SPACING":     "you pressed L on a comsat carrier and the spacing list opened",
+	"COMSAT SPACING":     "you pressed alt+l on a comsat carrier and the spacing list opened",
 	"VESSEL":             "you are spawning, switching, staging or undocking",
 	"DOCKING":            "you are closing on a port: who has one, the gate, the magnet, the bump",
 	"SPAWN FORM":         "you pressed n and are choosing a vessel, a place to start and an altitude",

@@ -2506,6 +2506,9 @@ func (w *World) ToggleInstantSAS() { w.InstantSAS = !w.InstantSAS }
 //     modes ignore it. v0.9.3+ logic, unchanged — just relocated.
 func (w *World) attitudeContext(c *spacecraft.Spacecraft) (mode spacecraft.BurnMode, rT, vT, aT orbital.Vec3, planeRad float64, burnDir orbital.Vec3) {
 	mode = c.AttitudeMode
+	if c.Ascent != nil && c.ActiveBurn == nil { // ADR 0081: the launch autopilot owns the nose
+		mode, burnDir = spacecraft.BurnVector, c.Ascent.Dir
+	}
 	if c.ActiveBurn != nil {
 		mode = c.ActiveBurn.Mode
 		planeRad = c.ActiveBurn.PlaneChangeRad
@@ -2571,7 +2574,7 @@ func (w *World) TrimNoseDownDeg(c *spacecraft.Spacecraft) float64 {
 // craft is pinned to it. v0.10.0+.
 func (w *World) commandedDirFor(c *spacecraft.Spacecraft) orbital.Vec3 {
 	mode, rT, vT, aT, planeRad, burnDir := w.attitudeContext(c)
-	if c.ActiveBurn != nil { // a planted burn flies its node's direction, no trims (#1037)
+	if c.ActiveBurn != nil || c.Ascent != nil { // a planted burn and the launch autopilot fly their direction, no trims (#1037)
 		return c.BurnDirectionPlantedAtt(mode, rT, vT, aT, planeRad, burnDir)
 	}
 	return c.BurnDirectionForBurnAtt(mode, rT, vT, aT, planeRad, burnDir)
@@ -2640,6 +2643,8 @@ func (w *World) stepThrust(c *spacecraft.Spacecraft, mu, dt float64) {
 		// direction (recomputed per tick — ample for a short burn).
 		thrustFn = c.ThrustAccelFnFixedDir(
 			c.BurnDirectionPlantedAtt(mode, rT, vT, aT, planeRad, burnDir), mu, throttle)
+	case w.InstantSAS && c.Ascent != nil:
+		thrustFn = c.ThrustAccelFnFixedDir(burnDir, mu, throttle)
 	case w.InstantSAS && c.ActiveBurn != nil:
 		thrustFn = c.ThrustAccelFnPlantedAtt(mode, mu, throttle, rT, vT, aT) // #1037: no trims
 	case w.InstantSAS:
@@ -2679,9 +2684,25 @@ func (w *World) stepThrust(c *spacecraft.Spacecraft, mu, dt float64) {
 			}
 		}
 	}
-	c.State = physics.StepDragSafe(c.State, thrustDt, primary, bc, func(s physics.StateVector, h float64) physics.StateVector {
-		return physics.StepRK4(s, h, accelFn, 0)
-	})
+	before := c.State
+	thrustStep := func(h float64) physics.StateVector {
+		return physics.StepDragSafe(before, h, primary, bc, func(s physics.StateVector, h float64) physics.StateVector {
+			return physics.StepRK4(s, h, accelFn, 0)
+		})
+	}
+	c.State = thrustStep(thrustDt)
+	if ap := c.Ascent; ap != nil && c.ActiveBurn == nil && ascentAtCutoff(c, ap, c.State) {
+		lo, hi := 0.0, thrustDt // ADR 0081: the last sub-step thrusts only up to the target
+		for range 30 {
+			if mid := (lo + hi) / 2; ascentAtCutoff(c, ap, thrustStep(mid)) {
+				hi = mid
+			} else {
+				lo = mid
+			}
+		}
+		thrustDt, c.State = hi, thrustStep(hi)
+		ap.Cut, c.ManualBurn = true, nil
+	}
 	if coastDt := dt - thrustDt; coastDt > 0 {
 		c.State = physics.StepDragSafe(c.State, coastDt, primary, bc, func(s physics.StateVector, h float64) physics.StateVector {
 			return physics.StepVerletWithAccel(s, mu, h, func(r, v orbital.Vec3) orbital.Vec3 {

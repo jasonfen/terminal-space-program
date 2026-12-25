@@ -418,6 +418,7 @@ func (w *World) engageLandingAutopilot(c *spacecraft.Spacecraft) error {
 			return err
 		}
 	}
+	c.Ascent = nil // ADR 0081: SITE's hold takes the vessel back like any other
 	c.AttitudeMode = spacecraft.BurnSite
 	c.SiteDir = apFrameOf(c).retro()
 	w.apRuntimeFor(c).checked = false
@@ -460,6 +461,7 @@ func (w *World) EngageLandingNoseHold() error {
 		ap.NavAlongM, ap.NavAcrossM, ap.NavSeeded, ap.NavFixed = old.NavAlongM, old.NavAcrossM, old.NavSeeded, old.NavFixed
 	}
 	c.Landing = ap
+	c.Ascent = nil // ADR 0081: SITE's hold takes the vessel back like any other
 	c.AttitudeMode = spacecraft.BurnSite
 	c.SiteDir = apFrameOf(c).retro()
 	return nil
@@ -559,6 +561,7 @@ func (w *World) DisengageLandingAutopilot(c *spacecraft.Spacecraft) {
 // as a hold key does. Reports whether it was engaged.
 func (w *World) LandingTakeEngine() bool {
 	c := w.ActiveCraft()
+	w.ascentHandBack(c) // b takes the launch autopilot's engine too (ADR 0081)
 	if c == nil || !c.Landing.Owns() {
 		return false
 	}
@@ -598,6 +601,7 @@ func (w *World) LandingROD(delta float64) bool {
 // back, steering is kept. Reports whether the autopilot was engaged.
 func (w *World) LandingHandOverThrottle() bool {
 	c := w.ActiveCraft()
+	w.ascentHandBack(c) // and z x Z X take the launch autopilot's throttle
 	if c == nil || !c.Landing.Owns() {
 		return false
 	}

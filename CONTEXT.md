@@ -2311,7 +2311,7 @@ Plan** carries one or more **Deployable Payloads**. The Carrier stays
 active after each **Deploy** press, allowing a single launch to deploy a
 full constellation: `Y` one at a time, or `U` all at once on a **Batch**
 (ADR 0059). After a batch release the carrier carries its **Batch Id** as
-the lead, and `L` on it opens the **Spread**. `Lunar Relay Carrier x3` is the
+the lead, and `alt+l` on it opens the **Spread**. `Lunar Relay Carrier x3` is the
 second catalog carrier (ADR 0065): the same NTR Tug with three Lunar
 Relays, dropped one per pass on the **Frozen Ellipse**. No special
 type or flag — "Carrier" is a descriptive role (see **Role**) for any
@@ -2386,10 +2386,19 @@ slate. Each World counts on its own, so two players can both own a
 _Avoid_: Serial (the catalogue's `STARLINK-NNNN` is the model, not the
 word), Registry, Tail number.
 
+**Ascent** (ADR 0081):
+The launch autopilot's flight of one **Vessel** to a typed orbit altitude,
+started with `L` above the air (or in flight over an airless world). It
+levels off low, cuts the engine when the high point is that altitude and
+turns itself off; it holds the plane it started in. It is a **Burn** it
+steers, so warp stays at 10x.
+_Avoid_: Raise (that is the **Commanded Raise**), Autopilot alone (the
+landing one is `Site+ auto`).
+
 **Commanded Raise** (ADR 0059):
 An order on an electric Vessel (full-thrust acceleration under 1 mm/s²: a
 Hall or ion thruster, not the Ion Keeper's 2,500 N) to climb or descend to
-a typed circular altitude by itself. Set with `L` (an altitude box, then a
+a typed circular altitude by itself. Set with `alt+l` (an altitude box, then a
 card). The Vessel flies an analytic tangential-thrust spiral, propagated
 per tick in closed form like a Kepler coast, so warp is never capped: it
 is not a **Burn** (no `ActiveBurn`, no 10x cap, `G` ignores it). The lit
@@ -2397,7 +2406,7 @@ tank's propellant is debited as it goes (argon on a Starlink, xenon on the
 Gateway pair; the mass falls with it; 290 km to 550 km takes 146.7 m/s,
 5.0 kg and 8d01h at 0.17 N). `U` or dropping a stage (`space`) stops it. It ends with an
 Event Flash (`raise complete, 550 km`; a descent reads `lower complete,
-N km`), on `L` again (`raise stopped at 412 km`) or when the tank is dry
+N km`), on `alt+l` again (`raise stopped at 412 km`) or when the tank is dry
 (`argon exhausted at 412 km`, `xenon exhausted at 412 km` on a xenon one). ENGINE's title reads `● RAISE` and its node
 row `▸ raise → 550 km  now 412 km  T-4d06h` (`starts in 4h12m` while the
 order waits); a descent reads `lower →` and wears the same badge.
@@ -2413,7 +2422,7 @@ _Avoid_: Autopilot (it is an order the sat executes, not a hold), Burn
 Electric burn, Low-thrust burn.
 
 **Spread** (ADR 0059):
-One command on a **Batch** (`L` on its carrier or a member, an altitude
+One command on a **Batch** (`alt+l` on its carrier or a member, an altitude
 box, then a card) that gives every member a **Commanded Raise** to one
 altitude and solves each member's start time from its own longitude,
 mean motion and climb (its final angle in the target orbit's frame is
@@ -2425,7 +2434,7 @@ just released this is close to one start every (360° / N) / (n_start −
 n_end): 4,038 s (1.12 h) a slot for 24 from 290 km to 550 km, 21,826 s
 (6.06 h) from 500 km; the card prints the first and last start. A SPREAD
 notice stands while any member is waiting or climbing. A member raised by
-hand leaves the schedule; `L` on the carrier again asks to stop it, which
+hand leaves the schedule; `alt+l` on the carrier again asks to stop it, which
 drops the waiting orders and lets the climbing ones finish. Refused when
 the members are not in one plane (0.5°) or on one orbit, when one is
 already at the target (within 1 km), when one's raise would be refused,
@@ -2437,7 +2446,7 @@ _Avoid_: Auto-phasing, Deployment
 the mechanism; the command is Spread), Constellation planner.
 
 **Comsat Spacing** (#1169):
-`L` on a Vessel with an ordinary engine: a list of lap counts, like the **Lap
+`alt+l` on a Vessel with an ordinary engine: a list of lap counts, like the **Lap
 Ladder**, that plans the two burns moving a **Carrier** one slot round its own
 orbit so it can **Deploy** the next comsat there. Works on orbital period only:
 burn 1 ends at the *phasing period*, T x (mN + 1) / (mN) for N satellites and m

@@ -29,6 +29,9 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
+		// ADR 0081: the ascent and the raise key it moved.
+		"| `L` | Ascent (on a vessel above the air",
+		"| `alt+l` | Orbit altitude, or on a vessel with an ordinary engine",
 		"| `batch` | U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick |",
 		"a released batch is one row (its nearest member)",
 		// ADR 0066 S2: the target menu rows and the quick start.
