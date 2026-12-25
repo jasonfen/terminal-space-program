@@ -2,6 +2,21 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.77.0
+
+`L` flies a vessel from the pad to a finished round orbit, and Falcon 9 lifts what the real one lifts (PRs `#1203` to `#1205`, `#1207`, `#1208`, `#1210` to `#1215`; closes `#1197`, `#1209`; tag `v0.77.0`). Save schema 29: a v0.76 build cannot open saves this one writes; this build opens v0.76 saves.
+
+- **Launch autopilot (`L`)**: type an altitude, `Enter`, `Enter`. It lifts off, follows your heading, drops spent stages and lights the next, and ends in a round orbit at that altitude; above the lowest safe orbit it coasts to the high point for a second burn. It works from any launchpad, from the ground of a world without air, and part way up a climb. `↑` `↓` still turn the heading. A hold key, `z`, `x` or `b` takes the vessel back, and `L` again asks to stop.
+- **It keeps flying when you switch away**, so you can watch the booster land. An ASCENT notice shows the climb until the engine cuts off.
+- **Raise, spread and comsat spacing moved from `L` to `alt+l`.**
+- **An ascent survives save and load.** Docking the vessel or handing it to another player ends it.
+- **Falcon 9's first stage weighs 22.2 t empty, was 25.6 t**, and Falcon Heavy's side boosters likewise: a real Cargo Dragon launch the old weight could not repeat now works. Vessels in existing saves keep their weight.
+- **Falcon 9 with 24 Starlink reaches orbit with its first stage on the drone ship.** Payloads over 17 t start on `drone ship auto`, which puts the ship where the booster falls.
+- **The launch form says `drone ship`**, not `ship`.
+- **Boosters cut off at the right moment**: at 10x a Falcon 9 returning to an LZ no longer shuts down about 9 t early, and a drone ship on `auto` no longer shuts it down at 7 to 22 km.
+- **The landing view paints the ground**: sea under a drone ship, the body's own ground colour elsewhere.
+- **Known issues.** A drone ship typed 500 km or more out can still lose the booster; `auto` does not. Starlink runs dry with an LZ or a ship at 250 km. Very flat hand-flown climbs can lose the booster. On Kern, Vector-V, Raster-LS and Packet-9 run dry before orbit. An automatic stage drop does not tick a mission step that asks for `space`. A VAB stack with a landing-capable first stage right under a landing-capable payload may have that payload's engine lit.
+
 ### v0.76.2
 
 Earth's clouds look like weather, and `N` and `B` refuse an Apollo stack that is not ready to land (PRs `#1196`, `#1198`; closes `#1128`, `#1131`, `#1195`; tag `v0.76.2`). No save change.
