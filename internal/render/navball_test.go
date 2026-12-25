@@ -6,9 +6,6 @@ import (
 	"math"
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 )
 
 // TestNavballStringDimensions confirms the painter returns the
@@ -296,7 +293,7 @@ func navCells(out string) [][]navCell {
 				j++
 			}
 			p := strings.Split(string(rs[i+2:j]), ";")
-			if len(p) == 1 && p[0] == "0" {
+			if len(p) == 1 && (p[0] == "0" || p[0] == "") {
 				fg, bg = "", ""
 			}
 			for k := 0; k+4 < len(p); k++ {
@@ -324,8 +321,6 @@ func navRGB(c Color) string {
 
 func navTrueColour(t *testing.T) {
 	t.Helper()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 }
 
 // Guard (ADR 0072 decision 4): the dots look is the solid-look work's baseline.

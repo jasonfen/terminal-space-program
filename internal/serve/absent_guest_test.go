@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 	cssh "golang.org/x/crypto/ssh"
 )
 
@@ -19,9 +17,6 @@ import (
 // vessel marker's pulse goes out about once a second however still the scene.
 func forceColour(t *testing.T) {
 	t.Helper()
-	old := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
 }
 
 // freezableConn is a client machine that can be put to sleep: once frozen it

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -183,7 +183,7 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	if ok {
 		v.canvas.PlotPolylineClass(arc.Points, render.ColorPredictedPath, widgets.ClassPlanned)
 		if arc.Stopped {
-			v.canvas.SetCellOverlayColored(arc.Points[len(arc.Points)-1], landingStopGlyph, lipgloss.Color(render.ColorPredictedPath))
+			v.canvas.SetCellOverlayColored(arc.Points[len(arc.Points)-1], landingStopGlyph, lipgloss.Color(string(render.ColorPredictedPath)))
 		}
 	}
 	// ⌖ first, ⚑ over it: with no nav error they share a cell and only ⚑ shows.
@@ -193,12 +193,12 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	if ship && flagRevealed(differs, st.RangeM) {
 		cell := 2 / scale // one cell is two dots wide
 		for _, d := range []float64{-cell, cell} {
-			v.canvas.SetCellOverlayColored(st.TargetWorld.Add(st.Frame.AlongTrack.Scale(d)), landingDeckGlyph, lipgloss.Color(render.ColorTarget))
+			v.canvas.SetCellOverlayColored(st.TargetWorld.Add(st.Frame.AlongTrack.Scale(d)), landingDeckGlyph, lipgloss.Color(string(render.ColorTarget)))
 		}
 	}
-	v.canvas.SetCellOverlayColored(cs, computerSiteGlyph, lipgloss.Color(render.ColorTarget)) // any surface target: the error reads for a landed vessel too
+	v.canvas.SetCellOverlayColored(cs, computerSiteGlyph, lipgloss.Color(string(render.ColorTarget))) // any surface target: the error reads for a landed vessel too
 	if flagRevealed(differs, st.RangeM) {
-		v.canvas.SetCellOverlayColored(st.TargetWorld, landingSiteMark(w), lipgloss.Color(render.ColorTarget))
+		v.canvas.SetCellOverlayColored(st.TargetWorld, landingSiteMark(w), lipgloss.Color(string(render.ColorTarget)))
 	}
 	v.drawProximityOwnVessel(w, st)
 }

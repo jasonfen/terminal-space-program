@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -165,8 +164,6 @@ func TestNavballNoseLineAlertsOutsideContactTol(t *testing.T) {
 // row, and the dots look has no background anywhere in the panel. Forced
 // colour profile: without it the frame has no escapes at all.
 func TestNavballPanelFollowsTheLook(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	const cols, rows = 138, 37
 	for _, tc := range []struct {
 		look      settings.Look

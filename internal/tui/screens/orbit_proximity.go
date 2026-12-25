@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -709,12 +709,12 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		}
 		if drew {
 			if st.Target.HasPort() {
-				v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(render.ColorTarget))
+				v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(string(render.ColorTarget)))
 			}
 		} else {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(render.ColorTarget))
+			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(string(render.ColorTarget)))
 		}
 	} else {
 		drew := false
@@ -726,9 +726,9 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		if !drew {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(render.ColorTarget))
+			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(string(render.ColorTarget)))
 		} else if st.Target.HasPort() {
-			v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(render.ColorTarget))
+			v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(string(render.ColorTarget)))
 		}
 	}
 
@@ -754,14 +754,14 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 	if onCanvas || (active != nil && v.hullReachesFrame(st.CraftWorld, active.Stages)) {
 		if active != nil && v.drawProximityHull(&v.proxOwnSpriteShown, active, st.CraftWorld) {
 			if st.Own.HasPort() {
-				v.drawProximityPortMarks(st.CraftWorld, st.Own, st.OwnPort, lipgloss.Color(activeColor))
+				v.drawProximityPortMarks(st.CraftWorld, st.Own, st.OwnPort, lipgloss.Color(string(activeColor)))
 			}
 			return
 		}
 		if onCanvas {
 			v.canvas.FillColoredDiskTagged(st.CraftWorld, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, lipgloss.Color(activeColor))
+			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, lipgloss.Color(string(activeColor)))
 			return
 		}
 	}

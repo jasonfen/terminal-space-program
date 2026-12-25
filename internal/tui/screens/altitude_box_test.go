@@ -4,12 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
-func runes(s string) tea.KeyMsg { return keytest.Runes([]rune(s)) }
+func runes(s string) tea.KeyPressMsg { return keytest.Runes([]rune(s)) }
 
 // Only digits and a point are an altitude; enter on a positive number closes
 // with metres; enter on nothing keeps the box up; esc closes without a number.
@@ -70,12 +70,12 @@ func TestAltitudeBoxTypingReplacesTheDefault(t *testing.T) {
 	b := NewAltitudeBox(Theme{})
 	for _, tc := range []struct {
 		name string
-		keys []tea.KeyMsg
+		keys []tea.KeyPressMsg
 		want string
 	}{
-		{"digits", []tea.KeyMsg{keytest.Runes([]rune("4")), keytest.Runes([]rune("00"))}, "400"},
-		{"a letter is not a start", []tea.KeyMsg{keytest.Runes([]rune("q"))}, "175"},
-		{"backspace edits", []tea.KeyMsg{keytest.Code(tea.KeyBackspace), keytest.Runes([]rune("0"))}, "170"},
+		{"digits", []tea.KeyPressMsg{keytest.Runes([]rune("4")), keytest.Runes([]rune("00"))}, "400"},
+		{"a letter is not a start", []tea.KeyPressMsg{keytest.Runes([]rune("q"))}, "175"},
+		{"backspace edits", []tea.KeyPressMsg{keytest.Code(tea.KeyBackspace), keytest.Runes([]rune("0"))}, "170"},
 	} {
 		b.Open("ascent to:", 175)
 		for _, k := range tc.keys {

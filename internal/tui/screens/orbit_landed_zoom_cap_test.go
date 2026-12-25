@@ -8,9 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
@@ -174,9 +171,6 @@ func TestLandedVesselZoomsToLZCircles(t *testing.T) {
 // colourless under go test, so the profile is forced to TrueColor.
 func closeZoomEarth(t *testing.T, look settings.Look, view sim.ViewMode) map[string]int {
 	t.Helper()
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 	v := NewOrbitView(plainTheme())
 	v.SetSettings(settings.Settings{LookName: string(look)})
 	v.Resize(140, 40)
@@ -256,8 +250,6 @@ func TestCloseZoomGroundLitInSolidLooks(t *testing.T) {
 // or off, in the map at every zoom and in the chase view; a solid look does
 // not (else this saw nothing).
 func TestGroundDetailLeavesTheDotsLookAlone(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	frames := func(look settings.Look, on bool) []string {
 		var out []string
 		for _, presses := range []int{14, 22, 30} {
@@ -340,8 +332,6 @@ func TestBodyLightCarriesTheCloudClock(t *testing.T) {
 // F6 (ADR 0080 decision 9) redraws the globe at once: with nothing else
 // moving, the frame after a press matches a fresh view on that step.
 func TestF6RedrawsTheGlobeAtOnce(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	view := func(g settings.Ground) (*OrbitView, *sim.World) {
 		w, v, _ := chaseWorld(t, "Orion", "earth", 400e3, 60)
 		v.blinkNow = func() time.Time { return time.Unix(1000, 0) }

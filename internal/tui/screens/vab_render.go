@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
@@ -123,8 +123,8 @@ func (v *VAB) handleFindKey(key string) VABAction {
 	case "pgdown":
 		v.jumpKind(+1)
 	default:
-		if r := []rune(key); len(r) == 1 && r[0] >= ' ' && r[0] != 0x7f {
-			v.find += key
+		if r, ok := typed(key); ok {
+			v.find += string(r)
 			v.applyFind()
 		}
 	}
@@ -200,11 +200,9 @@ func (v *VAB) handleNamingKey(key string) VABAction {
 			v.name = string(r[:len(r)-1])
 		}
 	default:
-		// Bubble Tea reports the spacebar as " " (a single rune), not "space",
-		// so the single-rune default covers it along with every printable
-		// character; multi-rune keys (arrows, "tab", …) are ignored.
-		if len([]rune(key)) == 1 {
-			v.name += key
+		// Named keys (arrows, "tab", …) are ignored.
+		if r, ok := typed(key); ok {
+			v.name += string(r)
 		}
 	}
 	return VABActionNone
@@ -500,8 +498,8 @@ func (v *VAB) handleSubKey(key string) VABAction {
 			v.subName = string(r[:len(r)-1])
 		}
 	default:
-		if len([]rune(key)) == 1 {
-			v.subName += key
+		if r, ok := typed(key); ok {
+			v.subName += string(r)
 		}
 	}
 	return VABActionNone

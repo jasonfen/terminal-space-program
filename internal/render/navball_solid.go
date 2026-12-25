@@ -4,7 +4,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // NavballBlock turns a cell's lit pixels (a braille bit mask) into the block
@@ -126,9 +126,9 @@ func navballSolidCell(block NavballBlock, field []navDot, grid []bool, dotsW, ro
 		mask, fg = 0xFF, hemi(domSky)
 	}
 	r, f, k := block(mask, fg, bg)
-	st := lipgloss.NewStyle().Foreground(lipgloss.Color(f))
+	st := lipgloss.NewStyle().Foreground(lipgloss.Color(string(f)))
 	if k != "" {
-		st = st.Background(lipgloss.Color(k))
+		st = st.Background(lipgloss.Color(string(k)))
 	}
 	return st.Render(string(r)), hemi(domSky)
 }

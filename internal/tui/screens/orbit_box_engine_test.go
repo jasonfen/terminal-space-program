@@ -15,8 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -362,11 +361,8 @@ func TestEngineBoxReadsThePlantedBurnsThrottle(t *testing.T) {
 // node row); the real call site, which does wrap it in v.theme.Warning,
 // is green.
 func TestEngineNodeRowOrangeWhileBurning(t *testing.T) {
-	origProfile := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(origProfile)
 
-	warn := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorWarning))
+	warn := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorWarning)))
 	theme := launchThemeForTest()
 	theme.Warning = warn
 	v := NewOrbitView(theme)

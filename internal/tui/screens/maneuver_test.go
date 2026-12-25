@@ -6,9 +6,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
@@ -17,10 +16,10 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
-func keyMsg(s string) tea.KeyMsg {
+func keyMsg(s string) tea.KeyPressMsg {
 	switch s {
 	case "ctrl+k":
-		return keytest.Code(tea.KeyCtrlK)
+		return keytest.Code('k', tea.ModCtrl)
 	case "up":
 		return keytest.Code(tea.KeyUp)
 	case "down":
@@ -203,7 +202,7 @@ func TestPlanCursorCtrlDDeletesCursorNode(t *testing.T) {
 		t.Fatalf("cursor after up = %d, want 0", got)
 	}
 
-	cmd, done := m.HandleKey(keytest.Code(tea.KeyCtrlD), c.Nodes)
+	cmd, done := m.HandleKey(keytest.Code('d', tea.ModCtrl), c.Nodes)
 	if !done || cmd == nil {
 		t.Fatalf("ctrl+d on cursor node with nothing mouse-loaded: got done=%v cmd=%v, want a NodeDeleteMsg", done, cmd)
 	}
@@ -496,9 +495,6 @@ func TestManeuverPlannedNodeRowsNotDimmed(t *testing.T) {
 	// process's ambient profile first and restore exactly that in
 	// t.Cleanup, so every test that runs after this one sees the same
 	// color output it would have without this test existing.
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	w, err := sim.NewWorld()
 	if err != nil {

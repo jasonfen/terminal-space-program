@@ -6,9 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -59,16 +56,10 @@ func sgrBeforeGlyph(out, glyph string) string {
 // something on the orbit. ColorPlannedNode must differ from the theme's
 // Primary AND a planted node must actually paint in it on the map.
 func TestPlannedNodeColourIsNotChrome(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 
 	th := DefaultTheme()
-	primaryFG, ok := th.Primary.GetForeground().(lipgloss.Color)
-	if !ok {
-		t.Fatalf("theme Primary foreground is %T, want lipgloss.Color", th.Primary.GetForeground())
-	}
-	primary := render.Color(primaryFG)
+	r, g, b, _ := th.Primary.GetForeground().RGBA()
+	primary := render.Color(fmt.Sprintf("#%02X%02X%02X", r>>8, g>>8, b>>8))
 	if render.ColorPlannedNode == primary {
 		t.Errorf("ColorPlannedNode %q is the theme Primary %q: a node reads as chrome", render.ColorPlannedNode, primary)
 	}

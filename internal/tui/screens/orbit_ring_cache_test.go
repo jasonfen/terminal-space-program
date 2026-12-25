@@ -3,9 +3,6 @@ package screens
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
@@ -103,9 +100,6 @@ func TestOrbitViewRingCacheHitsAtIdleAndBustsOnCameraChange(t *testing.T) {
 // Framing Events diverge (ADR 0021 only re-fits on Focus/ViewMode/System
 // changes or a resize).
 func TestOrbitViewRingCacheHitMatchesUncachedAfterPan(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	v := NewOrbitView(plainTheme())
 	w := saturnFocusedWorld(t)

@@ -6,9 +6,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 )
 
 // forceTrueColor pins the lipgloss colour profile for the test. Without it
@@ -16,12 +13,9 @@ import (
 // vacuous (the UX-review lesson; see project_lipgloss_notty_vacuous_tests).
 func forceTrueColor(t *testing.T) {
 	t.Helper()
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 }
 
-var navballCellRE = regexp.MustCompile(`(?:\x1b\[([0-9;]*)m)?([^\x1b])(?:\x1b\[0m)?`)
+var navballCellRE = regexp.MustCompile(`(?:\x1b\[([0-9;]*)m)?([^\x1b])(?:\x1b\[0?m)?`)
 
 // navballCell is one rendered cell: its glyph and the SGR parameter string
 // that styled it ("" when unstyled).

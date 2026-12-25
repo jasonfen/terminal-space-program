@@ -7,13 +7,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 
-	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
@@ -30,7 +30,7 @@ func stripANSI(s string) string { return ansiRE.ReplaceAllString(s, "") }
 // of lipgloss's environment-dependent color profile.
 const (
 	tRed   = "\x1b[38;2;255;0;0m"
-	tReset = "\x1b[0m"
+	tReset = "\x1b[m"
 )
 
 // splitStyledCells must yield exactly one element per visible cell,
@@ -73,7 +73,7 @@ func TestSplitStyledCellsMultiRuneRun(t *testing.T) {
 	for i, want := range []string{"A", "B", "C", "D", "E"} {
 		c := cells[1+i]
 		if !strings.HasPrefix(c, tRed) || !strings.Contains(c, want) ||
-			!strings.HasSuffix(c, "\x1b[0m") {
+			!strings.HasSuffix(c, "\x1b[m") {
 			t.Errorf("cell %d = %q, want self-contained styled %q", 1+i, c, want)
 		}
 	}
@@ -523,8 +523,6 @@ func TestNavballRadialOutHoldDoesNotSpinTheBall(t *testing.T) {
 // a changed picture with an unchanged key fails. A move under the bucket and a
 // pole's longitude must NOT change the key (that is what makes the memo hit).
 func TestNavballDiskKeyCoversTheDrawing(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor) // marker colour only shows in a colour profile
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	g := navballGeom{diskCols: 16, diskRows: 8}
 	base := func() []render.NavballMarker {
 		return []render.NavballMarker{
@@ -622,7 +620,7 @@ func TestCachedNavballDiskHitsWhenNothingMoved(t *testing.T) {
 // rune, every cell built from scratch. Kept as the reference for the test below.
 func splitStyledCellsByRune(s string) []string {
 	rs := []rune(s)
-	const sgrReset = "\x1b[0m"
+	const sgrReset = "\x1b[m"
 	// readCSI returns the full CSI sequence at rs[i] (ESC '[' … final
 	// byte @–~) and whether it's an SGR reset (`ESC[0m` / `ESC[m`).
 	readCSI := func(i int) (seq string, next int, isReset bool) {
@@ -680,8 +678,6 @@ func splitStyledCellsByRune(s string) []string {
 // styles side by side and apart, both reset spellings, a reset that is not one
 // ("00"), a non-SGR sequence, an unfinished one, and a stray byte.
 func TestSplitStyledCellsMatchesRuneByRune(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	lines := []string{
 		"", "plain", "⣿⣿ █🚀e\u0301",
 		tRed + "a" + tReset, tRed + "aa" + tReset, tRed + "ab" + tReset, tRed + "aba" + tReset + "a",

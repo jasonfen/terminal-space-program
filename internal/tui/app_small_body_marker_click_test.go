@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -105,7 +105,7 @@ func tryMoonNodeFrame(a *App) (moonNodeFrame, bool) {
 			return true
 		}
 		// The drawn Δ beside the Moon's cells (not on them: it stepped off).
-		lines := strings.Split(ansi.Strip(a.View()), "\n")
+		lines := strings.Split(ansi.Strip(a.View().Content), "\n")
 		for _, mc := range moonCells {
 			for dr := -2; dr <= 2; dr++ {
 				for dc := -2; dc <= 2; dc++ {
@@ -137,7 +137,7 @@ func tryMoonNodeFrame(a *App) (moonNodeFrame, bool) {
 // target, and the Moon's own cell focuses the Moon.
 func TestSteppedOffMarkerClicksWhereItIsDrawn(t *testing.T) {
 	a, _, gc, gr := moonNodeApp(t)
-	a.Update(tea.MouseMsg{X: gc, Y: gr, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: gc, Y: gr, Button: tea.MouseLeft})
 	// An empty-canvas click ALSO opens the planner (staging a fresh burn), so
 	// the screen alone proves nothing: the planner must be editing the node.
 	if a.active != screenManeuver {
@@ -156,7 +156,7 @@ func TestClickingTheSmallBodyUnderAMarkerFocusesTheBody(t *testing.T) {
 	for _, mc := range moonCells {
 		a.active = screenOrbit
 		a.selectedBody = -1
-		a.Update(tea.MouseMsg{X: mc[0], Y: mc[1], Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		a.Update(tea.MouseClickMsg{X: mc[0], Y: mc[1], Button: tea.MouseLeft})
 		if a.active != screenOrbit {
 			t.Errorf("clicking the Moon's cell %v opened screen %v (the node's planner), want it to stay on the map", mc, a.active)
 		}

@@ -8,9 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -213,9 +210,6 @@ func TestUnfoldedPlaneAngleDegDoesNotFoldPastNinety(t *testing.T) {
 // an artifact of a low number that would never have triggered Warning
 // anyway.
 func TestDepartRowNeverWarningColoured(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	w, c := spawnLandedOnEarthAt28p6(t)
 	v := NewOrbitView(plainThemeColored())

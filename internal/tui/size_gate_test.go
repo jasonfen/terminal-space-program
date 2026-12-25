@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -23,13 +23,13 @@ func TestSizeGateEnterExit(t *testing.T) {
 
 	// Exactly at the floor: the game renders, no gate.
 	m, _ = m.Update(tea.WindowSizeMsg{Width: screens.MinTerminalWidth, Height: screens.MinTerminalHeight})
-	if out := m.View(); strings.Contains(out, "TERMINAL TOO SMALL") {
+	if out := m.View().Content; strings.Contains(out, "TERMINAL TOO SMALL") {
 		t.Errorf("gate shown at the floor size %d×%d", screens.MinTerminalWidth, screens.MinTerminalHeight)
 	}
 
 	// One column under: gated, and the prompt names the floor.
 	m, _ = m.Update(tea.WindowSizeMsg{Width: screens.MinTerminalWidth - 1, Height: 40})
-	out := m.View()
+	out := m.View().Content
 	if !strings.Contains(out, "TERMINAL TOO SMALL") {
 		t.Fatalf("expected gate below min width, got:\n%s", out)
 	}
@@ -45,13 +45,13 @@ func TestSizeGateEnterExit(t *testing.T) {
 
 	// One row under: gated too.
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 140, Height: screens.MinTerminalHeight - 1})
-	if !strings.Contains(m.View(), "TERMINAL TOO SMALL") {
+	if !strings.Contains(m.View().Content, "TERMINAL TOO SMALL") {
 		t.Error("expected gate below min height")
 	}
 
 	// Grow back: the game returns.
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	if strings.Contains(m.View(), "TERMINAL TOO SMALL") {
+	if strings.Contains(m.View().Content, "TERMINAL TOO SMALL") {
 		t.Error("gate did not release after resize above the floor")
 	}
 }

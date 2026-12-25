@@ -5,9 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -491,8 +490,6 @@ func TestProximityGhostTargetPortUnknown(t *testing.T) {
 // looks (full blocks), and stay braille in the dots look. Forced colour
 // profile, or lipgloss would render the frame without any escapes.
 func TestProximityHullsDrawAsBlocksInTheSolidLooks(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	blocks := func(look settings.Look) int {
 		w := portedPairWorld(t, []string{"rcs-tug"}, []string{"rcs-tug"}, orbital.Vec3{X: 3}, 0)
 		v := newProximityTestView(t, DesignWidth, DesignHeight)

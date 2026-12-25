@@ -4,14 +4,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"image/color"
 	"math"
 	"math/bits"
 	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -22,9 +22,6 @@ import (
 // vacuous.
 func trueColour(t *testing.T) {
 	t.Helper()
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 }
 
 // noBackdropScene is a deterministic frame that exercises every String()
@@ -65,7 +62,7 @@ func TestNoBackdropCanvasIsByteIdenticalToBeforeTheBackdropLayer(t *testing.T) {
 
 // opens counts SGR open sequences (everything but the reset) in s.
 func opens(s string) int {
-	return strings.Count(s, "\x1b[") - strings.Count(s, "\x1b[0m")
+	return strings.Count(s, "\x1b[") - strings.Count(s, "\x1b[m")
 }
 
 const (
@@ -81,7 +78,7 @@ func TestBackgroundOnlyCellRendersASpaceWithThatBackground(t *testing.T) {
 	c.Clear()
 	c.SetCellBackground(3, 2, bgA)
 	out := c.String()
-	if !strings.Contains(out, sgrBgA+"m \x1b[0m") {
+	if !strings.Contains(out, sgrBgA+"m \x1b[m") {
 		t.Errorf("a bg-only cell should render as a space inside a 48;2 sequence, got %q", out)
 	}
 	if got := c.CellBackground(3, 2); got != bgA {
@@ -397,7 +394,7 @@ func TestStyledRunBGMatchesLipgloss(t *testing.T) {
 	trueColour(t)
 	var s inkScratch
 	for _, tc := range []struct {
-		fg lipgloss.TerminalColor
+		fg color.Color
 		bg render.Color
 	}{{nil, bgA}, {lipgloss.Color("#FF0000"), bgA}, {lipgloss.Color("#FF0000"), ""}, {lipgloss.Color("#FF0000"), bgB}} {
 		st := lipgloss.NewStyle()
@@ -405,7 +402,7 @@ func TestStyledRunBGMatchesLipgloss(t *testing.T) {
 			st = st.Foreground(tc.fg)
 		}
 		if tc.bg != "" {
-			st = st.Background(lipgloss.Color(tc.bg))
+			st = st.Background(lipgloss.Color(string(tc.bg)))
 		}
 		want := st.Render("ab")
 		for pass := 0; pass < 2; pass++ {
@@ -548,7 +545,7 @@ func TestJointCellShowsOnlyTheLineDots(t *testing.T) {
 				continue
 			}
 			switch {
-			case strings.Contains(colour, "60;220;131"):
+			case strings.Contains(colour, "61;220;132"):
 				green++
 				if n := bits.OnesCount8(uint8(r - 0x2800)); n < 1 || n > 2 {
 					t.Errorf("joint cell %q has %d dots lit, want the line's 1 or 2", r, n)

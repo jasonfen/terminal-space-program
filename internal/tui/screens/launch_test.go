@@ -2,14 +2,14 @@ package screens
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -1539,26 +1539,22 @@ func TestLaunchViewCanvasFollowsTheLookSetting(t *testing.T) {
 }
 
 // frameExact must draw the same rounded border as lipgloss does round a block
-// whose lines are all innerCols wide, in every colour profile.
+// whose lines are all innerCols wide, in every kind of colour.
 func TestFrameExactMatchesLipgloss(t *testing.T) {
-	for _, prof := range []termenv.Profile{termenv.Ascii, termenv.ANSI256, termenv.TrueColor} {
-		lipgloss.SetColorProfile(prof)
-		for _, fg := range []lipgloss.TerminalColor{lipgloss.Color("4"), lipgloss.Color("#1F5F93"), lipgloss.NoColor{}} {
-			for _, rows := range []int{1, 3, 25} {
-				var lines []string
-				for r := 0; r < rows; r++ {
-					lines = append(lines, "⠀⣿"+lipgloss.NewStyle().Foreground(lipgloss.Color("#FFD93D")).Render("➤")+strings.Repeat("▚", 6)+string(rune(0x2800+r))+"│")
-				}
-				content := strings.Join(lines, "\n")
-				inner := lipgloss.Width(lines[0])
-				want := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(fg).Render(content)
-				if got := frameExact(content, inner, fg); got != want {
-					t.Fatalf("profile %v fg %v rows %d:\n got %q\nwant %q", prof, fg, rows, got, want)
-				}
+	for _, fg := range []color.Color{lipgloss.Color("4"), lipgloss.Color("#1F5F93"), lipgloss.NoColor{}} {
+		for _, rows := range []int{1, 3, 25} {
+			var lines []string
+			for r := 0; r < rows; r++ {
+				lines = append(lines, "⠀⣿"+lipgloss.NewStyle().Foreground(lipgloss.Color("#FFD93D")).Render("➤")+strings.Repeat("▚", 6)+string(rune(0x2800+r))+"│")
+			}
+			content := strings.Join(lines, "\n")
+			inner := lipgloss.Width(lines[0])
+			want := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(fg).Render(content)
+			if got := frameExact(content, inner, fg); got != want {
+				t.Fatalf("fg %v rows %d:\n got %q\nwant %q", fg, rows, got, want)
 			}
 		}
 	}
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 }
 
 // A parked rocket stands on the ground, not in it: at the closest zoom its
@@ -1595,8 +1591,6 @@ func TestLaunchViewHullStandsOnTheGround(t *testing.T) {
 // A vessel parked at the pad draws the same scene every time while the planet
 // turns under it: no cell between the rocket and the tower flips (#1163).
 func TestLaunchViewParkedSceneHoldsStill(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	for _, look := range settings.LookSteps {
 		for _, tc := range []struct {
 			id   string

@@ -4,9 +4,6 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
@@ -113,9 +110,6 @@ func TestTexturedDiskRasterSelfHealsAfterPan(t *testing.T) {
 // color output for every test that runs after this one, whether the
 // renderer got there by lazy env detection or an explicit restore.
 func TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	body := diskCacheTestBody()
 	const r = 30 // bigger than the 20x10-cell (40x40px) canvas below

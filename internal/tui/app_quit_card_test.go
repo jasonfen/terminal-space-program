@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -80,12 +80,12 @@ func TestQuitPromptIsACardOverTheScreen(t *testing.T) {
 			}
 			a.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 			if from == "map ctrl+c" {
-				a.Update(keytest.Code(tea.KeyCtrlC))
+				a.Update(keytest.Code('c', tea.ModCtrl))
 			} else {
 				a.Update(keytest.Code(tea.KeyEsc))
 				a.Update(keytest.Runes([]rune{'q'}))
 			}
-			out := a.View()
+			out := a.View().Content
 			rows, col := quitCardRows(out, "Save before quitting?")
 			if rows == nil {
 				t.Fatalf("%dx%d %s: no quit card on screen:\n%s", sz[0], sz[1], from, ansi.Strip(out))
@@ -122,7 +122,7 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 	dir := testStateDirs(t)
 	a, _ := New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
 	if !isQuitCmd(cmd) {
 		t.Fatal("enter on Yes did not quit")
@@ -135,7 +135,7 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 	dir = testStateDirs(t)
 	a, _ = New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	a.Update(keytest.Code(tea.KeyDown))
 	if got := cursorRow(t, a, "Save before quitting?"); got != "No" {
 		t.Fatalf("down moved the cursor to %q, want No", got)
@@ -155,7 +155,7 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 	testStateDirs(t)
 	a, _ = New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	a.Update(keytest.Code(tea.KeyDown))
 	a.Update(keytest.Code(tea.KeyDown))
 	_, cmd = a.Update(keytest.Code(tea.KeyEnter))
@@ -163,7 +163,7 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 		t.Fatal("enter on Back quit or left the card open")
 	}
 	// Up wraps from the top row to Back rather than running off.
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	a.Update(keytest.Code(tea.KeyUp))
 	if got := cursorRow(t, a, "Save before quitting?"); got != "Back" {
 		t.Errorf("up from the top landed on %q, want Back", got)
@@ -177,10 +177,10 @@ func TestGuestQuitCardOffersNoDecline(t *testing.T) {
 	a, _ := New(nil)
 	a.guestSave = func(*sim.World) error { return nil }
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(keytest.Code(tea.KeyCtrlC))
-	rows, _ := quitCardRows(a.View(), "Quit?")
+	a.Update(keytest.Code('c', tea.ModCtrl))
+	rows, _ := quitCardRows(a.View().Content, "Quit?")
 	if rows == nil {
-		t.Fatalf("guest: no quit card:\n%s", ansi.Strip(a.View()))
+		t.Fatalf("guest: no quit card:\n%s", ansi.Strip(a.View().Content))
 	}
 	card := strings.Join(rows, "\n")
 	if strings.Contains(card, "without saving") {
@@ -206,11 +206,11 @@ func TestQuitCardFromThePauseMenuReplacesIt(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.Update(keytest.Code(tea.KeyEsc))
 	a.Update(keytest.Runes([]rune{'q'}))
-	out := ansi.Strip(a.View())
+	out := ansi.Strip(a.View().Content)
 	if strings.Contains(out, "Save Game") || strings.Contains(out, "[esc] fly") {
 		t.Errorf("the pause card is still drawn under the quit card:\n%s", out)
 	}
-	_, col := quitCardRows(a.View(), "Save before quitting?")
+	_, col := quitCardRows(a.View().Content, "Save before quitting?")
 	lines := strings.Split(out, "\n")
 	for i, ln := range lines {
 		r := []rune(ln)

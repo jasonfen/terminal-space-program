@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -44,7 +44,7 @@ func parseCells(out string) [][]styledCell {
 				j++
 			}
 			p := strings.Split(string(rs[i+2:j]), ";")
-			if len(p) == 1 && p[0] == "0" {
+			if len(p) == 1 && (p[0] == "0" || p[0] == "") {
 				fg, bg = "", ""
 			}
 			for k := 0; k+4 < len(p); k++ {

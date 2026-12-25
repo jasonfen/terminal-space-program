@@ -4,8 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/x/ansi"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -96,7 +97,7 @@ func stagePipSGR(line, glyph string) string {
 		return ""
 	}
 	k := strings.Index(line[j:], "m")
-	if j+k+1 != i || line[j:j+k+1] == "\x1b[0m" {
+	if j+k+1 != i || line[j:j+k+1] == "\x1b[m" {
 		return ""
 	}
 	return line[j : j+k+1]
@@ -109,9 +110,6 @@ func stagePipSGR(line, glyph string) string {
 // are vacuous without a forced profile, so TrueColor is forced and the
 // instrument is proven to emit an escape before any negative is trusted.
 func TestStagePipsDistinguishLitSpentAndTankless(t *testing.T) {
-	orig := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(orig) })
 
 	theme := launchThemeForTest()
 	theme.Primary = lipgloss.NewStyle().Foreground(lipgloss.Color("#5FD7FF"))
@@ -180,7 +178,7 @@ func TestStagePipsStayWithinCap(t *testing.T) {
 	for i := 0; i < 12; i++ {
 		c.Stages = append(c.Stages, spacecraft.Stage{Name: "s", FuelMass: 1, FuelCapacity: 1})
 	}
-	line := v.buildStagesBox(w)[0]
+	line := ansi.Strip(v.buildStagesBox(w)[0])
 	want := "◉" + strings.Repeat("●", stagePipsMax-2) + "…"
 	if !strings.Contains(line, want) {
 		t.Errorf("STAGES row = %q, want pips truncated to %q", line, want)

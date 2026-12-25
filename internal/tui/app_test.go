@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -867,7 +867,7 @@ func TestAttitudeInertialKeySetsHoldInBothEngineModes(t *testing.T) {
 func TestArrowsTurnTheInertialHoldNotTheTrims(t *testing.T) {
 	cases := []struct {
 		name string
-		key  tea.KeyMsg
+		key  tea.KeyPressMsg
 		step float64
 		up   bool // pitch (elevation changes) vs heading (stays level)
 	}{
@@ -1169,7 +1169,7 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 		t.Errorf("fresh game focus = %+v, want Earth", fresh.world.Focus)
 	}
 	fresh.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	bar := func() bool { return strings.Contains(ansi.Strip(fresh.View()), "┤ 1000 km") }
+	bar := func() bool { return strings.Contains(ansi.Strip(fresh.View().Content), "┤ 1000 km") }
 	if !bar() {
 		t.Errorf("fresh game scale bar does not read 1000 km")
 	}
@@ -1375,7 +1375,7 @@ func TestSettingsLookRowClickCyclesTheLook(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.active = screenSettings
 	x, y := -1, -1
-	for row, line := range strings.Split(ansi.Strip(a.View()), "\n") {
+	for row, line := range strings.Split(ansi.Strip(a.View().Content), "\n") {
 		if i := strings.Index(line, "Look (F8)"); i >= 0 {
 			x, y = len([]rune(line[:i])), row
 			break
@@ -1385,7 +1385,7 @@ func TestSettingsLookRowClickCyclesTheLook(t *testing.T) {
 		t.Fatal("no Look row on the Settings screen at 140x40")
 	}
 	before := a.orbitView.Settings().LookMode()
-	a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	if after := a.orbitView.Settings().LookMode(); after == before || after != settings.NextLook(before) {
 		t.Errorf("click on the Look row: look %q -> %q, want %q", before, after, settings.NextLook(before))
 	}
@@ -1467,7 +1467,7 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.active = screenManeuver
 	count := func() (braille, block int) {
-		for _, r := range a.View() {
+		for _, r := range a.View().Content {
 			switch {
 			case r >= 0x2801 && r <= 0x28FF:
 				braille++

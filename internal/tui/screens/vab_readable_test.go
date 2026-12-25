@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 )
 
 // vabColourTheme is a theme whose styles render to DISTINCT escape sequences
@@ -14,9 +13,6 @@ import (
 // makes any style assertion vacuous).
 func vabColourTheme(t *testing.T) Theme {
 	t.Helper()
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI256)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 	st := func(c string) lipgloss.Style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
 	th := Theme{Primary: st("51"), Warning: st("214"), Alert: st("203"), Dim: st("59"), Footer: st("59"), Title: st("51")}
 	if th.Warning.Render("x") == th.Dim.Render("x") {

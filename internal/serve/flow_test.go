@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -44,12 +44,12 @@ func pressEnter(m tea.Model) tea.Model {
 // help and the next key disconnects.
 func TestFlowCardDecline(t *testing.T) {
 	_, m := newFlowFixture(t)
-	out := stripANSI(m.View())
+	out := stripANSI(m.View().Content)
 	if !strings.Contains(out, "connection check") || !strings.Contains(out, "[y/n]") || !strings.Contains(out, "F8") {
 		t.Fatalf("expected the calibration card first, naming F8, got:\n%s", out)
 	}
 	m = typeString(m, "n")
-	if out := stripANSI(m.View()); !strings.Contains(out, "braille glyphs") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "braille glyphs") {
 		t.Fatalf("expected font/TERM help after decline, got:\n%s", out)
 	}
 	_, cmd := m.Update(keytest.Runes([]rune{'x'}))
@@ -72,13 +72,13 @@ func TestFlowEnrollHappyPath(t *testing.T) {
 
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 140, Height: 45})
 	m = typeString(m, "y")
-	if out := stripANSI(m.View()); !strings.Contains(out, "invite code:") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "invite code:") {
 		t.Fatalf("expected code prompt after card accept, got:\n%s", out)
 	}
 
 	m = typeString(m, strings.ToLower(strings.ReplaceAll(inv.Code, "-", "")))
 	m = pressEnter(m)
-	out := stripANSI(m.View())
+	out := stripANSI(m.View().Content)
 	if !strings.Contains(out, "your handle:") || !strings.Contains(out, "dave") {
 		t.Fatalf("expected prefilled handle prompt, got:\n%s", out)
 	}
@@ -89,7 +89,7 @@ func TestFlowEnrollHappyPath(t *testing.T) {
 	m = pressEnter(m)
 
 	m, _ = m.Update(sim.TickMsg(time.Now()))
-	if out := stripANSI(m.View()); !strings.Contains(out, "warp 1x") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "warp 1x") {
 		t.Fatalf("expected the game after enroll, got:\n%s", firstLines(out, 3))
 	}
 	p, err := store.FindPlayer(testFP)
@@ -107,7 +107,7 @@ func TestFlowBadCode(t *testing.T) {
 	m = typeString(m, "y")
 	m = typeString(m, "XXXX-XXXX")
 	m = pressEnter(m)
-	out := stripANSI(m.View())
+	out := stripANSI(m.View().Content)
 	if !strings.Contains(out, "unknown or already-used code") {
 		t.Fatalf("expected code error, got:\n%s", out)
 	}
@@ -141,7 +141,7 @@ func TestFlowHandleCollisionReturnsToHandlePrompt(t *testing.T) {
 	m = typeString(m, "y")
 	m = typeString(m, inv.Code)
 	m = pressEnter(m)
-	if out := stripANSI(m.View()); !strings.Contains(out, "your handle:") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "your handle:") {
 		t.Fatalf("expected the prefilled handle prompt, got:\n%s", out)
 	}
 
@@ -153,7 +153,7 @@ func TestFlowHandleCollisionReturnsToHandlePrompt(t *testing.T) {
 	m = typeString(m, "GERN")
 	m = pressEnter(m)
 
-	out := stripANSI(m.View())
+	out := stripANSI(m.View().Content)
 	if !strings.Contains(out, "your handle:") {
 		t.Fatalf("expected to stay on the HANDLE prompt after a handle collision, got:\n%s", out)
 	}
@@ -176,7 +176,7 @@ func TestFlowHandleCollisionReturnsToHandlePrompt(t *testing.T) {
 	m = typeString(m, "davey")
 	m = pressEnter(m)
 	m, _ = m.Update(sim.TickMsg(time.Now()))
-	if out := stripANSI(m.View()); !strings.Contains(out, "warp 1x") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "warp 1x") {
 		t.Fatalf("expected the game after a corrected retry, got:\n%s", firstLines(out, 3))
 	}
 	p, err := store.FindPlayer(testFP)
@@ -198,7 +198,7 @@ func TestFlowEnrollIntoSizeGate(t *testing.T) {
 	m = typeString(m, inv.Code)
 	m = pressEnter(m)
 	m = pressEnter(m) // accept prefilled handle
-	if out := stripANSI(m.View()); !strings.Contains(out, "TERMINAL TOO SMALL") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "TERMINAL TOO SMALL") {
 		t.Errorf("expected the size gate on an 80×24 enroll, got:\n%s", firstLines(out, 5))
 	}
 }

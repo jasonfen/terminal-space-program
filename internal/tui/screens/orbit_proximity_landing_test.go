@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
@@ -318,9 +318,9 @@ func TestLandingChipAltRateNeedSuffix(t *testing.T) {
 // shipSGR and targetSGR are the truecolor SGR payloads of the globe's ocean
 // (#1F5F94, which termenv rounds to 147) and TARGET green (#3CDC83).
 const (
-	oceanFG = "38;2;31;95;147"
-	oceanBG = "48;2;31;95;147"
-	greenFG = "38;2;60;220;131"
+	oceanFG = "38;2;31;95;148"
+	oceanBG = "48;2;31;95;148"
+	greenFG = "38;2;61;220;132"
 	seaBG   = "48;2;14;43;" // the ocean at landingGroundDarken
 )
 

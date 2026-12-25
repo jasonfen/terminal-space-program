@@ -4,8 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/x/ansi"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -52,7 +53,7 @@ func TestMissionBoxStandingDoneRow(t *testing.T) {
 	if !strings.Contains(lines[0], "Plan a Burn") {
 		t.Errorf("title row = %q", lines[0])
 	}
-	if got := strings.TrimSpace(lines[1]); got != "✓ done: Orientation" {
+	if got := strings.TrimSpace(ansi.Strip(lines[1])); got != "✓ done: Orientation" {
 		t.Errorf("row under the title = %q, want %q", got, "✓ done: Orientation")
 	}
 	if !strings.Contains(lines[2], "Open the planner") {
@@ -71,9 +72,6 @@ func TestMissionBoxNoDoneRowAtStart(t *testing.T) {
 }
 
 func TestMissionBoxDoneRowGreenOnlyDuringFlash(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 	const green = "38;2;95;255;135"
 
 	// Positive first: the instrument sees colour at all.

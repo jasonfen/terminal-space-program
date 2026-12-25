@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -46,7 +46,7 @@ func helpPress(a *App, s string) {
 // scroll cue.
 func TestHelpOpensOnIndex(t *testing.T) {
 	a := helpApp(t)
-	v := a.View()
+	v := a.View().Content
 	for _, want := range []string{
 		"Your first flight", "MANUAL FLIGHT", "READOUT GLOSSARY",
 		"you are flying by hand", "INDEX", "20 pages",
@@ -71,12 +71,12 @@ func TestHelpOpensOnIndex(t *testing.T) {
 func TestHelpIndexDigitJumpEscAndReopen(t *testing.T) {
 	a := helpApp(t)
 	helpPress(a, "6") // 1 = first flight, 2 = GENERAL ... 6 = MANUAL FLIGHT
-	v := a.View()
+	v := a.View().Content
 	if !strings.Contains(v, "MANUAL FLIGHT · 6 of 20") || !strings.Contains(v, "throttle full") {
 		t.Errorf("digit 6 did not open MANUAL FLIGHT with a position line:\n%s", v)
 	}
 	helpPress(a, "esc")
-	if a.active != screenHelp || !strings.Contains(a.View(), "Your first flight") {
+	if a.active != screenHelp || !strings.Contains(a.View().Content, "Your first flight") {
 		t.Fatalf("esc from a page should return to the index (active=%v)", a.active)
 	}
 	helpPress(a, "esc")
@@ -90,7 +90,7 @@ func TestHelpIndexDigitJumpEscAndReopen(t *testing.T) {
 		t.Fatal("F1 on a page should close help")
 	}
 	helpPress(a, "F1")
-	if !strings.Contains(a.View(), "INDEX") {
+	if !strings.Contains(a.View().Content, "INDEX") {
 		t.Error("reopening help did not land on the index")
 	}
 }
@@ -103,7 +103,7 @@ func TestHelpIndexCursorReachesPagesPastNine(t *testing.T) {
 		helpPress(a, "down")
 	}
 	helpPress(a, "enter")
-	if v := a.View(); !strings.Contains(v, "MAP MARKERS · 20 of 20") {
+	if v := a.View().Content; !strings.Contains(v, "MAP MARKERS · 20 of 20") {
 		t.Errorf("down x19 + enter did not open the last page:\n%s", v)
 	}
 }
@@ -114,7 +114,7 @@ func TestHelpIndexCursorReachesPagesPastNine(t *testing.T) {
 func TestHelpFirstFlightPage(t *testing.T) {
 	a := helpApp(t)
 	helpPress(a, "1")
-	v := a.View()
+	v := a.View().Content
 	if !strings.Contains(v, "Your first flight · 1 of 20") {
 		t.Errorf("no position line on the first-flight page:\n%s", v)
 	}

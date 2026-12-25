@@ -6,9 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
 )
@@ -169,9 +166,6 @@ func TestOrbitChipSubSurfacePeriapsisIsWarningColoured(t *testing.T) {
 	// nothing has yet) and restore exactly that in t.Cleanup, so every
 	// test that runs after this one sees the same color output it
 	// would have without this test existing.
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	v := NewOrbitView(plainThemeColored())
 	v.Resize(120, 40)

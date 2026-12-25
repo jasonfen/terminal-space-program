@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
@@ -252,7 +252,7 @@ func NewManeuver(th Theme) *Maneuver {
 	dv := textinput.New()
 	dv.Placeholder = "0"
 	dv.CharLimit = 8
-	dv.Width = 10
+	dv.SetWidth(10)
 	dv.SetValue("100")
 	// bubbles deleteWordForward indexes out of range on the last rune and
 	// crashes the game; nothing here needs it.
@@ -261,7 +261,7 @@ func NewManeuver(th Theme) *Maneuver {
 	throttle := textinput.New()
 	throttle.Placeholder = "100"
 	throttle.CharLimit = 3
-	throttle.Width = 5
+	throttle.SetWidth(5)
 	throttle.SetValue("100")
 	throttle.KeyMap.DeleteWordForward.SetEnabled(false)
 
@@ -467,7 +467,7 @@ func (m *Maneuver) Resize(cols, rows int) {
 //	ctrl+d                 — delete the node under the Plan Cursor (no-op on the new-node row)
 //	ctrl+k                 — clear ALL planted nodes for the active craft (`c`/`C` no longer do this — see app.go)
 //	digits/backspace       — forwarded to focused text input
-func (m *Maneuver) HandleKey(msg tea.KeyMsg, nodes []sim.ManeuverNode) (tea.Cmd, bool) {
+func (m *Maneuver) HandleKey(msg tea.KeyPressMsg, nodes []sim.ManeuverNode) (tea.Cmd, bool) {
 	const focusFields = 5 // mode / fireAt / dv / throttle / iterate
 	n := len(nodes)
 	switch msg.String() {

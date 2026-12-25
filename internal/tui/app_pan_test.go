@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -82,7 +82,7 @@ func TestArrowKeysNoLongerBrowseBodies(t *testing.T) {
 	}
 	start := a.selectedBody
 
-	for _, kt := range []tea.KeyType{tea.KeyRight, tea.KeyLeft, tea.KeyUp, tea.KeyDown} {
+	for _, kt := range []rune{tea.KeyRight, tea.KeyLeft, tea.KeyUp, tea.KeyDown} {
 		a.Update(keytest.Code(kt))
 		if a.selectedBody != start {
 			t.Errorf("key %v moved selectedBody: %d -> %d (arrows should no longer alias body-browse)", kt, start, a.selectedBody)
@@ -134,7 +134,7 @@ func TestInfoScreensTakeOnlyTheirOwnKeys(t *testing.T) {
 	if a.selectedBody != start {
 		t.Errorf("← on body info: body %d, want %d", a.selectedBody, start)
 	}
-	flight := []tea.KeyMsg{
+	flight := []tea.KeyPressMsg{
 		keytest.Runes([]rune{'.'}), // warp up
 		keytest.Runes([]rune{'Z'}), // throttle +10%
 		keytest.Runes([]rune{'s'}), // hold retrograde
@@ -177,7 +177,7 @@ func TestArrowKeysDispatchToOrbitViewPan(t *testing.T) {
 	wantFocus := a.world.Focus
 	wantTarget := a.world.Target
 
-	for _, kt := range []tea.KeyType{tea.KeyRight, tea.KeyLeft, tea.KeyUp, tea.KeyDown} {
+	for _, kt := range []rune{tea.KeyRight, tea.KeyLeft, tea.KeyUp, tea.KeyDown} {
 		if _, _, panicked := safeUpdate(a, keytest.Code(kt)); panicked {
 			t.Fatalf("arrow key %v panicked through Update", kt)
 		}

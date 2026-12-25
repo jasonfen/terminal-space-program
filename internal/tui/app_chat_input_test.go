@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -32,7 +32,7 @@ func newChatApp(t *testing.T) *App {
 	return a
 }
 
-func chatPress(a *App, msg tea.KeyMsg) tea.Cmd {
+func chatPress(a *App, msg tea.KeyPressMsg) tea.Cmd {
 	_, cmd := a.Update(msg)
 	return cmd
 }

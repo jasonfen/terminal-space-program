@@ -3,7 +3,7 @@ package widgets
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/render"
 )
@@ -81,14 +81,12 @@ type inkScratch struct {
 	sgr       map[sgrKey]sgrWrap // styledRun's per-colour escape cache
 }
 
-// sgrKey identifies one rendered style: the foreground, the background and
-// the colour profile it was rendered under (a profile change, as tests make,
-// must not serve stale escapes). bg is "" for the foreground-only styles
-// every canvas without a backdrop layer uses.
+// sgrKey identifies one rendered style: the foreground (nil for none) and the
+// background. bg is "" for the foreground-only styles every canvas without a
+// backdrop layer uses.
 type sgrKey struct {
-	color   render.Color
-	bg      render.Color
-	profile int
+	color termColor
+	bg    render.Color
 }
 
 // sgrWrap is what lipgloss puts before and after a run of text for one
@@ -103,7 +101,7 @@ type sgrWrap struct {
 // keyed on (fg, bg) together, so a run is a stretch of cells that share BOTH.
 // fg nil means no foreground (a blank cell that only carries a tint); bg ""
 // means no background, which is exactly styledRun.
-func (s *inkScratch) styledRunBG(fg lipgloss.TerminalColor, bg render.Color, text string) string {
+func (s *inkScratch) styledRunBG(fg termColor, bg render.Color, text string) string {
 	if w := s.wrapFor(fg, bg); w.ok {
 		return w.prefix + text + w.suffix
 	}
@@ -111,29 +109,21 @@ func (s *inkScratch) styledRunBG(fg lipgloss.TerminalColor, bg render.Color, tex
 }
 
 // runStyle is the lipgloss style of a run: fg nil and bg "" are left unset.
-func runStyle(fg lipgloss.TerminalColor, bg render.Color) lipgloss.Style {
+func runStyle(fg termColor, bg render.Color) lipgloss.Style {
 	st := lipgloss.NewStyle()
 	if fg != nil {
 		st = st.Foreground(fg)
 	}
 	if bg != "" {
-		st = st.Background(lipgloss.Color(bg))
+		st = st.Background(lipgloss.Color(string(bg)))
 	}
 	return st
 }
 
 // wrapFor is the escape prefix and suffix lipgloss wraps a (fg, bg) run in,
 // learned once per pair; ok false means the caller renders through lipgloss.
-func (s *inkScratch) wrapFor(fg lipgloss.TerminalColor, bg render.Color) sgrWrap {
-	var col render.Color
-	if fg != nil {
-		plain, isPlain := fg.(lipgloss.Color)
-		if !isPlain {
-			return sgrWrap{}
-		}
-		col = render.Color(plain)
-	}
-	key := sgrKey{col, bg, int(lipgloss.ColorProfile())}
+func (s *inkScratch) wrapFor(fg termColor, bg render.Color) sgrWrap {
+	key := sgrKey{fg, bg}
 	w, seen := s.sgr[key]
 	if !seen {
 		const sentinel = "x"

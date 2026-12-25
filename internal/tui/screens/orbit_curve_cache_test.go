@@ -3,9 +3,6 @@ package screens
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
@@ -110,9 +107,6 @@ func TestOrbitViewCurveCacheHitsAtIdleAndBustsOnCameraChange(t *testing.T) {
 // does NOT work, per ResetCurveCache's doc comment), but its cache is
 // forced empty for the one render actually under comparison.
 func TestOrbitViewCurveCacheHitMatchesUncachedAfterPan(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	newWorld := func(t *testing.T) *sim.World {
 		t.Helper()

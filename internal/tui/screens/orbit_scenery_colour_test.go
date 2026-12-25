@@ -5,9 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
@@ -15,9 +12,6 @@ import (
 // with colour forced, a planet or moon orbit paints in #8A8A8A, not the old
 // #6E6E6E.
 func TestSceneryOrbitDotsPaintInLighterGrey(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	has := func(s string, r, g, b int) bool {
 		return strings.Contains(s, fmt.Sprintf("38;2;%d;%d;%d", r, g, b))

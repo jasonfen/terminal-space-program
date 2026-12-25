@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -27,7 +27,7 @@ const cardW = 40
 
 type flightAsk struct {
 	name  string
-	key   tea.KeyMsg
+	key   tea.KeyPressMsg
 	title string // prefix of the card title
 	act   string // the action row's label
 	out   string // the way-out row's label
@@ -102,7 +102,7 @@ func cardGeometry(out, title string) (col, top int, rows []string) {
 // cardUp reports the card text when a card whose title starts with prefix is
 // on screen.
 func cardUp(a *App, prefix string) (string, bool) {
-	out := a.View()
+	out := a.View().Content
 	var title string
 	for _, ln := range strings.Split(ansi.Strip(out), "\n") {
 		if k := strings.Index(ln, prefix); k >= 0 {
@@ -121,7 +121,7 @@ func cardUp(a *App, prefix string) (string, bool) {
 }
 
 func mouseClick(a *App, x, y int) {
-	a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 }
 
 // rowY is the screen line a card row's label sits on.
@@ -142,7 +142,7 @@ func TestFlightAsksAreCards(t *testing.T) {
 			a := c.setup(t)
 			a.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 			a.Update(c.key)
-			out := a.View()
+			out := a.View().Content
 			if strings.Contains(out, "[y/n]") {
 				t.Errorf("%s %dx%d: [y/n] still on screen", c.name, sz[0], sz[1])
 			}
@@ -286,12 +286,12 @@ func TestCardEnterOnWayOutActsAtOnce(t *testing.T) {
 // is up, flight keys do nothing, the arrows move the ▸ and never a trim, and
 // the card stays.
 func TestStrayKeysUnderACardMoveNothing(t *testing.T) {
-	stray := []tea.KeyMsg{
+	stray := []tea.KeyPressMsg{
 		keyRunes("."), keyRunes(","), keyRunes("z"), keyRunes("x"), keyRunes("w"),
 		keyRunes("~"), keyRunes("`"), keyRunes("m"), keyRunes("O"), keyRunes("i"),
 		keyRunes("e"), keyRunes("D"), keyRunes("Y"),
 		keyType(tea.KeyLeft), keyType(tea.KeyRight), keyType(tea.KeyUp), keyType(tea.KeyDown),
-		keyType(tea.KeyShiftLeft), keyType(tea.KeyShiftRight), keyType(tea.KeyShiftUp), keyType(tea.KeyShiftDown),
+		keyType(tea.KeyLeft, tea.ModShift), keyType(tea.KeyRight, tea.ModShift), keyType(tea.KeyUp, tea.ModShift), keyType(tea.KeyDown, tea.ModShift),
 		keyAlt(tea.KeyLeft), keyAlt(tea.KeyRight), keyAlt(tea.KeyUp), keyAlt(tea.KeyDown),
 	}
 	for _, c := range flightAsks() {
@@ -324,7 +324,7 @@ func TestClickOnACardRowAnswersIt(t *testing.T) {
 	for _, c := range flightAsks() {
 		a := c.setup(t)
 		a.Update(c.key)
-		out := a.View()
+		out := a.View().Content
 		col, _, _ := cardGeometry(out, strings.TrimSpace(c.title))
 		if col < 0 {
 			t.Fatalf("%s: no card", c.name)
@@ -337,14 +337,14 @@ func TestClickOnACardRowAnswersIt(t *testing.T) {
 		if !ok || !strings.Contains(card, "yes, "+c.act) {
 			t.Fatalf("%s: a click on the action row did not open its second step:\n%s", c.name, card)
 		}
-		mouseClick(a, col+6, rowY(a.View(), "yes, "+c.act))
+		mouseClick(a, col+6, rowY(a.View().Content, "yes, "+c.act))
 		if !c.landed(a) {
 			t.Errorf("%s: clicking the confirm row did not act", c.name)
 		}
 
 		a = c.setup(t)
 		a.Update(c.key)
-		out = a.View()
+		out = a.View().Content
 		mouseClick(a, col+6, rowY(out, c.out))
 		if _, ok := cardUp(a, c.title); ok {
 			t.Errorf("%s: a click on the way-out row left the card up", c.name)
@@ -356,7 +356,7 @@ func TestClickOnACardRowAnswersIt(t *testing.T) {
 		// Outside: swallowed, the card stays, the map's [Menu] does not open.
 		a = c.setup(t)
 		a.Update(c.key)
-		out = a.View()
+		out = a.View().Content
 		menuX := strings.Index(strings.Split(ansi.Strip(out), "\n")[0], "[Menu]")
 		for _, p := range [][2]int{{2, 20}, {menuX + 1, 0}, {col + 6, 1}, {col - 3, rowY(out, c.act)}} {
 			mouseClick(a, p[0], p[1])
@@ -383,14 +383,14 @@ func TestQuitCardClickDoesNotReachThePauseMenu(t *testing.T) {
 		return a
 	}
 	a := fresh()
-	out := a.View()
+	out := a.View().Content
 	col, _, _ := cardGeometry(out, "Save before quitting?")
 	if col < 0 {
 		t.Fatalf("no quit card:\n%s", ansi.Strip(out))
 	}
 	for _, label := range []string{"Yes", "No", "Back"} {
 		a = fresh()
-		mouseClick(a, col+6, rowY(a.View(), label))
+		mouseClick(a, col+6, rowY(a.View().Content, label))
 		if a.active != screenMenu && a.active != screenOrbit {
 			t.Errorf("click on %q reached the pause menu (screen %v)", label, a.active)
 		}
@@ -436,7 +436,7 @@ func TestCardTitleIsCutToFit(t *testing.T) {
 	a := c.setup(t)
 	a.world.ActiveCraft().Name = strings.Repeat("Longname", 12)
 	a.Update(c.key)
-	out := a.View()
+	out := a.View().Content
 	card, ok := cardUp(a, "End flight for ")
 	if !ok {
 		t.Fatalf("no card:\n%s", ansi.Strip(out))

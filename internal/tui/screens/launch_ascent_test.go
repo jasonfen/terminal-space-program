@@ -589,7 +589,7 @@ func TestDrawAscentAirScaleLabelClearsLeftStack(t *testing.T) {
 		MaxQAltM:         10_000, // current == max-Q row: the worst-case combined label
 		HasMaxQ:          true,
 	}
-	const markerCol = 60  // close enough to leftBound that the full 17-cell label would cross it
+	const markerCol = 60 // close enough to leftBound that the full 17-cell label would cross it
 	const leftBound = 50
 	v.drawAscentAirScale(qb, markerCol, 1, leftBound)
 

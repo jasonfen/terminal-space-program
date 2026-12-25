@@ -5,7 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -67,7 +69,7 @@ func TestLaunchHUDRendersOrbitReadyOnApAboveFloor(t *testing.T) {
 	c.State.R.X, c.State.R.Y, c.State.R.Z = rPeri, 0, 0
 	c.State.V.X, c.State.V.Y, c.State.V.Z = 0, vAtPeri, 0
 
-	out := v.Render(w, 0, 200, 60)
+	out := ansi.Strip(v.Render(w, 0, 200, 60))
 	if !strings.Contains(out, "ORBIT READY") {
 		t.Errorf("expected LAUNCH HUD to surface ORBIT READY callout for "+
 			"sub-orbital arc with apo above 200km floor; rendered output:\n%s",

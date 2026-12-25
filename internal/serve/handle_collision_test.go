@@ -64,7 +64,7 @@ func TestLegacyHandleRenameNoteReachesConnectingPlayers(t *testing.T) {
 		t.Fatalf("newGuestApp (renamed): %v", err)
 	}
 	renamed := tick(srv.withReporting(renamedApp, "SHA256:second"))
-	out := stripANSI(renamed.View())
+	out := stripANSI(renamed.View().Content)
 	if !strings.Contains(out, "gern2") {
 		t.Errorf("renamed player's connect toast missing the new handle: %q", out)
 	}
@@ -74,7 +74,7 @@ func TestLegacyHandleRenameNoteReachesConnectingPlayers(t *testing.T) {
 		t.Fatalf("newGuestApp (kept name): %v", err)
 	}
 	kept := tick(srv.withReporting(keptApp, "SHA256:first"))
-	koutt := stripANSI(kept.View())
+	koutt := stripANSI(kept.View().Content)
 	if !strings.Contains(koutt, "gern2") {
 		t.Errorf("collision counterpart's connect toast missing the new handle: %q", koutt)
 	}

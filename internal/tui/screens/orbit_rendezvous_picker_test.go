@@ -5,8 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -191,9 +190,6 @@ func TestRendezvousPickerNav_UpDownClamp(t *testing.T) {
 // termenv.TrueColor so DefaultTheme-shaped colors actually emit ANSI
 // here rather than degrading to no-color in a non-TTY test binary.
 func TestRendezvousPickerChip_CellWidthConsistent(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	th := Theme{
 		Primary: lipgloss.NewStyle().Foreground(lipgloss.Color("#5FD7FF")),

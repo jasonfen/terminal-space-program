@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 )
 
 // AltitudeBox is the L and alt+l typed-altitude box (ADR 0059 decision 4): one
@@ -24,7 +24,7 @@ type AltitudeBox struct {
 func NewAltitudeBox(th Theme) *AltitudeBox {
 	in := textinput.New()
 	in.CharLimit = 8
-	in.Width = 10
+	in.SetWidth(10)
 	// bubbles deleteWordForward indexes out of range on the last rune and
 	// crashes the game; nothing here needs it.
 	in.KeyMap.DeleteWordForward.SetEnabled(false)
@@ -51,7 +51,7 @@ func (b *AltitudeBox) CapturingText() bool { return b != nil && b.open }
 
 // HandleKey takes a key while the box is up. done is true when the box closed:
 // ok means enter on a positive number, altM is that altitude in metres.
-func (b *AltitudeBox) HandleKey(m tea.KeyMsg) (done, ok bool, altM float64) {
+func (b *AltitudeBox) HandleKey(m tea.KeyPressMsg) (done, ok bool, altM float64) {
 	switch m.String() {
 	case "esc":
 		b.Close()
@@ -64,17 +64,17 @@ func (b *AltitudeBox) HandleKey(m tea.KeyMsg) (done, ok bool, altM float64) {
 		b.Close()
 		return true, true, km * 1000
 	}
-	if m.Type == tea.KeyRunes {
-		keep := m.Runes[:0:0]
-		for _, r := range m.Runes {
+	if m.Text != "" {
+		keep := strings.Map(func(r rune) rune {
 			if r >= '0' && r <= '9' || r == '.' {
-				keep = append(keep, r)
+				return r
 			}
-		}
-		if len(keep) == 0 {
+			return -1
+		}, m.Text)
+		if keep == "" {
 			return false, false, 0
 		}
-		m.Runes = keep
+		m.Text = keep
 		if b.fresh {
 			b.input.SetValue("")
 		}

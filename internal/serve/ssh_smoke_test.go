@@ -4,12 +4,15 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"charm.land/cvt"
 
 	cssh "golang.org/x/crypto/ssh"
 )
@@ -118,28 +121,30 @@ func TestSSHSmoke(t *testing.T) {
 		t.Fatalf("write warp key: %v", err)
 	}
 	sessA.waitFor(t, "warp 10x")
-	if strings.Contains(stripANSI(sessB.output()), "warp 10x") {
+	if strings.Contains(sessB.screen(), "warp 10x") {
 		t.Error("session B rendered session A's warp — Worlds are not independent")
 	}
 
 	// WindowChange reflows: widen A's pty and expect wider frame rows.
+	sessA.resizeScreen(180, 45)
 	if err := sessA.sess.WindowChange(45, 180); err != nil {
 		t.Fatalf("WindowChange: %v", err)
 	}
 	sessA.waitUntil(t, "reflow to 180 cols", func(out string) bool {
-		return maxLineWidth(stripANSI(out)) > 150
+		return maxLineWidth(out) > 150
 	})
 }
 
-// gameSession is one live ssh connection running the game, with its
-// stdout captured for frame assertions.
+// gameSession is one live ssh connection running the game, with its stdout
+// fed to a terminal emulator: assertions read the screen the guest sees,
+// because Bubble Tea sends only the cells that changed.
 type gameSession struct {
 	client *cssh.Client
 	sess   *cssh.Session
 	stdin  interface{ Write([]byte) (int, error) }
 
-	mu  sync.Mutex
-	buf strings.Builder
+	mu   sync.Mutex
+	term *cvt.Emulator
 
 	// errBuf is the session's stderr (ADR 0054: the dropped friend's one
 	// line); exited closes when the remote session has ended.
@@ -160,17 +165,24 @@ func (g *gameSession) stderr() string {
 	return g.errBuf.String()
 }
 
-func (g *gameSession) output() string {
+// screen is the text on the guest's terminal right now.
+func (g *gameSession) screen() string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.buf.String()
+	return g.term.String()
 }
 
-// waitFor polls the ANSI-stripped output until it contains needle.
+func (g *gameSession) resizeScreen(w, h int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.term.Resize(w, h)
+}
+
+// waitFor polls the screen until it contains needle.
 func (g *gameSession) waitFor(t *testing.T, needle string) {
 	t.Helper()
-	g.waitUntil(t, "output containing "+needle, func(out string) bool {
-		return strings.Contains(stripANSI(out), needle)
+	g.waitUntil(t, "screen containing "+needle, func(out string) bool {
+		return strings.Contains(out, needle)
 	})
 }
 
@@ -178,12 +190,12 @@ func (g *gameSession) waitUntil(t *testing.T, what string, pred func(string) boo
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
-		if pred(g.output()) {
+		if pred(g.screen()) {
 			return
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	t.Fatalf("timed out waiting for %s; last frame tail:\n%s", what, tail(stripANSI(g.output()), 400))
+	t.Fatalf("timed out waiting for %s; screen:\n%s", what, g.screen())
 }
 
 // dialGameSession connects with the given client key, requests a pty,
@@ -205,7 +217,11 @@ func dialGameSession(t *testing.T, addr string, signer cssh.Signer) *gameSession
 	if err != nil {
 		t.Fatalf("new session: %v", err)
 	}
-	g := &gameSession{client: client, sess: sess, exited: make(chan struct{}), errDone: make(chan struct{})}
+	g := &gameSession{client: client, sess: sess, term: cvt.NewEmulator(120, 30), exited: make(chan struct{}), errDone: make(chan struct{})}
+	// The emulator answers the program's terminal queries; drain them, or
+	// Write blocks.
+	go func() { _, _ = io.Copy(io.Discard, g.term) }()
+	t.Cleanup(func() { _ = g.term.Close() })
 	stderrPipe, err := sess.StderrPipe()
 	if err != nil {
 		t.Fatalf("stderr pipe: %v", err)
@@ -240,7 +256,7 @@ func dialGameSession(t *testing.T, addr string, signer cssh.Signer) *gameSession
 			n, err := stdout.Read(chunk)
 			if n > 0 {
 				g.mu.Lock()
-				g.buf.Write(chunk[:n])
+				_, _ = g.term.Write(chunk[:n])
 				g.mu.Unlock()
 			}
 			if err != nil {
@@ -269,11 +285,4 @@ func maxLineWidth(s string) int {
 		}
 	}
 	return max
-}
-
-func tail(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[len(s)-n:]
 }

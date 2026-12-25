@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
@@ -22,7 +22,7 @@ import (
 // opens on its way-out row and an action row asks once more (Jason 2026-10-12,
 // call 1). The roster's cards: app_roster_card_test.go.
 
-func enterKey() tea.KeyMsg { return keytest.Code(tea.KeyEnter) }
+func enterKey() tea.KeyPressMsg { return keytest.Code(tea.KeyEnter) }
 
 func rosterApp(t *testing.T) *App {
 	t.Helper()
@@ -160,7 +160,7 @@ func (c slotAsk) raised(t *testing.T) (*App, []byte) {
 	a := c.setup(t)
 	before := keeperBytes(t)
 	if _, ok := cardUp(a, c.title); !ok {
-		t.Fatalf("%s: setup raised no card titled %q:\n%s", c.name, c.title, ansi.Strip(a.View()))
+		t.Fatalf("%s: setup raised no card titled %q:\n%s", c.name, c.title, ansi.Strip(a.View().Content))
 	}
 	return a, before
 }
@@ -180,7 +180,7 @@ func TestSavesAndVABAsksAreCards(t *testing.T) {
 		for _, c := range slotAsks() {
 			a, _ := c.raised(t)
 			a.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
-			out := a.View()
+			out := a.View().Content
 			for _, gone := range []string{"[y/n]", "[Yes]", "[No]", "[y]es", "[y] delete it"} {
 				if strings.Contains(out, gone) {
 					t.Errorf("%s %dx%d: %q still on screen", c.name, sz[0], sz[1], gone)
@@ -269,7 +269,7 @@ func TestSavesAndVABCardsAskTwice(t *testing.T) {
 // n and esc are the way out, from either step, and act at once.
 func TestSavesAndVABCardsWayOutActsAtOnce(t *testing.T) {
 	for _, c := range slotAsks() {
-		for _, k := range []tea.KeyMsg{keyRunes("n"), keytest.Code(tea.KeyEsc)} {
+		for _, k := range []tea.KeyPressMsg{keyRunes("n"), keytest.Code(tea.KeyEsc)} {
 			for _, step2 := range []bool{false, true} {
 				a, before := c.raised(t)
 				if step2 {
@@ -298,7 +298,7 @@ func TestSavesAndVABCardsSwallowStrayKeys(t *testing.T) {
 	for _, c := range slotAsks() {
 		a, before := c.raised(t)
 		activeBefore := a.active
-		for _, k := range []tea.KeyMsg{keyRunes("q"), keyRunes("r"), keyRunes("d"), keyRunes("x"), keyRunes("w"), keytest.Code(tea.KeyTab), keytest.Code(tea.KeyF5)} {
+		for _, k := range []tea.KeyPressMsg{keyRunes("q"), keyRunes("r"), keyRunes("d"), keyRunes("x"), keyRunes("w"), keytest.Code(tea.KeyTab), keytest.Code(tea.KeyF5)} {
 			a.Update(k)
 			if _, ok := cardUp(a, c.title); !ok {
 				t.Fatalf("%s: %q dropped the card", c.name, k.String())
@@ -358,7 +358,7 @@ func TestSavesAndVABCardRowsAreClickTargets(t *testing.T) {
 // Every card swallows every key but its own (ADR 0054): the boss key and
 // F1 / ? must not fire over a roster, saves or VAB card.
 func TestScreenCardsSwallowBossAndHelpKeys(t *testing.T) {
-	keys := []tea.KeyMsg{keyRunes("`"), keyRunes("?"), keytest.Code(tea.KeyF1)}
+	keys := []tea.KeyPressMsg{keyRunes("`"), keyRunes("?"), keytest.Code(tea.KeyF1)}
 	type scr struct {
 		name, title string
 		raise       func(t *testing.T) *App

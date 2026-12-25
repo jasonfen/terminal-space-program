@@ -1,10 +1,11 @@
 package widgets
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -372,9 +373,9 @@ func TestSceneryIsBackdropUnderLiveInk(t *testing.T) {
 func TestStyledRunMatchesLipgloss(t *testing.T) {
 	forceANSIColor(t)
 	var s inkScratch
-	colours := []lipgloss.TerminalColor{
+	colours := []color.Color{
 		lipgloss.Color("#E8D940"), lipgloss.Color("#000000"), lipgloss.Color("9"), lipgloss.Color("240"),
-		lipgloss.AdaptiveColor{Light: "#112233", Dark: "#EEDDCC"},
+		lipgloss.NoColor{},
 	}
 	runs := []string{"⣿", "⣿⣿⣿⣿⣿⣿⣿⣿", "⠀⠀", "⢀⡠⠔⠊⠁", "▲", "Δ", "Mars"}
 	sawEscape := false
@@ -407,6 +408,6 @@ func TestStyledRunMatchesLipgloss(t *testing.T) {
 // suffix, and wraps every later run with them. Output is byte-identical
 // (TestStyledRunMatchesLipgloss). Only plain render.Color goes through the
 // cache; anything adaptive renders the long way.
-func (s *inkScratch) styledRun(fg lipgloss.TerminalColor, text string) string {
+func (s *inkScratch) styledRun(fg color.Color, text string) string {
 	return s.styledRunBG(fg, "", text)
 }

@@ -6,9 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -77,7 +76,7 @@ func TestBuildTargetChipTagsDeltaInclDueEastForLandedVesselTarget(t *testing.T) 
 	}
 	w.ActiveCraftIdx = 0
 	makeActiveEquatorial(w) // the seed is inclined (#566); this test wants an equatorial orbit.
-	w.SetTargetCraft(1)  // the landed KSC craft.
+	w.SetTargetCraft(1)     // the landed KSC craft.
 	if w.Target.Kind != sim.TargetCraft {
 		t.Fatalf("setup: expected TargetCraft, got %v", w.Target.Kind)
 	}
@@ -203,9 +202,6 @@ func TestBuildTargetChipNoDeltaInclForVesselLandedAtPole(t *testing.T) {
 // KSC-active / Baikonur-latitude-landed-target fixture, whose Δincl
 // value (~70.6 degrees) sits well past the threshold.
 func TestDeltaInclRowWarningColouredPastThreshold(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	v := NewOrbitView(plainThemeColored())
 	v.Resize(200, 80)

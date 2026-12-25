@@ -12,7 +12,7 @@ import (
 func TestControlsCycleAndCancel(t *testing.T) {
 	c := NewControlsScreen(chipTestTheme())
 
-	for _, k := range []string{" ", "enter", "left", "right"} {
+	for _, k := range []string{KeySpace, "enter", "left", "right"} {
 		if got := c.HandleKey(k); got != ControlsActionCycleLayout {
 			t.Errorf("HandleKey(%q) = %v, want ControlsActionCycleLayout", k, got)
 		}

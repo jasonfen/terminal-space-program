@@ -6,7 +6,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -154,7 +156,7 @@ func TestHyperbolicGhostGlyphOnly(t *testing.T) {
 		PrimaryID: c.Primary.ID, Pos: w.BodyPosition(c.Primary).Add(rel),
 		RelPos: rel, Vel: vel,
 	}}
-	out := v.Render(w, 0, 200, 60)
+	out := ansi.Strip(v.Render(w, 0, 200, 60))
 
 	if got := countBraille(out); got-base > 6 {
 		t.Errorf("braille rose %d for a hyperbolic ghost — an ellipse was drawn (should be glyph-only)", got-base)

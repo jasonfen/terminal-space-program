@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -139,7 +139,7 @@ func TestSessionScreenExplainsJoining(t *testing.T) {
 	}
 }
 
-func key(s string) tea.KeyMsg {
+func key(s string) tea.KeyPressMsg {
 	switch s {
 	case "enter":
 		return keytest.Code(tea.KeyEnter)
@@ -875,7 +875,7 @@ func TestSessionScreenRestartRefusalToast(t *testing.T) {
 // dimCSI wraps text in a real dim/reset pair, hand-built so the test
 // doesn't depend on lipgloss's environment-dependent color profile
 // (same technique as the navball panel tests).
-func dimCSI(s string) string { return "\x1b[2m" + s + "\x1b[0m" }
+func dimCSI(s string) string { return "\x1b[2m" + s + "\x1b[m" }
 
 // displayCol reports where needle starts in TERMINAL CELLS, not bytes —
 // the roster's markers (▸) and presence dots (●/○) are multi-byte runes,

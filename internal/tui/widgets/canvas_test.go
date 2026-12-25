@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -179,7 +179,7 @@ func TestSetCellLabelColored(t *testing.T) {
 
 	fg := render.Color("#5FD7FF")
 	c.Clear()
-	c.SetCellLabelColored(0, 0, "view: top", lipgloss.Color(fg))
+	c.SetCellLabelColored(0, 0, "view: top", lipgloss.Color(string(fg)))
 	colored := c.String()
 	if !strings.Contains(colored, "\x1b[") {
 		t.Error("colored label missing ANSI escape sequence")
@@ -196,7 +196,7 @@ func TestSetCellLabelColored(t *testing.T) {
 	// of coalescing, and still holds regardless of the test env's color
 	// profile (truecolor vs ANSI256 downsample) since it's derived from
 	// a real lipgloss render.
-	sample := lipgloss.NewStyle().Foreground(lipgloss.Color(fg)).Render("v")
+	sample := lipgloss.NewStyle().Foreground(lipgloss.Color(string(fg))).Render("v")
 	idx := strings.IndexByte(sample, 'v')
 	if idx <= 0 {
 		t.Fatalf("could not derive an ANSI open code from lipgloss sample render %q", sample)
@@ -233,15 +233,15 @@ func TestSetCellOverlayColoredWinsOverBodyColor(t *testing.T) {
 	// pixels with the body color (the majority for that cell).
 	c.FillColoredDisk(orbital.Vec3{}, 6, bodyColor)
 	// Stamp the vessel glyph at the same world point with a pinned color.
-	c.SetCellOverlayColored(orbital.Vec3{}, '^', lipgloss.Color(vesselColor))
+	c.SetCellOverlayColored(orbital.Vec3{}, '^', lipgloss.Color(string(vesselColor)))
 
 	out := c.String()
 	// The glyph must be wrapped in the vessel foreground, not the body's.
-	wantVessel := lipgloss.NewStyle().Foreground(lipgloss.Color(vesselColor)).Render("^")
+	wantVessel := lipgloss.NewStyle().Foreground(lipgloss.Color(string(vesselColor))).Render("^")
 	if !strings.Contains(out, wantVessel) {
 		t.Errorf("glyph not rendered in pinned vessel color %q:\n%q", wantVessel, out)
 	}
-	bodyGlyph := lipgloss.NewStyle().Foreground(lipgloss.Color(bodyColor)).Render("^")
+	bodyGlyph := lipgloss.NewStyle().Foreground(lipgloss.Color(string(bodyColor))).Render("^")
 	if strings.Contains(out, bodyGlyph) {
 		t.Errorf("glyph rendered in body color (should be pinned to vessel):\n%q", out)
 	}
@@ -261,9 +261,9 @@ func TestCountOverlayColor(t *testing.T) {
 
 	bright := render.Color("#5FD75F")
 	dim := render.Color("#2F6B2F")
-	c.SetCellOverlayColored(orbital.Vec3{X: 0, Y: 0}, '▲', lipgloss.Color(bright))
-	c.SetCellOverlayColored(orbital.Vec3{X: 4, Y: 0}, '▼', lipgloss.Color(dim))
-	c.SetCellOverlayColored(orbital.Vec3{X: -4, Y: 0}, '▼', lipgloss.Color(dim))
+	c.SetCellOverlayColored(orbital.Vec3{X: 0, Y: 0}, '▲', lipgloss.Color(string(bright)))
+	c.SetCellOverlayColored(orbital.Vec3{X: 4, Y: 0}, '▼', lipgloss.Color(string(dim)))
+	c.SetCellOverlayColored(orbital.Vec3{X: -4, Y: 0}, '▼', lipgloss.Color(string(dim)))
 
 	if got := c.CountOverlayColor(bright); got != 1 {
 		t.Errorf("CountOverlayColor(bright) = %d, want 1", got)

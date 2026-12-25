@@ -1,7 +1,7 @@
 package screens
 
 import (
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -26,6 +26,6 @@ func drawCenterlineBehind(c *widgets.Canvas, st sim.ProximityState, centre orbit
 	if st.PortAxialM >= 0 {
 		return false
 	}
-	c.SetCellOverlayColored(centre, sim.NavballGlyphAntiTarget, lipgloss.Color(render.ColorTarget))
+	c.SetCellOverlayColored(centre, sim.NavballGlyphAntiTarget, lipgloss.Color(string(render.ColorTarget)))
 	return true
 }
