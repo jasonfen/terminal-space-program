@@ -321,6 +321,7 @@ const (
 	oceanFG = "38;2;31;95;147"
 	oceanBG = "48;2;31;95;147"
 	greenFG = "38;2;60;220;131"
+	seaBG   = "48;2;14;43;" // the ocean at landingGroundDarken
 )
 
 // landingRawFrame renders the landing view at 140x40 in forced truecolor (an
@@ -356,7 +357,8 @@ func groundRow(t *testing.T, raw string) string {
 // flag's colour; under a land LZ the line stays dim with no deck. The ship is
 // read from the site, not from any stage's recover mode.
 func TestLandingViewShipSeaAndDeck(t *testing.T) {
-	ship := groundRow(t, landingRawFrame(t, sim.SitePoint))
+	shipFrame := landingRawFrame(t, sim.SitePoint)
+	ship := groundRow(t, shipFrame)
 	if !strings.Contains(ship, oceanFG) {
 		t.Errorf("ship: ground row has no ocean blue line: %q", ship)
 	}
@@ -366,8 +368,15 @@ func TestLandingViewShipSeaAndDeck(t *testing.T) {
 	if !strings.Contains(ship, "\x1b["+greenFG+"m▄") {
 		t.Errorf("ship: deck not in the flag's colour: %q", ship)
 	}
+	if !strings.Contains(shipFrame, seaBG) {
+		t.Error("ship: no sea below the line")
+	}
 	for _, kind := range []sim.SiteKind{sim.SiteFlag, sim.SiteWreck} {
-		land := groundRow(t, landingRawFrame(t, kind))
+		frame := landingRawFrame(t, kind)
+		if strings.Contains(frame, seaBG) {
+			t.Errorf("kind %d: sea under a land site", kind)
+		}
+		land := groundRow(t, frame)
 		if strings.Contains(land, oceanFG) || strings.Contains(ansi.Strip(land), "▄") {
 			t.Errorf("kind %d: land site got sea or a deck: %q", kind, land)
 		}
@@ -408,17 +417,20 @@ func landingSkyWorld(t *testing.T, bodyID string, altM, groundKm float64) *sim.W
 	return w
 }
 
-// skyCells counts the canvas cells that carry a background tint and the
-// darkest tint's R+G+B (0 when none), and whether the bottom row has any.
-func skyCells(v *OrbitView) (n, darkest int, bottom bool) {
+// skyCells counts the canvas cells that carry a background tint other than the
+// ground's and the darkest such tint's R+G+B (0 when none), the cells in the
+// ground's colour, and whether the bottom row has any tint.
+func skyCells(v *OrbitView, ground lipgloss.Color) (n, darkest, groundN int, bottom bool) {
 	darkest = 1 << 30
 	for row := 0; row < v.canvas.Rows(); row++ {
 		for col := 0; col < v.canvas.Cols(); col++ {
 			if bg := v.canvas.CellBackground(col, row); bg != "" {
-				n++
-				r, g, b, _ := parseHexColor(string(bg))
-				if r+g+b < darkest {
-					darkest = r + g + b
+				if bg == ground {
+					groundN++
+				} else {
+					n++
+					r, g, b, _ := parseHexColor(string(bg))
+					darkest = min(darkest, r+g+b)
 				}
 				if row == v.canvas.Rows()-1 {
 					bottom = true
@@ -429,7 +441,7 @@ func skyCells(v *OrbitView) (n, darkest int, bottom bool) {
 	if n == 0 {
 		darkest = 0
 	}
-	return n, darkest, bottom
+	return n, darkest, groundN, bottom
 }
 
 // #1077: the Landing View shows air two ways. Air under one cell tall (the
@@ -437,7 +449,8 @@ func skyCells(v *OrbitView) (n, darkest int, bottom bool) {
 // the haze colour instead. From one cell up it is tinted cells by real height
 // over the ground, whatever the vessel's own altitude, the line stays grey, no
 // cell is darker than airMinToneSum and the bottom row (the legend) is clear.
-// An airless body is neither: no tint, the grey line.
+// An airless body is neither: no tint, the grey line. Below the line every body
+// is painted in its own ground colour, near and far.
 func TestLandingViewShowsAirAsALineFarOutAndAsTintNear(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -461,7 +474,10 @@ func TestLandingViewShowsAirAsALineFarOutAndAsTintNear(t *testing.T) {
 			}
 			v := newProximityTestView(t, DesignWidth, DesignHeight)
 			v.Render(w, 0, DesignWidth, DesignHeight)
-			n, darkest, bottom := skyCells(v)
+			n, darkest, groundN, bottom := skyCells(v, darkenHex(w.ActiveCraft().Primary.SurfaceColorHex(), landingGroundDarken))
+			if groundN < 100 {
+				t.Errorf("%d cells of ground below the line, want it painted", groundN)
+			}
 			if tc.tint && n == 0 {
 				t.Fatal("no tint over the air")
 			}
@@ -550,6 +566,8 @@ func wcagRatio(a, b lipgloss.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
+var landingMarks = map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkPink, "vessel (yellow blink)": render.ColorCurrentOrbit, "target": render.ColorTarget}
+
 // worstMarkOnSky is the lowest WCAG ratio of the stop arc, the vessel (pink
 // and its yellow blink) and the target against every drawn tone (band and
 // stretched, every u) of every shipped atmosphere's Landing View sky at the
@@ -560,7 +578,7 @@ func worstMarkOnSky(t *testing.T, scale float64) (float64, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	marks := map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkPink, "vessel (yellow blink)": render.ColorCurrentOrbit, "target": render.ColorTarget}
+	marks := landingMarks
 	worst, who, bodiesSeen := 1e9, "", 0
 	for _, sys := range systems {
 		for _, b := range sys.Bodies {
@@ -602,5 +620,23 @@ func TestLandingSkyKeepsTheMarksAtThreeToOne(t *testing.T) {
 	}
 	if worst, _ := worstMarkOnSky(t, landingAirScale+0.01); worst >= minRatio {
 		t.Errorf("scale %.2f still keeps every mark at %.0f:1 (worst %.2f): the scale is not the brightest that does", landingAirScale+0.01, minRatio, worst)
+	}
+	// and on the ground below the line, the sea included
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	grounds := map[string]string{"sea": string(render.ColorEarthOcean)}
+	for _, sys := range systems {
+		for _, b := range sys.Bodies {
+			grounds[b.ID] = b.SurfaceColorHex()
+		}
+	}
+	for id, hex := range grounds {
+		for name, m := range landingMarks {
+			if ratio := wcagRatio(m, darkenHex(hex, landingGroundDarken)); ratio < minRatio {
+				t.Errorf("%s on the ground of %s: %.2f:1, want >= %.0f:1", name, id, ratio, minRatio)
+			}
+		}
 	}
 }

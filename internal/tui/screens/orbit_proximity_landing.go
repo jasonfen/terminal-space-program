@@ -87,6 +87,25 @@ func (v *OrbitView) fillLandingAir(body bodies.CelestialBody, centre orbital.Vec
 	})
 }
 
+// landingGroundDarken takes the ground under the line further toward black than
+// the launch view's (0.45), so the stop arc, the vessel and the target mark
+// reach 3:1 on every shipped body, as on the sky.
+const landingGroundDarken = 0.55
+
+// fillLandingGround paints the body below the ground line: its own ground
+// colour, or the globe's ocean under a drone ship. The bottom row stays clear
+// for the legend and the scale.
+func (v *OrbitView) fillLandingGround(body bodies.CelestialBody, centre orbital.Vec3, radius float64, sea bool) {
+	surface := body.SurfaceColorHex()
+	if sea {
+		surface = string(render.ColorEarthOcean)
+	}
+	v.canvas.FillHorizonBackdrop(centre, radius, darkenHex(surface, landingGroundDarken), nil)
+	for col := 0; col < v.canvas.Cols(); col++ {
+		v.canvas.SetCellBackground(col, v.canvas.Rows()-1, "")
+	}
+}
+
 // landingSiteMark is the glyph at the aimed ground point: a flag for a site,
 // the target diamond for a landed vessel or ghost.
 func landingSiteMark(w *sim.World) rune {
@@ -155,6 +174,7 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	} else if atmo := c.Primary.Atmosphere; atmo != nil && landingAirThin(atmo.CutoffAltitude, scale) {
 		groundCol = lipgloss.Color(hazeHex(c.Primary)) // air too thin to tint: the line says there is air
 	}
+	v.fillLandingGround(c.Primary, centre, radius, ship)
 	v.fillLandingAir(c.Primary, centre, radius)
 	v.canvas.PlotPolylineClass(pts, groundCol, widgets.ClassReal)
 
