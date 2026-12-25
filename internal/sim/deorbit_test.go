@@ -766,8 +766,9 @@ func TestEntryBurnBringsAFalcon9Home(t *testing.T) {
 	}
 }
 
-// The edge of the window, on a real Falcon 9: 10 % kept is refused (the need/have line)
-// and plants nothing, 12 % closes (11 % lands too, but with under the 1.5 t margin). 35 % kept reaches the site but its landing burn would
+// The edge of the window, on a real Falcon 9: 9 % kept is refused (the need/have line)
+// and plants nothing, 10 % closes (2.4 t forecast left; 10 and 12 % until 2026-12-23,
+// when the first stage went from 25.6 to 22.2 t empty). 35 % kept reaches the site but its landing burn would
 // light 11.8 km up, over the entry burn's 10 km target, and says where.
 func TestEntryBurnWindowOnARealFalcon9(t *testing.T) {
 	slowTest(t)
@@ -775,7 +776,7 @@ func TestEntryBurnWindowOnARealFalcon9(t *testing.T) {
 		keep    float64
 		wantErr error // nil: a plan
 		noLand  bool
-	}{{0.10, &BoostbackShortError{}, false}, {0.12, nil, false}, {0.35, nil, true}} {
+	}{{0.09, &BoostbackShortError{}, false}, {0.10, nil, false}, {0.35, nil, true}} {
 		_, b, plan, err := planFalcon9Drop(t, tc.keep, nil)
 		var nl *BoostbackNoLandingError
 		switch {
@@ -787,7 +788,7 @@ func TestEntryBurnWindowOnARealFalcon9(t *testing.T) {
 			if err != nil || plan == nil {
 				t.Errorf("%v kept: plan=%+v err=%v, want a plan", tc.keep, plan, err)
 			}
-		case tc.keep == 0.10: // 1 m/s short of closing: says so
+		case tc.keep == 0.09: // 52 m/s short of closing: says so
 			var sh *BoostbackShortError
 			if plan != nil || !errors.As(err, &sh) || sh.Need <= sh.Have {
 				t.Errorf("%v kept: plan=%+v err=%v, want a BoostbackShortError", tc.keep, plan, err)
@@ -959,10 +960,11 @@ func TestBoostbackShortStageSaysNeedAndHave(t *testing.T) {
 // planned a 770 m/s entry burn and then lit its brake at 29 km instead of 10
 // (the aim allowance read the speed now, 1,000 m/s, as the speed at the cue,
 // 600 m/s, and led the light by 20 s), burned the 1.4 t of spare in the gravity
-// loss and hit 3 km off. Kept 10 to 16 % in 1 % steps, 1x and max warp: 10 %
-// and 11 % are refused (was 10 and 11 %: ADR 0070 moved the edge, then the forecast flew the landing law, which keeps ~1 t less than the brake it replaced) with the Δv it lacks (the stop forecast must leave 1.5 t:
-// the flown landing ends ~1 t under it), 12 % and up land. The Dragon loadout
-// takes the same drop at 12 and 14 %.
+// loss and hit 3 km off. Kept 9 to 16 % in 1 % steps, 1x and max warp: 9 % is
+// refused with the Δv it lacks (the stop forecast must leave 1.5 t: the flown
+// landing ends ~1 t under it), 10 % and up land. The edge was 11/12 % until
+// 2026-12-23 (first stage 25.6 t empty, now 22.2). The Dragon loadout takes the
+// same drop at 10, 12 and 14 %.
 func TestEveryAcceptedFalcon9DropLandsWithPropellant(t *testing.T) {
 	slowTest(t)
 	type row struct {
@@ -970,10 +972,10 @@ func TestEveryAcceptedFalcon9DropLandsWithPropellant(t *testing.T) {
 		keep    float64
 	}
 	var rows []row
-	for k := 10; k <= 16; k++ {
+	for k := 9; k <= 16; k++ {
 		rows = append(rows, row{"Falcon-9", float64(k) / 100})
 	}
-	rows = append(rows, row{"Falcon-9-Dragon", 0.12}, row{"Falcon-9-Dragon", 0.14})
+	rows = append(rows, row{"Falcon-9-Dragon", 0.10}, row{"Falcon-9-Dragon", 0.12}, row{"Falcon-9-Dragon", 0.14})
 	for _, r := range rows {
 		for _, idx := range []int{0, len(WarpFactors) - 1} {
 			w, _, b := falcon9DropOf(t, r.loadout, r.keep)
@@ -981,8 +983,8 @@ func TestEveryAcceptedFalcon9DropLandsWithPropellant(t *testing.T) {
 			w.SetTargetSiteLZ(lc13ID(t), 1)
 			w.RecomputeCommGraph()
 			plan, err := w.PlanDeorbitAndEngage()
-			if wantPlan := r.keep >= 0.115; (plan != nil) != wantPlan {
-				t.Fatalf("%s %.0f %%: plan=%+v err=%v, want a plan: %v (ADR 0070: the boostback burns at the vacuum Isp now, and the landing forecast flies the one-burn law, so the 1.5 t margin puts the edge between 11 and 12 %%)", r.loadout, r.keep*100, plan, err, wantPlan)
+			if wantPlan := r.keep >= 0.095; (plan != nil) != wantPlan {
+				t.Fatalf("%s %.0f %%: plan=%+v err=%v, want a plan: %v (ADR 0070: the boostback burns at the vacuum Isp now, and the landing forecast flies the one-burn law, so the 1.5 t margin puts the edge between 9 and 10 %%)", r.loadout, r.keep*100, plan, err, wantPlan)
 			}
 			if plan == nil {
 				var sh *BoostbackShortError

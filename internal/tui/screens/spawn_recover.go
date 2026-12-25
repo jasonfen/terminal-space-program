@@ -66,7 +66,7 @@ func (s *SpawnCraft) recoverLZName(k int) string {
 }
 
 // recoverPick is group k's choice: what the player set, else the default (the
-// first stage goes to the LZ when there is one, the next to a ship).
+// first stage goes to the LZ when there is one and the payload lets it, the next to a ship).
 func (s *SpawnCraft) recoverPick(k int) spacecraft.RecoverPick {
 	groups := s.recoverGroups()
 	if k < 0 || k >= len(groups) {
@@ -76,16 +76,6 @@ func (s *SpawnCraft) recoverPick(k int) spacecraft.RecoverPick {
 		return p
 	}
 	return sim.DefaultRecoverPick(s.selectedCraftStages(), groups, k, s.recoverLZName(k) != "")
-}
-
-// defaultShipKm is the distance a new `ship` choice for group k starts at: 0 is
-// `ship auto` (ADR 0071 decision 3), the Falcon Heavy core's default (the group
-// under a booster pair); every other stage starts at 250 km.
-func (s *SpawnCraft) defaultShipKm(k int) float64 {
-	if groups, stages := s.recoverGroups(), s.selectedCraftStages(); k > 0 && k < len(groups) && stages[groups[k-1]].LitWithAbove {
-		return 0
-	}
-	return sim.RecoveryShipDefaultKm
 }
 
 // recoverModeOffered: LZ needs a site near the pad.
@@ -142,7 +132,7 @@ func (s *SpawnCraft) stepRecover(step int) {
 	was := p.Mode
 	p.Mode = modes[wrapIdx(at+step, len(modes))]
 	if p.Mode == spacecraft.RecoverShip && was != spacecraft.RecoverShip {
-		p.ShipKm = s.defaultShipKm(s.recCur)
+		p.ShipKm = sim.RecoverShipStartKm(s.selectedCraftStages(), groups, s.recCur)
 	}
 	if s.recoverSet == nil {
 		s.recoverSet = map[int]spacecraft.RecoverPick{}
@@ -195,12 +185,12 @@ func (s *SpawnCraft) recoverLines() []string {
 		case spacecraft.RecoverLZ:
 			v, hasLZ = "LZ", true
 		case spacecraft.RecoverShip:
-			v = fmt.Sprintf("ship %.0f km", p.ShipKm)
+			v = fmt.Sprintf("drone ship %.0f km", p.ShipKm)
 			if p.ShipKm <= 0 {
-				v = "ship auto"
+				v = "drone ship auto"
 			}
 			if focused && s.recEditing && k == s.recCur {
-				v = fmt.Sprintf("ship [%s_] km", s.recInput)
+				v = fmt.Sprintf("drone ship [%s_] km", s.recInput)
 			}
 		default:
 			v = "none"
@@ -211,10 +201,10 @@ func (s *SpawnCraft) recoverLines() []string {
 		}
 		parts = append(parts, tok)
 	}
-	// one stage a line: the box is 38 cells inside and "boosters LZ   core ship 550 km" is 40
-	lines := []string{"  recover:  " + parts[0]}
-	for _, p := range parts[1:] {
-		lines = append(lines, "            "+p)
+	// one stage a line: the box is 38 cells inside, "‹ boosters drone ship [3000_] km ›" is 34
+	var lines []string
+	for _, p := range parts {
+		lines = append(lines, "  "+p)
 	}
 	if hasLZ {
 		lines = append(lines, "  "+s.theme.Dim.Render("LZ: "+s.recoverLZName(-1)))

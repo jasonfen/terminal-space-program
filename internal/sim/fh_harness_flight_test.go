@@ -130,14 +130,16 @@ func flyFalconHeavy(t *testing.T, loadout string, p fhFlightProfile) fhFlightRes
 	return res
 }
 
-// fhKick is the one hand number: 0.025 rad of pitch trim from 8 s to 14 s, then surface
-// prograde. Measured over 0.020 to 0.041 (ADR "As flown"): the orbit's inclination falls
-// as the kick grows, so 0.025 is the largest round kick that keeps both stacks near the
-// real 28.5 degrees (flown: Gateway 28.68, Clipper 28.46; a steeper kick buys energy by
-// bending the plane south). Both flights assert fhIncFloorDeg.
-const fhKick = 0.025
+// fhKick is the one hand number: pitch trim from 8 s to 14 s, then surface prograde.
+// The orbit's inclination falls as the kick grows. Since 2026-12-23 (F9 cores 22.2 t
+// empty, was 25.6) it is 0.026 rad (was 0.025): the lighter stack climbs faster, and at
+// 0.025 the F9-S2 parked 3,900 km high (Gateway) instead of 1,900, under both floors.
+// The floors are unchanged. Flown at 0.026: Gateway 28.31 degrees and 3,916 kg left,
+// Clipper 28.06 and C3 47.52 (0.027 bends the Clipper to 27.90, under the floor).
+// Both flights assert fhIncFloorDeg.
+const fhKick = 0.026
 
-// fhIncFloorDeg: 0.5 degree under the lowest flown inclination (28.46), so a kick that bends the
+// fhIncFloorDeg: under the lowest flown inclination (28.06; 28.46 before the 22.2 t cores), so a kick that bends the
 // plane south (0.032 flies 27.3 to 27.4) fails instead of passing on borrowed energy.
 const fhIncFloorDeg = 28.0
 

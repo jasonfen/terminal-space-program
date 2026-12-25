@@ -102,17 +102,17 @@ func TestGatewayLoadouts(t *testing.T) {
 	}
 }
 
-// Guard 9: StackStats of both loadouts, pad figures.
+// Guard 9: StackStats of both loadouts, pad figures (F9 cores 22.2 t since 2026-12-23).
 func TestGatewayStackStats(t *testing.T) {
 	if len(Loadouts["Falcon-Heavy-Gateway"].Stages) == 0 || len(Loadouts["Gateway"].Stages) == 0 {
 		t.Fatal("Gateway loadouts missing")
 	}
 	vs := StackStats(Loadouts["Falcon-Heavy-Gateway"].Stages)
-	for i, w := range []float64{5383, 0, 6169, 4628, 0} {
+	for i, w := range []float64{5504, 0, 6169, 4628, 0} {
 		near(t, "FH+Gateway stage Δv", vs.StageDV[i], w, 1)
 	}
-	near(t, "FH+Gateway Σ Δv", vs.TotalDV, 16179, 2)
-	near(t, "FH+Gateway TWR", vs.LiftoffTWR, 1.61, 0.005)
+	near(t, "FH+Gateway Σ Δv", vs.TotalDV, 16301, 2)
+	near(t, "FH+Gateway TWR", vs.LiftoffTWR, 1.623, 0.005)
 	vs = StackStats(Loadouts["Gateway"].Stages)
 	near(t, "Gateway PPE Δv", vs.StageDV[0], 4628, 1)
 	near(t, "Gateway HALO Δv", vs.StageDV[1], 0, 1)
@@ -158,11 +158,11 @@ func TestEuropaClipperLoadoutsAndStats(t *testing.T) {
 		t.Errorf("Europa-Clipper = %q %q %d stages", e.Name, e.Category, len(e.Stages))
 	}
 	vs := StackStats(l.Stages)
-	for i, w := range []float64{5517, 0, 8472, 1872} {
+	for i, w := range []float64{5647, 0, 8472, 1872} {
 		near(t, "FH+Clipper stage Δv", vs.StageDV[i], w, 1)
 	}
-	near(t, "FH+Clipper Σ Δv", vs.TotalDV, 15861, 2)
-	near(t, "FH+Clipper TWR", vs.LiftoffTWR, 1.62, 0.005)
+	near(t, "FH+Clipper Σ Δv", vs.TotalDV, 15990, 2)
+	near(t, "FH+Clipper TWR", vs.LiftoffTWR, 1.637, 0.005)
 	near(t, "Clipper Δv", StackStats(e.Stages).StageDV[0], 1872, 1)
 }
 

@@ -225,7 +225,7 @@ func TestPadCardRecoverRow(t *testing.T) {
 		t.Fatalf("defaults %+v, want boosters LZ and core ship auto (km 0)", got)
 	}
 	lines := s.recoverLines()
-	if len(lines) != 3 || !strings.Contains(lines[0], "boosters LZ") || !strings.Contains(lines[1], "core ship auto") || !strings.Contains(lines[2], "LZ: LC-13") {
+	if len(lines) != 3 || !strings.Contains(lines[0], "boosters LZ") || !strings.Contains(lines[1], "core drone ship auto") || !strings.Contains(lines[2], "LZ: LC-13") {
 		t.Errorf("row = %q, want boosters LZ / core ship auto / the LZ's name", lines)
 	}
 	// keys: focus the row, → on boosters goes LZ -> ship, space to the core, → ship -> none
@@ -267,7 +267,7 @@ func TestPadCardRecoverRow(t *testing.T) {
 	// 140 x 40: the row is on the card and every line of the frame fits
 	s = padSpawn(t, "Falcon-Heavy")
 	out := ansi.Strip(s.Render(140, 40))
-	for _, want := range []string{"RECOVER", "recover:  boosters LZ", "core ship auto", "LZ: LC-13"} {
+	for _, want := range []string{"RECOVER", "boosters LZ", "core drone ship auto", "LZ: LC-13"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("140x40 card lacks %q:\n%s", want, out)
 		}

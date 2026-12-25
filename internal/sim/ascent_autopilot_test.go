@@ -138,12 +138,13 @@ func checkCutoff(t *testing.T, w *World, c *spacecraft.Spacecraft, plane orbital
 // Falcon 9 + Dragon from the drop, engaged on the upper stage, the pilot gone to
 // the booster 3 s later: it cuts itself off and the booster still lands. 400 km
 // is the ADR's flight (grill: 6,401 m/s, 200 x 403), 200 km the round one
-// (6,343 m/s, 200 x 202).
+// (6,343 m/s, 200 x 202). Since 2026-12-23 (F9 first stage 22.2 t, was 25.6) the
+// drop is at 71 km, not 64: 6,351 m/s to 209 x 400, 6,277 m/s to 200.
 func TestAscentFalconUpperStageFliesAloneFromTheDrop(t *testing.T) {
 	slowTest(t)
 	for _, tc := range []struct{ alt, pe, dv, apTol float64 }{
-		{400e3, 201.8, 6400, 0.05},
-		{200e3, 199, 6337, 0.5}, // a round orbit cuts on the low point, the high one is already past
+		{400e3, 209.25, 6351, 0.05},
+		{200e3, 199, 6277, 0.5}, // a round orbit cuts on the low point, the high one is already past
 	} {
 		w, c, b := f9Drop(t)
 		t0, dv0 := w.Clock.SimTime, c.RemainingDeltaV()

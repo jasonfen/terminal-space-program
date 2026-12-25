@@ -56,16 +56,17 @@ func f9Rows() []string {
 // and telemetry hardware, so giving the stages a probe command source and a
 // basic antenna must add no kilogram: mass, delta-v and liftoff TWR of both
 // parts and of every shipped vehicle that stacks them stay identical.
+// f9-s1 dry 22.2 t since 2026-12-23 (was 25.6), Falcon Heavy cores with it.
 var f9Golden = []string{
-	"part:f9-s1|1|25600.000|411000.000|438275.636|7844.063534|1.769886",
+	"part:f9-s1|1|22200.000|411000.000|434653.091|8216.523648|1.784637",
 	"part:f9-s2|1|4000.000|107500.000|111761.818|11356.592209|0.895066",
-	"loadout:Falcon-9|2|29600.000|518500.000|550037.455|15188.841767|1.410264|craft 550037.455",
-	"loadout:Falcon-Heavy|3|80800.000|1340500.000|1426588.727|16946.421960|1.631230|craft 1426588.727",
-	"loadout:Falcon-Heavy-Gateway|5|95127.000|1343270.000|1444623.495|16179.381172|1.610866|craft 1444623.495",
-	"loadout:Falcon-9-Dragon|4|39100.000|521062.000|563521.273|11312.494277|1.376520|craft 563521.273",
-	"loadout:Falcon-9-Cargo-Dragon|4|39100.000|521062.000|566028.273|10687.875847|1.370423|craft 566028.273",
-	"loadout:Falcon-Heavy-Europa-Clipper|4|83850.000|1343250.000|1432588.364|15860.714405|1.624398|craft 1432588.364",
-	"loadout:Falcon-9-Starlink-24|26|47360.000|518980.000|569439.927|11948.111209|1.362212|craft 569439.927",
+	"loadout:Falcon-9|2|26200.000|518500.000|546414.909|15241.080309|1.419614|craft 546414.909",
+	"loadout:Falcon-Heavy|3|70600.000|1340500.000|1415721.091|17080.516654|1.643752|craft 1415721.091",
+	"loadout:Falcon-Heavy-Gateway|5|84927.000|1343270.000|1433755.858|16300.561250|1.623076|craft 1433755.858",
+	"loadout:Falcon-9-Dragon|4|35700.000|521062.000|559898.727|11359.103384|1.385426|craft 559898.727",
+	"loadout:Falcon-9-Cargo-Dragon|4|35700.000|521062.000|562405.727|10733.505311|1.379250|craft 562405.727",
+	"loadout:Falcon-Heavy-Europa-Clipper|4|73650.000|1343250.000|1421720.727|15990.161691|1.636815|craft 1421720.727",
+	"loadout:Falcon-9-Starlink-24|26|43960.000|518980.000|565817.382|11992.660259|1.370934|craft 565817.382",
 }
 
 func TestF9ControlAndAntennaAddNoMass(t *testing.T) {
@@ -111,13 +112,13 @@ func TestF9StagesCarryProbeCoreAndBasicAntenna(t *testing.T) {
 	}
 }
 
-// ADR 0064 decision 3: the F9 stages carry SpaceX's published figures. The
-// f9-s1 rows that did not move are pinned too, so a swapped source (Wikipedia's
-// 22,200 kg core) reads red.
+// ADR 0064 decision 3: the F9 stages carry published figures. f9-s1 dry mass is
+// 22,200 kg since 2026-12-23 (was SpaceX's 25,600): CRS-32 brought 3.0 t to 51.6
+// degrees with the booster back at LZ-1, and the game ran dry at 25,600.
 func TestF9StagesTakePublishedFigures(t *testing.T) {
 	s1, _ := BuildStage("f9-s1")
 	s2, _ := BuildStage("f9-s2")
-	if s1.DiameterM != 3.7 || s1.DryMass != 25600 || s1.FuelMass != 411000 || s1.Thrust != 7607000 || s1.Isp != 282 {
+	if s1.DiameterM != 3.7 || s1.DryMass != 22200 || s1.FuelMass != 411000 || s1.Thrust != 7607000 || s1.Isp != 282 {
 		t.Errorf("f9-s1 = %gm dry %g fuel %g thrust %g isp %g", s1.DiameterM, s1.DryMass, s1.FuelMass, s1.Thrust, s1.Isp)
 	}
 	if s2.DiameterM != 3.7 || s2.DryMass != 4000 || s2.Thrust != 981000 || s2.Isp != 348 || s2.FuelMass != 107500 {

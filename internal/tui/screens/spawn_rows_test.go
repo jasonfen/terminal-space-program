@@ -98,8 +98,8 @@ func TestSpawnRowTailIsDim(t *testing.T) {
 			continue // the plain Falcon 9 row; the - stacks (Crew, Cargo, Starlink) carry more stages
 		}
 		checked++
-		if !strings.Contains(p, "dry 29.60 t") { // ADR 0064 decision 3
-			t.Errorf("Falcon 9 row dry cell: %q, want dry 29.60 t", p)
+		if !strings.Contains(p, "dry 26.20 t") { // F9 first stage 22.2 t since 2026-12-23
+			t.Errorf("Falcon 9 row dry cell: %q, want dry 26.20 t", p)
 		}
 		r := raw[i]
 		tailAt := strings.Index(r, "2 stages")
@@ -176,7 +176,7 @@ func TestSpawnFormStarlinkRow(t *testing.T) {
 	if groupOfRow != "Satellites & Payloads" {
 		t.Errorf("row is under %q, want Satellites & Payloads", groupOfRow)
 	}
-	if !regexp.MustCompile(`dry 47\.36 t\s+fuel .*Isp 282s\s+26 stages`).MatchString(row) {
-		t.Errorf("row = %q, want dry 47.36 t, Isp 282s and 26 stages (the width guard: a 24-cell name pushes Isp off every row, ADR 0073 guard 10)", row)
+	if !regexp.MustCompile(`dry 43\.96 t\s+fuel .*Isp 282s\s+26 stages`).MatchString(row) {
+		t.Errorf("row = %q, want dry 43.96 t, Isp 282s and 26 stages (the width guard: a 24-cell name pushes Isp off every row, ADR 0073 guard 10)", row)
 	}
 }

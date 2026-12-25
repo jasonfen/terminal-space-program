@@ -30,12 +30,12 @@ func TestUnmarkedVesselBoxesByteIdentical(t *testing.T) {
 			[]string{"PROPELLANT", "  fuel:     100%                mass:     2902 t", "  Δv:       3518 / 18872 m/s    Δv→circ:  —", "  monoprop: 11.85 t             rcs:      8.83 m/s", "  cargo:    —                   hold:     —"},
 			[]string{"STAGES  ◉●●  ▸ S-IC (1/3) [space]"}}},
 		{"Falcon-9", false, golden{
-			[]string{"ENGINE", "  throttle: 40% idle              mode:  main", "  TWR:      0.56 (max 1.41)", "  node:     —"},
-			[]string{"PROPELLANT", "  fuel:     100%                mass:     550.0 t", "  Δv:       3803 / 15189 m/s    Δv→circ:  —", "  monoprop: 1.937 t             rcs:      7.61 m/s", "  cargo:    —                   hold:     —"},
+			[]string{"ENGINE", "  throttle: 40% idle              mode:  main", "  TWR:      0.57 (max 1.42)", "  node:     —"},
+			[]string{"PROPELLANT", "  fuel:     100%                mass:     546.4 t", "  Δv:       3858 / 15241 m/s    Δv→circ:  —", "  monoprop: 1.715 t             rcs:      6.78 m/s", "  cargo:    —                   hold:     —"},
 			[]string{"STAGES  ◉●  ▸ F9-S1 (1/2) [space]"}}},
 		{"Falcon-9", true, golden{
-			[]string{"ENGINE  ● BURN", "  throttle: 40% ● FIRING T+42s    mode:  main", "  TWR:      0.56 (max 1.41)", "  node:     —"},
-			[]string{"PROPELLANT", "  fuel:     100%                mass:     550.0 t", "  Δv:       3803 / 15189 m/s    Δv→circ:  —", "  monoprop: 1.937 t             rcs:      7.61 m/s", "  cargo:    —                   hold:     —"},
+			[]string{"ENGINE  ● BURN", "  throttle: 40% ● FIRING T+42s    mode:  main", "  TWR:      0.57 (max 1.42)", "  node:     —"},
+			[]string{"PROPELLANT", "  fuel:     100%                mass:     546.4 t", "  Δv:       3858 / 15241 m/s    Δv→circ:  —", "  monoprop: 1.715 t             rcs:      6.78 m/s", "  cargo:    —                   hold:     —"},
 			[]string{"STAGES  ◉●  ▸ F9-S1 (1/2) [space]"}}},
 		{"Relay-Tug", false, golden{
 			[]string{"ENGINE", "  throttle: 40% idle              mode:  main", "  TWR:      0.19 (max 0.48)", "  node:     —"},
