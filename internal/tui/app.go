@@ -3141,10 +3141,10 @@ func (a *App) askReleaseBatch(name string, n int, note string) {
 	c.stamp, c.stamped = a.currentAskContext(), true
 }
 
-// ascending is whether the launch autopilot flies the active vessel.
+// ascending is whether the launch autopilot holds the active vessel's nose.
 func (a *App) ascending() bool {
 	c := a.world.ActiveCraft()
-	return c != nil && c.Ascent != nil
+	return c != nil && c.Ascent.Flying()
 }
 
 // startAscent is the L key (ADR 0081): an ascent in progress asks to stop;
@@ -3152,8 +3152,12 @@ func (a *App) ascending() bool {
 func (a *App) startAscent() {
 	c := a.world.ActiveCraft()
 	if c != nil && c.Ascent != nil {
-		k := a.raiseCard(cardStopAscent, screens.NewCard(a.screensTheme(), "Stop the ascent?", "engine cut, "+c.Name+" coasts",
-			[]screens.CardRow{yesRow("stop"), outRow("keep climbing")}, 0),
+		note := "engine cut, " + c.Name + " coasts"
+		if c.Ascent.Coast {
+			note = "no finishing burn, " + c.Name + " coasts"
+		}
+		k := a.raiseCard(cardStopAscent, screens.NewCard(a.screensTheme(), "Stop the ascent?", note,
+			[]screens.CardRow{yesRow("stop"), outRow("keep flying")}, 0),
 			func(a *App, id string) (tea.Model, tea.Cmd) {
 				if id == rowYes {
 					a.world.StopAscent()

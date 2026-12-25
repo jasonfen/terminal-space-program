@@ -438,3 +438,15 @@ func ModuleNosePayloadTop(id string) int {
 	}
 	return 0
 }
+
+// StageTier is the catalog tier of the part a stage is named for ("booster",
+// "sustainer", "transfer", "payload", "tug"), "" for a stage no catalog part
+// carries that name (a VAB composition).
+func StageTier(name string) string {
+	for _, m := range StageCatalog {
+		if m.Name == name && m.Tier != "" {
+			return m.Tier
+		}
+	}
+	return ""
+}

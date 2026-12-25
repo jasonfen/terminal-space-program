@@ -23,7 +23,24 @@ type AscentAutopilot struct {
 	TGo        float64      // seconds to cutoff
 	PitchRad   float64      // last commanded pitch above the horizon
 	Cut        bool         // the engine was cut at the target this tick
+
+	Terminal bool // the speed is made short of the orbit: steer the low point to safety
+	Over     bool // Terminal: the high point was past the typed altitude this tick
+	Settle   time.Time // Terminal: from then on any safe orbit is cut on
+	Settled  bool      // Terminal: that time has passed
+
+	Coast   bool    // past first cutoff: the finishing burn is planted or firing
+	NodeID  uint64  // the planted finishing burn
+	Period  float64 // its round-orbit period, what tells its burn from another
+	Burning bool    // the finishing burn has ignited
+
+	Rising    bool      // liftoff with no air: straight up until RiseUntil
+	RiseUntil time.Time // zero until the vessel has left the ground
 }
+
+// Flying reports whether the autopilot holds the nose and the throttle: not in
+// the coast, and not when it is off.
+func (a *AscentAutopilot) Flying() bool { return a != nil && !a.Coast }
 
 // Spacecraft is the player vessel. Mass split: DryMass is the bus, Fuel
 // is consumable. State is relative to Primary.
@@ -176,7 +193,7 @@ type Spacecraft struct {
 	ActiveBurn *ActiveBurn
 	// swapped is true while onEngine has the SuperDraco figures in the lit
 	// stage (the state the old Thrust == SuperThrust comparison stood in for).
-	swapped bool
+	swapped    bool
 	ManualBurn *ManualBurn
 
 	// RendezvousPlan is the last Rendezvous Burn planted from the picker,
