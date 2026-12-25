@@ -9,6 +9,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
 var bracketKey = regexp.MustCompile(`\[([^\]]+)\]`)
@@ -17,7 +18,7 @@ var bracketKey = regexp.MustCompile(`\[([^\]]+)\]`)
 // keymap matches on ("space" is " ").
 func keyToken(tok string) string {
 	if tok == "space" {
-		return " "
+		return screens.KeySpace
 	}
 	return tok
 }

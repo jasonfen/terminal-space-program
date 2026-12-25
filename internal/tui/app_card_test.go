@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ADR 0054 slice A (#633 part 1): the four flight asks (E end flight, D
@@ -71,7 +72,7 @@ func flightAsks() []flightAsk {
 			landed: func(a *App) bool { return len(a.world.Crafts) > deployBaseN },
 		},
 		{
-			name: "quickload", key: tea.KeyMsg{Type: tea.KeyF9}, title: "Load the quicksave?",
+			name: "quickload", key: keytest.Code(tea.KeyF9), title: "Load the quicksave?",
 			act: "load", out: "cancel", open: "cancel",
 			setup: func(t *testing.T) *App {
 				a, _ := savedGameApp(t, "l")
@@ -187,7 +188,7 @@ func TestCardOpensOnTheSafeRow(t *testing.T) {
 		if !strings.Contains(card, "▸ "+c.open) {
 			t.Errorf("%s: card does not open on %q:\n%s", c.name, c.open, card)
 		}
-		a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		a.Update(keytest.Code(tea.KeyEnter))
 		if c.landed(a) {
 			t.Errorf("%s: enter on a freshly opened card changed the world", c.name)
 		}
@@ -225,14 +226,14 @@ func TestCardEveryActionAsksTwice(t *testing.T) {
 			a := c.setup(t)
 			a.Update(c.key)
 			if c.open != c.act {
-				a.Update(tea.KeyMsg{Type: tea.KeyUp}) // to the action row
+				a.Update(keytest.Code(tea.KeyUp)) // to the action row
 			}
-			a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			a.Update(keytest.Code(tea.KeyEnter))
 			if c.landed(a) {
 				t.Fatalf("enter on the action row acted at once")
 			}
-			a.Update(tea.KeyMsg{Type: tea.KeyUp}) // to 'yes, ...'
-			a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			a.Update(keytest.Code(tea.KeyUp)) // to 'yes, ...'
+			a.Update(keytest.Code(tea.KeyEnter))
 			if !c.landed(a) {
 				t.Errorf("enter on the confirm row did not act")
 			}
@@ -248,7 +249,7 @@ func TestCardEveryActionAsksTwice(t *testing.T) {
 					if way == "n" {
 						a.Update(keyRunes("n"))
 					} else {
-						a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+						a.Update(keytest.Code(tea.KeyEsc))
 					}
 					if _, ok := cardUp(a, c.title); ok {
 						t.Errorf("%s (second step %v): the way out left the card up", way, second)
@@ -269,9 +270,9 @@ func TestCardEnterOnWayOutActsAtOnce(t *testing.T) {
 		a := c.setup(t)
 		a.Update(c.key)
 		if c.open == c.act {
-			a.Update(tea.KeyMsg{Type: tea.KeyDown}) // onto the way out
+			a.Update(keytest.Code(tea.KeyDown)) // onto the way out
 		}
-		a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		a.Update(keytest.Code(tea.KeyEnter))
 		if _, ok := cardUp(a, c.title); ok {
 			t.Errorf("%s: enter on the way-out row left the card up", c.name)
 		}
@@ -377,7 +378,7 @@ func TestQuitCardClickDoesNotReachThePauseMenu(t *testing.T) {
 		testStateDirs(t)
 		a, _ := New(nil)
 		a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-		a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		a.Update(keytest.Code(tea.KeyEsc))
 		a.Update(keyRunes("q"))
 		return a
 	}
@@ -456,6 +457,6 @@ func cardKindUp(a *App, k cardKind) bool { return a.card != nil && a.card.kind =
 // pressTwice presses the rune r twice and returns the second Update's result:
 // an action row asks once more (call 1), so a learned y now takes y, y.
 func pressTwice(a *App, r rune) (tea.Model, tea.Cmd) {
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-	return a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	a.Update(keytest.Runes([]rune{r}))
+	return a.Update(keytest.Runes([]rune{r}))
 }

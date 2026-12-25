@@ -10,6 +10,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
 )
 
@@ -91,7 +92,7 @@ func TestSiteHoldKeysUnderTheAutopilot(t *testing.T) {
 	if !c.Landing.ROD || c.Landing.RODRateMps != -sim.RODStepMps {
 		t.Errorf("q: ROD=%v rate=%v, want ROD at %v", c.Landing.ROD, c.Landing.RODRateMps, -sim.RODStepMps)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}, Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune{'e'})))
 	if got, want := c.Landing.RODRateMps, -sim.RODStepMps+sim.RODFineStepMps; got < want-1e-9 || got > want+1e-9 {
 		t.Errorf("alt+e: rate %v, want %v (a 0.3 m/s click)", got, want)
 	}
@@ -241,7 +242,7 @@ func TestArrowsTrimUnderNoseHoldAndMoveAimUnderAuto(t *testing.T) {
 	if c.Landing.AimAlongM != 0 || c.Landing.AimAcrossM != 0 {
 		t.Errorf("q hold: aim moved to %v / %v, want the aim arrows to be N-only", c.Landing.AimAlongM, c.Landing.AimAcrossM)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'|'}})
+	a.Update(keytest.Runes([]rune{'|'}))
 	if c.PitchTrim != 0 || c.HeadingTrim != 0 || !c.Landing.Engaged || c.AttitudeMode != spacecraft.BurnSite {
 		t.Errorf("| under q: trims %v / %v engaged %v hold %v, want both trims zero and the hold left alone", c.PitchTrim, c.HeadingTrim, c.Landing.Engaged, c.AttitudeMode)
 	}
@@ -249,7 +250,7 @@ func TestArrowsTrimUnderNoseHoldAndMoveAimUnderAuto(t *testing.T) {
 	c.Landing = &spacecraft.LandingAutopilot{Engaged: true} // Site+ auto, the flag ~300 km down the track
 	a.Update(keyType(tea.KeyRight))
 	a.Update(keyType(tea.KeyDown))
-	a.Update(tea.KeyMsg{Type: tea.KeyRight, Alt: true})
+	a.Update(keytest.Alt(keytest.Code(tea.KeyRight)))
 	if got, want := c.Landing.AimAlongM, sim.SiteShiftRungFarM+sim.SiteShiftFineM; math.Abs(got-want) > 1e-9 {
 		t.Errorf("auto: aim along %v, want %v (→ one far rung, alt+→ 10 m)", got, want)
 	}
@@ -259,7 +260,7 @@ func TestArrowsTrimUnderNoseHoldAndMoveAimUnderAuto(t *testing.T) {
 	if c.PitchTrim != 0 || c.HeadingTrim != 0 {
 		t.Errorf("auto: arrows wrote trims %v / %v", c.PitchTrim, c.HeadingTrim)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'|'}})
+	a.Update(keytest.Runes([]rune{'|'}))
 	if c.Landing.AimAlongM != 0 || c.Landing.AimAcrossM != 0 {
 		t.Errorf("| under auto: aim %v / %v, want cleared", c.Landing.AimAlongM, c.Landing.AimAcrossM)
 	}
@@ -274,8 +275,8 @@ func TestSiteLettersPulseOnlyWithRCSArmed(t *testing.T) {
 	a.world.NavMode = sim.NavSite
 	a.world.CycleEngineMode() // RCS armed
 	v0, hold := c.State.V, c.AttitudeMode
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	a.Update(keytest.Runes([]rune{'a'}))
+	a.Update(keytest.Runes([]rune{'q'}))
 	if dv := c.State.V.Sub(v0).Norm(); math.Abs(dv-math.Sqrt2*c.RCSPulseDV()) > 1e-6 { // left and fwd are orthogonal
 		t.Errorf("a then q with RCS armed moved dv %.4f, want two orthogonal pulses of %.2f", dv, c.RCSPulseDV())
 	}
@@ -284,7 +285,7 @@ func TestSiteLettersPulseOnlyWithRCSArmed(t *testing.T) {
 	}
 	c.Landing = &spacecraft.LandingAutopilot{Engaged: true}
 	v1 := c.State.V
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	a.Update(keytest.Runes([]rune{'d'}))
 	if c.State.V != v1 {
 		t.Error("pulse fired under Site+ auto")
 	}

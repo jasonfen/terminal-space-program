@@ -5,10 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // rotateAboutAxis rotates v about axis by angle radians (Rodrigues'
@@ -47,7 +46,7 @@ func TestRendezvousNudgeSuccessQuotesArrivalSpeed(t *testing.T) {
 	a.world.ActiveCraftIdx = 0
 	a.world.SetTargetCraft(1)
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'K'}})
+	a.Update(keytest.Runes([]rune{'K'}))
 
 	if a.statusMsg == "" {
 		t.Fatal("K produced no status message")

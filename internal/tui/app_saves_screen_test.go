@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -15,13 +16,13 @@ import (
 func press(a *App, s string) {
 	switch s {
 	case "enter":
-		a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		a.Update(keytest.Code(tea.KeyEnter))
 	case "esc":
-		a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		a.Update(keytest.Code(tea.KeyEsc))
 	case "down":
-		a.Update(tea.KeyMsg{Type: tea.KeyDown})
+		a.Update(keytest.Code(tea.KeyDown))
 	default:
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)})
+		a.Update(keytest.Runes([]rune(s)))
 	}
 }
 

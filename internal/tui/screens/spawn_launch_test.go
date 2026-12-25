@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -231,13 +232,13 @@ func TestPadCardRecoverRow(t *testing.T) {
 	// keys: focus the row, → on boosters goes LZ -> ship, space to the core, → ship -> none
 	s.fieldIdx = recoverFieldIdx
 	s.HandleKey("right")
-	s.HandleKey(" ")
+	s.HandleKey(KeySpace)
 	s.HandleKey("right")
 	if got := s.SelectedRecover(); got[0].Mode != spacecraft.RecoverShip || got[0].ShipKm != 250 || got[1].Mode != spacecraft.RecoverNone {
 		t.Errorf("after right, space, right: %+v, want boosters ship 250 and core none", got)
 	}
 	// enter on a ship types its km; enter keeps; a digit past four is ignored; the next enter launches
-	s.HandleKey(" ")
+	s.HandleKey(KeySpace)
 	if a := s.HandleKey("enter"); a != SpawnActionNone || !s.recEditing || !s.CapturingText() {
 		t.Fatalf("enter on a ship: action %v editing %v, want the typing box open", a, s.recEditing)
 	}

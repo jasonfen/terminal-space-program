@@ -1,12 +1,12 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // TestFlashSetsOneLifetime pins the ADR 0048 contract: every Event Flash
@@ -83,11 +83,11 @@ func TestSpaceCutsAnOpenChute(t *testing.T) {
 	a.world.Crafts[0] = c
 	a.world.ActiveCraftIdx = 0
 	c.ChuteState = spacecraft.ChuteDeployed
-	pressMsg(a, tea.KeyMsg{Type: tea.KeySpace})
+	pressMsg(a, keytest.Space())
 	if c.ChuteState != spacecraft.ChuteCut || a.statusMsg != "chute cut" {
 		t.Errorf("state %v, flash %q: want CUT, %q", c.ChuteState, a.statusMsg, "chute cut")
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeySpace})
+	pressMsg(a, keytest.Space())
 	if c.ChuteState != spacecraft.ChuteCut || len(a.world.Crafts) != 1 {
 		t.Errorf("second press changed state to %v, crafts %d", c.ChuteState, len(a.world.Crafts))
 	}

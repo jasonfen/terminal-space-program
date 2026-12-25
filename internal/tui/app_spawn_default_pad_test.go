@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // openLaunchpadSpawn opens the spawn form through the real 'n' handler and
@@ -19,13 +20,13 @@ func openLaunchpadSpawn(t *testing.T, scenario *sim.StartScenario) *App {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	pressMsg(a, keytest.Runes([]rune{'n'}))
 	if a.active != screenSpawn {
 		t.Fatalf("'n' did not open the spawn form (active=%v)", a.active)
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyTab})
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRight})
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRight})
+	pressMsg(a, keytest.Code(tea.KeyTab))
+	pressMsg(a, keytest.Code(tea.KeyRight))
+	pressMsg(a, keytest.Code(tea.KeyRight))
 	if !a.spawn.SelectedLaunchpad() {
 		t.Fatalf("setup: form did not reach LAUNCHPAD mode")
 	}
@@ -42,7 +43,7 @@ func TestDefaultPadForKernIsEquatorial(t *testing.T) {
 	if got := lumen.spawn.SelectedLatitudeDeg(); got != 0 {
 		t.Fatalf("Lumen default pad latitude = %v, want 0 (equatorial)", got)
 	}
-	pressMsg(lumen, tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(lumen, keytest.Code(tea.KeyEnter))
 	if lumen.active != screenOrbit {
 		t.Fatalf("Enter did not spawn (active=%v)", lumen.active)
 	}

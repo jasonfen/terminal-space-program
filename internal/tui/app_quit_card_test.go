@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -79,10 +80,10 @@ func TestQuitPromptIsACardOverTheScreen(t *testing.T) {
 			}
 			a.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 			if from == "map ctrl+c" {
-				a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+				a.Update(keytest.Code(tea.KeyCtrlC))
 			} else {
-				a.Update(tea.KeyMsg{Type: tea.KeyEsc})
-				a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+				a.Update(keytest.Code(tea.KeyEsc))
+				a.Update(keytest.Runes([]rune{'q'}))
 			}
 			out := a.View()
 			rows, col := quitCardRows(out, "Save before quitting?")
@@ -121,8 +122,8 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 	dir := testStateDirs(t)
 	a, _ := New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyCtrlC))
+	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
 	if !isQuitCmd(cmd) {
 		t.Fatal("enter on Yes did not quit")
 	}
@@ -134,12 +135,12 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 	dir = testStateDirs(t)
 	a, _ = New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	a.Update(tea.KeyMsg{Type: tea.KeyDown})
+	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code(tea.KeyDown))
 	if got := cursorRow(t, a, "Save before quitting?"); got != "No" {
 		t.Fatalf("down moved the cursor to %q, want No", got)
 	}
-	_, cmd = a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd = a.Update(keytest.Code(tea.KeyEnter))
 	if isQuitCmd(cmd) {
 		t.Fatal("enter on No quit")
 	}
@@ -154,16 +155,16 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 	testStateDirs(t)
 	a, _ = New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	a.Update(tea.KeyMsg{Type: tea.KeyDown})
-	a.Update(tea.KeyMsg{Type: tea.KeyDown})
-	_, cmd = a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code(tea.KeyDown))
+	a.Update(keytest.Code(tea.KeyDown))
+	_, cmd = a.Update(keytest.Code(tea.KeyEnter))
 	if isQuitCmd(cmd) || cardKindUp(a, cardQuit) {
 		t.Fatal("enter on Back quit or left the card open")
 	}
 	// Up wraps from the top row to Back rather than running off.
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	a.Update(tea.KeyMsg{Type: tea.KeyUp})
+	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code(tea.KeyUp))
 	if got := cursorRow(t, a, "Save before quitting?"); got != "Back" {
 		t.Errorf("up from the top landed on %q, want Back", got)
 	}
@@ -176,7 +177,7 @@ func TestGuestQuitCardOffersNoDecline(t *testing.T) {
 	a, _ := New(nil)
 	a.guestSave = func(*sim.World) error { return nil }
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	rows, _ := quitCardRows(a.View(), "Quit?")
 	if rows == nil {
 		t.Fatalf("guest: no quit card:\n%s", ansi.Strip(a.View()))
@@ -190,8 +191,8 @@ func TestGuestQuitCardOffersNoDecline(t *testing.T) {
 			t.Errorf("guest card lacks %q:\n%s", want, card)
 		}
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyDown})
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyDown))
+	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
 	if isQuitCmd(cmd) || cardKindUp(a, cardQuit) {
 		t.Error("guest: second row should be Stay")
 	}
@@ -203,8 +204,8 @@ func TestQuitCardFromThePauseMenuReplacesIt(t *testing.T) {
 	testStateDirs(t)
 	a, _ := New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	a.Update(keytest.Code(tea.KeyEsc))
+	a.Update(keytest.Runes([]rune{'q'}))
 	out := ansi.Strip(a.View())
 	if strings.Contains(out, "Save Game") || strings.Contains(out, "[esc] fly") {
 		t.Errorf("the pause card is still drawn under the quit card:\n%s", out)

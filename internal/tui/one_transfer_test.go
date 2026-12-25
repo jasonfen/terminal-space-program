@@ -16,6 +16,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func s7Moon(t *testing.T) *App {
@@ -155,7 +156,7 @@ func s7NoBurn(t *testing.T, a *App, what string) {
 func TestPlannerClearAllStopsBurnUnderWarpAndAcrossSaveLoad(t *testing.T) {
 	a := s7MercuryBurning(t, 2)
 	pressKey(a, 'm')
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
+	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
 	a.Update(cmd())
 	s7RoundTrip(t, a)
 	s7NoBurn(t, a, "after ctrl+k and save/load")
@@ -177,8 +178,8 @@ func TestPlannerDeletingEveryRowStopsFiringBurn(t *testing.T) {
 			t.Fatal("the burn stopped before the last row was deleted")
 		}
 		pressKey(a, 'm')
-		a.Update(tea.KeyMsg{Type: tea.KeyUp}) // Plan Cursor off the new-node row onto the last planted row
-		_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		a.Update(keytest.Code(tea.KeyUp)) // Plan Cursor off the new-node row onto the last planted row
+		_, cmd := a.Update(keytest.Code(tea.KeyCtrlD))
 		if cmd == nil {
 			t.Fatal("ctrl+d produced no Cmd")
 		}
@@ -199,7 +200,7 @@ func TestPlannerClearAllWithNothingFiringDoesNotClaimAStop(t *testing.T) {
 	a := s7Moon(t)
 	pressKey(a, 'H')
 	pressKey(a, 'm')
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
+	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
 	a.Update(cmd())
 	if strings.Contains(a.statusMsg, "burn stopped") {
 		t.Errorf("flash %q claims a burn stopped when none was firing", a.statusMsg)

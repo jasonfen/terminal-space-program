@@ -11,6 +11,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // sharedStationApp is an App flying a Gateway with an own tug on radial 1 and
@@ -60,7 +61,7 @@ func TestUndockListOnASharedStackReleasesTheFriendAndRefusesOwnRows(t *testing.T
 		t.Errorf("list lacks the rows:\n%s", r)
 	}
 	// the card opens on the friend's row: enter releases through the ledger
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
 	if cmd == nil {
 		t.Fatal("enter on the friend's row sent nothing")
 	}
@@ -70,8 +71,8 @@ func TestUndockListOnASharedStackReleasesTheFriendAndRefusesOwnRows(t *testing.T
 	// an own vessel's row: up from the friend's, enter
 	a = sharedStationApp(t)
 	a, _ = pressUndock(t, a)
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyUp})
-	_, cmd = a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(a, keytest.Code(tea.KeyUp))
+	_, cmd = a.Update(keytest.Code(tea.KeyEnter))
 	if cmd != nil {
 		if _, ok := cmd().(ReleaseGuestMsg); ok {
 			t.Error("an own vessel's row released the friend")

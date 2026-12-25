@@ -8,12 +8,13 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // pressUndock sends [U] and returns whatever command the App produced.
 func pressUndock(t *testing.T, a *App) (*App, tea.Cmd) {
 	t.Helper()
-	m, cmd := a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'U'}})
+	m, cmd := a.Update(keytest.Runes([]rune{'U'}))
 	got, ok := m.(*App)
 	if !ok {
 		t.Fatalf("Update returned %T", m)
@@ -60,7 +61,7 @@ func TestUndockFromTheOwnerSeatReleasesThroughTheLedger(t *testing.T) {
 	if a.card == nil || a.card.kind != cardUndockList {
 		t.Fatalf("[U] on an owner-held cross-player stack raised no list")
 	}
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
 	if cmd == nil {
 		t.Fatalf("enter on the friend's row produced no intent")
 	}

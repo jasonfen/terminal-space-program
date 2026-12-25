@@ -5,9 +5,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // copilotApp puts an App in the terminal phase holding the copilot seat,
@@ -38,7 +37,7 @@ func TestCopilotWarpKeysBrakeAndRelease(t *testing.T) {
 
 	// Up from the following seat is the one thing the copilot may not do.
 	a.statusMsg = ""
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	a.Update(keytest.Runes([]rune{'.'}))
 	if w.RendezvousArm.BrakeIdx != -1 {
 		t.Errorf("[.] from the following seat set a brake: BrakeIdx = %d", w.RendezvousArm.BrakeIdx)
 	}
@@ -51,7 +50,7 @@ func TestCopilotWarpKeysBrakeAndRelease(t *testing.T) {
 
 	// Down brakes the pair.
 	a.statusMsg = ""
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{','}})
+	a.Update(keytest.Runes([]rune{','}))
 	if w.RendezvousArm.BrakeIdx < 0 {
 		t.Fatal("[,] did not brake the pair")
 	}
@@ -75,8 +74,8 @@ func TestCopilotWarpKeysNeverCancelTheAgreement(t *testing.T) {
 	w := a.world
 	w.StepRendezvousBrake(false)
 	for i := 0; i < 12; i++ {
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{','}})
+		a.Update(keytest.Runes([]rune{'.'}))
+		a.Update(keytest.Runes([]rune{','}))
 	}
 	if w.RendezvousArm == nil || !w.RendezvousArm.Approach {
 		t.Fatalf("warp keys ended the terminal-phase agreement: %+v", w.RendezvousArm)
@@ -94,7 +93,7 @@ func TestPilotWarpKeysMoveSelectedWarp(t *testing.T) {
 	w.RendezvousArm.Approach = true
 	w.RendezvousRate = sim.RendezvousRateState{Seat: sim.RendezvousSeatPilot, Handle: "gern"}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	a.Update(keytest.Runes([]rune{'.'}))
 	if w.Clock.WarpIdx != 1 {
 		t.Errorf("pilot's [.] did not step Selected Warp: WarpIdx = %d", w.Clock.WarpIdx)
 	}

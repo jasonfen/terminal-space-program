@@ -6,6 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // The quit flow is two ordinary one-step cards (#699, ADR 0054 amendment
@@ -28,10 +30,10 @@ func quitFlowApp(t *testing.T, where string) (*App, string) {
 	}
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	if where == "menu" {
-		a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		a.Update(keytest.Code(tea.KeyEsc))
 		a.Update(keyRunes("q"))
 	} else {
-		a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+		a.Update(keytest.Code(tea.KeyCtrlC))
 	}
 	if _, ok := cardUp(a, cardSave); !ok {
 		t.Fatalf("%s: no %q card:\n%s", where, cardSave, ansi.Strip(a.View()))
@@ -102,7 +104,7 @@ func TestQuitFlowYesSavesAndQuitsAtOnce(t *testing.T) {
 			if pick == "y" {
 				_, cmd = a.Update(keyRunes("y"))
 			} else {
-				_, cmd = a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+				_, cmd = a.Update(keytest.Code(tea.KeyEnter))
 			}
 			if !isQuitCmd(cmd) {
 				t.Fatalf("%s/%s: Yes did not quit in one press", where, pick)
@@ -128,7 +130,7 @@ func TestQuitFlowNoOpensAreYouSureOnNo(t *testing.T) {
 			t.Fatalf("%s: wrote %v before the answer", where, files)
 		}
 		// enter on the default (No) goes back to the first card.
-		a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		a.Update(keytest.Code(tea.KeyEnter))
 		if _, ok := cardUp(a, cardSave); !ok {
 			t.Fatalf("%s: enter on No did not return to %q", where, cardSave)
 		}
@@ -149,11 +151,11 @@ func TestQuitFlowSureYesQuitsWithoutSaving(t *testing.T) {
 		// Same through the arrows: up to Yes, enter.
 		a, dir = quitFlowApp(t, where)
 		a.Update(keyRunes("n"))
-		a.Update(tea.KeyMsg{Type: tea.KeyUp})
+		a.Update(keytest.Code(tea.KeyUp))
 		if got := cursorRow(t, a, cardSure); got != "Yes" {
 			t.Fatalf("%s: up from No lands on %q", where, got)
 		}
-		if _, cmd = a.Update(tea.KeyMsg{Type: tea.KeyEnter}); !isQuitCmd(cmd) {
+		if _, cmd = a.Update(keytest.Code(tea.KeyEnter)); !isQuitCmd(cmd) {
 			t.Fatalf("%s: up, enter did not quit", where)
 		}
 		if files := savesDirFiles(t, dir); len(files) != 0 {
@@ -185,7 +187,7 @@ func TestQuitFlowBackReturnsToWhereItOpened(t *testing.T) {
 			if depth == 2 {
 				a.Update(keyRunes("n"))
 			}
-			_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+			_, cmd := a.Update(keytest.Code(tea.KeyEsc))
 			if isQuitCmd(cmd) || a.card != nil {
 				t.Fatalf("%s/%d: esc quit or left a card up", where, depth)
 			}
@@ -221,7 +223,7 @@ func TestQuitFlowSwallowsStrayKeys(t *testing.T) {
 			}
 		}
 		for _, k := range []tea.KeyType{tea.KeyF1, tea.KeyTab, tea.KeyLeft, tea.KeyRight} {
-			a.Update(tea.KeyMsg{Type: k})
+			a.Update(keytest.Code(k))
 			if _, ok := cardUp(a, title); !ok {
 				t.Fatalf("%s: key %v changed the card", title, k)
 			}

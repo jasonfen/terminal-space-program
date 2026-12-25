@@ -46,7 +46,7 @@ func (c *SurfaceMarksCard) HandleKey(k string) (flip settings.Chip, ok, closeCar
 		c.cursor = (c.cursor + len(surfaceMarkRows) - 1) % len(surfaceMarkRows)
 	case "down":
 		c.cursor = (c.cursor + 1) % len(surfaceMarkRows)
-	case " ", "space", "enter":
+	case KeySpace, "space", "enter":
 		return surfaceMarkRows[c.cursor].chip, true, false
 	default:
 		for i, r := range surfaceMarkRows {

@@ -12,6 +12,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // testStateDirs isolates both the saves directory (XDG_STATE_HOME) and
@@ -59,7 +60,7 @@ func TestQuicksaveKeyWritesLane(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyF5})
+	a.Update(keytest.Code(tea.KeyF5))
 	files := savesDirFiles(t, dir)
 	if len(files) != 1 || files[0] != save.QuicksaveID {
 		t.Fatalf("saves dir = %v, want exactly [%s]", files, save.QuicksaveID)
@@ -81,11 +82,11 @@ func TestQuickloadKeySwapsWorld(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyF5}) // quicksave at WarpIdx 0
+	a.Update(keytest.Code(tea.KeyF5)) // quicksave at WarpIdx 0
 	old := a.world
 	a.world.Clock.WarpIdx = 4 // diverge so the swap is observable
 
-	a.Update(tea.KeyMsg{Type: tea.KeyF9})
+	a.Update(keytest.Code(tea.KeyF9))
 	if a.world != old {
 		t.Fatal("F9 replaced the world before the y/n confirm was answered")
 	}
@@ -127,11 +128,11 @@ func TestQuickloadConfirmCancels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyF5})
+	a.Update(keytest.Code(tea.KeyF5))
 	old := a.world
 
-	a.Update(tea.KeyMsg{Type: tea.KeyF9})
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	a.Update(keytest.Code(tea.KeyF9))
+	a.Update(keytest.Runes([]rune{'n'}))
 
 	if cardKindUp(a, cardQuickload) {
 		t.Error("quickload card still up after n")
@@ -154,11 +155,11 @@ func TestQuickloadGuestSkipsConfirm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyF5}) // stale solo quicksave on disk
+	a.Update(keytest.Code(tea.KeyF5)) // stale solo quicksave on disk
 	a.guestSave = func(*sim.World) error { return nil }
 	old := a.world
 
-	a.Update(tea.KeyMsg{Type: tea.KeyF9})
+	a.Update(keytest.Code(tea.KeyF9))
 
 	if cardKindUp(a, cardQuickload) {
 		t.Fatal("F9 armed the quickload confirm for a guest, who can never actually load locally")
@@ -183,7 +184,7 @@ func TestQuickloadEmptyLane(t *testing.T) {
 	}
 	old := a.world
 
-	a.Update(tea.KeyMsg{Type: tea.KeyF9})
+	a.Update(keytest.Code(tea.KeyF9))
 	if a.world != old {
 		t.Fatal("F9 on an empty quicksave lane swapped the world")
 	}
@@ -209,7 +210,7 @@ func TestQuickloadEmptyLanePointsToAutosave(t *testing.T) {
 	a.autosave() // a quit-style autosave lands in the ring; no quicksave
 	old := a.world
 
-	a.Update(tea.KeyMsg{Type: tea.KeyF9})
+	a.Update(keytest.Code(tea.KeyF9))
 	if a.world != old {
 		t.Fatal("F9 auto-loaded the autosave — it must stay a no-op signpost, not swap the world")
 	}
@@ -232,7 +233,7 @@ func TestQuitAutosavesToRing(t *testing.T) {
 	}
 
 	// #474: ctrl+c only arms the quit prompt now; [y] is the write.
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	pressTwice(a, 'y')
 	files := savesDirFiles(t, dir)
 	if len(files) != 1 || files[0] != "autosave-1.json" {
@@ -255,7 +256,7 @@ func TestQuicksaveFlashIsBasename(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyF5})
+	a.Update(keytest.Code(tea.KeyF5))
 	if strings.ContainsRune(a.statusMsg, '/') {
 		t.Errorf("statusMsg carries a path: %q", a.statusMsg)
 	}
@@ -300,7 +301,7 @@ func TestOfferResumeAtLaunch(t *testing.T) {
 			t.Fatalf("%s: no resume card with an autosave on disk", c.keys)
 		}
 		for _, r := range c.keys {
-			a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			a.Update(keytest.Runes([]rune{r}))
 		}
 		if a.card != nil {
 			t.Errorf("%s: card still up", c.keys)

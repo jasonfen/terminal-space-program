@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/planner"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // #566 follow-up, the docking lesson from a fresh start: spawn the default
@@ -20,8 +21,8 @@ func TestFreshStartDefaultPartnerDockingLessonIsAffordable(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	w := a.world
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(a, keytest.Runes([]rune{'n'}))
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	if len(w.Crafts) != 2 {
 		t.Fatalf("no partner spawned (crafts=%d)", len(w.Crafts))
 	}

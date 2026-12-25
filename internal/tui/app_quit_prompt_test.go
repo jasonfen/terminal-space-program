@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // isQuitCmd reports whether cmd is (or resolves to) the bubbletea
@@ -28,7 +29,7 @@ func TestCtrlCRaisesQuitPromptInsteadOfQuitting(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	_, cmd := a.Update(keytest.Code(tea.KeyCtrlC))
 
 	if isQuitCmd(cmd) {
 		t.Fatal("ctrl+c quit immediately — it must raise the quit prompt instead (#474)")
@@ -54,7 +55,7 @@ func TestQuitPromptNoWritesNothing(t *testing.T) {
 	}
 	before := savesDirFiles(t, dir)
 
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	a.Update(keyRunes("n")) // Save before quitting? No: Are you sure? (#699)
 	_, cmd := a.Update(keyRunes("y"))
 
@@ -80,7 +81,7 @@ func TestQuitPromptYesWritesAutosave(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	_, cmd := a.Update(keyRunes("y"))
 
 	if !isQuitCmd(cmd) {
@@ -107,8 +108,8 @@ func TestQuitPromptEscReturnsExactlyWhereYouWere(t *testing.T) {
 	wantActive := a.active
 	wantPaused := a.world.Clock.Paused
 
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyCtrlC))
+	_, cmd := a.Update(keytest.Code(tea.KeyEsc))
 
 	if isQuitCmd(cmd) {
 		t.Fatal("esc quit the prompt instead of cancelling it")
@@ -140,7 +141,7 @@ func TestQuitPromptYesSkipsPausedWorld(t *testing.T) {
 	}
 	a.world.Clock.Paused = true
 
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	_, cmd := a.Update(keyRunes("y"))
 
 	if !isQuitCmd(cmd) {
@@ -187,7 +188,7 @@ func TestMenuQuitRowRaisesSameQuitPrompt(t *testing.T) {
 	}
 	a.active = screenMenu
 
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	_, cmd := a.Update(keytest.Runes([]rune{'q'}))
 
 	if isQuitCmd(cmd) {
 		t.Fatal("menu q quit immediately instead of arming the prompt")
@@ -225,8 +226,8 @@ func TestGuestQuitPromptHasNoDecline(t *testing.T) {
 	var wrote bool
 	a.guestSave = func(*sim.World) error { wrote = true; return nil }
 
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	a.Update(keytest.Code(tea.KeyCtrlC))
+	_, cmd := a.Update(keytest.Runes([]rune{'n'}))
 
 	if isQuitCmd(cmd) {
 		t.Fatal("[n] quit a guest session — it must have no decline")
@@ -258,7 +259,7 @@ func TestQuitCardDoubleNStaysAndNYQuitsWithoutSaving(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	_, cmd := pressTwice(a, 'n')
 	if isQuitCmd(cmd) {
 		t.Fatal("n, n quit the game: the second n is No on Are you sure?")
@@ -268,7 +269,7 @@ func TestQuitCardDoubleNStaysAndNYQuitsWithoutSaving(t *testing.T) {
 	}
 
 	a, _ = New(nil)
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	a.Update(keyRunes("n"))
 	if _, cmd = a.Update(keyRunes("y")); !isQuitCmd(cmd) {
 		t.Fatal("n, y did not quit without saving")

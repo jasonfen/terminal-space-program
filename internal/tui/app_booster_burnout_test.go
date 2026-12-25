@@ -1,13 +1,13 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // burningSLSApp is an App flying the marked SLS in orbit with the burn on.
@@ -65,7 +65,7 @@ func TestBoostersBurnedOutFlashesOnce(t *testing.T) {
 func TestSpaceRefusedFlashWhileSolidsBurn(t *testing.T) {
 	a, sls := burningSLSApp(t)
 	n := len(sls.Stages)
-	pressMsg(a, tea.KeyMsg{Type: tea.KeySpace})
+	pressMsg(a, keytest.Space())
 	if a.statusMsg != "boosters still burning" {
 		t.Errorf("statusMsg = %q, want %q", a.statusMsg, "boosters still burning")
 	}

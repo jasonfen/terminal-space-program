@@ -83,7 +83,7 @@ func (b *BossShell) HandleKey(key string) BossAction {
 			b.input = string(r[:len(r)-1])
 		}
 		return BossActionNone
-	case " ":
+	case KeySpace:
 		b.input += " "
 		return BossActionNone
 	default:
