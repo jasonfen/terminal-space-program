@@ -1025,7 +1025,7 @@ arrows trim the nose instead (**Pitch Trim**).
 **Landing View** (ADR 0067):
 `o` with a **Site** or landed vessel targeted: the **Proximity View**'s
 horizon-frame sibling, a side picture through the track plane at the site
-(ground arc under the air's haze over a body with air, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
+(ground arc under the air's haze over a body with air, the body below it painted in its ground colour, ocean under a drone ship, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
 LANDING chip (`alt rate:`, `fwd vel:`, `lat vel:`, `stop:`, `twr:`,
 `throttle:`, `hold:`, `aim:`) and the OVERHEAD inset in the top-right corner
 (along-track true scale, cross axis on its own bar; `F2` hides it). The track

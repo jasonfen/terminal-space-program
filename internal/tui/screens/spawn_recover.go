@@ -185,12 +185,12 @@ func (s *SpawnCraft) recoverLines() []string {
 		case spacecraft.RecoverLZ:
 			v, hasLZ = "LZ", true
 		case spacecraft.RecoverShip:
-			v = fmt.Sprintf("ship %.0f km", p.ShipKm)
+			v = fmt.Sprintf("drone ship %.0f km", p.ShipKm)
 			if p.ShipKm <= 0 {
-				v = "ship auto"
+				v = "drone ship auto"
 			}
 			if focused && s.recEditing && k == s.recCur {
-				v = fmt.Sprintf("ship [%s_] km", s.recInput)
+				v = fmt.Sprintf("drone ship [%s_] km", s.recInput)
 			}
 		default:
 			v = "none"
@@ -201,10 +201,10 @@ func (s *SpawnCraft) recoverLines() []string {
 		}
 		parts = append(parts, tok)
 	}
-	// one stage a line: the box is 38 cells inside and "boosters LZ   core ship 550 km" is 40
-	lines := []string{"  recover:  " + parts[0]}
-	for _, p := range parts[1:] {
-		lines = append(lines, "            "+p)
+	// one stage a line: the box is 38 cells inside, "‹ boosters drone ship [3000_] km ›" is 34
+	var lines []string
+	for _, p := range parts {
+		lines = append(lines, "  "+p)
 	}
 	if hasLZ {
 		lines = append(lines, "  "+s.theme.Dim.Render("LZ: "+s.recoverLZName(-1)))
