@@ -218,6 +218,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 	wc.BatchID, wc.BatchLead, wc.Raise = c.BatchID, c.BatchLead, raiseToWire(c.Raise)
 	wc.Landing = landingToWire(c.Landing) // schema v22 (ADR 0067)
 	wc.NavMode = c.NavFrame               // schema v23 (ADR 0067 P22)
+	wc.Ascent = ascentToWire(c)           // schema v29 (ADR 0081)
 	wc.BatchClampExemptUntilNano = timeToNano(c.BatchClampExemptUntil)
 	wc.LiftoffSimTimeNano = timeToNano(c.LiftoffSimTime) // schema v18
 	return wc
@@ -535,6 +536,7 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 	c.NavFrame = wc.NavMode
 	c.BatchClampExemptUntil = timeFromNano(wc.BatchClampExemptUntilNano)
 	c.LiftoffSimTime = timeFromNano(wc.LiftoffSimTimeNano) // schema v18
+	ascentFromWire(wc.Ascent, c)                           // last: it reads the primary, nodes and burn
 	return c, nil
 }
 
@@ -579,6 +581,66 @@ func landingFromWire(w *LandingWire) *spacecraft.LandingAutopilot {
 	return &spacecraft.LandingAutopilot{Engaged: w.Engaged, Nose: w.Nose, Phase: spacecraft.LandingPhase(w.Phase), ROD: w.ROD,
 		RODRateMps: w.RODRateMps, ThrottleHeld: w.ThrottleHeld, AimAlongM: w.AimAlongM, AimAcrossM: w.AimAcrossM,
 		NavAlongM: w.NavAlongM, NavAcrossM: w.NavAcrossM, NavSeeded: w.NavSeeded, NavFixed: w.NavFixed}
+}
+
+// ascentToWire is nil when the vessel has no ascent, or one with numbers JSON
+// cannot carry: one bad ascent must not stop the whole game saving.
+func ascentToWire(c *spacecraft.Spacecraft) *AscentWire {
+	a := c.Ascent
+	if a == nil {
+		return nil
+	}
+	w := &AscentWire{TargetAltM: a.TargetAltM, PrimaryID: a.PrimaryID, Normal: vec3From(a.Normal), Dir: vec3From(a.Dir),
+		A: a.A, B: a.B, TGo: a.TGo, PitchRad: a.PitchRad, Terminal: a.Terminal, Over: a.Over,
+		SettleNano: timeToNano(a.Settle), Settled: a.Settled, Coast: a.Coast, NodeID: a.NodeID, Period: a.Period,
+		Burning: a.Burning, Rising: a.Rising, RiseNano: timeToNano(a.RiseUntil), Air: a.Air, Kicked: a.Kicked,
+		KickRad: a.KickRad, Lift: a.Lift, Throttle: c.Throttle, CoreAutoOff: c.CoreAutoOff}
+	if c.ManualBurn != nil {
+		w.LitNano = timeToNano(c.ManualBurn.StartTime)
+	}
+	if !w.sane() {
+		return nil
+	}
+	return w
+}
+
+// sane reports whether every number is one a flying ascent can hold.
+func (w *AscentWire) sane() bool {
+	for _, x := range []float64{w.TargetAltM, w.Normal.X, w.Normal.Y, w.Normal.Z, w.Dir.X, w.Dir.Y, w.Dir.Z,
+		w.A, w.B, w.TGo, w.PitchRad, w.Period, w.KickRad, w.Lift, w.Throttle} {
+		if !(math.Abs(x) <= 1e12) { // false for NaN and Inf too
+			return false
+		}
+	}
+	n := vec3To(w.Normal).Norm()
+	return w.TargetAltM > 0 && n > 0.99 && n < 1.01 && vec3To(w.Dir).Norm() < 1.01 && w.Throttle >= 0 && w.Throttle <= 1
+}
+
+// ascentFromWire puts a saved ascent back on c and relights its engine. One
+// that makes no sense on this vessel is dropped: c loads as any vessel does,
+// engine off.
+func ascentFromWire(w *AscentWire, c *spacecraft.Spacecraft) {
+	if w == nil || !w.sane() || w.PrimaryID != c.Primary.ID || c.Crashed {
+		return
+	}
+	if w.Coast && !w.Burning { // waiting on its planted burn: that burn must be here
+		ours := c.ActiveBurn != nil && c.ActiveBurn.EndPeriodSec == w.Period
+		for _, n := range c.Nodes {
+			ours = ours || n.ID == w.NodeID
+		}
+		if !ours || w.NodeID == 0 {
+			return
+		}
+	}
+	c.Ascent = &spacecraft.AscentAutopilot{TargetAltM: w.TargetAltM, PrimaryID: w.PrimaryID, Normal: vec3To(w.Normal),
+		Dir: vec3To(w.Dir), A: w.A, B: w.B, TGo: w.TGo, PitchRad: w.PitchRad, Terminal: w.Terminal, Over: w.Over,
+		Settle: timeFromNano(w.SettleNano), Settled: w.Settled, Coast: w.Coast, NodeID: w.NodeID, Period: w.Period,
+		Burning: w.Burning, Rising: w.Rising, RiseUntil: timeFromNano(w.RiseNano), Air: w.Air, Kicked: w.Kicked,
+		KickRad: w.KickRad, Lift: w.Lift}
+	c.Throttle, c.CoreAutoOff = w.Throttle, w.CoreAutoOff
+	if w.LitNano != 0 {
+		c.ManualBurn = &sim.ManualBurn{StartTime: timeFromNano(w.LitNano)}
+	}
 }
 
 func raiseToWire(r *spacecraft.RaiseOrder) *RaiseWire {

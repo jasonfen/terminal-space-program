@@ -179,7 +179,45 @@ import (
 // that end on their dv and comsats with no carrier on record, so there is no
 // transform; the bump makes a v27 binary refuse the file instead of flying a
 // spacing burn by its estimate.
-const SchemaVersion = 28
+//
+// Schema 29 (ADR 0081): Craft.ascent, the launch autopilot, with the lit engine
+// and throttle it flies on, and Craft.recovery, the landing-reserve solver's
+// memory. Absent decodes to no ascent and the engine off, the
+// truth for every earlier save, so there is no transform; the bump makes a v28
+// binary refuse the file instead of dropping an ascent mid climb.
+const SchemaVersion = 29
+
+// AscentWire is spacecraft.AscentAutopilot on the wire (schema v29), plus what
+// it flies on that a load otherwise resets: the lit engine, the throttle and
+// the Falcon Heavy core hold. Cut is not here: the tick that sets it clears it.
+type AscentWire struct {
+	TargetAltM float64 `json:"target_alt_m"`
+	PrimaryID  string  `json:"primary_id"`
+	Normal     Vec3    `json:"normal"`
+	Dir        Vec3    `json:"dir"`
+	A          float64 `json:"a,omitempty"`
+	B          float64 `json:"b,omitempty"`
+	TGo        float64 `json:"tgo,omitempty"`
+	PitchRad   float64 `json:"pitch_rad,omitempty"`
+	Terminal   bool    `json:"terminal,omitempty"`
+	Over       bool    `json:"over,omitempty"`
+	SettleNano int64   `json:"settle_unix_nano,omitempty"`
+	Settled    bool    `json:"settled,omitempty"`
+	Coast      bool    `json:"coast,omitempty"`
+	NodeID     uint64  `json:"node_id,omitempty"`
+	Period     float64 `json:"period_sec,omitempty"`
+	Burning    bool    `json:"burning,omitempty"`
+	Rising     bool    `json:"rising,omitempty"`
+	RiseNano   int64   `json:"rise_until_unix_nano,omitempty"`
+	Air        bool    `json:"air,omitempty"`
+	Kicked     bool    `json:"kicked,omitempty"`
+	KickRad    float64 `json:"kick_rad,omitempty"`
+	Lift       float64 `json:"lift,omitempty"`
+
+	LitNano     int64   `json:"lit_since_unix_nano,omitempty"` // 0: engine off
+	Throttle    float64 `json:"throttle"`
+	CoreAutoOff bool    `json:"core_auto_off,omitempty"`
+}
 
 // LandingWire is spacecraft.LandingAutopilot on the wire (schema v22). Only
 // state that cannot be re-derived is saved: the brake's pitch-up, track plane
@@ -476,6 +514,10 @@ type Craft struct {
 	BatchClampExemptUntilNano int64        `json:"batch_clamp_exempt_until_unix_nano,omitempty"`
 	Raise                     *RaiseWire   `json:"raise,omitempty"`
 	Landing                   *LandingWire `json:"landing,omitempty"`  // schema v22 (ADR 0067)
+	Ascent                    *AscentWire  `json:"ascent,omitempty"`   // schema v29 (ADR 0081)
+	// Recovery (schema v29) is the landing-reserve solver's memory, only for a
+	// vessel saved mid ascent with its engine lit; never on a handed-over one.
+	Recovery *sim.RecoveryMemory `json:"recovery,omitempty"`
 	LZClaim                   *LZClaimWire `json:"lz_claim,omitempty"` // schema v24 (ADR 0068): absent = no claim
 	NavMode                   int          `json:"nav_mode,omitempty"` // schema v23 (ADR 0067 P22): this vessel's navball frame; ORBIT=0 omitted
 
@@ -1011,6 +1053,9 @@ func payloadFromWorld(w *sim.World) Payload {
 		if c == w.ActiveCraft() {
 			wc.NavMode = int(w.NavMode) // the live frame is the active vessel's; switch-away stored the rest
 		}
+		if wc.Ascent != nil && wc.Ascent.LitNano != 0 {
+			wc.Recovery = w.RecoveryMemoryOf(c.ID)
+		}
 		p.Crafts = append(p.Crafts, wc)
 	}
 	p.ActiveCraftIdx = w.ActiveCraftIdx
@@ -1095,6 +1140,9 @@ func worldFromPayload(p Payload, systems []bodies.System) (*sim.World, error) {
 			return nil, err
 		}
 		w.Crafts = append(w.Crafts, c)
+		if c.Ascent != nil && c.ManualBurn != nil {
+			w.SetRecoveryMemory(c.ID, wc.Recovery)
+		}
 	}
 	w.NextCraftID = p.NextCraftID
 	w.NameCounters = maps.Clone(p.NameCounters)

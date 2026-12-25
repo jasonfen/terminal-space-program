@@ -313,7 +313,98 @@ func (w *World) flyHome(b *spacecraft.Spacecraft) {
 	})
 }
 
-// recoveryRuntime is one vessel's cutoff solver state (transient, never saved).
+// RecoveryMemory is a recoveryRuntime as a save carries it, for a vessel saved
+// mid ascent: a solver started again cuts at another moment (measured up to
+// 157 m/s of the upper stage's Δv, and a Cargo Dragon dry 16 km short). Errors
+// travel as their words.
+type RecoveryMemory struct {
+	NextSolve    time.Time `json:"next_solve"`
+	SeenFeasible bool      `json:"seen_feasible,omitempty"`
+	At           time.Time `json:"at"`
+	PrevAt       time.Time `json:"prev_at"`
+	Slack        float64   `json:"slack,omitempty"`
+	PrevSlack    float64   `json:"prev_slack,omitempty"`
+	HavePrev     bool      `json:"have_prev,omitempty"`
+	Rate         float64   `json:"rate,omitempty"`
+	HaveCut      bool      `json:"have_cut,omitempty"`
+	WarmDV       float64   `json:"warm_dv,omitempty"`
+	Rising       bool      `json:"rising,omitempty"`
+	Lost         bool      `json:"lost,omitempty"`
+	LostErr      string    `json:"lost_err,omitempty"`
+	AimLimited   bool      `json:"aim_limited,omitempty"`
+	Light        bool      `json:"light,omitempty"`
+	ShipAt       time.Time `json:"ship_at"`
+	OnFall       bool      `json:"on_fall,omitempty"`
+	AutoThree    bool      `json:"auto_three,omitempty"`
+	Flashed      bool      `json:"flashed,omitempty"`
+	NoPlanErr    string    `json:"no_plan_err,omitempty"`
+
+	ThreeHave      bool      `json:"three_have,omitempty"`
+	ThreeHavePrev  bool      `json:"three_have_prev,omitempty"`
+	ThreeRising    bool      `json:"three_rising,omitempty"`
+	ThreeFailed    int       `json:"three_failed,omitempty"`
+	ThreeAt        time.Time `json:"three_at"`
+	ThreePrevAt    time.Time `json:"three_prev_at"`
+	ThreeNextAt    time.Time `json:"three_next_at"`
+	ThreeSlack     float64   `json:"three_slack,omitempty"`
+	ThreePrevSlack float64   `json:"three_prev_slack,omitempty"`
+	ThreeRate      float64   `json:"three_rate,omitempty"`
+	ThreeWarmDV    float64   `json:"three_warm_dv,omitempty"`
+}
+
+// RecoveryMemoryOf is vessel id's solver state, nil when it has none or holds a
+// number JSON cannot carry.
+func (w *World) RecoveryMemoryOf(id uint64) *RecoveryMemory {
+	rt := w.recRT[id]
+	if rt == nil {
+		return nil
+	}
+	l := rt.three
+	for _, x := range []float64{rt.slack, rt.prevSlack, rt.rate, rt.warmDV, l.slack, l.prevSlack, l.rate, l.warmDV} {
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return nil
+		}
+	}
+	words := func(err error) string {
+		if err == nil {
+			return ""
+		}
+		return err.Error()
+	}
+	return &RecoveryMemory{NextSolve: rt.nextSolve, SeenFeasible: rt.seenFeasible, At: rt.at, PrevAt: rt.prevAt,
+		Slack: rt.slack, PrevSlack: rt.prevSlack, HavePrev: rt.havePrev, Rate: rt.rate, HaveCut: rt.haveCut,
+		WarmDV: rt.warmDV, Rising: rt.rising, Lost: rt.lost, LostErr: words(rt.lostErr), AimLimited: rt.aimLimited,
+		Light: rt.light, ShipAt: rt.shipAt, OnFall: rt.onFall, AutoThree: rt.autoThree, Flashed: rt.flashed,
+		NoPlanErr: words(rt.noPlanErr), ThreeHave: l.have, ThreeHavePrev: l.havePrev, ThreeRising: l.rising,
+		ThreeFailed: l.failed, ThreeAt: l.at, ThreePrevAt: l.prevAt, ThreeNextAt: l.nextAt, ThreeSlack: l.slack,
+		ThreePrevSlack: l.prevSlack, ThreeRate: l.rate, ThreeWarmDV: l.warmDV}
+}
+
+// SetRecoveryMemory puts a saved solver state back on vessel id.
+func (w *World) SetRecoveryMemory(id uint64, m *RecoveryMemory) {
+	if m == nil {
+		return
+	}
+	err := func(s string) error {
+		if s == "" {
+			return nil
+		}
+		return errors.New(s)
+	}
+	if w.recRT == nil {
+		w.recRT = map[uint64]*recoveryRuntime{}
+	}
+	w.recRT[id] = &recoveryRuntime{nextSolve: m.NextSolve, seenFeasible: m.SeenFeasible, at: m.At, prevAt: m.PrevAt,
+		slack: m.Slack, prevSlack: m.PrevSlack, havePrev: m.HavePrev, rate: m.Rate, haveCut: m.HaveCut,
+		warmDV: m.WarmDV, rising: m.Rising, lost: m.Lost, lostErr: err(m.LostErr), aimLimited: m.AimLimited,
+		light: m.Light, shipAt: m.ShipAt, onFall: m.OnFall, autoThree: m.AutoThree, flashed: m.Flashed,
+		noPlanErr: err(m.NoPlanErr), three: threeEngineLine{have: m.ThreeHave, havePrev: m.ThreeHavePrev,
+			rising: m.ThreeRising, failed: m.ThreeFailed, at: m.ThreeAt, prevAt: m.ThreePrevAt,
+			nextAt: m.ThreeNextAt, slack: m.ThreeSlack, prevSlack: m.ThreePrevSlack, rate: m.ThreeRate,
+			warmDV: m.ThreeWarmDV}}
+}
+
+// recoveryRuntime is one vessel's cutoff solver state (saved only mid ascent).
 type recoveryRuntime struct {
 	nextSolve    time.Time
 	seenFeasible bool // a plan has closed on this climb: a refusal now means the reserve is passed
