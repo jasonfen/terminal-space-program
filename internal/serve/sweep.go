@@ -163,7 +163,7 @@ func (s *Server) extendReprieves(now time.Time) {
 		if natural := lastIO.Add(s.idleTimeout); natural.After(deadline) {
 			deadline = natural
 		}
-		_ = sess.conn.SetDeadline(deadline)
+		_ = sess.conn.reprieve(deadline)
 	}
 }
 

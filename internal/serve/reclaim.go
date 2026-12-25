@@ -67,12 +67,11 @@ func (a *admission) enter(fp string) func() {
 // long as the coast they committed to.
 //
 // Displacing is only safe because the session being displaced is known
-// unattended. The test is that its peer has been silent for longer than
-// the idle timeout, which means the deadline its own I/O path set has
-// already passed — it is still alive only because the sweeper has been
-// holding it open. A session whose peer spoke recently is somebody at the
-// controls and is never displaced, so the second connection is refused
-// exactly as it was before.
+// unattended: its peer has left several keepalives unanswered (goneAfter),
+// or, for a client that never answers them, has been silent past the idle
+// timeout. A session whose peer spoke recently is somebody at the controls
+// and is never displaced, so the second connection is refused exactly as
+// it was before.
 //
 // The order is load-bearing: close the connection, then wait for the
 // payload write, and only then let the caller load the world. `done` is
@@ -88,7 +87,16 @@ func (s *Server) displaceAbsent(fp string) reclaimResult {
 		// session, and letting a key in there would fork its world.
 		return reclaimRefused
 	}
-	if sess.conn == nil || time.Since(sess.conn.LastIO()) <= s.idleTimeout {
+	if sess.conn == nil {
+		return reclaimRefused
+	}
+	// A client that answers keepalives is known gone soon after it stops; one
+	// that never has gets the whole idle timeout.
+	silence := s.idleTimeout
+	if sess.conn.answers.Load() {
+		silence = s.goneAfter
+	}
+	if time.Since(sess.conn.LastIO()) <= silence {
 		return reclaimRefused
 	}
 	// Out of the registry first, so the sweeper stops reprieving something
