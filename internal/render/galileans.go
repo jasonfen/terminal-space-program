@@ -2,8 +2,6 @@ package render
 
 import (
 	"math"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Galilean-moon palette. Retained as named colors; the per-moon
@@ -14,22 +12,22 @@ import (
 // them — every texture kind uses it.
 const (
 	// Io — sulfur-yellow base, dark patera deposits, fresh-flow orange.
-	ColorIoBase   = lipgloss.Color("#E8D940") // sulfurous yellow (matches palette entry)
-	ColorIoPatera = lipgloss.Color("#7A4A20") // dark volcanic deposits
-	ColorIoFresh  = lipgloss.Color("#E07530") // fresh flow orange
+	ColorIoBase   = Color("#E8D940") // sulfurous yellow (matches palette entry)
+	ColorIoPatera = Color("#7A4A20") // dark volcanic deposits
+	ColorIoFresh  = Color("#E07530") // fresh flow orange
 
 	// Europa — bright water ice base with dark linear cracks (lineae).
-	ColorEuropaIce  = lipgloss.Color("#E5DBC6") // pale ice
-	ColorEuropaLine = lipgloss.Color("#9A6F4A") // brown linea (cryomagma stains)
+	ColorEuropaIce  = Color("#E5DBC6") // pale ice
+	ColorEuropaLine = Color("#9A6F4A") // brown linea (cryomagma stains)
 
 	// Ganymede — bright young grooved terrain vs. dark ancient terrain.
-	ColorGanymedeBright = lipgloss.Color("#C8B498") // grooved terrain
-	ColorGanymedeDark   = lipgloss.Color("#6E5A3E") // ancient cratered terrain
-	ColorGanymedeRay    = lipgloss.Color("#E0D2B0") // fresh impact ejecta
+	ColorGanymedeBright = Color("#C8B498") // grooved terrain
+	ColorGanymedeDark   = Color("#6E5A3E") // ancient cratered terrain
+	ColorGanymedeRay    = Color("#E0D2B0") // fresh impact ejecta
 
 	// Callisto — uniformly dark, heavily cratered, with bright rays.
-	ColorCallistoBase   = lipgloss.Color("#5C4A36") // dark base
-	ColorCallistoCrater = lipgloss.Color("#9A8260") // bright crater rim / ray
+	ColorCallistoBase   = Color("#5C4A36") // dark base
+	ColorCallistoCrater = Color("#9A8260") // bright crater rim / ray
 )
 
 // projectPixelToLatLon does the orthographic dx,dy → (body lat,

@@ -14,6 +14,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // trueColour forces 24-bit output for the test: lipgloss renders no escapes
@@ -68,8 +69,8 @@ func opens(s string) int {
 }
 
 const (
-	bgA    = lipgloss.Color("#102030") // 16;32;48
-	bgB    = lipgloss.Color("#304050") // 48;64;80
+	bgA    = render.Color("#102030") // 16;32;48
+	bgB    = render.Color("#304050") // 48;64;80
 	sgrBgA = "48;2;16;32;48"
 	sgrBgB = "48;2;48;64;80"
 )
@@ -112,7 +113,7 @@ func TestDotsDrawOverTheirCellBackgroundInOneSequence(t *testing.T) {
 
 func TestRunsCoalesceOnForegroundAndBackgroundTogether(t *testing.T) {
 	trueColour(t)
-	build := func(second lipgloss.Color) string {
+	build := func(second render.Color) string {
 		c := NewCanvas(10, 5)
 		c.SetScale(1)
 		c.Clear()
@@ -180,7 +181,7 @@ func TestBackgroundNeverVotesOrHits(t *testing.T) {
 		return c
 	}
 	a, b := scene(false), scene(true)
-	for _, col := range []lipgloss.Color{"#6B8E4E", "#E8C547", "#3DDC84", "#FF0000", bgB} {
+	for _, col := range []render.Color{"#6B8E4E", "#E8C547", "#3DDC84", "#FF0000", bgB} {
 		if x, y := a.CountColor(col), b.CountColor(col); x != y {
 			t.Errorf("CountColor(%s) changed with a bg layer: %d -> %d", col, x, y)
 		}
@@ -205,7 +206,7 @@ func backdropCanvas(r, above float64) *Canvas {
 	return c
 }
 
-var testRamp = []lipgloss.Color{"#0000F0", "#0000A0", "#000050"} // horizon -> top
+var testRamp = []render.Color{"#0000F0", "#0000A0", "#000050"} // horizon -> top
 
 func TestBackdropSkyFillsToTheTopAndGroundToTheBottom(t *testing.T) {
 	c := backdropCanvas(1000, 8) // flat-ish horizon at px row 48 -> cell row 12
@@ -262,7 +263,7 @@ func TestBackdropGroundIsTheDiskAndSkyTheRest(t *testing.T) {
 		{12, 4, 56},        // whole body on screen
 		{999.6, 2.4, 1042}, // horizon 0.4 px below a cell's centre
 	} {
-		for _, ramp := range [][]lipgloss.Color{testRamp, nil} {
+		for _, ramp := range [][]render.Color{testRamp, nil} {
 			c := backdropCanvas(tc.r, tc.above)
 			c.FillHorizonBackdrop(orbital.Vec3{}, tc.r, "#203018", ramp)
 			for y := 0; y < 20; y++ {
@@ -346,10 +347,10 @@ func TestHorizonStaysOneLineWhileItBarelyCurves(t *testing.T) {
 // back, and neighbouring columns apart (Jason, 2026-12-21, "the sky gradient is
 // still a little flickery"). Includes the steps that put the crown on a half dot.
 func TestSkyGradientSlidesOneWayAndRowsStayOneColour(t *testing.T) {
-	ramp := make([]lipgloss.Color, 64)
-	index := map[lipgloss.Color]int{}
+	ramp := make([]render.Color, 64)
+	index := map[render.Color]int{}
 	for i := range ramp {
-		ramp[i] = lipgloss.Color(fmt.Sprintf("#0000%02X", 64+i))
+		ramp[i] = render.Color(fmt.Sprintf("#0000%02X", 64+i))
 		index[ramp[i]] = i
 	}
 	const r = 5000.3 // the edge columns sit 0.16 dot below the crown
@@ -397,14 +398,14 @@ func TestStyledRunBGMatchesLipgloss(t *testing.T) {
 	var s inkScratch
 	for _, tc := range []struct {
 		fg lipgloss.TerminalColor
-		bg lipgloss.Color
+		bg render.Color
 	}{{nil, bgA}, {lipgloss.Color("#FF0000"), bgA}, {lipgloss.Color("#FF0000"), ""}, {lipgloss.Color("#FF0000"), bgB}} {
 		st := lipgloss.NewStyle()
 		if tc.fg != nil {
 			st = st.Foreground(tc.fg)
 		}
 		if tc.bg != "" {
-			st = st.Background(tc.bg)
+			st = st.Background(lipgloss.Color(tc.bg))
 		}
 		want := st.Render("ab")
 		for pass := 0; pass < 2; pass++ {
@@ -419,11 +420,11 @@ func TestStyledRunBGMatchesLipgloss(t *testing.T) {
 // by canvas height. On a flat-ish ground (horizon at px row 48) a cell is tinted
 // when any pixel of it is above the ground and its lowest pixel is under the
 // air's top; nothing wholly below the ground, nothing at or above the top.
-func airTone(u float64, stretched bool) lipgloss.Color {
+func airTone(u float64, stretched bool) render.Color {
 	if stretched {
 		return "#STRETCH"
 	}
-	return lipgloss.Color(fmt.Sprintf("u%.2f", u))
+	return render.Color(fmt.Sprintf("u%.2f", u))
 }
 
 func tintedRows(c *Canvas, col int) (rows []int) {
@@ -490,7 +491,7 @@ func TestAirByHeightThinTallBottomRowAndRefusedTone(t *testing.T) {
 		t.Errorf("bottom row %q, row above %q: want the last row clear and the one above tinted", c.CellBackground(20, 19), c.CellBackground(20, 18))
 	}
 	c = backdropCanvas(1e6, 8)
-	c.FillAirByHeight(orbital.Vec3{}, 1e6, 1e5, func(float64, bool) lipgloss.Color { return "" })
+	c.FillAirByHeight(orbital.Vec3{}, 1e6, 1e5, func(float64, bool) render.Color { return "" })
 	if got := tintedRows(c, 20); len(got) != 0 {
 		t.Errorf("refused tone tinted rows %v", got)
 	}

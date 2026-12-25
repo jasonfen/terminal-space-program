@@ -193,7 +193,7 @@ func (v *OrbitView) isInspected(ref InspectRef) bool {
 // green). Promotion is a colour change only — the Line Class pattern
 // (ADR 0041 §2) is untouched, so an inspected ghost's track is still a
 // solid Real-class line, just a bright one.
-func (v *OrbitView) inspectLineColor(ref InspectRef, base lipgloss.Color) lipgloss.Color {
+func (v *OrbitView) inspectLineColor(ref InspectRef, base render.Color) render.Color {
 	if v.isInspected(ref) {
 		return render.ColorInspect
 	}

@@ -4,15 +4,14 @@ import (
 	"math"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // ringDottedPixels collects the pixel coords RingDottedColored tagged with
 // the given colour — white-box over pixelTags, the same store CountColor
 // aggregates.
-func ringDottedPixels(c *Canvas, color lipgloss.Color) [][2]int {
+func ringDottedPixels(c *Canvas, color render.Color) [][2]int {
 	var px [][2]int
 	c.pixelTags.each(func(x, y int, tag CellTag) {
 		if tag.Color == color {
@@ -32,7 +31,7 @@ func TestRingDottedColoredDotsLieOnCircle(t *testing.T) {
 	c.Clear()
 
 	const pxRadius = 40
-	color := lipgloss.Color("#602A72")
+	color := render.Color("#602A72")
 	c.RingDottedColored(orbital.Vec3{}, pxRadius, color)
 
 	dots := ringDottedPixels(c, color)
@@ -60,7 +59,7 @@ func TestRingDottedColoredDotsLieOnCircle(t *testing.T) {
 // dotted cue rather than solid ink.
 func TestRingDottedColoredIsSparse(t *testing.T) {
 	const pxRadius = 40
-	color := lipgloss.Color("#602A72")
+	color := render.Color("#602A72")
 
 	dotted := NewCanvas(60, 30)
 	dotted.SetScale(1)
@@ -102,5 +101,5 @@ func TestRingDottedColoredHugeRadiusDoesNotHang(t *testing.T) {
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})
 	c.Clear()
-	c.RingDottedColored(orbital.Vec3{}, 500_000_000, lipgloss.Color("#602A72"))
+	c.RingDottedColored(orbital.Vec3{}, 500_000_000, render.Color("#602A72"))
 }

@@ -4,9 +4,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // runsAndGaps takes the x-coordinates of tagged pixels along a single
@@ -42,7 +41,7 @@ func runsAndGaps(xs []int) (runs, gaps []int) {
 // — the fixture every pattern-per-class test below measures.
 func classChordXs(t *testing.T, class LineClass, scale float64) (xs []int, row int) {
 	t.Helper()
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	c := NewCanvas(200, 60) // 400 x 240 px
 	c.SetScale(scale)
 	c.Center(orbital.Vec3{})
@@ -168,7 +167,7 @@ func TestDashCadenceZoomInvariant(t *testing.T) {
 // on/off cycle — and therefore reading solid — at every sample, mirroring
 // TestPlotDensePolylineCarriesDashPhase for the new dash primitive.
 func TestPlotPolylineClassCarriesPhaseAcrossPoints(t *testing.T) {
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	c := NewCanvas(60, 30) // 120 x 120 px
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})
@@ -202,7 +201,7 @@ func TestPlotPolylineClassCarriesPhaseAcrossPoints(t *testing.T) {
 // genuinely contiguous), not merely "close to it."
 func TestDrawEllipseClassRealMatchesFarSideDashedAtSpacingOne(t *testing.T) {
 	el := orbital.Elements{A: 5e6, E: 0.2}
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 
 	viaClass := NewCanvas(80, 24)
 	viaClass.FitTo(el.A * 1.3)

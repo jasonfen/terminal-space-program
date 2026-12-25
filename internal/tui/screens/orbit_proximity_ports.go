@@ -279,7 +279,7 @@ func (v *OrbitView) drawProximityPortMarks(anchor orbital.Vec3, g sim.PortGeomet
 	for i, p := range g.Ports {
 		at := proximityPortAt(anchor, g, i)
 		col := render.ColorDim
-		var colour lipgloss.TerminalColor = col
+		var colour lipgloss.TerminalColor = lipgloss.Color(col)
 		if i == aimed {
 			colour = aimedColor
 		}
@@ -365,7 +365,7 @@ func proximityHullBoxed(st sim.ProximityState) bool {
 // heightCells the length that feeds it, so a box never appears where the
 // glyph would. Returns false, latch cleared, when it is under the sprite
 // switch.
-func (v *OrbitView) drawProximityHullBox(shown *bool, heightCells float64, anchor, attitude orbital.Vec3, frame orbital.LVLHFrame, pg sim.PortGeometry, colour lipgloss.Color) bool {
+func (v *OrbitView) drawProximityHullBox(shown *bool, heightCells float64, anchor, attitude orbital.Vec3, frame orbital.LVLHFrame, pg sim.PortGeometry, colour render.Color) bool {
 	*shown = proximitySpriteVisible(*shown, heightCells)
 	if !*shown {
 		return false

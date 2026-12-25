@@ -4,14 +4,12 @@ import (
 	"math"
 	"testing"
 	"time"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // brightness of a ground colour against its plain class colour.
-func toneOf(t *testing.T, c, plain lipgloss.Color) float64 {
+func toneOf(t *testing.T, c, plain Color) float64 {
 	t.Helper()
-	sum := func(c lipgloss.Color) float64 {
+	sum := func(c Color) float64 {
 		s := string(c)
 		v := 0
 		for i := 1; i < 7; i += 2 {
@@ -36,7 +34,7 @@ func TestGroundPatternUpClose(t *testing.T) {
 		la, lo := lat*math.Pi/180, lon*math.Pi/180
 		return add(add(scale(ax, math.Cos(la)*math.Cos(lo)), scale(ay, math.Cos(la)*math.Sin(lo))), scale(az, math.Sin(la)))
 	}
-	spread := func(lat, lon, mPerDot float64) (lo, hi, mean float64, class lipgloss.Color) {
+	spread := func(lat, lon, mPerDot float64) (lo, hi, mean float64, class Color) {
 		lo, hi = math.Inf(1), math.Inf(-1)
 		la, laN := ct.mapAt(lat, lon), 0
 		n := 0
@@ -84,7 +82,7 @@ func TestGroundPatternUpClose(t *testing.T) {
 	// in dusk light, which falls between two of the pattern's brightness steps.
 	dusk := SurfaceShader(b, at, &SolarLight{SubSolarLatDeg: 0, SubSolarLonDeg: 2.6, EclipseFactor: 1, Detail: true}) // the Sun 3 degrees up
 	for _, m := range []float64{patternWaveM / 3, 1e6} {
-		for _, g := range []func(Vec3, float64) lipgloss.Color{ground, dusk} {
+		for _, g := range []func(Vec3, float64) Color{ground, dusk} {
 			p := place(32.5, -84)
 			if got, plain := g(p, m), g(p, math.Inf(1)); got != plain {
 				t.Errorf("%v m a dot: %s, want the plain %s", m, got, plain)

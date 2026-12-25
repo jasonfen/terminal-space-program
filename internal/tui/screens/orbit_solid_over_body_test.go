@@ -3,8 +3,6 @@ package screens
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -73,7 +71,7 @@ func TestSolidOrbitVisibleAcrossMatchingColourBody(t *testing.T) {
 	for _, tc := range []struct {
 		name, system, body string
 		target             bool
-		colour             lipgloss.Color
+		colour             render.Color
 		floor              int
 	}{
 		{"yellow over Io", "Sol", "io", false, render.ColorCurrentOrbit, 30},

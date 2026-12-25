@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // Canvas wraps a brailleGrid with a world-to-pixel projection. One
@@ -39,7 +40,7 @@ type Basis struct {
 // hit). NodeIdx 0 means "not a node" — planted nodes are 1-indexed
 // in the tag and decoded by callers.
 type CellTag struct {
-	Color    lipgloss.Color
+	Color    render.Color
 	BodyID   string
 	NodeIdx  int // 0 = no node; otherwise 1 + Nodes-slice index
 	IsVessel bool
@@ -225,7 +226,7 @@ type Canvas struct {
 	// never answers HitAt and never moves CountColor. Allocated on first
 	// use; hasBG says whether this frame set any (an untouched canvas keeps
 	// the uncoloured fast path and today's exact bytes).
-	cellBG []lipgloss.Color
+	cellBG []render.Color
 	hasBG  bool
 	// cellTint marks the cellBG entries set by SetCellTint, row-major like
 	// cellBG; nil when this frame set none.
@@ -340,12 +341,12 @@ func (c *Canvas) Clear() {
 // SetCellBackground tints the terminal cell (col, row) with a background
 // colour behind its dots, overlay glyph or blank. Out-of-range cells are
 // ignored. Reset by Clear. The layer is paint only (see cellBG).
-func (c *Canvas) SetCellBackground(col, row int, color lipgloss.Color) {
+func (c *Canvas) SetCellBackground(col, row int, color render.Color) {
 	if col < 0 || row < 0 || col >= c.cols || row >= c.rows {
 		return
 	}
 	if len(c.cellBG) != c.cols*c.rows {
-		c.cellBG = make([]lipgloss.Color, c.cols*c.rows)
+		c.cellBG = make([]render.Color, c.cols*c.rows)
 	}
 	c.cellBG[row*c.cols+col] = color
 	if color != "" {
@@ -356,7 +357,7 @@ func (c *Canvas) SetCellBackground(col, row int, color lipgloss.Color) {
 // SetCellTint is SetCellBackground for a light cast on a body (the coverage
 // tint): in a solid look, where a body's block covers the cell's background,
 // the tint lifts the body's colours instead (render.Add).
-func (c *Canvas) SetCellTint(col, row int, color lipgloss.Color) {
+func (c *Canvas) SetCellTint(col, row int, color render.Color) {
 	if col < 0 || row < 0 || col >= c.cols || row >= c.rows {
 		return
 	}
@@ -368,7 +369,7 @@ func (c *Canvas) SetCellTint(col, row int, color lipgloss.Color) {
 }
 
 // CellBackground is the background colour set on (col, row), "" when none.
-func (c *Canvas) CellBackground(col, row int) lipgloss.Color {
+func (c *Canvas) CellBackground(col, row int) render.Color {
 	if !c.hasBG || col < 0 || row < 0 || col >= c.cols || row >= c.rows {
 		return ""
 	}
@@ -539,7 +540,7 @@ func (c *Canvas) SetCellLabelColored(col, row int, text string, color lipgloss.T
 //
 // Replaces the v0.5.3 AddColoredDisk approach which painted the
 // body's entire cell-bounding-box, bleeding into nearby content.
-func (c *Canvas) FillColoredDisk(center orbital.Vec3, pxRadius int, color lipgloss.Color) {
+func (c *Canvas) FillColoredDisk(center orbital.Vec3, pxRadius int, color render.Color) {
 	c.FillColoredDiskTagged(center, pxRadius, CellTag{Color: color})
 }
 
@@ -622,10 +623,10 @@ const groundBlock = 16
 // shortcut: a feature smaller than a block that touches no corner is missed;
 // the ground at this zoom is metres to kilometres wide, so none exist yet
 // (#1107 is the detail issue), and the check goes per-pixel if one ever does.
-func (c *Canvas) FillGroundTexturedTagged(center orbital.Vec3, pxRadius float64, tag CellTag, texture func(dx, dy int) lipgloss.Color) {
+func (c *Canvas) FillGroundTexturedTagged(center orbital.Vec3, pxRadius float64, tag CellTag, texture func(dx, dy int) render.Color) {
 	cx, cy, _ := c.Project(center)
 	r2 := pxRadius * pxRadius
-	c.FillShadedTagged(tag, func(px, py int) lipgloss.Color {
+	c.FillShadedTagged(tag, func(px, py int) render.Color {
 		dx, dy := px-cx, py-cy
 		if float64(dx)*float64(dx)+float64(dy)*float64(dy) > r2 {
 			return ""
@@ -637,11 +638,11 @@ func (c *Canvas) FillGroundTexturedTagged(center orbital.Vec3, pxRadius float64,
 // FillShadedTagged fills the dots shade has a colour for ("" for none). Only the
 // colour of tag changes from dot to dot. Blocks go as FillGroundTexturedTagged
 // says, so an edge must be near enough straight across one.
-func (c *Canvas) FillShadedTagged(tag CellTag, shade func(px, py int) lipgloss.Color) {
+func (c *Canvas) FillShadedTagged(tag CellTag, shade func(px, py int) render.Color) {
 	nx := c.pxW/groundBlock + 2
 	// Two lattice rows of corners, reused as the blocks walk down the canvas.
-	top := make([]lipgloss.Color, nx)
-	bot := make([]lipgloss.Color, nx)
+	top := make([]render.Color, nx)
+	bot := make([]render.Color, nx)
 	pen := c.pixelTags.areaPen(tag)
 	for j := 0; j*groundBlock < c.pxH; j++ {
 		for i := 0; i < nx; i++ {
@@ -683,7 +684,7 @@ func (c *Canvas) FillShadedTagged(tag CellTag, shade func(px, py int) lipgloss.C
 //
 // Used for body-texture rendering (v0.7.2.1+) — Earth's continents +
 // cloud streaks, with future bodies plugging in via the same path.
-func (c *Canvas) FillTexturedDiskTagged(center orbital.Vec3, pxRadius int, texture func(dx, dy int) lipgloss.Color, tag CellTag) {
+func (c *Canvas) FillTexturedDiskTagged(center orbital.Vec3, pxRadius int, texture func(dx, dy int) render.Color, tag CellTag) {
 	if pxRadius < 1 {
 		pxRadius = 1
 	}
@@ -729,7 +730,7 @@ func (c *Canvas) SetAreaDot(px, py int, tag CellTag) {
 // `pxRadius * 8` would loop billions of times and lock the game.
 // The cap still produces dense enough sampling for the ring to look
 // smooth at any radius that contributes visible pixels to the canvas.
-func (c *Canvas) RingColoredOutline(center orbital.Vec3, pxRadius int, color lipgloss.Color) {
+func (c *Canvas) RingColoredOutline(center orbital.Vec3, pxRadius int, color render.Color) {
 	c.RingColoredOutlineTagged(center, pxRadius, CellTag{Color: color})
 }
 
@@ -784,7 +785,7 @@ const ringDotSpacingPx = classSceneryNearSpacingPx
 // meant the dots thinned out as the player zoomed in — the ring
 // dissolved exactly when it mattered most. Now the commanded spacing
 // holds at any radius.
-func (c *Canvas) RingDottedColored(center orbital.Vec3, pxRadius int, color lipgloss.Color) {
+func (c *Canvas) RingDottedColored(center orbital.Vec3, pxRadius int, color render.Color) {
 	if pxRadius < 1 {
 		return
 	}
@@ -903,7 +904,7 @@ func (c *Canvas) ringTiltedOutlineTaggedRecording(center orbital.Vec3, e1, e2 or
 // zoom), this iterates canvas pixels — work bounded by canvas size,
 // not sphere size. v0.11.0+: used by the ViewLaunch chase-cam to
 // flood-fill the body below the horizon with SurfaceColor.
-func (c *Canvas) FillProjectedSphere(center orbital.Vec3, radius float64, color lipgloss.Color) {
+func (c *Canvas) FillProjectedSphere(center orbital.Vec3, radius float64, color render.Color) {
 	if radius <= 0 {
 		return
 	}
@@ -932,7 +933,7 @@ func (c *Canvas) FillProjectedSphere(center orbital.Vec3, radius float64, color 
 // gradient: Rows sub-pixel rows painted in Color, working outward
 // from the horizon edge. v0.40 / issue #424.
 type HorizonBand struct {
-	Color lipgloss.Color
+	Color render.Color
 	Rows  int
 }
 
@@ -1058,7 +1059,7 @@ func horizonDrop(dx, pxR2 float64) int {
 // Columns the sphere never reaches (a high camera over a small disk) have no
 // horizon: they are sky from top to bottom, graded against the disk's
 // equator row.
-func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground lipgloss.Color, skyRamp []lipgloss.Color) {
+func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground render.Color, skyRamp []render.Color) {
 	if radius <= 0 {
 		return
 	}
@@ -1102,7 +1103,7 @@ func (c *Canvas) FillHorizonBackdrop(center orbital.Vec3, radius float64, ground
 // preview). v0.6.4+: routed through PlotColoredTagged so tagged
 // variants of node-cluster / vessel-glyph plots can land hit-test
 // metadata while reusing the same path.
-func (c *Canvas) PlotColored(w orbital.Vec3, color lipgloss.Color) {
+func (c *Canvas) PlotColored(w orbital.Vec3, color render.Color) {
 	c.PlotColoredTagged(w, CellTag{Color: color})
 }
 
@@ -1132,7 +1133,7 @@ func (c *Canvas) PlotColoredTagged(w orbital.Vec3, tag CellTag) {
 // view is zoomed in, and it IS the curve — refusing it is precisely what made
 // zooming in dissolve a trajectory into dust. Clipping keeps the cost O(the
 // visible run) however far off-canvas the far endpoint sits.
-func (c *Canvas) PlotDenseLineColored(a, b orbital.Vec3, color lipgloss.Color, step int) {
+func (c *Canvas) PlotDenseLineColored(a, b orbital.Vec3, color render.Color, step int) {
 	ax, ay := c.projectPx(a)
 	bx, by := c.projectPx(b)
 	c.walkPixelSegment(ax, ay, bx, by, CellTag{Color: color, Sparse: step > 1}, step, 0, 0, 0, 0, nil)
@@ -1153,7 +1154,7 @@ func (c *Canvas) PlotDenseLineTagged(a, b orbital.Vec3, tag CellTag) {
 // canvas. Since ADR 0042 §3 replaced PlotDenseLineColored's long-chord refusal
 // with the same clipped bridging, the two behave identically; the separate
 // entry point survives so the call site keeps stating its intent.
-func (c *Canvas) PlotDenseLineForcedColored(a, b orbital.Vec3, color lipgloss.Color, step int) {
+func (c *Canvas) PlotDenseLineForcedColored(a, b orbital.Vec3, color render.Color, step int) {
 	c.PlotDenseLineColored(a, b, color, step)
 }
 
@@ -1164,7 +1165,7 @@ func (c *Canvas) PlotDenseLineForcedColored(a, b orbital.Vec3, color lipgloss.Co
 // sample. Without that, a densely sampled leg (or a finely flattened ellipse)
 // inks solid regardless of `step`, because every segment re-plots its own
 // start pixel. A single point plots as a dot.
-func (c *Canvas) PlotDensePolylineColored(pts []orbital.Vec3, color lipgloss.Color, step int) {
+func (c *Canvas) PlotDensePolylineColored(pts []orbital.Vec3, color render.Color, step int) {
 	c.plotDensePolylineTagged(pts, CellTag{Color: color}, step)
 }
 
@@ -1543,7 +1544,7 @@ func (c *Canvas) Project(w orbital.Vec3) (int, int, bool) {
 // same-magnitude values subtract cleanly), and the noise is bounded by
 // that ONE subtraction rather than compounding through an add-then-
 // re-subtract round trip per pixel.
-func (c *Canvas) PlotColoredAnchored(anchor, offset orbital.Vec3, color lipgloss.Color) {
+func (c *Canvas) PlotColoredAnchored(anchor, offset orbital.Vec3, color render.Color) {
 	rel := anchor.Sub(c.centerW).Add(offset)
 	if px, py, ok := c.projectRelBiased(rel); ok {
 		c.dc.Set(px, py)
@@ -1642,7 +1643,7 @@ func pixelEdge(rel, scale float64) int {
 // centerOffset along basis.Y) moves the tile UP the screen (smaller py).
 // A tile is floored at 1 pixel in each dimension so a sample can never
 // vanish at a zoom where wM/hM would otherwise round to 0 sub-pixels.
-func (c *Canvas) FillRectAnchored(anchor, centerOffset orbital.Vec3, wM, hM float64, color lipgloss.Color) {
+func (c *Canvas) FillRectAnchored(anchor, centerOffset orbital.Vec3, wM, hM float64, color render.Color) {
 	rel := anchor.Sub(c.centerW).Add(centerOffset)
 	relX := rel.X*c.basis.X.X + rel.Y*c.basis.X.Y + rel.Z*c.basis.X.Z
 	relY := rel.X*c.basis.Y.X + rel.Y*c.basis.Y.Y + rel.Z*c.basis.Y.Z
@@ -1931,7 +1932,7 @@ func (c *Canvas) DrawEllipseOffsetFarSideDashed(
 	nearSpacingPx int,
 	bodyPos orbital.Vec3,
 	bodyPxR int,
-	color lipgloss.Color,
+	color render.Color,
 ) {
 	if nearSpacingPx < 1 {
 		nearSpacingPx = 1
@@ -2101,7 +2102,7 @@ func (c *Canvas) DrawEllipseOffsetDotted(el orbital.Elements, offset orbital.Vec
 // color. v0.6.1: used to color the live vessel orbit and each
 // post-maneuver leg distinctly so the player can read which orbit
 // belongs to which planted burn.
-func (c *Canvas) DrawEllipseOffsetDottedColored(el orbital.Elements, offset orbital.Vec3, samples int, stride int, color lipgloss.Color) {
+func (c *Canvas) DrawEllipseOffsetDottedColored(el orbital.Elements, offset orbital.Vec3, samples int, stride int, color render.Color) {
 	if samples < 16 {
 		samples = 16
 	}
@@ -2156,7 +2157,7 @@ func (c *Canvas) String() string {
 	// identically-styled cells now — same bytes out, far fewer calls.
 	var runBuf []rune
 	var runFg lipgloss.TerminalColor
-	var runBg lipgloss.Color
+	var runBg render.Color
 	var runStyled bool
 	flushRun := func() {
 		if len(runBuf) == 0 {
@@ -2205,7 +2206,7 @@ func (c *Canvas) String() string {
 			}
 			color := ink.colorAt(cellIdx)
 			hasColor := color != ""
-			var fg lipgloss.TerminalColor = color
+			var fg lipgloss.TerminalColor = lipgloss.Color(color)
 			// A pinned overlay color (SetCellLabelColored) wins over the
 			// pixelTag-derived cell color so labels render in the theme
 			// palette even on untagged background cells.
@@ -2216,7 +2217,7 @@ func (c *Canvas) String() string {
 			}
 			// A blank cell carries no foreground, but a backdrop tint
 			// (#639) still styles it: the run key is (fg, bg) together.
-			var bg lipgloss.Color
+			var bg render.Color
 			if c.hasBG {
 				bg = c.cellBG[cellIdx]
 				if bg != "" && ch == 0x2800 {
@@ -2250,7 +2251,7 @@ func (c *Canvas) String() string {
 // dominant per-cell colour — the same majority rule String() uses to
 // paint each cell. Intended for render assertions (e.g. "the orbit
 // ellipse lands on enough cells to read as a line, not just a marker").
-func (c *Canvas) CountColor(color lipgloss.Color) int {
+func (c *Canvas) CountColor(color render.Color) int {
 	ink := c.resolveCellInk()
 	defer ink.release()
 	n := 0
@@ -2271,10 +2272,10 @@ func (c *Canvas) CountColor(color lipgloss.Color) int {
 // CountColor can't see it; this is the assertion callers need instead to
 // distinguish e.g. a dimmed MarkerCounterfactual glyph from its bright
 // MarkerNominal counterpart.
-func (c *Canvas) CountOverlayColor(color lipgloss.Color) int {
+func (c *Canvas) CountOverlayColor(color render.Color) int {
 	n := 0
 	for _, oc := range c.cellOverlayColors {
-		if oc == color {
+		if oc == lipgloss.Color(color) {
 			n++
 		}
 	}
@@ -2294,7 +2295,7 @@ func (c *Canvas) CountOverlayColor(color lipgloss.Color) int {
 //
 // Air taller than the canvas is stretched to the canvas top (tone(h/top, true))
 // so the sky still visibly fades instead of showing one flat colour.
-func (c *Canvas) FillAirByHeight(center orbital.Vec3, radius, airM float64, tone func(u float64, stretched bool) lipgloss.Color) {
+func (c *Canvas) FillAirByHeight(center orbital.Vec3, radius, airM float64, tone func(u float64, stretched bool) render.Color) {
 	if radius <= 0 || airM <= 0 || c.scale <= 0 {
 		return
 	}

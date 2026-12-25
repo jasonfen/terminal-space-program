@@ -75,7 +75,7 @@ var overheadLadder = func() []float64 {
 // overheadDimOnOcean is the inset's dim grey on the ship's ocean backdrop:
 // ColorDim #5F5F5F is 1.05:1 on #1F5F94, this is 3.54:1 (WCAG), the 3:1 the
 // dim grey reaches on black.
-var overheadDimOnOcean = lipgloss.Color("#BCBCBC")
+var overheadDimOnOcean = render.Color("#BCBCBC")
 
 func overheadPick(prev int, ranged bool, need, per float64) int {
 	last := len(overheadLadder) - 1
@@ -282,32 +282,32 @@ func (v *OrbitView) drawOverhead(w *sim.World, st sim.ProximityState) (alongBarM
 		c.PlotPolylineClass(tr, render.ColorPredictedPath, widgets.ClassPlanned)
 	}
 	if m.hasStop {
-		c.SetCellOverlayColored(pt(m.stop[0], m.stop[1]), landingStopGlyph, render.ColorPredictedPath)
+		c.SetCellOverlayColored(pt(m.stop[0], m.stop[1]), landingStopGlyph, lipgloss.Color(render.ColorPredictedPath))
 	}
 	// ⌖ first, ⚑ over it, as the side picture does.
 	differs := computerSiteWorld(st).Sub(st.TargetWorld).Norm() > 0.5
-	c.SetCellOverlayColored(pt(m.cs[0], m.cs[1]), computerSiteGlyph, render.ColorTarget)
+	c.SetCellOverlayColored(pt(m.cs[0], m.cs[1]), computerSiteGlyph, lipgloss.Color(render.ColorTarget))
 	if flagRevealed(differs, st.RangeM) {
-		c.SetCellOverlayColored(pt(0, 0), landingSiteMark(w), render.ColorTarget)
+		c.SetCellOverlayColored(pt(0, 0), landingSiteMark(w), lipgloss.Color(render.ColorTarget))
 	}
 	for _, z := range m.lzs { // the digit at each centre; the flown-to LZ has the flag
 		if z.n != m.flown {
-			c.SetCellOverlayColored(pt(z.along, z.left), rune('0'+z.n), lzCol)
+			c.SetCellOverlayColored(pt(z.along, z.left), rune('0'+z.n), lipgloss.Color(lzCol))
 		}
 	}
 	for _, z := range m.stand { // a standing vessel, on its LZ
 		col := dim
 		if z.color != "" {
-			col = lipgloss.Color(z.color)
+			col = render.Color(z.color)
 		}
-		c.SetCellOverlayColored(pt(z.along, z.left), overheadStandGlyph, col)
+		c.SetCellOverlayColored(pt(z.along, z.left), overheadStandGlyph, lipgloss.Color(col))
 	}
 
 	// You, with the ground-velocity stub (dotted) and the thrust pointer (solid).
 	own := render.ColorCraftMarker
 	craft := w.ActiveCraft()
 	if craft != nil && craft.Color != "" {
-		own = lipgloss.Color(craft.Color)
+		own = render.Color(craft.Color)
 	}
 	here := pt(m.craft[0], m.craft[1])
 	if speed := math.Hypot(st.FwdVelMS, st.LatVelMS); speed >= overheadMinSpeedMS {
@@ -322,7 +322,7 @@ func (v *OrbitView) drawOverhead(w *sim.World, st sim.ProximityState) (alongBarM
 			c.PlotPolylineClass([]orbital.Vec3{here, here.Add(d.Scale(n / pxPerM))}, render.ColorWarning, widgets.ClassReal)
 		}
 	}
-	c.SetCellOverlayColored(here, '➤', own)
+	c.SetCellOverlayColored(here, '➤', lipgloss.Color(own))
 	return alongBarM, crossBarM
 }
 

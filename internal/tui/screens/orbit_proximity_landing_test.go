@@ -420,7 +420,7 @@ func landingSkyWorld(t *testing.T, bodyID string, altM, groundKm float64) *sim.W
 // skyCells counts the canvas cells that carry a background tint other than the
 // ground's and the darkest such tint's R+G+B (0 when none), the cells in the
 // ground's colour, and whether the bottom row has any tint.
-func skyCells(v *OrbitView, ground lipgloss.Color) (n, darkest, groundN int, bottom bool) {
+func skyCells(v *OrbitView, ground render.Color) (n, darkest, groundN int, bottom bool) {
 	darkest = 1 << 30
 	for row := 0; row < v.canvas.Rows(); row++ {
 		for col := 0; col < v.canvas.Cols(); col++ {
@@ -490,7 +490,7 @@ func TestLandingViewShowsAirAsALineFarOutAndAsTintNear(t *testing.T) {
 			if tc.tint && darkest < airMinToneSum {
 				t.Errorf("darkest tint R+G+B %d, want at least %d", darkest, airMinToneSum)
 			}
-			haze := lipgloss.Color(hazeHex(w.ActiveCraft().Primary))
+			haze := render.Color(hazeHex(w.ActiveCraft().Primary))
 			if got := v.canvas.CountColor(haze) > 0; got != tc.hazeLine {
 				t.Errorf("ground line drawn in the haze colour = %v, want %v", got, tc.hazeLine)
 			}
@@ -556,7 +556,7 @@ func wcagLum(r, g, b int) float64 {
 	return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b)
 }
 
-func wcagRatio(a, b lipgloss.Color) float64 {
+func wcagRatio(a, b render.Color) float64 {
 	ar, ag, ab, _ := parseHexColor(string(a))
 	br, bg, bb, _ := parseHexColor(string(b))
 	la, lb := wcagLum(ar, ag, ab), wcagLum(br, bg, bb)
@@ -566,7 +566,7 @@ func wcagRatio(a, b lipgloss.Color) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-var landingMarks = map[string]lipgloss.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkPink, "vessel (yellow blink)": render.ColorCurrentOrbit, "target": render.ColorTarget}
+var landingMarks = map[string]render.Color{"stop arc": render.ColorPredictedPath, "vessel": vesselBlinkPink, "vessel (yellow blink)": render.ColorCurrentOrbit, "target": render.ColorTarget}
 
 // worstMarkOnSky is the lowest WCAG ratio of the stop arc, the vessel (pink
 // and its yellow blink) and the target against every drawn tone (band and

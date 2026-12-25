@@ -10,7 +10,7 @@ import (
 // NavballBlock turns a cell's lit pixels (a braille bit mask) into the block
 // character that draws them, with the colours to draw it in. The widgets
 // package supplies one per solid look (ADR 0072); nil means the dots look.
-type NavballBlock func(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color)
+type NavballBlock func(mask uint8, fg, bg Color) (rune, Color, Color)
 
 // navballGridDots marks the 30 degree grid as lines one pixel wide (ADR 0072
 // decision 4): where two neighbouring in-disk pixels straddle a multiple of 30
@@ -75,7 +75,7 @@ func navballGridDots(field []navDot, dotsW, dotsH int) []bool {
 // colour; a cell on the horizon drops the grid. A cell at the limb is the
 // disk's outline in the hemisphere that has most of it. back is the colour
 // markers, rungs and the reticle sit on ("" for an empty cell).
-func navballSolidCell(block NavballBlock, field []navDot, grid []bool, dotsW, row, col int) (cell string, back lipgloss.Color) {
+func navballSolidCell(block NavballBlock, field []navDot, grid []bool, dotsW, row, col int) (cell string, back Color) {
 	var inMask, skyMask, gridMask uint8
 	for sx := 0; sx < 2; sx++ {
 		for sy := 0; sy < 4; sy++ {
@@ -99,14 +99,14 @@ func navballSolidCell(block NavballBlock, field []navDot, grid []bool, dotsW, ro
 	groundMask := inMask &^ skyMask
 	sky, ground := bits.OnesCount8(skyMask), bits.OnesCount8(groundMask)
 	domSky := sky >= ground
-	hemi := func(isSky bool) lipgloss.Color {
+	hemi := func(isSky bool) Color {
 		if isSky {
 			return ColorNavballSky
 		}
 		return ColorNavballGround
 	}
 	var mask uint8
-	var fg, bg lipgloss.Color
+	var fg, bg Color
 	switch {
 	case inMask != 0xFF: // limb: the exact outline, one colour
 		mask, fg = inMask, hemi(domSky)
@@ -126,9 +126,9 @@ func navballSolidCell(block NavballBlock, field []navDot, grid []bool, dotsW, ro
 		mask, fg = 0xFF, hemi(domSky)
 	}
 	r, f, k := block(mask, fg, bg)
-	st := lipgloss.NewStyle().Foreground(f)
+	st := lipgloss.NewStyle().Foreground(lipgloss.Color(f))
 	if k != "" {
-		st = st.Background(k)
+		st = st.Background(lipgloss.Color(k))
 	}
 	return st.Render(string(r)), hemi(domSky)
 }

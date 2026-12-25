@@ -566,7 +566,7 @@ func (v *OrbitView) SetBlinkClock(now func() time.Time) { v.blinkNow = now }
 // line's yellow for a second, then pink for a second (Jason, 2026-12-14), whatever
 // colour the vessel carries. On the yellow half the cross shape, not the colour,
 // sets it apart from its own orbit line.
-func (v *OrbitView) blinkVesselColor() lipgloss.Color {
+func (v *OrbitView) blinkVesselColor() render.Color {
 	if !v.blinkSecondHalf() {
 		return render.ColorCurrentOrbit
 	}
@@ -588,7 +588,7 @@ func (v *OrbitView) blinkSecondHalf() bool {
 // pink-magenta: it keeps 3:1 on every Landing View sky
 // (TestLandingSkyKeepsTheMarksAtThreeToOne; hot magenta fell to 1.6:1), and
 // its nearest map colour is the fourth player pink at dE 16.
-const vesselBlinkPink = lipgloss.Color("#FFA6FF")
+const vesselBlinkPink = render.Color("#FFA6FF")
 
 // canvasLook is the canvas Look a player's setting asks for.
 func canvasLook(s settings.Settings) widgets.Look {
@@ -1126,7 +1126,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			}
 			if gtex != nil {
 				gr := int(groundPx)
-				v.canvas.FillGroundTexturedTagged(pos, groundPx, bodyTag, func(dx, dy int) lipgloss.Color {
+				v.canvas.FillGroundTexturedTagged(pos, groundPx, bodyTag, func(dx, dy int) render.Color {
 					return gtex(dx, dy, gr)
 				})
 			} else {
@@ -1138,7 +1138,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// #363: serve the cached raster grid on a quantized-key
 				// hit instead of re-evaluating tex per pixel every tick.
 				cached := v.texturedDiskRaster(w.SystemIdx, b, pxR, subLat, subLon, upX, upY, light, tex)
-				v.canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) lipgloss.Color {
+				v.canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) render.Color {
 					return cached(dx, dy, pxR)
 				}, bodyTag)
 				if pxR >= render.BodyTextureMinRadius && v.linkedNowWanted(w, b.ID) {
@@ -1281,7 +1281,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	tgtGhost, _, ghostTargeted := w.ResolveTargetGhost()
 	v.drawSurfaceMarks(w, scale, canvasReach)
 	for _, g := range w.Ghosts {
-		ghostColor := lipgloss.Color(render.ColorDim)
+		ghostColor := render.Color(render.ColorDim)
 		isTarget := ghostTargeted && g.Owner == tgtGhost.Owner && g.CraftID == tgtGhost.CraftID
 		if g.Landed && !isTarget && v.landedGhostHidden(w, g, scale, canvasReach) {
 			continue
@@ -1312,7 +1312,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// Real class (ADR 0041 §2): a ghost's orbit is solid dim
 				// like any other real craft's, promoted to TARGET green —
 				// same pattern, not a denser one — when targeted.
-				orbitColor := lipgloss.Color(render.ColorDim)
+				orbitColor := render.Color(render.ColorDim)
 				if isTarget {
 					orbitColor = render.ColorTarget
 				}
@@ -1346,12 +1346,12 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		ghostColor = v.inspectLineColor(ghostRef, ghostColor)
 		v.canvas.PlotColoredTagged(g.Pos, widgets.CellTag{Color: ghostColor, Owner: ghostRef.OwnerKey()})
 		if gl := []rune(g.Glyph); len(gl) > 0 {
-			v.canvas.SetCellOverlayColored(g.Pos, gl[0], ghostColor)
+			v.canvas.SetCellOverlayColored(g.Pos, gl[0], lipgloss.Color(ghostColor))
 		}
 		if g.Handle != "" {
 			// Project yields pixel coords; braille cells are 2×4 px.
 			if px, py, ok := v.canvas.Project(g.Pos); ok {
-				v.canvas.SetCellLabelColored(px/2+2, py/4, g.Handle, ghostColor)
+				v.canvas.SetCellLabelColored(px/2+2, py/4, g.Handle, lipgloss.Color(ghostColor))
 			}
 		}
 	}
@@ -1501,7 +1501,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			// ADR 0041 d1 (#1020): a vessel you are not flying is solid
 			// dim, never its own colour (every catalogue vessel is the
 			// same yellow as your orbit).
-			otherColor := lipgloss.Color(render.ColorDim)
+			otherColor := render.Color(render.ColorDim)
 			if isTarget {
 				// v0.9.3 polish: target's orbit + glyph render in the
 				// dedicated TARGET green so the player can pick out
@@ -1555,7 +1555,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 					if g := []rune(other.Glyph); len(g) > 0 {
 						// Pin the glyph color (see active-craft note below)
 						// so non-active vessels keep it over a body disk.
-						v.canvas.SetCellOverlayColored(otherInertial, g[0], otherColor)
+						v.canvas.SetCellOverlayColored(otherInertial, g[0], lipgloss.Color(otherColor))
 					}
 				}
 			}
@@ -1579,7 +1579,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// Pin the glyph color so it stays the vessel's own color
 				// instead of flipping to the body's color when the marker
 				// overlaps a body disk (e.g. low orbit over Earth).
-				v.canvas.SetCellOverlayColored(craftInertial, g[0], activeColor)
+				v.canvas.SetCellOverlayColored(craftInertial, g[0], lipgloss.Color(activeColor))
 			}
 			// Arms around the arrow, blinking with it, so your vessel stands
 			// out at any zoom (Jason, 2026-12-14: a ring was too big). An arm
@@ -1590,7 +1590,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 					dCol, dRow int
 					mask       uint8
 				}{{-1, 0, across}, {1, 0, across}, {0, -1, above}, {0, 1, below}} {
-					v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), activeColor, true)
+					v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), lipgloss.Color(activeColor), true)
 				}
 			}
 		}
@@ -2163,7 +2163,7 @@ func (v *OrbitView) plotCluster(center orbital.Vec3, n int) {
 // positional colour for MarkerManeuver and is ignored for every other
 // type. Occlusion is the caller's call: apsis markers gate on
 // IsBehindBody before calling; maneuver markers do not.
-func drawMarker(canvas *widgets.Canvas, pos orbital.Vec3, t render.MarkerType, state render.MarkerState, base lipgloss.Color, tag widgets.CellTag) {
+func drawMarker(canvas *widgets.Canvas, pos orbital.Vec3, t render.MarkerType, state render.MarkerState, base render.Color, tag widgets.CellTag) {
 	drawMarkerAt(canvas, pos, pos, t, state, base, tag)
 }
 
@@ -2173,13 +2173,13 @@ func drawMarker(canvas *widgets.Canvas, pos orbital.Vec3, t render.MarkerType, s
 // the glyph is what the player sees, so it is what they click, and the cell
 // the marker left belongs to the body again, so a click on the small body
 // focuses the body rather than opening the marker's node.
-func drawMarkerAt(canvas *widgets.Canvas, pos, glyphPos orbital.Vec3, t render.MarkerType, state render.MarkerState, base lipgloss.Color, tag widgets.CellTag) {
+func drawMarkerAt(canvas *widgets.Canvas, pos, glyphPos orbital.Vec3, t render.MarkerType, state render.MarkerState, base render.Color, tag widgets.CellTag) {
 	color := render.MarkerColor(t, state, base)
 	if tag.NodeIdx != 0 || tag.IsVessel || tag.BodyID != "" || tag.Owner != "" {
 		tag.Color = color
 		canvas.PlotColoredTagged(glyphPos, tag)
 	}
-	canvas.SetCellOverlayColored(glyphPos, render.MarkerGlyph(t), color)
+	canvas.SetCellOverlayColored(glyphPos, render.MarkerGlyph(t), lipgloss.Color(color))
 }
 
 // drawNodes plots every planned maneuver node at its projected inertial
@@ -2324,7 +2324,7 @@ type predictMarker struct {
 
 type predictLegDraw struct {
 	segs  []sim.SOISegment
-	color lipgloss.Color
+	color render.Color
 	// apoapsisM > 0 ⇒ apply the minOrbitPixels zoom-skip at plot time;
 	// ≤ 0 (hyperbolic / a≤0 / non-finite) ⇒ always draw.
 	apoapsisM float64
@@ -2575,7 +2575,7 @@ func (v *OrbitView) ownPathWindow(w *sim.World, c *spacecraft.Spacecraft, el orb
 type frozenArcLine struct {
 	segs   []sim.SOISegment
 	anchor string
-	color  lipgloss.Color
+	color  render.Color
 }
 
 func (v *OrbitView) drawNodes(w *sim.World) {

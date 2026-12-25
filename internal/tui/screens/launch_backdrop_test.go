@@ -26,7 +26,7 @@ func backdropTrueColour(t *testing.T) {
 	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 }
 
-func hexRGB(t *testing.T, c lipgloss.Color) (r, g, b int) {
+func hexRGB(t *testing.T, c render.Color) (r, g, b int) {
 	t.Helper()
 	var ok bool
 	if r, g, b, ok = parseHexColor(string(c)); !ok {
@@ -35,7 +35,7 @@ func hexRGB(t *testing.T, c lipgloss.Color) (r, g, b int) {
 	return
 }
 
-func brightness(t *testing.T, c lipgloss.Color) int {
+func brightness(t *testing.T, c render.Color) int {
 	r, g, b := hexRGB(t, c)
 	return r + g + b
 }
@@ -49,13 +49,13 @@ func renderedLaunch(t *testing.T, w *sim.World) *LaunchView {
 	return v
 }
 
-func earthGroundTint(t *testing.T, w *sim.World) lipgloss.Color {
+func earthGroundTint(t *testing.T, w *sim.World) render.Color {
 	t.Helper()
 	return darkenHex(w.ActiveCraft().Primary.SurfaceColorHex(), groundTintDarkenFrac)
 }
 
 // horizonRow is the first ground-tinted cell row down the middle column.
-func horizonRow(v *LaunchView, ground lipgloss.Color) int {
+func horizonRow(v *LaunchView, ground render.Color) int {
 	mid := v.canvas.Cols() / 2
 	for r := 0; r < v.canvas.Rows(); r++ {
 		if v.canvas.CellBackground(mid, r) == ground {
@@ -157,8 +157,8 @@ var sgrOpenRE = regexp.MustCompile("\x1b\\[([0-9;]*)m([^\x1b]*)")
 
 // arcCellsOverSky counts the cells rendered with the arc colour as their
 // foreground and a sky (not ground, not empty) background.
-func arcCellsOverSky(out string, arc, ground lipgloss.Color) int {
-	rgb := func(c lipgloss.Color) (int, int, int) {
+func arcCellsOverSky(out string, arc, ground render.Color) int {
+	rgb := func(c render.Color) (int, int, int) {
 		r, _ := strconv.ParseInt(string(c)[1:3], 16, 32)
 		g, _ := strconv.ParseInt(string(c)[3:5], 16, 32)
 		b, _ := strconv.ParseInt(string(c)[5:7], 16, 32)

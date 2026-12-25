@@ -55,7 +55,7 @@ const landingAirScale = 0.54
 // up to the cutoff (or to the canvas top when stretched): the launch view's
 // tone (skyTone) at landingAirScale, black at the cutoff, "" when darker than
 // airMinToneSum.
-func landingAirTone(r, g, b int, u float64, stretched bool) lipgloss.Color {
+func landingAirTone(r, g, b int, u float64, stretched bool) render.Color {
 	fade := 1 - u  // haze at the ground, black at the cutoff
 	if stretched { // the air is taller than the canvas: fade to the launch view's top tone
 		fade = 1
@@ -82,7 +82,7 @@ func (v *OrbitView) fillLandingAir(body bodies.CelestialBody, centre orbital.Vec
 	if !ok {
 		return
 	}
-	v.canvas.FillAirByHeight(centre, radius, atmo.CutoffAltitude, func(u float64, stretched bool) lipgloss.Color {
+	v.canvas.FillAirByHeight(centre, radius, atmo.CutoffAltitude, func(u float64, stretched bool) render.Color {
 		return landingAirTone(r, g, b, u, stretched)
 	})
 }
@@ -172,7 +172,7 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	if ship { // a drone ship floats: the line is the globe's ocean
 		groundCol = render.ColorEarthOcean
 	} else if atmo := c.Primary.Atmosphere; atmo != nil && landingAirThin(atmo.CutoffAltitude, scale) {
-		groundCol = lipgloss.Color(hazeHex(c.Primary)) // air too thin to tint: the line says there is air
+		groundCol = render.Color(hazeHex(c.Primary)) // air too thin to tint: the line says there is air
 	}
 	v.fillLandingGround(c.Primary, centre, radius, ship)
 	v.fillLandingAir(c.Primary, centre, radius)
@@ -183,7 +183,7 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	if ok {
 		v.canvas.PlotPolylineClass(arc.Points, render.ColorPredictedPath, widgets.ClassPlanned)
 		if arc.Stopped {
-			v.canvas.SetCellOverlayColored(arc.Points[len(arc.Points)-1], landingStopGlyph, render.ColorPredictedPath)
+			v.canvas.SetCellOverlayColored(arc.Points[len(arc.Points)-1], landingStopGlyph, lipgloss.Color(render.ColorPredictedPath))
 		}
 	}
 	// ⌖ first, ⚑ over it: with no nav error they share a cell and only ⚑ shows.
@@ -193,12 +193,12 @@ func (v *OrbitView) drawLandingScene(w *sim.World, st sim.ProximityState) {
 	if ship && flagRevealed(differs, st.RangeM) {
 		cell := 2 / scale // one cell is two dots wide
 		for _, d := range []float64{-cell, cell} {
-			v.canvas.SetCellOverlayColored(st.TargetWorld.Add(st.Frame.AlongTrack.Scale(d)), landingDeckGlyph, render.ColorTarget)
+			v.canvas.SetCellOverlayColored(st.TargetWorld.Add(st.Frame.AlongTrack.Scale(d)), landingDeckGlyph, lipgloss.Color(render.ColorTarget))
 		}
 	}
-	v.canvas.SetCellOverlayColored(cs, computerSiteGlyph, render.ColorTarget) // any surface target: the error reads for a landed vessel too
+	v.canvas.SetCellOverlayColored(cs, computerSiteGlyph, lipgloss.Color(render.ColorTarget)) // any surface target: the error reads for a landed vessel too
 	if flagRevealed(differs, st.RangeM) {
-		v.canvas.SetCellOverlayColored(st.TargetWorld, landingSiteMark(w), render.ColorTarget)
+		v.canvas.SetCellOverlayColored(st.TargetWorld, landingSiteMark(w), lipgloss.Color(render.ColorTarget))
 	}
 	v.drawProximityOwnVessel(w, st)
 }

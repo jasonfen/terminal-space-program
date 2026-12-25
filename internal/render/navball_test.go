@@ -267,7 +267,7 @@ func TestNavballHorizonSplit(t *testing.T) {
 // solidTestBlock is a stand-in for the widgets package's block function (render
 // cannot import it): a full block when every pixel is lit, else the braille
 // dot pattern, so a test reads cells without a table of octants.
-func solidTestBlock(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+func solidTestBlock(mask uint8, fg, bg Color) (rune, Color, Color) {
 	if mask == 0xFF {
 		return '█', fg, bg
 	}
@@ -316,7 +316,7 @@ func navCells(out string) [][]navCell {
 	return rows
 }
 
-func navRGB(c lipgloss.Color) string {
+func navRGB(c Color) string {
 	var r, g, b int
 	fmt.Sscanf(string(c), "#%02X%02X%02X", &r, &g, &b)
 	return fmt.Sprintf("%d;%d;%d", r, g, b)
@@ -557,8 +557,8 @@ func TestNavballSolidLimbCellDropsTheGrid(t *testing.T) {
 	}
 	grid[1*2] = true
 	var gotMask uint8
-	var gotFg, gotBg lipgloss.Color
-	block := func(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+	var gotFg, gotBg Color
+	block := func(mask uint8, fg, bg Color) (rune, Color, Color) {
 		gotMask, gotFg, gotBg = mask, fg, bg
 		return 'x', fg, bg
 	}

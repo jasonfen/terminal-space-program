@@ -208,7 +208,7 @@ func TestSubPixelGhostOrbitGated(t *testing.T) {
 	// while still drawing its full track.
 	ghostInk := func() int {
 		v.Render(w, 0, 200, 60)
-		return v.canvas.CountColor(lipgloss.Color(render.ColorDim))
+		return v.canvas.CountColor(render.Color(render.ColorDim))
 	}
 
 	// The baseline is the SAME frame with no ghost at all. Stating the two
@@ -276,13 +276,13 @@ func TestTargetedGhostOrbitPromoted(t *testing.T) {
 	w.Ghosts = []sim.Ghost{g}
 
 	v.Render(w, 0, 200, 60)
-	if untarg := v.canvas.CountColor(lipgloss.Color(render.ColorTarget)); untarg != 0 {
+	if untarg := v.canvas.CountColor(render.Color(render.ColorTarget)); untarg != 0 {
 		t.Fatalf("untargeted ghost already inked %d TARGET-colour cells", untarg)
 	}
 
 	w.SetTargetGhost(g.Owner, g.CraftID)
 	v.Render(w, 0, 200, 60)
-	if targ := v.canvas.CountColor(lipgloss.Color(render.ColorTarget)); targ < 15 {
+	if targ := v.canvas.CountColor(render.Color(render.ColorTarget)); targ < 15 {
 		t.Errorf("targeting a ghost inked only %d TARGET-colour cells — ellipse not promoted", targ)
 	}
 }

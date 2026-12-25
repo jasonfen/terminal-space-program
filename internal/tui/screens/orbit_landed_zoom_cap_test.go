@@ -202,7 +202,7 @@ func closeZoomEarth(t *testing.T, look settings.Look, view sim.ViewMode) map[str
 
 var closeZoomSGR = regexp.MustCompile(`[34]8;2;(\d+;\d+;\d+)`)
 
-func rgbKey(c lipgloss.Color) string {
+func rgbKey(c render.Color) string {
 	var r, g, b int
 	fmt.Sscanf(string(c), "#%02x%02x%02x", &r, &g, &b)
 	return fmt.Sprintf("%d;%d;%d", r, g, b)

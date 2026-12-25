@@ -152,7 +152,7 @@ func (v *OrbitView) targetBodyCells(w *sim.World, c *spacecraft.Spacecraft) (str
 		return "—", cells
 	}
 	b := sysT.Bodies[w.Target.BodyIdx]
-	nameStyle := lipgloss.NewStyle().Foreground(render.ColorFor(b)).Bold(true)
+	nameStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorFor(b))).Bold(true)
 	name := nameStyle.Render(b.EnglishName)
 
 	mu := c.Primary.GravitationalParameter()

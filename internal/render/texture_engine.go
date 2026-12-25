@@ -5,8 +5,6 @@ import (
 	"image"
 	"math"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 )
 
@@ -17,14 +15,14 @@ import (
 // color; mask / limb-tint / star kinds are carried in the schema but
 // not yet drawn (ADR 0024 rollout PR3).
 //
-// The spec is compiled once per body per frame (hex → lipgloss.Color,
+// The spec is compiled once per body per frame (hex → Color,
 // ellipses → the render-package continentEllipse type) so the per-pixel
 // closure does no parsing.
 
 // craterDefaultBright is the floor/rim color a crater falls back to
 // when its spec carries neither color nor rim — keeps a rayed crater
 // visible against any base rather than rendering invisibly.
-const craterDefaultBright = lipgloss.Color("#EFEAE0")
+const craterDefaultBright = Color("#EFEAE0")
 
 // craterRimInner is the normalized elliptical radius (0=center, 1=edge)
 // above which a crater paints its rim color instead of its floor. Only
@@ -33,12 +31,12 @@ const craterRimInner = 0.55
 
 type compiledBand struct {
 	latMin, latMax float64
-	color          lipgloss.Color
+	color          Color
 }
 
 type compiledCrater struct {
 	c      continentEllipse // center + semi-axes; color is the floor
-	rim    lipgloss.Color
+	rim    Color
 	hasRim bool
 }
 
@@ -49,31 +47,31 @@ const limbTintThreshold = 0.92
 
 type compiledRegion struct {
 	verts [][2]float64 // (lat, lon) polygon, ray-cast point-in-polygon
-	color lipgloss.Color
+	color Color
 }
 
 type compiledStar struct {
-	core, surface, limb lipgloss.Color
+	core, surface, limb Color
 	spots               []continentEllipse // sunspot positions, color baked in
 	granulation         float64
 	seed                int64
 }
 
 type compiledTexture struct {
-	base        lipgloss.Color
+	base        Color
 	bands       []compiledBand
 	mask        []compiledRegion
 	continents  []continentEllipse
 	spots       []continentEllipse
 	craters     []compiledCrater
-	limbTint    lipgloss.Color
+	limbTint    Color
 	hasLimbTint bool
 	star        *compiledStar
-	mapImg      *image.Paletted  // equirectangular surface map (ADR 0076), nil for the shape kinds
-	mapColors   []lipgloss.Color // mapImg's palette as hex colours
-	pattern     bool             // the invented ground up close (ADR 0080), map bodies only
-	relief      *reliefMap       // slopes from real heights (ADR 0080), nil for none
-	clouds      bool             // drifting clouds (ADR 0080), map bodies only
+	mapImg      *image.Paletted // equirectangular surface map (ADR 0076), nil for the shape kinds
+	mapColors   []Color         // mapImg's palette as hex colours
+	pattern     bool            // the invented ground up close (ADR 0080), map bodies only
+	relief      *reliefMap      // slopes from real heights (ADR 0080), nil for none
+	clouds      bool            // drifting clouds (ADR 0080), map bodies only
 }
 
 // compileTexture turns a JSON texture spec into a per-pixel-ready form.
@@ -91,7 +89,7 @@ func compileTexture(t *bodies.Texture, fallbackBase string) *compiledTexture {
 		}
 		for _, c := range t.MapImg.Palette {
 			r, g, b, _ := c.RGBA()
-			ct.mapColors = append(ct.mapColors, lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", r>>8, g>>8, b>>8)))
+			ct.mapColors = append(ct.mapColors, Color(fmt.Sprintf("#%02X%02X%02X", r>>8, g>>8, b>>8)))
 		}
 	}
 	for _, b := range t.Bands {
@@ -145,7 +143,7 @@ func compileTexture(t *bodies.Texture, fallbackBase string) *compiledTexture {
 		}
 	}
 	if t.LimbTint != "" {
-		ct.limbTint = lipgloss.Color(t.LimbTint)
+		ct.limbTint = Color(t.LimbTint)
 		ct.hasLimbTint = true
 	}
 	if t.Star != nil {
@@ -169,22 +167,22 @@ func compileTexture(t *bodies.Texture, fallbackBase string) *compiledTexture {
 	return ct
 }
 
-func toEllipse(e bodies.TextureEllipse, fallback lipgloss.Color) continentEllipse {
+func toEllipse(e bodies.TextureEllipse, fallback Color) continentEllipse {
 	return toEllipseColor(e, parseColor(e.Color, fallback))
 }
 
-func toEllipseColor(e bodies.TextureEllipse, color lipgloss.Color) continentEllipse {
+func toEllipseColor(e bodies.TextureEllipse, color Color) continentEllipse {
 	return continentEllipse{lat: e.Lat, lon: e.Lon, aLat: e.LatR, aLon: e.LonR, color: color}
 }
 
-// parseColor returns the hex string as a lipgloss.Color, or fallback
+// parseColor returns the hex string as a Color, or fallback
 // when empty. The loader validates user-overlay hex; embedded data is
 // covered by tests, so no per-pixel validation is needed here.
-func parseColor(hex string, fallback lipgloss.Color) lipgloss.Color {
+func parseColor(hex string, fallback Color) Color {
 	if hex == "" {
 		return fallback
 	}
-	return lipgloss.Color(hex)
+	return Color(hex)
 }
 
 // colorAt is the per-pixel shader. Mirrors the resolution order of the
@@ -192,7 +190,7 @@ func parseColor(hex string, fallback lipgloss.Color) lipgloss.Color {
 // wins) → spots (last wins) → craters (top). Bands are applied off the
 // latitude alone (valid even at a pole-on view, matching JupiterPixel-
 // Color); the ellipse kinds are gated on a valid longitude.
-func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, screenUpX, screenUpY float64) lipgloss.Color {
+func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, screenUpX, screenUpY float64) Color {
 	// A star is self-luminous: it ignores the surface kinds (and the
 	// caller's day/night shading is suppressed in TextureFor).
 	if ct.star != nil {
@@ -204,7 +202,7 @@ func (ct *compiledTexture) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, s
 
 // surfaceAt is colorAt for a pixel already placed at (lat, lon, ok) by
 // projectPixelToLatLon; not for a star, which colorAt handles itself.
-func (ct *compiledTexture) surfaceAt(lat, lon float64, ok bool, dx, dy, pxRadius int) lipgloss.Color {
+func (ct *compiledTexture) surfaceAt(lat, lon float64, ok bool, dx, dy, pxRadius int) Color {
 	color := ct.base
 	for _, b := range ct.bands {
 		if lat >= b.latMin && lat < b.latMax {
@@ -274,7 +272,7 @@ func inLimbRing(dx, dy, pxRadius int) bool {
 // surface → limb by disk radius) with optional sunspots and granulation
 // mottling on the mid band. Mirrors SunPixelColor's band structure but
 // is fully data-driven.
-func (cs *compiledStar) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, screenUpX, screenUpY float64) lipgloss.Color {
+func (cs *compiledStar) colorAt(dx, dy, pxRadius int, subLatDeg, subLonDeg, screenUpX, screenUpY float64) Color {
 	nx := float64(dx) / float64(pxRadius)
 	ny := float64(dy) / float64(pxRadius)
 	r2 := nx*nx + ny*ny
@@ -333,7 +331,7 @@ func ellipseNorm(lat, lon float64, c continentEllipse) float64 {
 // holding (lat, lon). Longitude wraps at the date line; latitude clamps at the
 // poles. A texel owns its west and north edge, so -180 and 180 are both column
 // 0 and 90 is row 0.
-func (ct *compiledTexture) mapAt(lat, lon float64) lipgloss.Color {
+func (ct *compiledTexture) mapAt(lat, lon float64) Color {
 	b := ct.mapImg.Bounds()
 	w, h := b.Dx(), b.Dy()
 	x := int(math.Floor((lon+180)/360*float64(w))) % w

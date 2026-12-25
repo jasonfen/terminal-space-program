@@ -3,8 +3,6 @@ package screens
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
@@ -40,10 +38,10 @@ func BenchmarkBodyDiskRaster(b *testing.B) {
 		if tex == nil {
 			b.Fatal("expected a non-nil texture for the bench body")
 		}
-		tag := widgets.CellTag{Color: lipgloss.Color(body.Color), BodyID: body.ID}
+		tag := widgets.CellTag{Color: render.Color(body.Color), BodyID: body.ID}
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
-			canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) lipgloss.Color {
+			canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) render.Color {
 				return tex(dx, dy, r)
 			}, tag)
 		}
@@ -57,17 +55,17 @@ func BenchmarkBodyDiskRaster(b *testing.B) {
 		if tex == nil {
 			b.Fatal("expected a non-nil texture for the bench body")
 		}
-		tag := widgets.CellTag{Color: lipgloss.Color(body.Color), BodyID: body.ID}
+		tag := widgets.CellTag{Color: render.Color(body.Color), BodyID: body.ID}
 		// Warm the cache once (the one real miss a frame-to-frame idle
 		// sequence pays) before timing the steady-state hit path.
 		warm := v.texturedDiskRaster(0, body, r, subLat, subLon, upX, upY, light, tex)
-		canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) lipgloss.Color {
+		canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) render.Color {
 			return warm(dx, dy, r)
 		}, tag)
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
 			cached := v.texturedDiskRaster(0, body, r, subLat, subLon, upX, upY, light, tex)
-			canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) lipgloss.Color {
+			canvas.FillTexturedDiskTagged(pos, r, func(dx, dy int) render.Color {
 				return cached(dx, dy, r)
 			}, tag)
 		}

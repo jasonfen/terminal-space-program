@@ -5,13 +5,11 @@ import (
 	"math"
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // lightness is CIE L* (0-100) of a "#RRGGBB" colour, the 100-point scale the
 // GS grill measured on (#6E6E6E = 46, Dim = 40, #8A8A8A = 57).
-func lightness(c lipgloss.Color) float64 {
+func lightness(c Color) float64 {
 	var r, g, b int
 	fmt.Sscanf(strings.TrimPrefix(string(c), "#"), "%02x%02x%02x", &r, &g, &b)
 	lin := func(v int) float64 {
@@ -35,7 +33,7 @@ func TestSceneryGreyIsDistinctFromDim(t *testing.T) {
 	if d := lightness(ColorDim); math.Abs(d-40) > 1 {
 		t.Fatalf("lightness helper reads Dim as %.1f, GS measured 40", d)
 	}
-	if o := lightness(lipgloss.Color("#6E6E6E")); math.Abs(o-46) > 1 {
+	if o := lightness(Color("#6E6E6E")); math.Abs(o-46) > 1 {
 		t.Fatalf("lightness helper reads #6E6E6E as %.1f, GS measured 46", o)
 	}
 	gap := lightness(ColorBodyOrbit) - lightness(ColorDim)
@@ -43,7 +41,7 @@ func TestSceneryGreyIsDistinctFromDim(t *testing.T) {
 		t.Errorf("scenery orbit grey %s is only %.1f lighter than Dim %s, want at least 16 (GS: 57 vs 40)",
 			ColorBodyOrbit, gap, ColorDim)
 	}
-	if ColorDim != lipgloss.Color("#5F5F5F") {
+	if ColorDim != Color("#5F5F5F") {
 		t.Errorf("Dim moved to %s; #593 leaves Dim alone", ColorDim)
 	}
 }

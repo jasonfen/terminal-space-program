@@ -167,15 +167,15 @@ var (
 // gameTheme is tui.DefaultTheme, which this package cannot import: the HUD's
 // colours and borders are part of what a frame costs.
 func gameTheme() Theme {
-	cyan, gray := lipgloss.Color("#5FD7FF"), lipgloss.Color("#5F5F5F")
+	cyan, gray := render.Color("#5FD7FF"), render.Color("#5F5F5F")
 	return Theme{
-		Primary: lipgloss.NewStyle().Foreground(cyan),
+		Primary: lipgloss.NewStyle().Foreground(lipgloss.Color(cyan)),
 		Warning: lipgloss.NewStyle().Foreground(lipgloss.Color("#FFAF00")),
 		Alert:   lipgloss.NewStyle().Foreground(lipgloss.Color("#FF5F5F")),
-		Dim:     lipgloss.NewStyle().Foreground(gray),
-		HUDBox:  lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(cyan).Padding(0, 1),
-		Footer:  lipgloss.NewStyle().Foreground(gray).Italic(true),
-		Title:   lipgloss.NewStyle().Foreground(cyan).Bold(true),
+		Dim:     lipgloss.NewStyle().Foreground(lipgloss.Color(gray)),
+		HUDBox:  lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(cyan)).Padding(0, 1),
+		Footer:  lipgloss.NewStyle().Foreground(lipgloss.Color(gray)).Italic(true),
+		Title:   lipgloss.NewStyle().Foreground(lipgloss.Color(cyan)).Bold(true),
 	}
 }
 
