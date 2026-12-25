@@ -269,6 +269,15 @@ func TestDefaultRecoverPick(t *testing.T) {
 			t.Errorf("%s with no LZ near starts on %+v, want none", id, got)
 		}
 	}
+	// a new ship choice: the flight sets the distance, but a booster pair's is 250 km
+	for id, want := range map[string][]float64{"Falcon-9": {0}, "Falcon-9-Cargo-Dragon": {0}, "Falcon-9-Starlink-24": {0}, "Falcon-Heavy": {RecoveryShipDefaultKm, 0}} {
+		stages := spacecraft.NewFromLoadout(id).Stages
+		for k, km := range want {
+			if got := RecoverShipStartKm(stages, RecoverableStages(stages), k); got != km {
+				t.Errorf("%s group %d: a ship starts at %.0f km, want %.0f", id, k, got, km)
+			}
+		}
+	}
 	for kg, want := range map[float64]bool{recoveryPadPayloadKg: false, recoveryPadPayloadKg + 1: true} {
 		if got := heavyPayload([]spacecraft.Stage{{}, {}, {DryMass: kg}}); got != want {
 			t.Errorf("payload %.0f kg heavy: %v, want %v", kg, got, want)

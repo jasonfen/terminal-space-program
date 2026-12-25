@@ -943,9 +943,10 @@ target and `N` is pressed on it, the pilot's `t` target untouched. A drone ship
 is a site with one LZ stationed a typed distance downrange of the pad along the
 launch heading, named `Drone Ship`; it follows the vessel's ground track until the
 cutoff and never moves after it.
-**Ship auto** (ADR 0071 decision 3): the default for `ship` on the Falcon Heavy core and
-under a payload over 17 t (Starlink x24, whose `recover:` starts on it), no
-distance typed (stored as the pick's distance 0). The ship starts 250 km out and, from
+**Ship auto** (ADR 0071 decision 3): what `drone ship` starts at on every stage but a
+booster pair (which starts at 250 km), no distance typed (stored as the pick's distance
+0): the flight sets it, by payload, heading and climb. Under a payload over 17 t (Starlink
+x24) the row itself starts on it. The ship starts 250 km out and, from
 the first moment a landing works without a boostback, takes where the stage's fall
 would stop; the stage burns to the smallest reserve that lands and the ship stops at
 MECO. A fall faster than 2,000 m/s at 70 km gets an entry burn of at least 100 m/s.

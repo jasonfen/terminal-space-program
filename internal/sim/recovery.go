@@ -22,7 +22,8 @@ const (
 	// RecoveryLZMaxM is how far from the pad the nearest LZ site may be and
 	// still be offered on the `recover:` row (LC-13 is 14.8 km from the Cape pad).
 	RecoveryLZMaxM = 100e3
-	// RecoveryShipDefaultKm is the typed distance a new `ship` choice starts at.
+	// RecoveryShipDefaultKm is the distance a booster pair's `ship` choice starts at,
+	// and where every `ship auto` waits until the climb places it.
 	RecoveryShipDefaultKm = 250.0
 	// RecoveryShipMaxKm bounds the typed distance: past a quarter of the body
 	// round the downrange point stops meaning anything.
@@ -111,13 +112,13 @@ func heavyPayload(stages []spacecraft.Stage) bool {
 }
 
 // RecoverShipStartKm is the distance a new `ship` choice for group k starts at: 0,
-// `ship auto`, for the group under a booster pair (the Falcon Heavy core) and under
-// a heavy payload, else RecoveryShipDefaultKm.
+// `ship auto`, so the flight sets it (payload, heading, climb), as real ones do. A
+// booster pair starts at RecoveryShipDefaultKm: on auto it lands 1 to 4 km off.
 func RecoverShipStartKm(stages []spacecraft.Stage, groups []int, k int) float64 {
-	if k > 0 && k < len(groups) && stages[groups[k-1]].LitWithAbove || k == 0 && heavyPayload(stages) {
-		return 0
+	if stages[groups[k]].LitWithAbove {
+		return RecoveryShipDefaultKm
 	}
-	return RecoveryShipDefaultKm
+	return 0
 }
 
 // DefaultRecoverPick is group k's default `recover:` choice, the one rule the

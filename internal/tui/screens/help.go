@@ -243,7 +243,7 @@ var helpSections = []helpSection{
 		{"0-9 / backspace", "in the box: type / erase the number (INCLINATION also takes one decimal point)"},
 		{"RECOVER", "pad spawn: where each droppable stage flies home from the drop; ← / → LZ, drone ship or none, space the next stage"},
 		{"RECOVER drone ship", "enter types its km downrange, along the launch heading; a stage with a place set cuts off at its landing reserve"},
-		{"RECOVER ship auto", "Falcon Heavy core, Starlink x24: starts 250 km out, then stays under the fall until the cutoff; enter types a km"},
+		{"RECOVER ship auto", "km by payload and heading: the ship stays under the fall until the cutoff; enter types a km. Side boosters: 250 km"},
 		{"RECOVER heavy", "Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it"},
 		{"esc", "leave the form without spawning anything"},
 		{"f", "show every system's vessels / only this system's"},

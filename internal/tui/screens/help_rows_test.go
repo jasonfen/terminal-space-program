@@ -111,7 +111,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "> < raise the follow camera", token: "> / <", has: []string{"follow view: the camera above or below your orbit, 90° to -90°, from 35°", "tilted view: the 3D tilt"}},
 		{name: "spawn form names the recover row", section: "SPAWN FORM (n)", token: "RECOVER", has: []string{"flies home", "LZ, drone ship or none", "next stage"}},
 		{name: "spawn form names the ship distance", section: "SPAWN FORM (n)", token: "RECOVER drone ship", has: []string{"km downrange", "launch heading", "landing reserve"}},
-		{name: "spawn form names ship auto", section: "SPAWN FORM (n)", token: "RECOVER ship auto", has: []string{"Falcon Heavy core", "250 km", "until the cutoff", "enter types a km"}},
+		{name: "spawn form names ship auto", section: "SPAWN FORM (n)", token: "RECOVER ship auto", has: []string{"by payload and heading", "until the cutoff", "enter types a km", "Side boosters: 250 km"}},
 		{name: "spawn form names the Falcon Heavy core throttle", section: "SPAWN FORM (n)", token: "RECOVER heavy", has: []string{"Falcon Heavy", "boosters set to recover", "60 % (auto)", "until BECO", "ends it"}},
 		{name: "E ends a crashed flight", token: "E", anyFold: []string{"end flight", "crashed"}},
 		// ADR 0051: F2 hides all eight boxes and the navball.
