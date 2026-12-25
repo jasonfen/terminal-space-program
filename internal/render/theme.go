@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Theme is the on-disk shape of the user's optional theme overlay,
@@ -31,7 +29,7 @@ var bodyOverrides map[string]string
 // uiDefaults preserves the package-default UI-tier colors so a
 // later LoadTheme call (e.g. in tests) can reset to defaults
 // without restarting the process.
-var uiDefaults = map[string]lipgloss.Color{
+var uiDefaults = map[string]Color{
 	"alert":         ColorAlert,
 	"warning":       ColorWarning,
 	"plannednode":   ColorPlannedNode,
@@ -108,7 +106,7 @@ func resetUIDefaults() {
 
 func applyUIOverrides(ui map[string]string) {
 	for k, v := range ui {
-		c := lipgloss.Color(v)
+		c := Color(v)
 		switch k {
 		case "alert":
 			ColorAlert = c

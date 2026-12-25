@@ -5,9 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
@@ -16,8 +15,8 @@ import (
 // rowSpans reports, per colour, the lowest and highest sprite row (stride
 // units above the anchor, fractional across a dock seam) its pixels occupy,
 // for a stack drawn straight up.
-func rowSpans(px []SpritePixel, basis widgets.Basis) map[lipgloss.Color][2]float64 {
-	out := map[lipgloss.Color][2]float64{}
+func rowSpans(px []SpritePixel, basis widgets.Basis) map[render.Color][2]float64 {
+	out := map[render.Color][2]float64{}
 	for _, p := range px {
 		row := p.OffsetWorld.Dot(basis.Y)
 		sp, ok := out[p.Color]
@@ -53,16 +52,16 @@ func TestComposeLaunchSpriteFlipsDockedBlockNoseToSeam(t *testing.T) {
 	plain := rowSpans(ComposeLaunchSprite(stages, cmd, basis, 1), basis)
 	want := map[string][2]float64{"#FF0000": {0, 3}, "#00FF00": {5, 10}, "#0000FF": {12, 15}}
 	for col, sp := range want {
-		if !spanNear(plain[lipgloss.Color(col)], sp) {
-			t.Fatalf("control (no seams): %s rows %v, want %v", col, plain[lipgloss.Color(col)], sp)
+		if !spanNear(plain[render.Color(col)], sp) {
+			t.Fatalf("control (no seams): %s rows %v, want %v", col, plain[render.Color(col)], sp)
 		}
 	}
 
 	flipped := rowSpans(ComposeLaunchSprite(stages, cmd, basis, 1, 1), basis)
 	wantFlipped := map[string][2]float64{"#FF0000": {0, 3}, "#0000FF": {4.4, 7.4}, "#00FF00": {9.4, 14.4}}
 	for col, sp := range wantFlipped {
-		if !spanNear(flipped[lipgloss.Color(col)], sp) {
-			t.Errorf("seam at stage 1: %s rows %v, want %v", col, flipped[lipgloss.Color(col)], sp)
+		if !spanNear(flipped[render.Color(col)], sp) {
+			t.Errorf("seam at stage 1: %s rows %v, want %v", col, flipped[render.Color(col)], sp)
 		}
 	}
 	// The gap between the hulls' facing edges, in metres (one row = 1.5 m at
@@ -95,8 +94,8 @@ func TestDockSeamGapRowIsDrawnInTheSeamColour(t *testing.T) {
 	basis := widgets.Basis{X: orbital.Vec3{X: 1}, Y: orbital.Vec3{Z: 1}}
 	stages := []spacecraft.Stage{a, b, c}
 	// colourRows maps colour -> the sorted distinct rows drawn in it.
-	colourRows := func(stages []spacecraft.Stage, seams ...int) map[lipgloss.Color][]float64 {
-		out := map[lipgloss.Color][]float64{}
+	colourRows := func(stages []spacecraft.Stage, seams ...int) map[render.Color][]float64 {
+		out := map[render.Color][]float64{}
 		for _, p := range ComposeLaunchSprite(stages, orbital.Vec3{Z: 1}, basis, 1, seams...) {
 			row := p.OffsetWorld.Dot(basis.Y)
 			if !slices.ContainsFunc(out[p.Color], func(x float64) bool { return math.Abs(x-row) < 1e-9 }) {
@@ -111,7 +110,7 @@ func TestDockSeamGapRowIsDrawnInTheSeamColour(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		seams []int
-		col   lipgloss.Color
+		col   render.Color
 		want  float64
 	}{
 		{"seam line", []int{1}, dockSeamColor(), 3.7},
@@ -161,8 +160,8 @@ func TestComposeLaunchSpriteFlipsEachDockedBlock(t *testing.T) {
 	// lowers what is above that by another 0.6.
 	want := map[string][2]float64{"#100000": {0, 2}, "#300000": {3.4, 5.4}, "#200000": {7.4, 8.4}, "#500000": {9.8, 11.8}, "#400000": {13.8, 14.8}}
 	for col, sp := range want {
-		if !spanNear(got[lipgloss.Color(col)], sp) {
-			t.Errorf("%s rows %v, want %v", col, got[lipgloss.Color(col)], sp)
+		if !spanNear(got[render.Color(col)], sp) {
+			t.Errorf("%s rows %v, want %v", col, got[render.Color(col)], sp)
 		}
 	}
 	// Both gaps are 0.6 m (0.4 of a row): the second runs P's top edge 8.9 to S's bottom edge 9.3.
@@ -198,7 +197,7 @@ func TestDockSeamsFromComponents(t *testing.T) {
 }
 
 // colourColumns is the lowest and highest canvas column holding cells of col.
-func colourColumns(v *OrbitView, col lipgloss.Color) (lo, hi int, ok bool) {
+func colourColumns(v *OrbitView, col render.Color) (lo, hi int, ok bool) {
 	lo, hi = math.MaxInt, -1
 	for c := 0; c < v.canvas.Cols(); c++ {
 		for _, tone := range hullTones(col) {

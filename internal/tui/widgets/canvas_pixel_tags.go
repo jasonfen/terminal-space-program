@@ -1,6 +1,6 @@
 package widgets
 
-import "github.com/charmbracelet/lipgloss"
+import "github.com/jasonfen/terminal-space-program/internal/render"
 
 // #369: pixelTags used to be a map[[2]int]CellTag. The PR #368 pre-merge
 // review measured a cache HIT on the #367 curve-geometry cache still
@@ -236,7 +236,7 @@ type areaPen struct {
 	// the colour: a shaded ground comes back to the same few hundred colours
 	// row after row, and g.tagLookup hashes the whole tag to find one.
 	seen [128]struct {
-		color lipgloss.Color
+		color render.Color
 		idx   int32
 	}
 }
@@ -251,7 +251,7 @@ func (g *pixelTagGrid) areaPen(tag CellTag) areaPen {
 }
 
 // setColor changes the colour of the pixels put from here on.
-func (p *areaPen) setColor(c lipgloss.Color) {
+func (p *areaPen) setColor(c render.Color) {
 	if c == p.tag.Color {
 		return
 	}
@@ -263,7 +263,7 @@ func (p *areaPen) setColor(c lipgloss.Color) {
 }
 
 // colorSlot spreads colour strings over areaPen.seen (FNV-1a).
-func colorSlot(c lipgloss.Color) uint32 {
+func colorSlot(c render.Color) uint32 {
 	h := uint32(2166136261)
 	for i := 0; i < len(c); i++ {
 		h = (h ^ uint32(c[i])) * 16777619

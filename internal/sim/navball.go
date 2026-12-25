@@ -3,8 +3,6 @@ package sim
 import (
 	"math"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -221,7 +219,7 @@ func (w *World) NavballMarkers() []render.NavballMarker {
 	type entry struct {
 		intent AttitudeIntent
 		glyph  rune
-		color  lipgloss.Color
+		color  render.Color
 	}
 	// targetRelevant is when ResolveAttitudeIntent rebinds
 	// Prograde/Retrograde/RadialOut/RadialIn to a target-relative BurnMode

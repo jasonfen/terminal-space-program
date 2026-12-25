@@ -2,8 +2,6 @@ package render
 
 import (
 	"math"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Earth's invented light and dark ground (ADR 0080 decision 6): value noise
@@ -16,8 +14,8 @@ import (
 const (
 	patternWaveM   = 60e3 // the longest wave
 	patternOctaves = 7
-	patternLevels  = 48  // brightness steps of 3%
-	patternTop     = 1.6 // the brightest step: the pattern lightens as well as darkens
+	patternLevels  = 48   // brightness steps of 3%
+	patternTop     = 1.6  // the brightest step: the pattern lightens as well as darkens
 	patternLandAmp = 0.14 // a quarter of the first 0.55: Jason, 2026-12-21, "too much black" at zoom
 	patternSeaAmp  = 0.04 // the map's first class is the sea (tools/genmaps)
 )
@@ -29,11 +27,11 @@ type groundPattern struct {
 	rM      float64
 	pattern bool
 	relief  *reliefMap
-	sun     Vec3                            // toward the Sun, body-fixed
-	tones   [][patternLevels]lipgloss.Color // per map class, filled as used
-	clouds  *cloudLayer                                  // nil: none
-	fade    bool                                         // the map's: no clouds close in
-	cloudy  [][patternLevels][cloudAlphas]lipgloss.Color // per map class, step and cover, filled as used
+	sun     Vec3                                // toward the Sun, body-fixed
+	tones   [][patternLevels]Color              // per map class, filled as used
+	clouds  *cloudLayer                         // nil: none
+	fade    bool                                // the map's: no clouds close in
+	cloudy  [][patternLevels][cloudAlphas]Color // per map class, step and cover, filled as used
 }
 
 func newGroundPattern(ct *compiledTexture, radiusM float64, light *SolarLight) *groundPattern {
@@ -52,7 +50,7 @@ func newGroundPattern(ct *compiledTexture, radiusM float64, light *SolarLight) *
 	}
 	la, lo := light.SubSolarLatDeg*math.Pi/180, light.SubSolarLonDeg*math.Pi/180
 	g.sun = Vec3{math.Cos(la) * math.Cos(lo), math.Cos(la) * math.Sin(lo), math.Sin(la)}
-	g.tones = make([][patternLevels]lipgloss.Color, len(ct.mapColors))
+	g.tones = make([][patternLevels]Color, len(ct.mapColors))
 	return g
 }
 
@@ -83,7 +81,7 @@ func (g *groundPattern) value(x, y, z, mPerDot float64) float64 {
 // vector (x, y, z), which is (lat, lon), patterned, relief-shaded and lit; ok
 // is false for any other colour (the haze on the disk's edge) and where there
 // is nothing to add, which the caller shades as before.
-func (g *groundPattern) color(c lipgloss.Color, x, y, z, lat, lon, mPerDot, lit float64) (lipgloss.Color, bool) {
+func (g *groundPattern) color(c Color, x, y, z, lat, lon, mPerDot, lit float64) (Color, bool) {
 	class := g.classOf(c)
 	if class < 0 || !g.adds(mPerDot) {
 		return c, false
@@ -92,7 +90,7 @@ func (g *groundPattern) color(c lipgloss.Color, x, y, z, lat, lon, mPerDot, lit 
 }
 
 // classOf is c's map class, -1 for a colour that is not one.
-func (g *groundPattern) classOf(c lipgloss.Color) int {
+func (g *groundPattern) classOf(c Color) int {
 	for i, m := range g.ct.mapColors {
 		if m == c {
 			return i
@@ -132,7 +130,7 @@ func (g *groundPattern) sample(x, y, z, lat, lon, mPerDot, lit float64) detail {
 }
 
 // tone is class colour c under d.
-func (g *groundPattern) tone(c lipgloss.Color, class int, d detail) lipgloss.Color {
+func (g *groundPattern) tone(c Color, class int, d detail) Color {
 	amp := patternLandAmp
 	if class == 0 {
 		amp = patternSeaAmp
@@ -151,7 +149,7 @@ func (g *groundPattern) tone(c lipgloss.Color, class int, d detail) lipgloss.Col
 	// cloud takes the ground's step, pattern and relief in it too: invisible
 	// under cover, and one table index fewer.
 	if g.cloudy == nil {
-		g.cloudy = make([][patternLevels][cloudAlphas]lipgloss.Color, len(g.ct.mapColors))
+		g.cloudy = make([][patternLevels][cloudAlphas]Color, len(g.ct.mapColors))
 	}
 	cc := &g.cloudy[class][l][a-1]
 	if *cc == "" {
@@ -179,7 +177,7 @@ func (b *blocks) get(bx, by int, f func() detail) detail {
 }
 
 // scaleHex is shadeReuse without its cap at 1: the pattern lightens too.
-func scaleHex(c lipgloss.Color, f float64) lipgloss.Color {
+func scaleHex(c Color, f float64) Color {
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
 		return c
@@ -190,7 +188,7 @@ func scaleHex(c lipgloss.Color, f float64) lipgloss.Color {
 		v = min(max(v, 0), 255)
 		out[i], out[i+1] = hexUpper[v>>4], hexUpper[v&15]
 	}
-	return lipgloss.Color(out)
+	return Color(out)
 }
 
 // valueNoise is smooth 3D value noise in [0, 1] from a hash of the lattice.

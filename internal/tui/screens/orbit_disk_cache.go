@@ -4,8 +4,6 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -79,7 +77,7 @@ type diskRasterKey struct {
 type diskRasterEntry struct {
 	key  diskRasterKey
 	r    int
-	grid []lipgloss.Color
+	grid []render.Color
 }
 
 // texturedDiskRaster wraps tex (the freshly-built per-frame BodyTexture
@@ -135,13 +133,13 @@ func (v *OrbitView) texturedDiskRaster(systemIdx int, b bodies.CelestialBody, r 
 		// offsets that were actually on-canvas THAT frame. A later
 		// identical-key frame — same body/radius/lighting, but panned
 		// or resized so a previously-clipped offset is now on-canvas —
-		// would otherwise read the zero value (lipgloss.Color(""))
+		// would otherwise read the zero value (render.Color(""))
 		// for that offset and paint an uncolored cell. Since an equal
 		// key guarantees identical colors regardless of when an offset
 		// is first requested, it's always correct to lazily fill any
 		// gap on the hit path too: the grid converges to the union of
 		// every window this key has ever drawn.
-		return func(dx, dy, rr int) lipgloss.Color {
+		return func(dx, dy, rr int) render.Color {
 			idx := (dy+r)*side + (dx + r)
 			if idx < 0 || idx >= len(grid) {
 				// Defensive: should be unreachable since the caller
@@ -157,16 +155,16 @@ func (v *OrbitView) texturedDiskRaster(systemIdx int, b bodies.CelestialBody, r 
 		}
 	}
 
-	var grid []lipgloss.Color
+	var grid []render.Color
 	if old, ok := v.diskRasterCache[b.ID]; ok && len(old.grid) == side*side {
 		grid = old.grid // under warp the key changes every frame: reuse, not megabytes of garbage
 		clear(grid)
 	} else {
-		grid = make([]lipgloss.Color, side*side)
+		grid = make([]render.Color, side*side)
 	}
 	v.diskRasterCache[b.ID] = &diskRasterEntry{key: key, r: r, grid: grid}
 	v.diskRasterCacheComputes++
-	return func(dx, dy, rr int) lipgloss.Color {
+	return func(dx, dy, rr int) render.Color {
 		c := tex(dx, dy, rr)
 		idx := (dy+r)*side + (dx + r)
 		if idx >= 0 && idx < len(grid) {
@@ -345,7 +343,7 @@ func (v *OrbitView) drawLapTint(w *sim.World, b bodies.CelestialBody, pos orbita
 		v.lapTint[b.ID] = e
 		v.lapTintComputes++
 	}
-	var tints [3]lipgloss.Color
+	var tints [3]render.Color
 	for i, f := range lapTintFactors {
 		tints[i] = render.Shade(render.ColorTarget, f)
 	}

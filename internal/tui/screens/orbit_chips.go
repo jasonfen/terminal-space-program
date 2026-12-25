@@ -972,7 +972,7 @@ func deltaVReadout(c *spacecraft.Spacecraft) string {
 // ◇ tankless, a pod or payload that never carried propellant (Dim).
 // The summary buildStagesBox renders.
 func (v *OrbitView) stagePips(c *spacecraft.Spacecraft) string {
-	lit := lipgloss.NewStyle().Foreground(render.ColorFlame)
+	lit := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorFlame))
 	var pips strings.Builder
 	inSet := map[int]bool{}
 	for _, i := range spacecraft.LitStages(c.Stages) {

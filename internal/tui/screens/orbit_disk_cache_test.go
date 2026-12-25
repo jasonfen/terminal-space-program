@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -42,9 +40,9 @@ func TestTexturedDiskRasterHitsOnIdenticalKey(t *testing.T) {
 	light := &render.SolarLight{SubSolarLatDeg: 5, SubSolarLonDeg: 15, EclipseFactor: 1}
 
 	calls := 0
-	tex := render.BodyTexture(func(dx, dy, rr int) lipgloss.Color {
+	tex := render.BodyTexture(func(dx, dy, rr int) render.Color {
 		calls++
-		return lipgloss.Color("#123456")
+		return render.Color("#123456")
 	})
 
 	c1 := v.texturedDiskRaster(0, body, r, subLat, subLon, upX, upY, light, tex)
@@ -71,7 +69,7 @@ func TestTexturedDiskRasterHitsOnIdenticalKey(t *testing.T) {
 			if dx*dx+dy*dy > r*r {
 				continue
 			}
-			if got, want := c2(dx, dy, r), lipgloss.Color("#123456"); got != want {
+			if got, want := c2(dx, dy, r), render.Color("#123456"); got != want {
 				t.Errorf("cached pixel (%d,%d) = %q, want %q", dx, dy, got, want)
 			}
 		}
@@ -92,7 +90,7 @@ func TestTexturedDiskRasterSubPixelDriftHits(t *testing.T) {
 	v := NewOrbitView(plainTheme())
 	body := diskCacheTestBody()
 	const r = 20
-	tex := render.BodyTexture(func(dx, dy, rr int) lipgloss.Color { return lipgloss.Color("#123456") })
+	tex := render.BodyTexture(func(dx, dy, rr int) render.Color { return render.Color("#123456") })
 
 	v.texturedDiskRaster(0, body, r, 10.0, 20.0, 0, 1, nil, tex)
 	if v.diskRasterCacheComputes != 1 {
@@ -112,7 +110,7 @@ func TestTexturedDiskRasterSubPixelDriftHits(t *testing.T) {
 // switches, and lighting changes never produce a stale frame.
 func TestTexturedDiskRasterBustsOnChange(t *testing.T) {
 	body := diskCacheTestBody()
-	tex := render.BodyTexture(func(dx, dy, rr int) lipgloss.Color { return lipgloss.Color("#123456") })
+	tex := render.BodyTexture(func(dx, dy, rr int) render.Color { return render.Color("#123456") })
 	baseLight := &render.SolarLight{SubSolarLatDeg: 5, SubSolarLonDeg: 15, EclipseFactor: 1}
 
 	cases := []struct {
@@ -161,7 +159,7 @@ func TestTexturedDiskRasterPerBodyIndependent(t *testing.T) {
 	bodyA := diskCacheTestBody()
 	bodyB := diskCacheTestBody()
 	bodyB.ID = "disktest-b"
-	tex := render.BodyTexture(func(dx, dy, rr int) lipgloss.Color { return lipgloss.Color("#123456") })
+	tex := render.BodyTexture(func(dx, dy, rr int) render.Color { return render.Color("#123456") })
 
 	v.texturedDiskRaster(0, bodyA, 20, 10, 20, 0, 1, nil, tex)
 	v.texturedDiskRaster(0, bodyB, 20, 10, 20, 0, 1, nil, tex)

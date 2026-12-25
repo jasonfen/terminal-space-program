@@ -8,26 +8,24 @@ import (
 	"math"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 )
 
 // center renders the disk-center pixel (dx=dy=0), which maps to the
 // sub-observer point (subLat=subLon=0 → body lat/lon 0,0).
-func centerColor(ct *compiledTexture) lipgloss.Color {
+func centerColor(ct *compiledTexture) Color {
 	return ct.colorAt(0, 0, 30, 0, 0, 0, 1)
 }
 
 func TestCompileTextureBaseFallback(t *testing.T) {
 	// Empty base → falls back to the body Color passed to compile.
 	ct := compileTexture(&bodies.Texture{}, "#445566")
-	if got := centerColor(ct); got != lipgloss.Color("#445566") {
+	if got := centerColor(ct); got != Color("#445566") {
 		t.Errorf("empty base: got %v, want body color #445566", got)
 	}
 	// Explicit base wins over body color.
 	ct = compileTexture(&bodies.Texture{Base: "#112233"}, "#445566")
-	if got := centerColor(ct); got != lipgloss.Color("#112233") {
+	if got := centerColor(ct); got != Color("#112233") {
 		t.Errorf("explicit base: got %v, want #112233", got)
 	}
 }
@@ -39,11 +37,11 @@ func TestColorAtContinentFill(t *testing.T) {
 		Base:       "#101010",
 		Continents: []bodies.TextureEllipse{{Lat: 0, Lon: 0, LatR: 20, LonR: 20, Color: "#20A020"}},
 	}, "")
-	if got := centerColor(ct); got != lipgloss.Color("#20A020") {
+	if got := centerColor(ct); got != Color("#20A020") {
 		t.Errorf("center inside continent: got %v, want #20A020", got)
 	}
 	// Pixel near the limb (far from lat/lon 0) should be base.
-	if got := ct.colorAt(28, 0, 30, 0, 0, 0, 1); got != lipgloss.Color("#101010") {
+	if got := ct.colorAt(28, 0, 30, 0, 0, 0, 1); got != Color("#101010") {
 		t.Errorf("limb pixel: got %v, want base #101010", got)
 	}
 }
@@ -54,7 +52,7 @@ func TestColorAtBandLookup(t *testing.T) {
 		Bands: []bodies.TextureBand{{LatMin: -10, LatMax: 10, Color: "#D7B98C"}},
 	}, "")
 	// Center is lat 0 → inside the equatorial band.
-	if got := centerColor(ct); got != lipgloss.Color("#D7B98C") {
+	if got := centerColor(ct); got != Color("#D7B98C") {
 		t.Errorf("equatorial band: got %v, want #D7B98C", got)
 	}
 }
@@ -66,13 +64,13 @@ func TestColorAtCraterRim(t *testing.T) {
 		Base:    "#202020",
 		Craters: []bodies.TextureEllipse{{Lat: 0, Lon: 0, LatR: 30, LonR: 30, Color: "#404040", Rim: "#F0F0F0"}},
 	}, "")
-	if got := centerColor(ct); got != lipgloss.Color("#404040") {
+	if got := centerColor(ct); got != Color("#404040") {
 		t.Errorf("crater floor: got %v, want #404040", got)
 	}
 	// A pixel offset toward the rim: dx chosen so the projected lat/lon
 	// lands in the rim band (rr > craterRimInner) but still inside.
 	got := ct.colorAt(0, 12, 30, 0, 0, 0, 1)
-	if got != lipgloss.Color("#F0F0F0") {
+	if got != Color("#F0F0F0") {
 		t.Errorf("crater rim: got %v, want rim #F0F0F0", got)
 	}
 }
@@ -98,7 +96,7 @@ func TestColorAtResolutionOrder(t *testing.T) {
 		Continents: []bodies.TextureEllipse{{Lat: 0, Lon: 0, LatR: 50, LonR: 50, Color: "#222222"}},
 		Craters:    []bodies.TextureEllipse{{Lat: 0, Lon: 0, LatR: 50, LonR: 50, Color: "#333333"}},
 	}, "")
-	if got := centerColor(ct); got != lipgloss.Color("#333333") {
+	if got := centerColor(ct); got != Color("#333333") {
 		t.Errorf("resolution order: got %v, want crater #333333 on top", got)
 	}
 }
@@ -132,11 +130,11 @@ func TestColorAtMask(t *testing.T) {
 			}},
 		},
 	}, "")
-	if got := centerColor(ct); got != lipgloss.Color("#4E7A3A") {
+	if got := centerColor(ct); got != Color("#4E7A3A") {
 		t.Errorf("center inside mask poly: got %v, want land #4E7A3A", got)
 	}
 	// Pixel projecting to a far longitude (outside the ±20 poly) → base.
-	if got := ct.colorAt(20, 0, 30, 0, 0, 0, 1); got != lipgloss.Color("#1F5C82") {
+	if got := ct.colorAt(20, 0, 30, 0, 0, 0, 1); got != Color("#1F5C82") {
 		t.Errorf("pixel outside mask poly: got %v, want base #1F5C82", got)
 	}
 }
@@ -144,11 +142,11 @@ func TestColorAtMask(t *testing.T) {
 func TestColorAtLimbTint(t *testing.T) {
 	ct := compileTexture(&bodies.Texture{Base: "#101010", LimbTint: "#9DC8FF"}, "")
 	// Center is well inside → base.
-	if got := centerColor(ct); got != lipgloss.Color("#101010") {
+	if got := centerColor(ct); got != Color("#101010") {
 		t.Errorf("center: got %v, want base", got)
 	}
 	// A near-limb pixel (r2 = 0.946 > limbTintThreshold) → tint.
-	if got := ct.colorAt(23, 4, 24, 0, 0, 0, 1); got != lipgloss.Color("#9DC8FF") {
+	if got := ct.colorAt(23, 4, 24, 0, 0, 0, 1); got != Color("#9DC8FF") {
 		t.Errorf("limb pixel: got %v, want limb tint #9DC8FF", got)
 	}
 }
@@ -161,13 +159,13 @@ func TestStarConcentricBands(t *testing.T) {
 		t.Fatal("star not compiled")
 	}
 	// Center → core; mid-disk → surface (no granulation); limb → limb.
-	if got := ct.colorAt(0, 0, 24, 0, 0, 0, 1); got != lipgloss.Color("#FFF0C0") {
+	if got := ct.colorAt(0, 0, 24, 0, 0, 0, 1); got != Color("#FFF0C0") {
 		t.Errorf("core: got %v, want #FFF0C0", got)
 	}
-	if got := ct.colorAt(0, 18, 24, 0, 0, 0, 1); got != lipgloss.Color("#FFD27F") {
+	if got := ct.colorAt(0, 18, 24, 0, 0, 0, 1); got != Color("#FFD27F") {
 		t.Errorf("surface (r2~0.56): got %v, want #FFD27F", got)
 	}
-	if got := ct.colorAt(0, 23, 24, 0, 0, 0, 1); got != lipgloss.Color("#E89030") {
+	if got := ct.colorAt(0, 23, 24, 0, 0, 0, 1); got != Color("#E89030") {
 		t.Errorf("limb (r2~0.92): got %v, want #E89030", got)
 	}
 }
@@ -198,7 +196,7 @@ func TestStarExemptFromShading(t *testing.T) {
 		t.Fatal("nil texture for star body")
 	}
 	// Core pixel should be the raw core color, not a Shade()-darkened one.
-	if got := tex(0, 0, 24); got != lipgloss.Color("#FFF0C0") {
+	if got := tex(0, 0, 24); got != Color("#FFF0C0") {
 		t.Errorf("star core shaded: got %v, want raw #FFF0C0", got)
 	}
 }
@@ -219,7 +217,7 @@ func TestBodyTextureBaseUsesEngine(t *testing.T) {
 	if tex == nil {
 		t.Fatal("TextureFor returned nil for a body with a Texture spec")
 	}
-	if got := tex(0, 0, 30); got != lipgloss.Color("#5C8C4A") {
+	if got := tex(0, 0, 30); got != Color("#5C8C4A") {
 		t.Errorf("engine center: got %v, want continent #5C8C4A", got)
 	}
 	// A body without a texture and an unknown ID still returns nil.
@@ -234,10 +232,10 @@ func TestBodyWithAirAndNoLimbTintGetsTheAtmosphereHaze(t *testing.T) {
 	air := bodyWithAtm("#9DC8FF")
 	air.Texture = &bodies.Texture{Base: "#101010"}
 	px := TextureFor(air, BodyTextureMinRadius, 0, 0, 0, 1, nil)
-	if got := px(23, 4, 24); got != lipgloss.Color("#9DC8FF") {
+	if got := px(23, 4, 24); got != Color("#9DC8FF") {
 		t.Errorf("limb of a body with air and no tint: got %v, want its atmosphere colour", got)
 	}
-	if got := px(0, 0, 24); got != lipgloss.Color("#101010") {
+	if got := px(0, 0, 24); got != Color("#101010") {
 		t.Errorf("centre: got %v, want base", got)
 	}
 	// The ring starts between 23 and 24 of a 25 dot radius (0.92 of r squared).
@@ -246,7 +244,7 @@ func TestBodyWithAirAndNoLimbTintGetsTheAtmosphereHaze(t *testing.T) {
 	}
 	moon := bodyAirless()
 	moon.Texture = &bodies.Texture{Base: "#101010"}
-	if got := TextureFor(moon, BodyTextureMinRadius, 0, 0, 0, 1, nil)(23, 4, 24); got != lipgloss.Color("#101010") {
+	if got := TextureFor(moon, BodyTextureMinRadius, 0, 0, 0, 1, nil)(23, 4, 24); got != Color("#101010") {
 		t.Errorf("airless limb: got %v, want base", got)
 	}
 }
@@ -296,7 +294,7 @@ func TestEveryAirBodyHasHazeOnEveryEdgePixelAtEverySize(t *testing.T) {
 							continue
 						}
 						checked++
-						want := Shade(lipgloss.Color(b.Texture.LimbTint), light.FactorAt(x, y, r, 0, 0, 0, 1))
+						want := Shade(Color(b.Texture.LimbTint), light.FactorAt(x, y, r, 0, 0, 0, 1))
 						if got := px(x, y, r); got != want {
 							t.Fatalf("%s r=%d edge pixel (%d,%d): %v, want the shaded haze %v", b.ID, r, x, y, got, want)
 						}
@@ -509,7 +507,7 @@ func TestMapBodiesPaintTheMapAtKnownPlaces(t *testing.T) {
 		b := solCatalogBody(t, c.body)
 		ct := compileTexture(b.Texture, b.Color)
 		got := ct.colorAt(0, 0, 30, c.lat, c.lon, 0, 1)
-		if got != lipgloss.Color(c.want) {
+		if got != Color(c.want) {
 			t.Errorf("%s at %g,%g (%s): got %v, want %s", c.body, c.lat, c.lon, c.what, got, c.want)
 		}
 	}
@@ -532,7 +530,7 @@ func TestMapAtEdges(t *testing.T) {
 		{45, -90, 2}, {45, -90.001, 1}, {45, 179.999, 4}, {0, 0, 2}, {0.001, 0, 3}, {-0.001, 0, 2},
 	} {
 		got := ct.mapAt(c.lat, c.lon)
-		want := lipgloss.Color(fmt.Sprintf("#%02X0000", c.want))
+		want := Color(fmt.Sprintf("#%02X0000", c.want))
 		if got != want {
 			t.Errorf("mapAt(%g, %g) = %v, want %v", c.lat, c.lon, got, want)
 		}

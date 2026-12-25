@@ -3,9 +3,8 @@ package widgets
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // ADR 0041 §3 extends per-pixel hit-testing from glyphs and disks to ORBIT
@@ -45,7 +44,7 @@ func findOwnedCell(c *Canvas, owner string) (col, row int, found bool) {
 func TestEllipseClassPixelsCarryOwnerToHitAt(t *testing.T) {
 	c := ownerTestCanvas()
 	c.DrawEllipseClassTagged(circularElements(4_000_000), orbital.Vec3{}, 180, ClassReal,
-		orbital.Vec3{}, 0, CellTag{Color: lipgloss.Color("#A8B8C8"), Owner: "v:7"})
+		orbital.Vec3{}, 0, CellTag{Color: render.Color("#A8B8C8"), Owner: "v:7"})
 
 	col, row, ok := findOwnedCell(c, "v:7")
 	if !ok {
@@ -68,7 +67,7 @@ func TestEllipseClassPixelsCarryOwnerToHitAt(t *testing.T) {
 // the colours (which under ADR 0041 are semantic, never identity).
 func TestTwoOverlappingOrbitsResolveToTheirOwnOwners(t *testing.T) {
 	c := ownerTestCanvas()
-	dim := lipgloss.Color("#5F5F5F")
+	dim := render.Color("#5F5F5F")
 	c.DrawEllipseClassTagged(circularElements(3_000_000), orbital.Vec3{}, 180, ClassReal,
 		orbital.Vec3{}, 0, CellTag{Color: dim, Owner: "g:alice/1"})
 	c.DrawEllipseClassTagged(circularElements(6_000_000), orbital.Vec3{}, 180, ClassReal,
@@ -92,7 +91,7 @@ func TestPolylineClassPixelsCarryOwner(t *testing.T) {
 		{X: 0, Y: 500_000},
 		{X: 3_000_000, Y: 1_000_000},
 	}
-	c.PlotPolylineClassTagged(pts, CellTag{Color: lipgloss.Color("#5FD7FF"), Owner: "n:1"}, ClassPlanned)
+	c.PlotPolylineClassTagged(pts, CellTag{Color: render.Color("#5FD7FF"), Owner: "n:1"}, ClassPlanned)
 
 	if _, _, ok := findOwnedCell(c, "n:1"); !ok {
 		t.Fatal("no canvas cell resolved to the drawn polyline's owner")
@@ -105,7 +104,7 @@ func TestPolylineClassPixelsCarryOwner(t *testing.T) {
 func TestUntaggedClassDrawsStayUntagged(t *testing.T) {
 	c := ownerTestCanvas()
 	c.DrawEllipseClass(circularElements(4_000_000), orbital.Vec3{}, 180, ClassScenery,
-		orbital.Vec3{}, 0, lipgloss.Color("#6E6E6E"))
+		orbital.Vec3{}, 0, render.Color("#6E6E6E"))
 
 	c.pixelTags.each(func(x, y int, tag CellTag) {
 		if tag.Owner != "" {

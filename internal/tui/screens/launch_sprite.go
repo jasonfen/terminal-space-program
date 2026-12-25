@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -24,7 +22,7 @@ import (
 // designdocs/terminal-space-program/v0.11-plan.md "Resolved at slice-open").
 type SpritePixel struct {
 	OffsetWorld orbital.Vec3
-	Color       lipgloss.Color
+	Color       render.Color
 }
 
 // defaultSpriteWidthPx is the fallback width used by stages whose
@@ -41,18 +39,18 @@ const defaultSpriteWidthPx = 2
 // original colour. Hex values eyeballed against the existing catalog
 // stage colours so e.g. hypergolic doesn't clash with S-IVB's
 // `#FFD93D` body fill.
-var fuelTypeFlameColor = map[string]lipgloss.Color{
-	spacecraft.FuelTypeKerolox:    lipgloss.Color("#FF7A1F"), // orange (F-1, Merlin)
-	spacecraft.FuelTypeHydrolox:   lipgloss.Color("#BFEFFF"), // pale cyan (J-2, RS-25, RL-10)
-	spacecraft.FuelTypeHypergolic: lipgloss.Color("#FFD96A"), // yellow-amber (LM, SPS)
-	spacecraft.FuelTypeSolid:      lipgloss.Color("#FF4500"), // orange-red (SLS SRB)
-	spacecraft.FuelTypeArgon:      lipgloss.Color("#9FA8FF"), // blue-violet plasma (Starlink Hall thruster)
-	spacecraft.FuelTypeXenon:      lipgloss.Color("#B49FFF"), // violet-blue plasma (Gateway PPE Hall thrusters)
+var fuelTypeFlameColor = map[string]render.Color{
+	spacecraft.FuelTypeKerolox:    render.Color("#FF7A1F"), // orange (F-1, Merlin)
+	spacecraft.FuelTypeHydrolox:   render.Color("#BFEFFF"), // pale cyan (J-2, RS-25, RL-10)
+	spacecraft.FuelTypeHypergolic: render.Color("#FFD96A"), // yellow-amber (LM, SPS)
+	spacecraft.FuelTypeSolid:      render.Color("#FF4500"), // orange-red (SLS SRB)
+	spacecraft.FuelTypeArgon:      render.Color("#9FA8FF"), // blue-violet plasma (Starlink Hall thruster)
+	spacecraft.FuelTypeXenon:      render.Color("#B49FFF"), // violet-blue plasma (Gateway PPE Hall thrusters)
 }
 
 // flameColorForFuelType returns the flame tint for the given FuelType,
 // falling back to render.ColorWarning when unset or unknown. v0.11.5.
-func flameColorForFuelType(fuel string) lipgloss.Color {
+func flameColorForFuelType(fuel string) render.Color {
 	if c, ok := fuelTypeFlameColor[fuel]; ok {
 		return c
 	}
@@ -64,7 +62,7 @@ func flameColorForFuelType(fuel string) lipgloss.Color {
 // Mach-diamond core against the fuel-coloured outer plume, but kept a
 // step off pure white so it stays distinct from the cold-white RCS puff
 // (the white-vs-coloured contrast CONTEXT.md's RCS Puff entry relies on).
-const flameCoreColor = lipgloss.Color("#FFEFC2")
+const flameCoreColor = render.Color("#FFEFC2")
 
 // flameCoreWidth returns the sub-pixel width of the hot core for a flame
 // row of total width w: zero below 3 (too narrow to resolve a core, so
@@ -110,11 +108,11 @@ func stageSpriteWidthPx(s spacecraft.Stage) int {
 // (Color) from rocket-body identity (LaunchSpriteColor) so a
 // 5-stage Apollo Stack can paint a unified palette without changing
 // the per-stage HUD colours. v0.11.5-followup.
-func stageSpriteColor(s spacecraft.Stage) lipgloss.Color {
+func stageSpriteColor(s spacecraft.Stage) render.Color {
 	if s.LaunchSpriteColor != "" {
-		return lipgloss.Color(s.LaunchSpriteColor)
+		return render.Color(s.LaunchSpriteColor)
 	}
-	return lipgloss.Color(s.Color)
+	return render.Color(s.Color)
 }
 
 // taperThreshold (v0.11.5) is the minimum LaunchSpriteRowsPx on BOTH
@@ -495,7 +493,7 @@ type stackRect struct {
 	rowBase int
 	rows    int
 	width   int
-	color   lipgloss.Color
+	color   render.Color
 	// shiftRows moves the rect down (negative) by what the dock seams below
 	// it gave up (joinSeamGaps). Zero for a stack with no seams.
 	shiftRows float64
@@ -522,7 +520,7 @@ type stackRect struct {
 func launchStackLayout(stages []spacecraft.Stage) []stackRect {
 	var out []stackRect
 	rowOffset := 0
-	var prevColor lipgloss.Color
+	var prevColor render.Color
 	var prevDerived bool
 	for i, s := range stages {
 		if s.LaunchSpriteRowsPx <= 0 {
@@ -607,7 +605,7 @@ const adjacentShade = 0.28
 
 // shadeHex darkens a #RRGGBB colour by frac toward black. Anything that is
 // not a 7-char hex colour is returned unchanged.
-func shadeHex(c lipgloss.Color, frac float64) lipgloss.Color {
+func shadeHex(c render.Color, frac float64) render.Color {
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
 		return c
@@ -620,7 +618,7 @@ func shadeHex(c lipgloss.Color, frac float64) lipgloss.Color {
 		}
 		rgb[i] = int(math.Round(float64(v) * (1 - frac)))
 	}
-	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]))
+	return render.Color(fmt.Sprintf("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]))
 }
 
 // Canopy geometry constants (v0.12 Slice 3, ADR 0008). A deployed
@@ -638,7 +636,7 @@ const (
 
 // canopyColor is the canopy tint — a pale off-white that reads as
 // fabric against the metal stage bodies and the coloured flame.
-const canopyColor = lipgloss.Color("#F5F0E0")
+const canopyColor = render.Color("#F5F0E0")
 
 // taperRowBetween returns the number of synthetic inter-stage taper
 // rows painted between two vertically-adjacent stages: 1 when both
@@ -667,7 +665,7 @@ func taperRowBetween(lower, upper spacecraft.Stage) int {
 // freeze the separator at the DEFAULT dim colour even when the
 // player's theme overrides "dim" — read it fresh on every call, same
 // as every other render.ColorDim call site in this file.
-func stageSeparatorColor() lipgloss.Color {
+func stageSeparatorColor() render.Color {
 	return render.ColorDim
 }
 
@@ -675,7 +673,7 @@ func stageSeparatorColor() lipgloss.Color {
 // the undock releases them apart by), so the joint reads as a joint. The
 // target green, which the DOCK READY callout already uses for "joined at the
 // port". Read fresh for the same theme reason as stageSeparatorColor.
-func dockSeamColor() lipgloss.Color {
+func dockSeamColor() render.Color {
 	return render.ColorTarget
 }
 
@@ -915,7 +913,7 @@ func ComposeBoosterFlames(stages []spacecraft.Stage, cmdWorld orbital.Vec3, basi
 // flameCone is the cone ComposeFlame documents, from its parts: topWidth wide
 // at topRow (rows above the base, negative below), centred xOff sub-pixels
 // off the stack axis, in color.
-func flameCone(topWidth int, topRow, xOff float64, flameColor lipgloss.Color, cmdWorld orbital.Vec3, basis widgets.Basis, scaleMPerPx, throttle float64, frameIdx int) []SpritePixel {
+func flameCone(topWidth int, topRow, xOff float64, flameColor render.Color, cmdWorld orbital.Vec3, basis widgets.Basis, scaleMPerPx, throttle float64, frameIdx int) []SpritePixel {
 	var nRows int
 	switch {
 	case throttle <= 1.0/3.0:

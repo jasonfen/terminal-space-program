@@ -1,8 +1,6 @@
 package screens
 
 import (
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -36,7 +34,7 @@ func (v *OrbitView) recordSmallBody(id string, pos orbital.Vec3, r int) {
 // tag (the tag steps off with the glyph), but a glyph that would land on a small body's cells steps off it
 // (markerGlyphPos). ADR 0041 §3 amendment (GM Q2, #591): the one exception
 // to "draw order decides, no arbitration".
-func (v *OrbitView) drawMarkerClear(pos orbital.Vec3, t render.MarkerType, state render.MarkerState, base lipgloss.Color, tag widgets.CellTag) {
+func (v *OrbitView) drawMarkerClear(pos orbital.Vec3, t render.MarkerType, state render.MarkerState, base render.Color, tag widgets.CellTag) {
 	drawMarkerAt(v.canvas, pos, v.markerGlyphPos(pos), t, state, base, tag)
 }
 

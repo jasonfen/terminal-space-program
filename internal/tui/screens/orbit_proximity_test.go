@@ -824,7 +824,7 @@ func TestProximityEntryFitClipsGateRingAndDrawsHulls(t *testing.T) {
 	if !v.proxTargetSpriteShown || !v.proxOwnSpriteShown {
 		t.Errorf("hull sprites shown own=%v target=%v, want both at the entry fit", v.proxOwnSpriteShown, v.proxTargetSpriteShown)
 	}
-	if n := hullInk(v, lipgloss.Color(stagesOf(t, "rcs-tug")[0].Color)); n == 0 {
+	if n := hullInk(v, render.Color(stagesOf(t, "rcs-tug")[0].Color)); n == 0 {
 		t.Error("no tug-coloured hull ink on the canvas")
 	}
 }
@@ -1114,12 +1114,12 @@ func proxHullCanvas(t *testing.T, stages []spacecraft.Stage, pxPerM float64) (*O
 }
 
 // hullInk counts the cells drawn in a hull colour, whatever light falls on it.
-func hullInk(v *OrbitView, color lipgloss.Color) int {
+func hullInk(v *OrbitView, color render.Color) int {
 	return hullInkRows(v.canvas, color, 0, 1<<20)
 }
 
 // hullInkRows is hullInk over the canvas rows row0..row1.
-func hullInkRows(cv *widgets.Canvas, color lipgloss.Color, row0, row1 int) (n int) {
+func hullInkRows(cv *widgets.Canvas, color render.Color, row0, row1 int) (n int) {
 	for _, c := range hullTones(color) {
 		n += cv.CountColorIn(c, 0, row0, 1<<20, row1)
 		if d := dotsHullInk(c); d != c { // as the dots look draws it

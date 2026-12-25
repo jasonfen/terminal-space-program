@@ -100,7 +100,7 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 		if targeted {
 			pos[c] = s
 		}
-		col := lipgloss.Color(render.ColorDim)
+		col := render.Color(render.ColorDim)
 		glyph := wreckGlyph
 		if s.Kind != sim.SiteWreck {
 			glyph = flagGlyph
@@ -112,7 +112,7 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 			}
 			if s.Owner == "" {
 				if cr, _, found := w.CraftByID(s.CraftID); found && cr != nil && cr.Color != "" {
-					col = lipgloss.Color(cr.Color)
+					col = render.Color(cr.Color)
 				}
 			}
 		}
@@ -125,7 +125,7 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 			v.drawLZCircles(w, s, targeted, col)
 			continue
 		}
-		v.canvas.SetCellOverlayColored(p, glyph, col)
+		v.canvas.SetCellOverlayColored(p, glyph, lipgloss.Color(col))
 	}
 	for _, c := range order {
 		rep := pos[c]
@@ -142,7 +142,7 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 // colour of the site's glyph, a digit at each centre and the flag at the one
 // you fly to (ADR 0068 decision 8). Called from the marks loop, so the `y`
 // card that hides the site's glyph hides these too.
-func (v *OrbitView) drawLZCircles(w *sim.World, s sim.Site, targeted bool, col lipgloss.Color) {
+func (v *OrbitView) drawLZCircles(w *sim.World, s sim.Site, targeted bool, col render.Color) {
 	flown := 0
 	if targeted {
 		if _, n, ok := w.ActiveLandingLZ(); ok {
@@ -163,7 +163,7 @@ func (v *OrbitView) drawLZCircles(w *sim.World, s sim.Site, targeted bool, col l
 		} else if p.N == flown {
 			glyph = flagGlyph
 		}
-		v.canvas.SetCellOverlayColored(p.Pos, glyph, col)
+		v.canvas.SetCellOverlayColored(p.Pos, glyph, lipgloss.Color(col))
 	}
 }
 

@@ -3,8 +3,6 @@ package render
 import (
 	"math"
 	"time"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Solar lighting (v0.9.6). Every textured body except the Sun gets a
@@ -157,12 +155,12 @@ func (s *SolarLight) eclipse() float64 {
 // non-hex input is returned unchanged — render-path code must never
 // panic, and an un-darkened pixel is a far better failure mode than a
 // crash mid-frame.
-func Shade(c lipgloss.Color, f float64) lipgloss.Color { return shadeReuse(c, f, "") }
+func Shade(c Color, f float64) Color { return shadeReuse(c, f, "") }
 
 // shadeReuse is Shade that hands back prev itself when prev is the answer, so a
 // run of pixels that shade to one colour shares one string: nothing to allocate,
 // and the canvas sees the same colour again without comparing bytes (#1118).
-func shadeReuse(c lipgloss.Color, f float64, prev lipgloss.Color) lipgloss.Color {
+func shadeReuse(c Color, f float64, prev Color) Color {
 	f = clampF(f, 0, 1)
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
@@ -188,7 +186,7 @@ func shadeReuse(c lipgloss.Color, f float64, prev lipgloss.Color) lipgloss.Color
 	if string(out[:]) == string(prev) {
 		return prev
 	}
-	return lipgloss.Color(out[:])
+	return Color(out[:])
 }
 
 const hexUpper = "0123456789ABCDEF"
@@ -219,7 +217,7 @@ func clampF(v, lo, hi float64) float64 {
 
 // Add sums two "#RRGGBB" colours channel by channel, each capped at 255: c
 // lit by a coloured light. Malformed input returns c unchanged, as in Shade.
-func Add(c, light lipgloss.Color) lipgloss.Color {
+func Add(c, light Color) Color {
 	a, b := string(c), string(light)
 	if len(a) != 7 || a[0] != '#' || len(b) != 7 || b[0] != '#' {
 		return c
@@ -237,7 +235,7 @@ func Add(c, light lipgloss.Color) lipgloss.Color {
 		v := min(16*(x+y)+nibble(a[i+1])+nibble(b[i+1]), 255)
 		out[i], out[i+1] = digits[v>>4], digits[v&15]
 	}
-	return lipgloss.Color(out)
+	return Color(out)
 }
 
 // nibble is a hex digit's value, -1 for any other byte.

@@ -1,7 +1,5 @@
 package render
 
-import "github.com/charmbracelet/lipgloss"
-
 // MarkerType enumerates the orbital-marker vocabulary shared across the
 // orbit screen (ADR 0020). Every marker renders as a single colored glyph
 // stamped at its projected point via Canvas.SetCellOverlayColored — color
@@ -86,7 +84,7 @@ func MarkerGlyph(t MarkerType) rune {
 // positional (it matches the post-burn leg, ManeuverSegmentColor, an
 // ADR-0006-era design) rather than fixed by type. For every other type
 // base is ignored.
-func MarkerColor(t MarkerType, state MarkerState, base lipgloss.Color) lipgloss.Color {
+func MarkerColor(t MarkerType, state MarkerState, base Color) Color {
 	if state == MarkerAlarm {
 		return ColorAlert
 	}
@@ -97,7 +95,7 @@ func MarkerColor(t MarkerType, state MarkerState, base lipgloss.Color) lipgloss.
 	return c
 }
 
-func markerTypeColor(t MarkerType, base lipgloss.Color) lipgloss.Color {
+func markerTypeColor(t MarkerType, base Color) Color {
 	switch t {
 	case MarkerApoapsis:
 		return ColorMarkerApoapsis

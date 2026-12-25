@@ -6,17 +6,16 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // arcColor is the tag colour the adaptive-sampling tests draw with, so
 // taggedPixels can pull exactly the curve's ink back out.
-const arcColor = lipgloss.Color("#33AAFF")
+const arcColor = render.Color("#33AAFF")
 
 // litRows / litPixels are the row coverage and pixel set of a drawn curve.
-func litRows(c *Canvas, color lipgloss.Color) int {
+func litRows(c *Canvas, color render.Color) int {
 	rows := map[int]bool{}
 	for _, p := range taggedPixels(c, color) {
 		rows[p[1]] = true

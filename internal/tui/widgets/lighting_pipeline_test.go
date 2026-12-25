@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -57,7 +55,7 @@ func TestTerminatorReachesDistinctCells(t *testing.T) {
 	if tex == nil {
 		t.Fatal("earth texture nil")
 	}
-	c.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) lipgloss.Color {
+	c.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) render.Color {
 		return tex(dx, dy, r)
 	}, CellTag{Color: render.ColorFor(earth), BodyID: "earth"})
 

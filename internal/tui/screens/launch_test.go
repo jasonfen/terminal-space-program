@@ -1452,7 +1452,7 @@ func chaseHorizontalAxis(c *spacecraft.Spacecraft, body bodies.CelestialBody, ca
 // vessel altM straight above it, in forced truecolor (an unforced colour
 // assertion is vacuous). It returns the raw frame and the canvas's bottom-row
 // ground background.
-func shipV(t *testing.T, kind sim.SiteKind, altM float64) (frame string, ground lipgloss.Color) {
+func shipV(t *testing.T, kind sim.SiteKind, altM float64) (frame string, ground render.Color) {
 	t.Helper()
 	forceTrueColor(t)
 	w := moonSiteDescentWorld(t, false)

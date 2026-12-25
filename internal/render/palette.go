@@ -9,8 +9,6 @@
 package render
 
 import (
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 )
 
@@ -29,20 +27,20 @@ import (
 // convention surfaced — body orbits had no dedicated colour before
 // v0.10.6, defaulting to whatever Plot wrote (terminal default).
 var (
-	ColorAlert        = lipgloss.Color("#FF5F5F") // hard errors, peri-below-surface
-	ColorWarning      = lipgloss.Color("#FFAF00") // warp clamps, near-collision
+	ColorAlert   = Color("#FF5F5F") // hard errors, peri-below-surface
+	ColorWarning = Color("#FFAF00") // warp clamps, near-collision
 	// ColorPlannedNode: the first planted burn's marker and its post-burn
 	// dashed leg. Periwinkle #7090F0, NOT the chrome cyan (#5FD7FF, the
 	// theme Primary) it was until 2026-10-11, which made a burn read as UI.
 	// Picked by CIE76 distance in Lab against every other marker, line and
 	// UI colour here (nearest neighbour is at dE 47.9);
 	// TestPlannedNodeColourIsDistinctFromEveryMarkerAndLine pins a floor of 30.
-	ColorPlannedNode = lipgloss.Color("#7090F0") // maneuver-node markers
+	ColorPlannedNode = Color("#7090F0") // maneuver-node markers
 	// ColorPredictedPath keeps the old cyan for the three paths and marks
 	// that are NOT maneuver nodes: the launch pad accent, the descent
 	// corridor arc and the Proximity drift path (#592 call-site audit).
-	ColorPredictedPath = lipgloss.Color("#5FD7FF")
-	ColorTrajectory   = lipgloss.Color("#FFFFFF") // fallback trajectory preview
+	ColorPredictedPath = Color("#5FD7FF")
+	ColorTrajectory    = Color("#FFFFFF") // fallback trajectory preview
 	// ColorCurrentOrbit: your vessel's live Keplerian ellipse, in your
 	// vessel's own yellow (ColorCraftMarker), so it reads as "you" beside
 	// the TARGET-green orbit. Pale slate #A8B8C8 until 2026-10-10: it sat
@@ -51,25 +49,25 @@ var (
 	// atmosphere edge especially at a low orbit"). Nearest body colour now
 	// is Io (#E8D940).
 	ColorCurrentOrbit = ColorCraftMarker
-	ColorBodyOrbit    = lipgloss.Color("#8A8A8A") // planet and moon orbits: a quiet grey backdrop, lighter than ColorDim (L* 57 vs 40) so a moon orbit and another player's Dim ghost orbit stop reading as one grey (#593; was #6E6E6E). KSP-aligned (body orbits are quiet so craft / maneuver layers pop). v0.10.6+
-	ColorCraftMarker  = lipgloss.Color("#FFD93D") // craft icon when zoomed out (orbit too small to render) — saturated yellow distinct from Sun gold-white, amber leg, and every body color
-	ColorForeignSOI   = lipgloss.Color("#D75FFF") // post-SOI-crossing trajectory segments
-	ColorDim          = lipgloss.Color("#5F5F5F") // background / inactive
-	ColorFlame        = lipgloss.Color("#FF8C42") // engine-firing flame trail (warm orange — distinct from craftmarker yellow)
-	ColorTarget       = lipgloss.Color("#3DDC84") // active TARGET craft + its orbit — vivid green, matches DOCK READY callout, distinct from craft yellow / current-orbit slate / planned-node cyan
+	ColorBodyOrbit    = Color("#8A8A8A") // planet and moon orbits: a quiet grey backdrop, lighter than ColorDim (L* 57 vs 40) so a moon orbit and another player's Dim ghost orbit stop reading as one grey (#593; was #6E6E6E). KSP-aligned (body orbits are quiet so craft / maneuver layers pop). v0.10.6+
+	ColorCraftMarker  = Color("#FFD93D") // craft icon when zoomed out (orbit too small to render) — saturated yellow distinct from Sun gold-white, amber leg, and every body color
+	ColorForeignSOI   = Color("#D75FFF") // post-SOI-crossing trajectory segments
+	ColorDim          = Color("#5F5F5F") // background / inactive
+	ColorFlame        = Color("#FF8C42") // engine-firing flame trail (warm orange — distinct from craftmarker yellow)
+	ColorTarget       = Color("#3DDC84") // active TARGET craft + its orbit — vivid green, matches DOCK READY callout, distinct from craft yellow / current-orbit slate / planned-node cyan
 	// v0.11.5: RCS puffs paint as a bright-white origin pixel + dim-grey
 	// tip in both OrbitView and LaunchView, so a small cold thruster
 	// puff reads visually distinct from the hot fuel-coloured main flame.
 	// Pre-v0.11.5 puffs used amber `ColorWarning` + orange `ColorFlame`
 	// which clashed with the new fuel-type flame palette.
-	ColorRCSPuffOrigin = lipgloss.Color("#FFFFFF") // bright white — thruster ignition pixel
-	ColorRCSPuffTip    = ColorDim                  // dim grey — fading trail tip
+	ColorRCSPuffOrigin = Color("#FFFFFF") // bright white — thruster ignition pixel
+	ColorRCSPuffTip    = ColorDim         // dim grey — fading trail tip
 	// ColorCommLink is the CommNet relay sightline (ADR 0027 / C2-7) drawn
 	// from the active probe through any relay hops to a ground station —
 	// bright teal, drawn as a sparse dotted beam (step 3) so it reads as a
 	// signal link distinct from the slate live orbit, amber maneuver legs,
 	// and orchid SOI arcs.
-	ColorCommLink = lipgloss.Color("#34E2D0")
+	ColorCommLink = Color("#34E2D0")
 	// ColorInspect is the Inspect flare (ADR 0041 §3 / #346): the ONE
 	// entity the player is currently inspecting redraws in this colour,
 	// over whatever colour it would otherwise wear, plus a bright ring at
@@ -79,7 +77,7 @@ var (
 	// shares the hue but is only the unresolved-leg fallback). Safe to be
 	// the loudest colour on the map precisely because Inspect is
 	// on-demand and single: never standing ink, never two at once.
-	ColorInspect = lipgloss.Color("#FFFFFF")
+	ColorInspect = Color("#FFFFFF")
 )
 
 // Orbital-marker type colours (ADR 0020). The unified marker convention
@@ -90,15 +88,15 @@ var (
 // rather than drawn from this table. Chosen to stay mutually distinct and
 // distinct from the orbit/leg/body palettes already in play.
 var (
-	ColorMarkerApoapsis        = lipgloss.Color("#5FC9E8") // sky cyan — apoapsis ▲
-	ColorMarkerPeriapsis       = lipgloss.Color("#CC5500") // burnt orange — periapsis ▼
-	ColorMarkerAscendingNode   = lipgloss.Color("#5FD75F") // green — ascending node ◇
-	ColorMarkerDescendingNode  = lipgloss.Color("#AF5FFF") // violet — descending node ◆
-	ColorMarkerPerilune        = lipgloss.Color("#CC5500") // burnt orange — perilune ⊕ (the periapsis within a pass SOI; shares the periapsis colour)
-	ColorMarkerClosestApproach = lipgloss.Color("#FF5FAF") // hot pink — craft-to-craft closest approach ✕
-	ColorMarkerSOIEntry        = ColorForeignSOI           // orchid — SOI entry ▷ (shares the foreign-SOI arc hue it brackets, like Perilune shares the periapsis orange)
-	ColorMarkerSOIExit         = ColorForeignSOI           // orchid — SOI exit ◁
-	ColorMarkerImpact          = lipgloss.Color("#FF8700") // orange — ground-contact point ⊗ (hotter than the burnt-orange apsis it sits near, cooler than the alert red MarkerAlarm promotes it to)
+	ColorMarkerApoapsis        = Color("#5FC9E8") // sky cyan — apoapsis ▲
+	ColorMarkerPeriapsis       = Color("#CC5500") // burnt orange — periapsis ▼
+	ColorMarkerAscendingNode   = Color("#5FD75F") // green — ascending node ◇
+	ColorMarkerDescendingNode  = Color("#AF5FFF") // violet — descending node ◆
+	ColorMarkerPerilune        = Color("#CC5500") // burnt orange — perilune ⊕ (the periapsis within a pass SOI; shares the periapsis colour)
+	ColorMarkerClosestApproach = Color("#FF5FAF") // hot pink — craft-to-craft closest approach ✕
+	ColorMarkerSOIEntry        = ColorForeignSOI  // orchid — SOI entry ▷ (shares the foreign-SOI arc hue it brackets, like Perilune shares the periapsis orange)
+	ColorMarkerSOIExit         = ColorForeignSOI  // orchid — SOI exit ◁
+	ColorMarkerImpact          = Color("#FF8700") // orange — ground-contact point ⊗ (hotter than the burnt-orange apsis it sits near, cooler than the alert red MarkerAlarm promotes it to)
 )
 
 // maneuverSegmentPalette cycles through distinct colors per planted
@@ -106,18 +104,18 @@ var (
 // to which burn. Indices wrap around once exhausted; the cycle is
 // short enough that two-burn (Hohmann) and three-burn (Hohmann +
 // mid-course correction) plans get unique colors.
-var maneuverSegmentPalette = []lipgloss.Color{
-	"", // first maneuver leg: ColorPlannedNode, read live (theme overrides)
-	lipgloss.Color("#5FFF87"), // mint — second
-	lipgloss.Color("#FFAF00"), // amber — third
-	lipgloss.Color("#FF87D7"), // pink  — fourth
+var maneuverSegmentPalette = []Color{
+	"",               // first maneuver leg: ColorPlannedNode, read live (theme overrides)
+	Color("#5FFF87"), // mint — second
+	Color("#FFAF00"), // amber — third
+	Color("#FF87D7"), // pink  — fourth
 }
 
 // ManeuverSegmentColor returns the color for the post-maneuver-N
 // orbit leg. N=0 is the orbit immediately after the first planted
 // burn fires; N=1 the orbit after the second; etc. Wraps around the
 // palette table.
-func ManeuverSegmentColor(n int) lipgloss.Color {
+func ManeuverSegmentColor(n int) Color {
 	if n < 0 {
 		n = 0
 	}
@@ -139,7 +137,7 @@ func ManeuverSegmentColor(n int) lipgloss.Color {
 // retained as a backward-compat fallback for callers that construct
 // CelestialBody literals without a Color (e.g. test fixtures). v0.8
 // will drop it once v0.7.1+ saves are in the wild.
-var bodyPalette = map[string]lipgloss.Color{
+var bodyPalette = map[string]Color{
 	// Sol & inner planets
 	"sun":     "#FFE9A6", // gold-white
 	"mercury": "#9C9C9C", // grey
@@ -172,18 +170,18 @@ var bodyPalette = map[string]lipgloss.Color{
 }
 
 // ColorFor returns the palette color for a body. Resolution order:
-//   1. theme.json `bodies` override (v0.7.2+) keyed by body ID.
-//   2. b.Color (per-body JSON field, v0.7.1+) when non-empty.
-//   3. bodyPalette table (legacy hardcoded source-of-truth).
-//   4. StellarTint by temperature for stars without an explicit entry.
-//   5. Per-bodyType default.
-//   6. ColorTrajectory for unrecognised types.
-func ColorFor(b bodies.CelestialBody) lipgloss.Color {
+//  1. theme.json `bodies` override (v0.7.2+) keyed by body ID.
+//  2. b.Color (per-body JSON field, v0.7.1+) when non-empty.
+//  3. bodyPalette table (legacy hardcoded source-of-truth).
+//  4. StellarTint by temperature for stars without an explicit entry.
+//  5. Per-bodyType default.
+//  6. ColorTrajectory for unrecognised types.
+func ColorFor(b bodies.CelestialBody) Color {
 	if hex, ok := bodyOverrides[b.ID]; ok {
-		return lipgloss.Color(hex)
+		return Color(hex)
 	}
 	if b.Color != "" {
-		return lipgloss.Color(b.Color)
+		return Color(b.Color)
 	}
 	if c, ok := bodyPalette[b.ID]; ok {
 		return c
@@ -207,7 +205,7 @@ func ColorFor(b bodies.CelestialBody) lipgloss.Color {
 // rough visible-light color. Used for non-Sol stars that don't have
 // a hand-picked entry in bodyPalette. Banding is coarse — five
 // buckets covering M-dwarf through O-class.
-func StellarTint(tempK float64) lipgloss.Color {
+func StellarTint(tempK float64) Color {
 	switch {
 	case tempK < 3700: // M (red dwarf)
 		return "#FF6E40"
@@ -259,19 +257,19 @@ func GlyphFor(b bodies.CelestialBody) rune {
 // the F ring's narrow width is the "thread loose around Saturn"
 // look from Cassini photos.
 const (
-	ColorSaturnRingC = lipgloss.Color("#806E50") // C ring, dim grey-tan
-	ColorSaturnRingB = lipgloss.Color("#E8D9A8") // B ring, brightest pale gold
-	ColorSaturnRingA = lipgloss.Color("#B89968") // A ring, medium ochre
-	ColorSaturnRingF = lipgloss.Color("#F0E0B8") // F ring, thin bright thread
+	ColorSaturnRingC = Color("#806E50") // C ring, dim grey-tan
+	ColorSaturnRingB = Color("#E8D9A8") // B ring, brightest pale gold
+	ColorSaturnRingA = Color("#B89968") // A ring, medium ochre
+	ColorSaturnRingF = Color("#F0E0B8") // F ring, thin bright thread
 )
 
 // RingBand is one annular band of a body's ring system: an inner
 // and outer radius (meters from body center) plus the band color.
 // v0.8.5.7+ — multi-band ring rendering for Saturn.
 type RingBand struct {
-	InnerR float64        // meters from body center
-	OuterR float64        // meters from body center
-	Color  lipgloss.Color // band color (passed through to canvas pixel tags)
+	InnerR float64 // meters from body center
+	OuterR float64 // meters from body center
+	Color  Color   // band color (passed through to canvas pixel tags)
 }
 
 // BodyRings returns the inner and outer radii of a body's ring

@@ -30,9 +30,8 @@ package widgets
 import (
 	"math"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 const (
@@ -244,7 +243,7 @@ func (c *Canvas) drawEllipseAdaptive(
 	nearSpacingPx, farSpacingPx int,
 	bodyPos orbital.Vec3,
 	bodyPxR int,
-	color lipgloss.Color,
+	color render.Color,
 ) {
 	c.drawEllipseAdaptiveTagged(el, offset, minSpans, nearSpacingPx, farSpacingPx, bodyPos, bodyPxR, CellTag{Color: color})
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // An orbit line drawn across a planet's disk must show (Jason 2026-10-10:
@@ -20,7 +21,7 @@ import (
 func TestLineAcrossBackdropDiskWinsItsCells(t *testing.T) {
 	forceANSIColor(t)
 
-	const planet, line = lipgloss.Color("#2060C0"), lipgloss.Color("#3DDC84")
+	const planet, line = render.Color("#2060C0"), render.Color("#3DDC84")
 	c := NewCanvas(40, 20) // 80 x 80 px
 	c.SetScale(1)
 	c.FillColoredDiskTagged(orbital.Vec3{}, 30, CellTag{Color: planet, BodyID: "earth", Backdrop: true})
@@ -92,7 +93,7 @@ func litDots(t *testing.T, c *Canvas) map[[2]int]bool {
 // gone: a planet dot next to the line, in a cell the line does not touch,
 // stays lit.
 func TestSolidOrbitOverBodyHasNoMoat(t *testing.T) {
-	const planet, line = lipgloss.Color("#E8D940"), lipgloss.Color("#FFD93D") // Io under your orbit
+	const planet, line = render.Color("#E8D940"), render.Color("#FFD93D") // Io under your orbit
 	c := NewCanvas(40, 20)
 	c.SetScale(1)
 	c.FillColoredDiskTagged(orbital.Vec3{}, 30, CellTag{Color: planet, BodyID: "io", Backdrop: true})
@@ -150,16 +151,16 @@ func TestSolidOrbitOverBodyHasNoMoat(t *testing.T) {
 // colorTally picks the same winner as pickDominantColor (count, then the
 // colour string), including ties and a cell using all 8 slots.
 func TestColorTallyMatchesPickDominantColor(t *testing.T) {
-	for _, seq := range [][]lipgloss.Color{
+	for _, seq := range [][]render.Color{
 		{"#B", "#A", "#B", "#A"},
 		{"#1", "#2", "#3", "#4", "#5", "#5", "#6", "#7"},
 		{"#9", "#9", "#1", "#2", "#3", "#4", "#4", "#4"},
 		{"#E", "#D", "#C", "#B", "#A", "#A", "#E", "#E"},
 	} {
-		palette := []lipgloss.Color{""}
-		ids := map[lipgloss.Color]uint16{}
+		palette := []render.Color{""}
+		ids := map[render.Color]uint16{}
 		var tally colorTally
-		counts := map[lipgloss.Color]int{}
+		counts := map[render.Color]int{}
 		for _, c := range seq {
 			id, ok := ids[c]
 			if !ok {
@@ -212,7 +213,7 @@ func TestCellInkScratchDoesNotLeakBetweenFrames(t *testing.T) {
 // across the planet (Jason 2026-10-10, the CommNet beam). It keeps the old
 // majority vote, so over a disk it yields as it did before v0.51.3.
 func TestSparseLineOverBackdropYields(t *testing.T) {
-	const planet, beam = lipgloss.Color("#2060C0"), lipgloss.Color("#34E2D0")
+	const planet, beam = render.Color("#2060C0"), render.Color("#34E2D0")
 	draw := func(step int) *Canvas {
 		c := NewCanvas(40, 20)
 		c.SetScale(1)
@@ -245,7 +246,7 @@ func TestSparseLineOverBackdropYields(t *testing.T) {
 // through the curve cache, whose replay used to carry one tag for the
 // whole curve.
 func TestRealEllipseFarHalfYieldsOverBackdrop(t *testing.T) {
-	const planet, orbit = lipgloss.Color("#2060C0"), lipgloss.Color("#FFD93C")
+	const planet, orbit = render.Color("#2060C0"), render.Color("#FFD93C")
 	// Omega=Arg=0: the orbit's -y half is behind the basis plane (far,
 	// dotted) and its +y half in front of it (near, solid).
 	el := orbital.Elements{A: 30, E: 0, I: 0.5}
@@ -319,7 +320,7 @@ func TestRealEllipseFarHalfYieldsOverBackdrop(t *testing.T) {
 // Scenery line knocks out the Scenery dots in the cells it shares rather than the
 // two sharing the cell.
 func TestSceneryIsBackdropUnderLiveInk(t *testing.T) {
-	const moon, scenery, live = lipgloss.Color("#9AA0A6"), lipgloss.Color("#506070"), lipgloss.Color("#FFD93C")
+	const moon, scenery, live = render.Color("#9AA0A6"), render.Color("#506070"), render.Color("#FFD93C")
 	el := orbital.Elements{A: 20, E: 0}
 	newCanvas := func() *Canvas {
 		c := NewCanvas(40, 20)
@@ -404,7 +405,7 @@ func TestStyledRunMatchesLipgloss(t *testing.T) {
 // width scan were the largest single cost of Canvas.String (#364); this
 // renders each foreground once as a sentinel, learns its escape prefix and
 // suffix, and wraps every later run with them. Output is byte-identical
-// (TestStyledRunMatchesLipgloss). Only plain lipgloss.Color goes through the
+// (TestStyledRunMatchesLipgloss). Only plain render.Color goes through the
 // cache; anything adaptive renders the long way.
 func (s *inkScratch) styledRun(fg lipgloss.TerminalColor, text string) string {
 	return s.styledRunBG(fg, "", text)

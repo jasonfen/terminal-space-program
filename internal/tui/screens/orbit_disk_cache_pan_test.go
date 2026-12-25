@@ -18,8 +18,8 @@ import (
 // a flat single-color texture where a bug could hide behind "every
 // pixel happens to look the same anyway."
 func offsetColoredTexture() render.BodyTexture {
-	return func(dx, dy, rr int) lipgloss.Color {
-		return lipgloss.Color(fmt.Sprintf("#%02X%02X01", (dx+128)&0xFF, (dy+128)&0xFF))
+	return func(dx, dy, rr int) render.Color {
+		return render.Color(fmt.Sprintf("#%02X%02X01", (dx+128)&0xFF, (dy+128)&0xFF))
 	}
 }
 
@@ -31,7 +31,7 @@ func offsetColoredTexture() render.BodyTexture {
 // previously-clipped region into view, with an otherwise IDENTICAL
 // raster key (same body/radius/lighting — a pure pan doesn't change
 // any of those), must still be served correct (non-blank) colors on
-// the cache-HIT path, not the zero-value lipgloss.Color("").
+// the cache-HIT path, not the zero-value render.Color("").
 func TestTexturedDiskRasterSelfHealsAfterPan(t *testing.T) {
 	v := NewOrbitView(plainTheme())
 	body := diskCacheTestBody()
@@ -128,7 +128,7 @@ func TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan(t *testing.T) {
 		canvas.Center(orbital.Vec3{X: centerX})
 		tex := offsetColoredTexture()
 		cached := v.texturedDiskRaster(0, body, r, subLat, subLon, upX, upY, light, tex)
-		canvas.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) lipgloss.Color {
+		canvas.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) render.Color {
 			return cached(dx, dy, r)
 		}, widgets.CellTag{})
 		return canvas.String()

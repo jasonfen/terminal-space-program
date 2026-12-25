@@ -3,9 +3,8 @@ package screens
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 )
@@ -67,11 +66,11 @@ func TestComposeLaunchSprite_PartsBuiltColoursDiffer(t *testing.T) {
 		t.Fatalf("kerolox %q and hydrolox %q stages should differ", kero.LaunchSpriteColor, hydro.LaunchSpriteColor)
 	}
 	cmd, basis := upBasis()
-	seen := map[lipgloss.Color]bool{}
+	seen := map[render.Color]bool{}
 	for _, p := range ComposeLaunchSprite([]spacecraft.Stage{kero, hydro}, cmd, basis, 1) {
 		seen[p.Color] = true
 	}
-	if !seen[lipgloss.Color(kero.LaunchSpriteColor)] || !seen[lipgloss.Color(hydro.LaunchSpriteColor)] {
+	if !seen[render.Color(kero.LaunchSpriteColor)] || !seen[render.Color(hydro.LaunchSpriteColor)] {
 		t.Errorf("both stage colours should be painted, saw %v", seen)
 	}
 }
@@ -114,10 +113,10 @@ func TestLaunchStackLayout_CatalogLoadoutsKeepAuthoredColours(t *testing.T) {
 	checked := 0
 	for _, id := range spacecraft.LoadoutOrder {
 		l := spacecraft.Loadouts[id]
-		allowed := map[lipgloss.Color]bool{stageSeparatorColor(): true}
+		allowed := map[render.Color]bool{stageSeparatorColor(): true}
 		for _, st := range l.Stages {
 			allowed[stageSpriteColor(st)] = true
-			allowed[lipgloss.Color(st.Color)] = true // landing legs
+			allowed[render.Color(st.Color)] = true // landing legs
 		}
 		for _, r := range launchStackLayout(l.Stages) {
 			if r.kind == rectSeparator {
@@ -149,7 +148,7 @@ func TestLaunchStackLayout_RelayCarriersHaveSameColourNeighbours(t *testing.T) {
 		if !ok {
 			t.Fatalf("no loadout %s", id)
 		}
-		var prev lipgloss.Color
+		var prev render.Color
 		same := false
 		for _, st := range l.Stages {
 			if st.LaunchSpriteRowsPx <= 0 {
@@ -172,8 +171,8 @@ func TestLaunchStackLayout_ShadeNeedsADerivedStage(t *testing.T) {
 	mk := func(derived bool) spacecraft.Stage {
 		return spacecraft.Stage{LaunchSpriteRowsPx: 8, LaunchSpriteWidthPx: 3, LaunchSpriteColor: "#8CE0C0", LaunchSpriteDerived: derived}
 	}
-	body := func(stages ...spacecraft.Stage) []lipgloss.Color {
-		var cs []lipgloss.Color
+	body := func(stages ...spacecraft.Stage) []render.Color {
+		var cs []render.Color
 		for _, r := range launchStackLayout(stages) {
 			if r.kind == rectBody {
 				cs = append(cs, r.color)

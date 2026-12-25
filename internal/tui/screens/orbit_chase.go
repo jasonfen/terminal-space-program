@@ -249,8 +249,8 @@ func (v *OrbitView) drawChaseBackdrop(w *sim.World, b bodies.CelestialBody, k *c
 	// per 2x2 dots, at their middle, when that is ground too (decision 10).
 	// The fill also samples block corners up to 16 dots past the edge.
 	bw := v.canvas.Cols() + 9
-	quad := make([]lipgloss.Color, bw*(v.canvas.Rows()*2+9))
-	v.canvas.FillShadedTagged(widgets.CellTag{Backdrop: true}, func(px, py int) lipgloss.Color {
+	quad := make([]render.Color, bw*(v.canvas.Rows()*2+9))
+	v.canvas.FillShadedTagged(widgets.CellTag{Backdrop: true}, func(px, py int) render.Color {
 		d := k.ray(float64(px), float64(py))
 		if _, _, ok := k.groundDot(d); ok {
 			q := &quad[(py>>1)*bw+px>>1]
@@ -290,7 +290,7 @@ func (v *OrbitView) drawChaseBackdrop(w *sim.World, b bodies.CelestialBody, k *c
 // chaseSky is the air's colour along a ray that misses the ground: the launch
 // view's tones from inside the air, a band along the horizon from above it, dark
 // where the Sun is down. "" where there is none to see; nil for an airless body.
-func chaseSky(b bodies.CelestialBody, k *chaseCamera) func(d orbital.Vec3) lipgloss.Color {
+func chaseSky(b bodies.CelestialBody, k *chaseCamera) func(d orbital.Vec3) render.Color {
 	if b.Atmosphere == nil || b.Atmosphere.CutoffAltitude <= 0 {
 		return nil
 	}
@@ -298,12 +298,12 @@ func chaseSky(b bodies.CelestialBody, k *chaseCamera) func(d orbital.Vec3) lipgl
 	if !ok {
 		return nil
 	}
-	var tones [skyRampSteps]lipgloss.Color
+	var tones [skyRampSteps]render.Color
 	for i := 1; i < len(tones); i++ {
 		tones[i] = skyTone(r, g, bl, 0, float64(i)/(skyRampSteps-1))
 	}
 	sun := k.world.Add(k.focus).Scale(-1).Unit()
-	return func(d orbital.Vec3) lipgloss.Color {
+	return func(d orbital.Vec3) render.Color {
 		// The air is thickest where the ray comes closest to the ground: at the
 		// camera when it climbs, ahead of it when it dips first.
 		d = d.Unit()
@@ -375,7 +375,7 @@ func (v *OrbitView) drawChaseVessels(w *sim.World, c *spacecraft.Spacecraft, k *
 		draw  func()
 	}
 	var all []seenVessel
-	add := func(rel orbital.Vec3, hull func(pos orbital.Vec3) bool, glyph string, color lipgloss.Color, name string) {
+	add := func(rel orbital.Vec3, hull func(pos orbital.Vec3) bool, glyph string, color render.Color, name string) {
 		if rel != c.State.R && !k.seen(rel) {
 			return
 		}
@@ -388,10 +388,10 @@ func (v *OrbitView) drawChaseVessels(w *sim.World, c *spacecraft.Spacecraft, k *
 			}
 			v.canvas.FillColoredDiskTagged(pos, 1, widgets.CellTag{Color: color})
 			if g := []rune(glyph); len(g) > 0 {
-				v.canvas.SetCellOverlayColored(pos, g[0], color)
+				v.canvas.SetCellOverlayColored(pos, g[0], lipgloss.Color(color))
 			}
 			if col, row, ok := v.canvasCell(pos); ok && name != "" {
-				v.canvas.SetCellLabelColored(col+2, row, name, color)
+				v.canvas.SetCellLabelColored(col+2, row, name, lipgloss.Color(color))
 			}
 		}})
 	}
@@ -403,7 +403,7 @@ func (v *OrbitView) drawChaseVessels(w *sim.World, c *spacecraft.Spacecraft, k *
 		if o == nil || o.SystemIdx != c.SystemIdx || o.Primary.ID != c.Primary.ID {
 			continue
 		}
-		color := lipgloss.Color(render.ColorDim)
+		color := render.Color(render.ColorDim)
 		if o == c {
 			color = v.blinkVesselColor()
 		} else if i == target {
@@ -416,7 +416,7 @@ func (v *OrbitView) drawChaseVessels(w *sim.World, c *spacecraft.Spacecraft, k *
 		if g.PrimaryID != c.Primary.ID {
 			continue
 		}
-		color := lipgloss.Color(render.ColorDim)
+		color := render.Color(render.ColorDim)
 		if ghostTargeted && g.Owner == tgtGhost.Owner && g.CraftID == tgtGhost.CraftID {
 			color = render.ColorTarget
 		}

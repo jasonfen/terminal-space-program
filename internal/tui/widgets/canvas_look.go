@@ -37,7 +37,7 @@ func (c *Canvas) Look() Look { return c.look }
 
 // SolidBlock is the cell-to-block function of a solid look, for pictures that
 // draw their own cells (the navball); nil for the dots look.
-func SolidBlock(l Look) func(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+func SolidBlock(l Look) func(mask uint8, fg, bg render.Color) (rune, render.Color, render.Color) {
 	switch l {
 	case LookSolidCoarse:
 		return coarseGlyph
@@ -52,7 +52,7 @@ func SolidBlock(l Look) func(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.
 // lack them (ADR 0072 routine calls), so they are never emitted: with a
 // background the cell is drawn as its complement with the colours swapped,
 // without one as the braille dot.
-func solidGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+func solidGlyph(mask uint8, fg, bg render.Color) (rune, render.Color, render.Color) {
 	r := octantRune[mask]
 	switch r {
 	case 0x1CEA0, 0x1CEA3, 0x1CEA8, 0x1CEAB, 0x1FBE6, 0x1FBE7:
@@ -104,7 +104,7 @@ var offDiscMask = func() (t [256]uint8) {
 // Dotted and dashed ink still yields to a body. An overlay glyph (a marker, a
 // vessel mark) over a body takes the body's colour as its background. With
 // tinted, bg is a tint (SetCellTint) and the body's colours are lifted by it.
-func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch rune, fg lipgloss.TerminalColor, bg lipgloss.Color, hasColor bool) (rune, lipgloss.TerminalColor, lipgloss.Color, bool, bool) {
+func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch rune, fg lipgloss.TerminalColor, bg render.Color, hasColor bool) (rune, lipgloss.TerminalColor, render.Color, bool, bool) {
 	g := &c.pixelTags
 	var areaMask, hullMask, strongMask, lineMask, ownMask uint8
 	var area, strong, line, own colorTally
@@ -167,9 +167,9 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 		if areaMask == 0 {
 			if c.look == LookSolidCoarse {
 				r, f, _ := coarseGlyph(ownMask, f, "")
-				return r, f, bg, true, true
+				return r, lipgloss.Color(f), bg, true, true
 			}
-			return octantRune[offDiscMask[ownMask]], f, bg, true, true
+			return octantRune[offDiscMask[ownMask]], lipgloss.Color(f), bg, true, true
 		}
 		strongMask, strong = ownMask, own
 	}
@@ -180,14 +180,14 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 	if isOverlay {
 		// Not when the glyph is already the body colour (an unpinned body
 		// identity glyph), or it would vanish into its own background.
-		if bits.OnesCount8(areaMask) >= 4 && fg != lipgloss.TerminalColor(s.palette[a]) {
+		if bits.OnesCount8(areaMask) >= 4 && fg != lipgloss.Color(s.palette[a]) {
 			bg = s.palette[a]
 		}
 		return ch, fg, bg, hasColor, false
 	}
 	var mask uint8
-	var f, k lipgloss.Color // foreground, background
-	fBody := true           // f is the body's colour, not a line's
+	var f, k render.Color // foreground, background
+	fBody := true         // f is the body's colour, not a line's
 	empty := ^(areaMask | strongMask)
 	full := areaMask|strongMask == 0xFF
 	switch {
@@ -253,12 +253,12 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 	if k != "" {
 		bg = k
 	}
-	return r, f, bg, f != "", true
+	return r, lipgloss.Color(f), bg, f != "", true
 }
 
 // nearer reports whether c is closer to a than to b ("#RRGGBB" colours).
-func nearer(c, a, b lipgloss.Color) bool {
-	dist := func(p, q lipgloss.Color) (d int64) {
+func nearer(c, a, b render.Color) bool {
+	dist := func(p, q render.Color) (d int64) {
 		x, _ := strconv.ParseInt(strings.TrimPrefix(string(p), "#"), 16, 64)
 		y, _ := strconv.ParseInt(strings.TrimPrefix(string(q), "#"), 16, 64)
 		for i := 0; i < 24; i += 8 {
@@ -272,7 +272,7 @@ func nearer(c, a, b lipgloss.Color) bool {
 
 // topTwo is the two most frequent colours of a tally (b is 0 if there is
 // only one), ties broken on the colour string like dominant.
-func topTwo(t *colorTally, palette []lipgloss.Color) (a, b uint16) {
+func topTwo(t *colorTally, palette []render.Color) (a, b uint16) {
 	a = t.dominant(palette)
 	var bn uint8
 	for i := uint8(0); i < t.n; i++ {
@@ -325,7 +325,7 @@ func sextantRune(m uint8) rune {
 
 // coarseGlyph is solidGlyph for the coarse look: a sextant lights if any of
 // its pixel rows is lit. Sextants have no late corner pieces to avoid.
-func coarseGlyph(mask uint8, fg, bg lipgloss.Color) (rune, lipgloss.Color, lipgloss.Color) {
+func coarseGlyph(mask uint8, fg, bg render.Color) (rune, render.Color, render.Color) {
 	var m uint8
 	for i := 0; i < 8; i++ {
 		if mask&(1<<i) != 0 {

@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 const (
@@ -527,7 +528,7 @@ func TestSolidLookHullIsAnAreaButSceneryLinesAreNot(t *testing.T) {
 			c.SetScale(1)
 			c.Clear()
 			hullAt(c, scan)
-			c.PlotPolylineClass([]orbital.Vec3{{X: -30, Y: 8}, {X: 30, Y: 8}}, lipgloss.Color(lineHex), ClassScenery)
+			c.PlotPolylineClass([]orbital.Vec3{{X: -30, Y: 8}, {X: 30, Y: 8}}, render.Color(lineHex), ClassScenery)
 			full, hullBraille, sceneryBlocks, sceneryDots := 0, 0, 0, 0
 			for _, row := range parseCells(c.String()) {
 				for _, cell := range row {
@@ -1066,11 +1067,11 @@ func TestSolidLookEdgeCellsOfAHazedDiskAreDrawnInTheHaze(t *testing.T) {
 				c.Clear()
 				inDisk := func(dx, dy int) bool { return dx*dx+dy*dy <= r*r }
 				body := []string{"#1F5F94", "#B7553A", "#5FA84E"}[hi]
-				c.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) lipgloss.Color {
+				c.FillTexturedDiskTagged(orbital.Vec3{}, r, func(dx, dy int) render.Color {
 					if !inDisk(dx+1, dy) || !inDisk(dx-1, dy) || !inDisk(dx, dy+1) || !inDisk(dx, dy-1) {
-						return lipgloss.Color(haze)
+						return render.Color(haze)
 					}
-					return lipgloss.Color(body)
+					return render.Color(body)
 				}, CellTag{BodyID: "p", Backdrop: true})
 				cells := parseCells(c.String())
 				cx, cy := c.cols, c.rows*2 // canvas centre in pixels: (2*cols/2, 4*rows/2)
@@ -1113,7 +1114,7 @@ func TestSolidLookEdgeCellsOfAHazedDiskAreDrawnInTheHaze(t *testing.T) {
 // orbit doesn't turn your yellow line grey (Jason 2026-12-04). Without Under
 // the same line takes some, so the check can see a takeover.
 func TestUnderLineNeverTakesOwnLineCells(t *testing.T) {
-	const otherHex = lipgloss.Color("#5F5F5F")
+	const otherHex = render.Color("#5F5F5F")
 	el := orbital.Elements{A: 30}
 	draw := func(l Look, other *orbital.Elements, under bool) *Canvas {
 		c := NewCanvas(60, 20)
@@ -1238,7 +1239,7 @@ func TestSolidLookThirdColourTakesTheCloserOfTwo(t *testing.T) {
 			} else if i > 4 {
 				col = "#404040"
 			}
-			c.SetAreaDot(i%2, i/2, CellTag{Color: lipgloss.Color(col), Area: true})
+			c.SetAreaDot(i%2, i/2, CellTag{Color: render.Color(col), Area: true})
 		}
 		// The top two pixel rows are hull; pixel 4 is the third row's left one.
 		cell := parseCells(c.String())[0][0]
@@ -1268,7 +1269,7 @@ func TestSolidLookHullNeverShowsThePlanetThroughIt(t *testing.T) {
 			for i := range 8 {
 				tag := CellTag{Color: sea, Backdrop: true}
 				if shape>>i&1 != 0 {
-					tag = CellTag{Color: lipgloss.Color(tones[(shift+i*(1+shift/4))%4]), Area: true}
+					tag = CellTag{Color: render.Color(tones[(shift+i*(1+shift/4))%4]), Area: true}
 					want |= uint8(brailleDotBit[i/2][i%2])
 				}
 				c.SetAreaDot(i%2, i/2, tag)

@@ -5,14 +5,13 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // taggedPixels collects the pixel coords tagged with the given colour, the
 // same white-box store ringDottedPixels reads.
-func taggedPixels(c *Canvas, color lipgloss.Color) [][2]int {
+func taggedPixels(c *Canvas, color render.Color) [][2]int {
 	var px [][2]int
 	c.pixelTags.each(func(x, y int, tag CellTag) {
 		if tag.Color == color {
@@ -32,7 +31,7 @@ func TestPlotDenseLineFillsGap(t *testing.T) {
 	c.Center(orbital.Vec3{})
 	c.Clear()
 
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	a := orbital.Vec3{X: -40}
 	b := orbital.Vec3{X: 40}
 	// Sanity: the endpoints project 80 px apart, so without gap-fill only two
@@ -72,7 +71,7 @@ func TestPlotDenseLineFillsGap(t *testing.T) {
 // step=1 over the same segment — the dashed home-SOI texture vs the solid
 // foreign-SOI fill.
 func TestPlotDenseLineStepDashes(t *testing.T) {
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	a := orbital.Vec3{X: -40}
 	b := orbital.Vec3{X: 40}
 
@@ -113,7 +112,7 @@ func TestPlotDenseLineLongChordClippedAndBridged(t *testing.T) {
 	c.Center(orbital.Vec3{})
 	c.Clear()
 
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	a := orbital.Vec3{}          // canvas centre, on-canvas
 	b := orbital.Vec3{X: 100000} // far off the right edge
 	c.PlotDenseLineColored(a, b, color, 1)
@@ -144,7 +143,7 @@ func TestPlotDenseLineForcedBridgesLongChord(t *testing.T) {
 	c.Center(orbital.Vec3{})
 	c.Clear()
 
-	color := lipgloss.Color("#34E2D0")
+	color := render.Color("#34E2D0")
 	a := orbital.Vec3{}          // centre, on-canvas
 	b := orbital.Vec3{X: 100000} // far off the right edge
 	c.PlotDenseLineForcedColored(a, b, color, 1)
@@ -174,7 +173,7 @@ func TestPlotDenseLineForcedClipsStraddle(t *testing.T) {
 	c.Center(orbital.Vec3{})
 	c.Clear()
 
-	color := lipgloss.Color("#34E2D0")
+	color := render.Color("#34E2D0")
 	a := orbital.Vec3{X: -100} // → pixel x = -40 (off-left)
 	b := orbital.Vec3{X: 100}  // → pixel x = 160 (off-right)
 	c.PlotDenseLineForcedColored(a, b, color, 1)
@@ -199,7 +198,7 @@ func TestPlotDenseLineOffCanvasSkipped(t *testing.T) {
 	c.Center(orbital.Vec3{})
 	c.Clear()
 
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	// Both points far to the right of the 80px-wide canvas.
 	c.PlotDenseLineColored(orbital.Vec3{X: 1e6}, orbital.Vec3{X: 1.0001e6}, color, 1)
 	if n := len(taggedPixels(c, color)); n != 0 {
@@ -236,7 +235,7 @@ var nonFinitePoints = []struct {
 // (The loop bound follows: nothing can iterate a billion times and still
 // set no pixels.)
 func TestNonFinitePointsDrawNothing(t *testing.T) {
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	centre := orbital.Vec3{}
 	for _, bad := range nonFinitePoints {
 		t.Run(bad.name, func(t *testing.T) {
@@ -278,7 +277,7 @@ func TestNonFinitePointsDrawNothing(t *testing.T) {
 // contributes no arc length, so the dots after it land exactly where they
 // would have with the bad point simply absent.
 func TestNonFiniteEndpointKeepsDashPhase(t *testing.T) {
-	color := lipgloss.Color("#33AAFF")
+	color := render.Color("#33AAFF")
 	run := func(pts []orbital.Vec3) [][2]int {
 		c := NewCanvas(60, 30)
 		c.SetScale(1)

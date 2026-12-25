@@ -366,7 +366,7 @@ func TestEngineNodeRowOrangeWhileBurning(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(origProfile)
 
-	warn := lipgloss.NewStyle().Foreground(render.ColorWarning)
+	warn := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorWarning))
 	theme := launchThemeForTest()
 	theme.Warning = warn
 	v := NewOrbitView(theme)

@@ -2,8 +2,6 @@ package render
 
 import (
 	"testing"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestMarkerGlyph(t *testing.T) {
@@ -36,7 +34,7 @@ func TestMarkerGlyph(t *testing.T) {
 func TestMarkerColorByType(t *testing.T) {
 	cases := []struct {
 		t    MarkerType
-		want lipgloss.Color
+		want Color
 	}{
 		{MarkerApoapsis, ColorMarkerApoapsis},
 		{MarkerPeriapsis, ColorMarkerPeriapsis},
@@ -60,7 +58,7 @@ func TestMarkerColorByType(t *testing.T) {
 func TestMarkerColorManeuverUsesBase(t *testing.T) {
 	// The maneuver marker is the documented positional-colour exception:
 	// it must echo the per-node base colour, not a fixed type hue.
-	base := lipgloss.Color("#ABCDEF")
+	base := Color("#ABCDEF")
 	if got := MarkerColor(MarkerManeuver, MarkerNominal, base); got != base {
 		t.Errorf("MarkerColor(maneuver, base=%q) = %q, want the base", base, got)
 	}
@@ -73,7 +71,7 @@ func TestMarkerColorManeuverUsesBase(t *testing.T) {
 func TestMarkerColorAlarmOverridesType(t *testing.T) {
 	// Alarm beats type for every marker, including the maneuver exception.
 	for _, mt := range []MarkerType{MarkerApoapsis, MarkerPerilune, MarkerManeuver} {
-		if got := MarkerColor(mt, MarkerAlarm, lipgloss.Color("#123456")); got != ColorAlert {
+		if got := MarkerColor(mt, MarkerAlarm, Color("#123456")); got != ColorAlert {
 			t.Errorf("MarkerColor(%d, alarm) = %q, want ColorAlert %q", mt, got, ColorAlert)
 		}
 	}

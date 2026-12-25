@@ -18,7 +18,7 @@ import (
 // sgrHas reports whether the escape sequence esc sets a 24-bit foreground
 // within one unit per channel of c (termenv rounds through its own colour
 // conversion, so #FFD93D is emitted as 255;217;60).
-func sgrHas(esc string, c lipgloss.Color) bool {
+func sgrHas(esc string, c render.Color) bool {
 	var r, g, b int
 	fmt.Sscanf(strings.TrimPrefix(string(c), "#"), "%02x%02x%02x", &r, &g, &b)
 	for dr := -1; dr <= 1; dr++ {
@@ -64,10 +64,11 @@ func TestPlannedNodeColourIsNotChrome(t *testing.T) {
 	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 
 	th := DefaultTheme()
-	primary, ok := th.Primary.GetForeground().(lipgloss.Color)
+	primaryFG, ok := th.Primary.GetForeground().(lipgloss.Color)
 	if !ok {
 		t.Fatalf("theme Primary foreground is %T, want lipgloss.Color", th.Primary.GetForeground())
 	}
+	primary := render.Color(primaryFG)
 	if render.ColorPlannedNode == primary {
 		t.Errorf("ColorPlannedNode %q is the theme Primary %q: a node reads as chrome", render.ColorPlannedNode, primary)
 	}
@@ -95,7 +96,7 @@ func TestPlannedNodeColourIsNotChrome(t *testing.T) {
 	// Positive control: the finder sees a colour at all, and it can see the
 	// vessel's own colour on its own glyph, so a "not cyan" result below is
 	// a measurement and not a parse miss.
-	if blinkPink := lipgloss.Color("#FFA6FF"); !sgrHas(sgrBeforeGlyph(out, spacecraft.VesselGlyph), blinkPink) {
+	if blinkPink := render.Color("#FFA6FF"); !sgrHas(sgrBeforeGlyph(out, spacecraft.VesselGlyph), blinkPink) {
 		t.Fatalf("instrument cannot see the vessel's blink colour %s before its glyph: %q", blinkPink, sgrBeforeGlyph(out, spacecraft.VesselGlyph))
 	}
 	got := sgrBeforeGlyph(out, glyph)
@@ -111,17 +112,17 @@ func TestPlannedNodeColourIsNotChrome(t *testing.T) {
 // a CIE76 distance of at least 30 from every other marker, line and UI
 // colour the map uses, measured in Lab (#592).
 func TestPlannedNodeColourIsDistinctFromEveryMarkerAndLine(t *testing.T) {
-	others := map[string]lipgloss.Color{
+	others := map[string]render.Color{
 		"Alert": render.ColorAlert, "Warning": render.ColorWarning, "Trajectory": render.ColorTrajectory,
 		"CraftMarker": render.ColorCraftMarker, "ForeignSOI": render.ColorForeignSOI, "Dim": render.ColorDim,
 		"BodyOrbit": render.ColorBodyOrbit, "Flame": render.ColorFlame, "Target": render.ColorTarget,
 		"CommLink": render.ColorCommLink, "Apoapsis": render.ColorMarkerApoapsis,
 		"Periapsis": render.ColorMarkerPeriapsis, "AN": render.ColorMarkerAscendingNode,
 		"DN": render.ColorMarkerDescendingNode, "ClosestApproach": render.ColorMarkerClosestApproach,
-		"Impact": render.ColorMarkerImpact, "Primary chrome": lipgloss.Color("#5FD7FF"),
+		"Impact": render.ColorMarkerImpact, "Primary chrome": render.Color("#5FD7FF"),
 		"leg 1": render.ManeuverSegmentColor(1), "leg 2": render.ManeuverSegmentColor(2), "leg 3": render.ManeuverSegmentColor(3),
 	}
-	if d := labDistance(render.ColorPlannedNode, lipgloss.Color("#5FD7FF")); d < 30 {
+	if d := labDistance(render.ColorPlannedNode, render.Color("#5FD7FF")); d < 30 {
 		t.Errorf("ColorPlannedNode is only %.1f from the chrome cyan", d)
 	}
 	for name, c := range others {

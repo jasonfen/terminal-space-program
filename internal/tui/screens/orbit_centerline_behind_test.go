@@ -114,7 +114,7 @@ func TestCenterlineBehindGlyphIsTargetColoured(t *testing.T) {
 	cx, cy := cellAt(0, 0)
 	line := strings.Split(out, "\n")[clDiscRow0+cy+clFrameLine]
 	// The ring's colour is the TARGET colour; the cell is wrapped in its escape.
-	want := lipgloss.NewStyle().Foreground(render.ColorTarget).Render("◌")
+	want := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorTarget)).Render("◌")
 	if !strings.Contains(line, strings.TrimSuffix(want, "\x1b[0m")) {
 		t.Errorf("disc cell (%d, %d) is not '◌' in TARGET colour; want prefix %q in %q", cx, cy, want, line)
 	}

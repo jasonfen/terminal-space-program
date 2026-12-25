@@ -11,6 +11,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -42,16 +43,16 @@ func (s hullScene) turned(axis orbital.Vec3, rad float64) hullScene {
 }
 
 // dots draws h and returns the colour of every dot, "" for none.
-func (s hullScene) dots(h *turnedHull) [][]lipgloss.Color {
+func (s hullScene) dots(h *turnedHull) [][]render.Color {
 	cv := widgets.NewCanvas(s.cols, s.rows)
 	cv.SetBasis(s.basis)
 	cv.Center(s.center)
 	cv.SetScale(1 / s.mPerDot)
 	var hp hullPainter
 	hp.draw(cv, h, s.pos, s.ax, s.side, s.ax.Cross(s.side), s.sun, widgets.CellTag{Area: true})
-	out := make([][]lipgloss.Color, s.rows*4)
+	out := make([][]render.Color, s.rows*4)
 	for y := range out {
-		out[y] = make([]lipgloss.Color, s.cols*2)
+		out[y] = make([]render.Color, s.cols*2)
 		for x := range out[y] {
 			if cv.SubPixelSet(x, y) {
 				out[y][x] = hp.color[y*s.cols*2+x]
@@ -61,7 +62,7 @@ func (s hullScene) dots(h *turnedHull) [][]lipgloss.Color {
 	return out
 }
 
-func dotExtent(d [][]lipgloss.Color) (w, h int) {
+func dotExtent(d [][]render.Color) (w, h int) {
 	x0, x1, y0, y1 := math.MaxInt, -1, math.MaxInt, -1
 	for y := range d {
 		for x := range d[y] {
@@ -527,7 +528,7 @@ func twoDocked(blocks ...[]spacecraft.Stage) *spacecraft.Spacecraft {
 }
 
 // roundSpan is where along the nose the piece in colour col lies.
-func roundSpan(t *testing.T, h turnedHull, col lipgloss.Color) (lo, hi float64) {
+func roundSpan(t *testing.T, h turnedHull, col render.Color) (lo, hi float64) {
 	t.Helper()
 	for _, r := range h.rounds {
 		if r.color == col {
@@ -662,7 +663,7 @@ func TestHullReadsInTheDotsLook(t *testing.T) {
 		hp.draw(cv, &h, s.pos, s.ax, s.side, s.ax.Cross(s.side), s.sun, widgets.CellTag{Area: true})
 		return cv, hp
 	}
-	lum := func(c lipgloss.Color) int { r, g, b, _ := parseHexColor(string(c)); return r + g + b }
+	lum := func(c render.Color) int { r, g, b, _ := parseHexColor(string(c)); return r + g + b }
 	cv, hp := draw(widgets.LookDots, false)
 	full, part := 0, 0
 	for row := range s.rows {
@@ -679,7 +680,7 @@ func TestHullReadsInTheDotsLook(t *testing.T) {
 			switch {
 			case n == 8:
 				full++
-				var top lipgloss.Color // darker than the brightest dot drawn over it
+				var top render.Color // darker than the brightest dot drawn over it
 				for i := range 8 {
 					if dot := dotsHullInk(hp.color[(row*4+i/2)*s.cols*2+col*2+i%2]); top == "" || lum(dot) > lum(top) {
 						top = dot
@@ -702,7 +703,7 @@ func TestHullReadsInTheDotsLook(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
 	frame := cv.String()
-	var paints []lipgloss.Color // of cells all one paint: a cell shows one colour
+	var paints []render.Color // of cells all one paint: a cell shows one colour
 	for row := range s.rows {
 		for col := range s.cols {
 			c, same := hp.color[row*4*s.cols*2+col*2], true
@@ -724,13 +725,13 @@ func TestHullReadsInTheDotsLook(t *testing.T) {
 			t.Errorf("paint %q is not drawn as %q in the dots look", paint, dotsHullInk(paint))
 		}
 	}
-	lumOf := func(c lipgloss.Color) float64 {
+	lumOf := func(c render.Color) float64 {
 		r, g, b, _ := parseHexColor(string(c))
 		return 0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)
 	}
 	prev := -1.0
 	for v := 0; v <= 255; v++ {
-		c := lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", v, v, v))
+		c := render.Color(fmt.Sprintf("#%02X%02X%02X", v, v, v))
 		got := lumOf(dotsHullInk(c))
 		if got < prev-0.5 || got < float64(v)-0.5 || v >= 160 && dotsHullInk(c) != c { // the equal case, 160, is kept
 			t.Fatalf("grey %d is drawn at brightness %.1f, after %.1f for the one below", v, got, prev)

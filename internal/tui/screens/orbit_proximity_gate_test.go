@@ -50,7 +50,7 @@ func latchedPortedWorld(t *testing.T) *sim.World {
 type gateScene struct {
 	name  string
 	world func(t *testing.T) *sim.World
-	want  lipgloss.Color
+	want  render.Color
 }
 
 func gateScenes() []gateScene {
@@ -99,7 +99,7 @@ func TestProximityGateRingColorFollowsThePortGate(t *testing.T) {
 // leaves cells of the expected colour and none of the others, so a state shown only in a helper
 // cannot pass.
 func TestProximityGateRingColourReachesTheCanvas(t *testing.T) {
-	colours := []lipgloss.Color{render.ColorTarget, render.ColorWarning, render.ColorAlert, render.ColorDim}
+	colours := []render.Color{render.ColorTarget, render.ColorWarning, render.ColorAlert, render.ColorDim}
 	for _, sc := range gateScenes() {
 		w := sc.world(t)
 		v := newProximityTestView(t, DesignWidth, DesignHeight)

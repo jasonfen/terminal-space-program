@@ -1,6 +1,8 @@
 package screens
 
 import (
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -118,9 +120,9 @@ func (v *OrbitView) drawClosestApproachMarker(w *sim.World) {
 		// ✕ would hide the very thing the marker exists to show — which
 		// two points on which two orbits the encounter joins.
 		glyph := render.MarkerGlyph(render.MarkerClosestApproach)
-		v.canvas.SetCellOverlayColored(ownPos, glyph, render.ColorInspect)
+		v.canvas.SetCellOverlayColored(ownPos, glyph, lipgloss.Color(render.ColorInspect))
 		if !groundTarget {
-			v.canvas.SetCellOverlayColored(targetPos, glyph, render.ColorInspect)
+			v.canvas.SetCellOverlayColored(targetPos, glyph, lipgloss.Color(render.ColorInspect))
 		}
 	}
 }
