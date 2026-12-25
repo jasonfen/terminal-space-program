@@ -14,8 +14,11 @@ func (v *OrbitView) buildAscentChip(w *sim.World) []string {
 	var lines []string
 	for _, s := range w.AscentStatuses() {
 		phase := "insertion"
-		if s.Rising {
+		switch {
+		case s.Rising:
 			phase = "rise"
+		case s.Air:
+			phase = "pitch"
 		}
 		lines = append(lines,
 			v.theme.Primary.Render("ASCENT")+v.theme.Dim.Render(fmt.Sprintf("  %s → %s", s.Name, AltitudeKm(s.TargetAltM))),

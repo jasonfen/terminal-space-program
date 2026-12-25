@@ -557,8 +557,7 @@ func (w *World) recoverySlackAuto(c *spacecraft.Spacecraft, fuel float64, rt *re
 			continue
 		}
 		w.recoverySolves++
-		b.State = c.State
-		b.State.M = b.TotalMass()
+		b.State.M = b.TotalMass() // its place is the drop's own, behind c: 60 m there is 300 m at the ship
 		mu := b.Primary.GravitationalParameter()
 		lead := boostbackLead(b) + RecoveryStageGraceS
 		tS := w.Clock.SimTime.Add(time.Duration(lead * float64(time.Second)))
@@ -624,7 +623,7 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 	}
 	if site, ok := w.siteByID(st.RecoverSiteID); ok && w.freeLZs(site) < StageHalves(*st) {
 		w.noWayHomeFlash(c, w.recoveryRTFor(c), &NoFreeLZError{Site: site.Name}) // said on the climb, not first at the drop (#1088)
-		return // R2: the LZs filled since the pad; a held reserve would buy a refused drop
+		return                                                                   // R2: the LZs filled since the pad; a held reserve would buy a refused drop
 	}
 	rt := w.recoveryRTFor(c)
 	now := w.Clock.SimTime
@@ -636,7 +635,10 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 		ahead := now.Sub(rt.at).Seconds() + simDelta.Seconds() + RecoveryCutLeadS
 		return rt.haveCut && rt.rate > 0 && rt.slack-rt.rate*ahead <= RecoveryPadKg
 	}
-	if !now.Before(rt.nextSolve) {
+	// Before a second solve the line's rate is a guess, and a high one: at 10x it cut
+	// a Falcon 9 on 5 t of slack, not 2. Measure it before cutting on it.
+	guessed := rt.haveCut && !rt.havePrev && !rt.lost && now.Sub(rt.at).Seconds() >= recoveryMinSec
+	if !now.Before(rt.nextSolve) || guessed && near() {
 		w.followHeading(c, st, rt)
 		// `ship auto`: the no-boostback forecast is asked first. Until it has closed the
 		// ordinary solve to the ship's place (250 km along the heading) runs beside it, so a
@@ -648,9 +650,11 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 		var err error
 		viaFall := false
 		if auto {
-			was := rt.onFall
+			was, three := rt.onFall, rt.autoThree
 			slack, err = w.recoverySlackAuto(c, st.FuelMass, rt)
-			if viaFall = err == nil; viaFall && !was { // the line so far was the boostback's: start it again
+			// the line so far was the boostback's, or priced on the other engine count (22 t
+			// to spare on three, 3 on one, read as a rate cut at once): start it again
+			if viaFall = err == nil; viaFall && (!was || three != rt.autoThree) {
 				rt.haveCut, rt.havePrev, rt.rate, rt.lost, rt.seenFeasible, rt.three = false, false, 0, false, false, threeEngineLine{}
 			}
 		}

@@ -1,5 +1,6 @@
-// Package sim - the launch autopilot (ADR 0081), slice 1: from above the air to
-// first cutoff. A new file because it is a second guidance law with its own
+// Package sim - the launch autopilot (ADR 0081): the closed law to first
+// cutoff, the coast and the finishing burn (through the air: ascent_air.go). A
+// new file because it is a second guidance law with its own
 // per-vessel state, as landing_autopilot.go is.
 //
 // The law is a linear-acceleration closed loop, the family of the Saturn V's
@@ -31,6 +32,7 @@ const (
 	ascentFreezeSec      = 20.0             // under this time to go the profile is no longer re-fitted
 	ascentMaxPitchSin    = 0.9              // 64 degrees up
 	ascentMinPitchSin    = -0.5             // 30 degrees down
+	ascentClimbPitchSin  = 0.6              // 37 degrees up, the most for a climb that started in the air
 	ascentMaxYawSin      = 0.5              // 30 degrees
 	ascentPlaneFromSpeed = 100.0            // m/s over the ground: below it the plane is the commanded heading's
 	ascentRoundM         = 5_000.0          // a first cutoff this round needs no finishing burn
@@ -43,13 +45,14 @@ const (
 	ascentSpeedDead      = 5.0              // terminal mode: m/s of the wanted speed that needs no tangential thrust
 	ascentClimbSec       = 60.0             // terminal mode: seconds to close the height to the level-off
 	ascentClimbMax       = 150.0            // and the fastest it climbs or sinks doing it, m/s
+	ascentClearSpeed     = 50.0             // m/s over the ground: under it a liftoff through air stays straight up
+	ascentQAlpha         = 3000.0           // Pa rad: the nose strays at most this over q from the airflow
 	ascentNullSec        = 5.0              // and the time constant of the vertical speed
 )
 
 // NewAscent refusals, shown as they read.
 var (
 	ErrAscentOrbit    = errors.New("ascent: already in orbit")
-	ErrAscentLanded   = errors.New("ascent: landed")
 	ErrAscentNoEngine = errors.New("ascent: no engine")
 	ErrAscentThrottle = errors.New("ascent: throttle 0%")
 	ErrAscentBurning  = errors.New("ascent: planted burn firing")
@@ -62,9 +65,6 @@ func (w *World) AscentRefusal() error {
 		return errors.New("ascent: no vessel")
 	}
 	atm := c.Primary.Atmosphere
-	if c.Landed && atm != nil { // through the air from the pad is slice 5
-		return ErrAscentLanded
-	}
 	safeR := c.Primary.RadiusMeters()
 	if atm != nil {
 		safeR += atm.CutoffAltitude
@@ -72,11 +72,6 @@ func (w *World) AscentRefusal() error {
 	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
 	if el.A*(1-el.E) > safeR { // true for a hyperbola too: A<0, E>1
 		return ErrAscentOrbit
-	}
-	if atm != nil {
-		if line := w.NavAutoAscentAltitudeFor(c.Primary); c.Altitude() < line {
-			return fmt.Errorf("ascent: below %.0f km", line/1000)
-		}
 	}
 	if (c.Thrust <= 0 || c.Isp <= 0 || c.ActiveStageFuel() <= 0) && !ascentSpent(c) {
 		return ErrAscentNoEngine
@@ -189,6 +184,7 @@ func (w *World) EngageAscent(altM float64) error {
 	}
 	c.AttitudeMode = spacecraft.BurnPrograde // the hold left behind at cutoff and in a save
 	c.Ascent = &spacecraft.AscentAutopilot{TargetAltM: altM, PrimaryID: c.Primary.ID, Normal: normal, Rising: landed}
+	w.ascentEnterAir(c)
 	w.ascentSteer(c)
 	return nil
 }
@@ -445,17 +441,34 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 		ap.A += ap.B * math.Max(ap.TGo-T, 0)
 	}
 	ap.TGo = T
-	sinP := clampF((ap.A+grav)/acc, ascentMinPitchSin, ascentMaxPitchSin)
+	maxP := ascentMaxPitchSin
+	if ap.Kicked {
+		maxP = ascentClimbPitchSin
+	}
+	sinP := clampF((ap.A+grav)/acc, ascentMinPitchSin, maxP)
+	if ap.Air && w.ascentAirOver(c) {
+		ap.Air = false
+	}
+	if ap.Air {
+		sinP = ascentProgramPitch(c, w.Clock.BaseStep.Seconds()*w.EffectiveWarp()/2)
+	}
 	cosP := math.Sqrt(1 - sinP*sinP)
 
 	fit := math.Max(T, ascentFreezeSec)
 	y, vy := c.State.R.Dot(ap.Normal), c.State.V.Dot(ap.Normal)
 	ay, _ := ascentLinear(-y-vy*fit, -vy, fit)
-	sinY := clampF(ay/(acc*cosP), -ascentMaxYawSin, ascentMaxYawSin)
+	maxY := ascentMaxYawSin
+	if ap.Air {
+		maxY = ascentAirYawSin
+	}
+	sinY := clampF(ay/(acc*cosP), -maxY, maxY)
 
 	ap.PitchRad = math.Asin(sinP)
 	ap.Dir = up.Scale(sinP).Add(tHat.Scale(cosP * math.Sqrt(1-sinY*sinY))).Add(nHat.Scale(cosP * sinY)).Unit()
-	if ap.Rising {
+	ap.Dir = ascentAlongAir(c, ap.Dir)
+	if ap.Rising && ap.Air { // through air: straight up until clear of the pad
+		ap.Dir = up
+	} else if ap.Rising {
 		if ap.RiseUntil.IsZero() && !c.Landed {
 			ap.RiseUntil = w.Clock.SimTime.Add(ascentRise)
 		}
@@ -534,7 +547,10 @@ func (w *World) tickAscent(c *spacecraft.Spacecraft) {
 		c.Ascent = nil
 		return
 	}
-	w.ascentStage(c) // staging is by engine cut, in every phase
+	for n := 0; n != len(c.Stages); { // staging is by engine cut, in every phase; two sets can cut at once
+		n = len(c.Stages)
+		w.ascentStage(c)
+	}
 	switch {
 	case ap.Cut:
 		w.ascentFirstCutoff(c)
@@ -630,6 +646,9 @@ func AscentHoldLabel(c *spacecraft.Spacecraft) string {
 	if c.Ascent.Rising {
 		return "Ascent rise"
 	}
+	if c.Ascent.Air {
+		return "Ascent pitch"
+	}
 	return "Ascent insertion"
 }
 
@@ -649,7 +668,7 @@ type AscentStatus struct {
 	Name                               string
 	TargetAltM, AltM, SpeedMps, TGoSec float64
 	PeM, ApM                           float64
-	Rising                             bool
+	Rising, Air                        bool
 }
 
 // AscentStatuses lists the ascents flying on other vessels.
@@ -664,7 +683,7 @@ func (w *World) AscentStatuses() []AscentStatus {
 		r := c.Primary.RadiusMeters()
 		out = append(out, AscentStatus{
 			Name: c.Name, TargetAltM: c.Ascent.TargetAltM, AltM: c.Altitude(), SpeedMps: c.State.V.Norm(),
-			TGoSec: c.Ascent.TGo, Rising: c.Ascent.Rising, PeM: el.A*(1-el.E) - r, ApM: el.A*(1+el.E) - r,
+			TGoSec: c.Ascent.TGo, Rising: c.Ascent.Rising, Air: c.Ascent.Air, PeM: el.A*(1-el.E) - r, ApM: el.A*(1+el.E) - r,
 		})
 	}
 	return out

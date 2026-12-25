@@ -159,9 +159,9 @@ func (w *World) planCorrection(c *spacecraft.Spacecraft, lat, lon float64) {
 		recorder.TPlus(time.Duration(lead*float64(time.Second))), readout.Distance(cp.beforeM)))
 }
 
-// correctAfterBoostback is the one look at the fall once the boostback is flown
-// (the autopilot's coast tick): a stop over CorrectionMinErrM off the site gets
-// its correction burn planted.
+// correctAfterBoostback is the one look at the fall once the boostback is flown,
+// or falling when there was none to fly (the autopilot's coast tick): a stop over
+// CorrectionMinErrM off the site gets its correction burn planted.
 func (w *World) correctAfterBoostback(c *spacecraft.Spacecraft, lat, lon float64) {
 	if !recovering(c) { // N's deorbit-from-orbit carries the boostback's key (#1010)
 		return
@@ -171,7 +171,10 @@ func (w *World) correctAfterBoostback(c *spacecraft.Spacecraft, lat, lon float64
 		rt.sawBoost = true
 		return
 	}
-	if !rt.sawBoost || rt.corrected || c.Landing == nil || c.Landing.Nose {
+	// a `ship auto` drop with no boostback takes its look at the top of the arc: the
+	// air on the way up, which the solver leaves out, is behind it (0.5 km of stop)
+	noBoost := c.Stages[0].RecoverMode == spacecraft.RecoverShipAuto && c.State.V.Dot(c.State.R) < 0
+	if !rt.sawBoost && !noBoost || rt.corrected || c.Landing == nil || c.Landing.Nose {
 		return
 	}
 	rt.corrected = true

@@ -138,3 +138,40 @@ func TestAscentNoticeAndCutoffFlash(t *testing.T) {
 		t.Fatalf("coast stop card:\n%s", view)
 	}
 }
+
+// From the pad: L, the altitude, enter, enter, and the engine lights; GUIDANCE
+// and the notice name the rise and then the pitch program.
+func TestAscentFromThePadKeys(t *testing.T) {
+	a, _ := starlinkApp(t, 290e3)
+	c, err := a.world.SpawnCraft(sim.SpawnSpec{LoadoutID: "Falcon-9-Dragon", ParentBodyID: "earth", Launchpad: true, Latitude: sim.DefaultLaunchpadLatitude})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.world.RecomputeCommGraph()
+	c.Throttle = 1
+	a.Update(keyRunes("L"))
+	a.Update(keyType(tea.KeyEnter))
+	a.Update(keyType(tea.KeyEnter))
+	a.Update(sim.TickMsg{})
+	if view := a.View(); c.ManualBurn == nil || !strings.Contains(view, "Ascent rise") {
+		t.Fatalf("not lit or no rise hold (flash %q):\n%s", a.statusMsg, view)
+	}
+	other := func(phase string) {
+		t.Helper()
+		idx := a.world.ActiveCraftIdx
+		a.world.SetActiveCraftIdx(0)
+		if view := a.View(); !strings.Contains(view, "  "+phase+" · altitude") {
+			t.Fatalf("notice lacks phase %q:\n%s", phase, view)
+		}
+		a.world.SetActiveCraftIdx(idx)
+	}
+	other("rise")
+	a.world.Clock.WarpIdx = 1
+	for i := 0; i < 200 && c.Ascent.Rising; i++ {
+		a.Update(sim.TickMsg{})
+	}
+	if view := a.View(); !strings.Contains(view, "Ascent pitch") {
+		t.Fatalf("no pitch hold:\n%s", view)
+	}
+	other("pitch")
+}

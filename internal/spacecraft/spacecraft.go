@@ -24,8 +24,8 @@ type AscentAutopilot struct {
 	PitchRad   float64      // last commanded pitch above the horizon
 	Cut        bool         // the engine was cut at the target this tick
 
-	Terminal bool // the speed is made short of the orbit: steer the low point to safety
-	Over     bool // Terminal: the high point was past the typed altitude this tick
+	Terminal bool      // the speed is made short of the orbit: steer the low point to safety
+	Over     bool      // Terminal: the high point was past the typed altitude this tick
 	Settle   time.Time // Terminal: from then on any safe orbit is cut on
 	Settled  bool      // Terminal: that time has passed
 
@@ -34,8 +34,13 @@ type AscentAutopilot struct {
 	Period  float64 // its round-orbit period, what tells its burn from another
 	Burning bool    // the finishing burn has ignited
 
-	Rising    bool      // liftoff with no air: straight up until RiseUntil
+	Rising    bool      // liftoff: straight up (no air: until RiseUntil; air: until clear of the pad)
 	RiseUntil time.Time // zero until the vessel has left the ground
+
+	Air     bool    // through the air: the nose flies the pitch program, not the profile
+	Kicked  bool    // the flight path has tipped over to KickRad: from here the nose follows the airflow
+	KickRad float64 // the program's one number, chosen at engage
+	Lift    float64 // taken over already tipped: the number instead, nose held this far above the flight path
 }
 
 // Flying reports whether the autopilot holds the nose and the throttle: not in

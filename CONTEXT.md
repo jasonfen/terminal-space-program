@@ -1469,6 +1469,17 @@ _Avoid_: Yaw trim (yaw is the camera control in the tilted view),
 launch azimuth (as a player-facing label; the row says `heading:`),
 Locked.
 
+**Launch Autopilot** (ADR 0081, #1197):
+The pilot's one number, an orbit altitude (`L`), flown to a round orbit by the
+Vessel itself: from the pad or an airless surface, or taken over part way up.
+It holds the plane of the commanded heading, drops spent stages (never the
+payload), cuts at a safe low orbit and flies the finishing burn at the high
+point. Through air it flies a **pitch program** (straight up, one small
+**kick**, then the nose along the airflow), above it a closed guidance law.
+`hold:` names the phase: `Ascent rise`, `Ascent pitch`, `Ascent insertion`,
+`Ascent coast`.
+_Avoid_: Autolaunch, launch assist, gravity turn (only the middle of it is one).
+
 **Pitch Trim** (2026-10-09, playtest; amends ADR 0049 decision 4):
 A standing lean of the nose off the active hold, `→` / `←` in 5° steps
 (`alt` for 1°), reset with `|`. `→` leans toward the commanded heading
