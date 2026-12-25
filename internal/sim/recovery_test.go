@@ -1527,6 +1527,78 @@ func TestRecoveryShipAutoCore(t *testing.T) {
 	}
 }
 
+// #1209: a Falcon 9 on `ship auto` cuts at its reserve, not where the window opens.
+// The forecast's first closing plans need nearly the whole tank (a few tonnes to
+// spare holding 200 t and more), and the reserve line drawn through them cut at 7 to
+// 22 km. Every other `ship auto` flight here is a Falcon Heavy core, which starts
+// asking after BECO, far above that. The three climbs are the three ways it went
+// wrong: the line, a lost plan closing again, and a ship left where the last solve
+// put it (at 10x the cut came long enough after it for the drop to be refused).
+func TestRecoveryShipAutoFalcon9CutsAtTheReserve(t *testing.T) {
+	slowTest(t)
+	for _, tc := range []struct {
+		id   string
+		kick float64
+		warp int
+	}{{"Falcon-9-Cargo-Dragon", 0.015, 0}, {"Falcon-9", 0.03, 0}, {"Falcon-9-Starlink-24", 0.015, 1}} {
+		t.Run(tc.id, func(t *testing.T) {
+			t.Parallel()
+			w := mustWorld(t)
+			w.Crafts, w.ActiveCraftIdx = nil, -1
+			c, err := w.SpawnCraft(SpawnSpec{LoadoutID: tc.id, ParentBodyID: "earth", Launchpad: true,
+				Latitude: DefaultLaunchpadLatitude, LongitudeOffset: DefaultLaunchpadLongitudeEast,
+				Recover: []RecoverPick{{Mode: spacecraft.RecoverShip}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.RecomputeCommGraph()
+			c.Throttle, c.EngineMode, c.AttitudeMode = 1, spacecraft.EngineMain, spacecraft.BurnRadialOut
+			w.StartManualBurn()
+			t0 := w.Clock.SimTime
+			for i := 0; i < 60000 && c.Stages[0].HeldKg == 0 && c.ManualBurn != nil; i++ {
+				switch el := w.Clock.SimTime.Sub(t0).Seconds(); {
+				case el > 8 && el < 14:
+					c.PitchTrim = tc.kick
+				case el >= 14 && c.AttitudeMode == spacecraft.BurnRadialOut:
+					c.PitchTrim, c.AttitudeMode = 0, spacecraft.BurnSurfacePrograde
+				}
+				if w.Clock.SimTime.Sub(t0).Seconds() > 20 {
+					w.Clock.WarpIdx = tc.warp
+				}
+				w.Tick()
+			}
+			held, id := c.Stages[0].HeldKg, c.Stages[0].RecoverSiteID
+			t.Logf("cut %.1f km up holding %.0f kg", c.Altitude()/1000, held)
+			if held <= 0 || held > 60000 {
+				t.Fatalf("held %.0f kg, want a landing reserve (at most 60 t)", held)
+			}
+			w.Clock.WarpIdx = 0
+			w.Tick()
+			n := len(w.Crafts)
+			if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
+				t.Fatal(err)
+			}
+			b := w.Crafts[n]
+			flyDown(w, b)
+			if d := distToLZ(t, w, b, id, 1); !b.Landed || d > SiteLZRadiusM {
+				t.Errorf("first stage landed=%v %.0f m from the ship (events %v), want on it", b.Landed, d, w.PendingRecoveryEvents)
+			}
+		})
+	}
+}
+
+// halfTankGains: more than a quarter tank, the equal case not included.
+func TestHalfTankGains(t *testing.T) {
+	for _, tc := range []struct {
+		half, spare float64
+		want        bool
+	}{{26, 1, false}, {27, 1, true}, {25, 0, false}, {10, 20, false}} {
+		if got := halfTankGains(tc.half, tc.spare, 100); got != tc.want {
+			t.Errorf("half %v spare %v of a 100 tank: %v, want %v", tc.half, tc.spare, got, tc.want)
+		}
+	}
+}
+
 // The speed rule (Jason, review Q5): a `ship auto` fall faster than EntryFallSpeedMps at
 // the top entry height gets an entry burn of EntryFallBurnMps; not faster (the equal
 // case included) gets none from the rule.
