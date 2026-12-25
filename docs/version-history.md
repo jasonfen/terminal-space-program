@@ -2,6 +2,16 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.77.1
+
+A drone ship goes where the flight needs it, and a multiplayer guest who drops can get back in within a minute (PRs `#1216` to `#1219`; tag `v0.77.1`). No save change.
+
+- **`drone ship` starts on `auto`** for every stage except Falcon Heavy's side boosters: payload, heading and climb set the distance, about 600 to 825 km for a Falcon 9, instead of a fixed 250 km. Dragon launches reach orbit with more fuel left. `Enter` still types a distance.
+- **Falcon Heavy's side boosters keep 250 km**: on `auto` they land 1 to 4 km from the ship.
+- **Reconnecting to a multiplayer game**: when your connection freezes, you can take your seat back after about 45 seconds, instead of 10 minutes or more. A guest who is only watching keeps their seat.
+- Groundwork for newer terminal libraries, with nothing to see.
+- **Known issue.** A drone ship typed 500 km or more out can still lose the booster; `auto` does not.
+
 ### v0.77.0
 
 `L` flies a vessel from the pad to a finished round orbit, and Falcon 9 lifts what the real one lifts (PRs `#1203` to `#1205`, `#1207`, `#1208`, `#1210` to `#1215`; closes `#1197`, `#1209`; tag `v0.77.0`). Save schema 29: a v0.76 build cannot open saves this one writes; this build opens v0.76 saves.
