@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -117,7 +118,7 @@ func proximityApp(t *testing.T) *App {
 // and the footer row advertises [←→↑↓] trim. Goes through App.Update.
 func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	a := proximityApp(t)
-	before := a.View()
+	before := ansi.Strip(a.View())
 	if !strings.Contains(before, "[←→↑↓] trim") {
 		t.Errorf("proximity footer does not name the arrow trims:\n%s", before)
 	}
@@ -128,7 +129,7 @@ func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	if got := a.world.ActiveCraft().PitchTrim; got == 0 {
 		t.Fatal("setup: the arrow did not trim at all")
 	}
-	after := a.View()
+	after := ansi.Strip(a.View())
 	if !regexp.MustCompile(`trim:\s+5° down`).MatchString(after) {
 		t.Errorf("a → press changed no visible trim reading in the proximity view:\n%s", after)
 	}
@@ -138,7 +139,7 @@ func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	// The heading half too.
 	hdgBefore := regexp.MustCompile(`hdg:\s+\S+`).FindString(after)
 	a.Update(keytest.Code(tea.KeyUp))
-	hdgAfter := regexp.MustCompile(`hdg:\s+\S+`).FindString(a.View())
+	hdgAfter := regexp.MustCompile(`hdg:\s+\S+`).FindString(ansi.Strip(a.View()))
 	if hdgBefore == "" || hdgAfter == "" || hdgBefore == hdgAfter {
 		t.Errorf("an ↑ press changed no visible heading reading: %q -> %q", hdgBefore, hdgAfter)
 	}

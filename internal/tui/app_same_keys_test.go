@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -843,7 +844,7 @@ func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
 	if a.altBox.CapturingText() || a.card != nil || !a.orbitView.SpacingPickerOpen() || !a.capturingText() {
 		t.Fatalf("L did not open the spacing list alone (flash %q)", a.statusMsg)
 	}
-	view := a.View()
+	view := ansi.Strip(a.View())
 	for _, want := range []string{"COMSAT SPACING  period 1h35m30s", "← 3 satellites, 120.0° apart →", "1h46m06s", "506 m/s  5h18m"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("list lacks %q:\n%s", want, view)
@@ -1134,7 +1135,7 @@ func TestCCardPicksHighOrLowPoint(t *testing.T) {
 	if !a.orbitView.CircularizePickerOpen() || !a.capturingText() || len(c.Nodes) != 0 {
 		t.Fatalf("C did not open the card alone (flash %q, nodes %d)", a.statusMsg, len(c.Nodes))
 	}
-	view := a.View()
+	view := ansi.Strip(a.View())
 	for _, want := range []string{"CIRCULARIZE", "200 x 600 km", "> high point", "low point"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("card lacks %q:\n%s", want, view)
@@ -1183,7 +1184,7 @@ func TestCOnLaunchViewPlantsHighPointAtOnce(t *testing.T) {
 func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 	a, c := circApp(t, 300e3, 300e3, true)
 	a.Update(keyRunes("C"))
-	view := a.View()
+	view := ansi.Strip(a.View())
 	for _, want := range []string{"flyby, low point 300 km", "high point  none (escape path)", "> low point"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("flyby card lacks %q:\n%s", want, view)
