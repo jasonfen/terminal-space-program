@@ -21,7 +21,7 @@ func TestSurfaceMarksCardKeysAndWidth(t *testing.T) {
 		}
 	}
 	c.Open()
-	if chip, ok, _ := c.HandleKey(" "); !ok || chip != settings.ChipMarksLanded {
+	if chip, ok, _ := c.HandleKey(KeySpace); !ok || chip != settings.ChipMarksLanded {
 		t.Errorf("space on row 0 flipped (%q, %v)", chip, ok)
 	}
 	c.HandleKey("down")
@@ -30,7 +30,7 @@ func TestSurfaceMarksCardKeysAndWidth(t *testing.T) {
 	}
 	c.Open()
 	c.HandleKey("up") // wraps to the last row
-	if chip, _, _ := c.HandleKey(" "); chip != settings.ChipCoverageNow {
+	if chip, _, _ := c.HandleKey(KeySpace); chip != settings.ChipCoverageNow {
 		t.Errorf("up from row 0 landed on %q, want coverage.now", chip)
 	}
 	for _, k := range []string{"esc", "f3"} {

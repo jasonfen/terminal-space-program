@@ -650,7 +650,7 @@ func (s *SpawnCraft) HandleKey(key string) SpawnAction {
 			return SpawnActionNone
 		}
 		return SpawnActionConfirm
-	case " ", "space":
+	case KeySpace, "space":
 		if s.fieldIdx == recoverFieldIdx && s.recoverOffered() {
 			s.recCur = (s.recCur + 1) % len(s.recoverGroups())
 		}
@@ -1150,7 +1150,7 @@ func (s *SpawnCraft) handleFindKey(key string) SpawnAction {
 		s.cycleField(-1)
 	case "down", "right":
 		s.cycleField(+1)
-	case "space", " ":
+	case "space", KeySpace:
 		s.typeFind(' ')
 	default:
 		if utf8.RuneCountInString(key) == 1 {

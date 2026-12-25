@@ -94,7 +94,7 @@ func (s *SettingsScreen) HandleKey(key string) (SettingsAction, settings.Chip) {
 		} else {
 			s.cursor = s.lastChip
 		}
-	case " ", "enter":
+	case KeySpace, "enter":
 		return s.toggleAt(s.cursor)
 	case "esc":
 		return SettingsActionCancel, ""

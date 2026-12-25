@@ -22,8 +22,8 @@ var rawKeyDisplay = map[string]string{
 	"shift+left": "shift+←", "shift+right": "shift+→",
 	"shift+up": "shift+↑", "shift+down": "shift+↓",
 	"alt+left": "alt+←", "alt+right": "alt+→", "alt+up": "alt+↑", "alt+down": "alt+↓",
-	" ":  "space",
-	"f1": "F1", "f2": "F2", "f3": "F3", "f4": "F4", "f5": "F5", "f6": "F6", "f7": "F7", "f8": "F8", "f9": "F9",
+	screens.KeySpace: "space",
+	"f1":             "F1", "f2": "F2", "f3": "F3", "f4": "F4", "f5": "F5", "f6": "F6", "f7": "F7", "f8": "F8", "f9": "F9",
 }
 
 func displayKey(raw string) string {
