@@ -40,8 +40,8 @@ import (
 // DefaultPort is the SSH listener port when --serve-port isn't given.
 const DefaultPort = 23234
 
-// DefaultIdleTimeout bounds how long a session may go with no traffic in
-// either direction before the connection is dropped (#243).
+// DefaultIdleTimeout bounds how long a session may go with nothing heard from
+// its player before the connection is dropped (#243).
 //
 // Without it a connection never dies on its own. A guest's game runs
 // server-side, driven by its own tick loop, so a client whose machine
@@ -50,19 +50,20 @@ const DefaultPort = 23234
 // online, and — because a key may hold only one live session — its owner
 // is locked out of their own program behind a socket nobody is using.
 //
-// The deadline covers reads and writes both, which is what makes it bite
-// on an absent peer rather than merely a quiet one: frames the server
-// renders back up in the send buffer, the blocked write passes the
-// deadline, and the connection is torn down through persistMiddleware
-// like any other disconnect — payload written, slot freed.
+// "Heard from" means bytes from the client, which includes its answer to the
+// server's keepalive, so a player who is only watching is never idle. The
+// server's own writes count for nothing (see activityConn). The teardown goes
+// through persistMiddleware like any other disconnect: payload written, slot
+// freed.
 //
-// Generous on purpose. The cost of firing early is small (progress is
-// persisted and a reconnect resumes) but not nothing: a player who
-// pauses and walks away renders no new frames, so a short timeout would
-// disconnect someone sitting right there. Ten minutes is far longer than
-// anyone stares at a paused screen and far shorter than a laptop lid
-// stays shut.
+// Generous on purpose, so a short sleep or network drop does not end the
+// session. A player reconnecting does not wait this long (see goneAfter).
 const DefaultIdleTimeout = 10 * time.Minute
+
+// defaultKeepaliveEvery is how often a session's client is asked to answer.
+// Three unanswered intervals and its own key may take the slot over. A short
+// idle timeout shortens it, so a present player always answers well within.
+const defaultKeepaliveEvery = 15 * time.Second
 
 // Config shapes a Server. Addr is a listen address ("[host]:port";
 // use port 0 to let the OS pick — Addr() reports the bound address).
@@ -147,6 +148,8 @@ type Server struct {
 	// the sweeper has to reconstruct the deadline the I/O path would have
 	// set, to avoid ever shortening one.
 	idleTimeout    time.Duration
+	keepaliveEvery time.Duration
+	goneAfter      time.Duration // silence after which a reconnect may take over
 	sweepEvery     time.Duration
 	reprieveWindow time.Duration
 	reclaimWait    time.Duration
@@ -260,6 +263,8 @@ func New(cfg Config) (*Server, error) {
 		idle = DefaultIdleTimeout
 	}
 	srv.idleTimeout = idle
+	srv.keepaliveEvery = min(defaultKeepaliveEvery, idle/4)
+	srv.goneAfter = 3 * srv.keepaliveEvery
 	s, err := wish.NewServer(
 		wish.WithAddress(cfg.Addr),
 		wish.WithHostKeyPath(cfg.HostKeyPath),
@@ -267,7 +272,7 @@ func New(cfg Config) (*Server, error) {
 		// MaxTimeout alongside it — that caps total session life and would
 		// disconnect players who are present and playing.
 		wish.WithIdleTimeout(idle),
-		// ADR 0036: wrap every connection so the instant it last moved bytes
+		// ADR 0036: wrap every connection so the instant its peer was last heard
 		// is readable from outside its session's goroutine — the measure of
 		// how long a peer has been silent, and the origin a Reprieve's cap is
 		// counted from. ConnCallback is the only place the raw net.Conn is
@@ -275,6 +280,7 @@ func New(cfg Config) (*Server, error) {
 		// reads back through sess.Context().
 		ssh.WrapConn(func(ctx ssh.Context, conn net.Conn) net.Conn {
 			ac := newActivityConn(conn, time.Now)
+			ac.idle = idle
 			ctx.SetValue(ctxKeyConn, ac)
 			return ac
 		}),
@@ -616,6 +622,7 @@ func (s *Server) persistMiddleware(next ssh.Handler) ssh.Handler {
 		done := make(chan struct{})
 		defer close(done)
 		sess.Context().SetValue(ctxKeyDone, done)
+		go s.keepalive(sess.Context(), sessionActivity(sess.Context()))
 		next(sess)
 		// saveFailed is set when the final payload write below fails, so the
 		// line the player is left with does not claim a save that did not happen.
