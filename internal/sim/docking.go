@@ -918,6 +918,12 @@ func (w *World) fuseCompositeWith(lead, drop int, atCentroid bool, pc *portChoic
 	}
 
 	composite := *a // shallow copy preserves the lead partner's identity.
+	// ADR 0081: a dock ends the ascent, as taking the vessel back does (a
+	// planted finishing burn stays). Its law flew a stack that no longer exists.
+	if composite.Ascent.Flying() {
+		composite.ManualBurn = nil
+	}
+	composite.Ascent = nil
 	// ADR 0063 §1: a composite exposes no port, so a Port* hold becomes
 	// Inertial here and the stack keeps its nose (no slew toward prograde).
 	if spacecraft.IsPortMode(composite.AttitudeMode) {

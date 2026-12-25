@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -184,5 +185,27 @@ func TestCraftToWireForTransferLeavesUntargetedFieldsAlone(t *testing.T) {
 	}
 	if len(wc.Nodes) != 1 || wc.Nodes[0].DV != 10 || wc.Nodes[0].Mode != int(spacecraft.BurnPrograde) {
 		t.Errorf("non-target node altered by the transfer sanitizer: %+v", wc.Nodes)
+	}
+}
+
+// ADR 0081 slice 6: a vessel that changes hands comes off the autopilot, the
+// engine it was steering cut; a session save keeps both.
+func TestTransferEndsTheAscent(t *testing.T) {
+	c := ghostBoundCraft(t)
+	c.ManualBurn = &spacecraft.ManualBurn{StartTime: time.Unix(5, 0)}
+	c.Ascent = &spacecraft.AscentAutopilot{TargetAltM: 2e5, PrimaryID: c.Primary.ID, Normal: orbital.Vec3{Z: 1}}
+	if wc := CraftToWire(c); wc.Ascent == nil || wc.Ascent.LitNano == 0 {
+		t.Fatalf("session wire ascent = %+v, want it kept, lit", wc.Ascent)
+	}
+	if wc := CraftToWireForTransfer(c); wc.Ascent != nil {
+		t.Errorf("transfer wire ascent = %+v, want none", wc.Ascent)
+	}
+	if got := spacecraft.StripCrossOwnerTargetRefs(c); got.Ascent != nil || got.ManualBurn != nil || c.Ascent == nil || c.ManualBurn == nil {
+		t.Errorf("handed over: ascent %v burn %v (sender's %v %v), want none, out, and the sender's untouched", got.Ascent != nil, got.ManualBurn != nil, c.Ascent != nil, c.ManualBurn != nil)
+	}
+	// coasting, the autopilot is not steering the engine: a pilot's burn stays
+	c.Ascent.Coast = true
+	if got := spacecraft.StripCrossOwnerTargetRefs(c); got.Ascent != nil || got.ManualBurn == nil {
+		t.Errorf("handed over in the coast: ascent %v burn %v, want none, burning", got.Ascent != nil, got.ManualBurn != nil)
 	}
 }
