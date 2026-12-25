@@ -105,6 +105,25 @@ func (w *World) apRuntimeFor(c *spacecraft.Spacecraft) *apRuntime {
 	return rt
 }
 
+// CorrectionLook is what a save keeps of vessel id's landing runtime: whether a
+// boostback was queued, and whether its one correction look is spent. A look
+// taken again after a load, beside a planted entry burn, sent a Falcon Heavy
+// core up to 100 km off its ship.
+func (w *World) CorrectionLook(id uint64) (sawBoost, corrected bool) {
+	if rt := w.apRT[id]; rt != nil {
+		return rt.sawBoost, rt.corrected
+	}
+	return false, false
+}
+
+// SetCorrectionLook puts a saved look back on c.
+func (w *World) SetCorrectionLook(c *spacecraft.Spacecraft, sawBoost, corrected bool) {
+	if sawBoost || corrected {
+		rt := w.apRuntimeFor(c)
+		rt.sawBoost, rt.corrected = sawBoost, corrected
+	}
+}
+
 // apTarget resolves the vessel's own aim to a surface point: a site through
 // its own Target, so a vessel nobody is flying keeps its aim; a landed vessel
 // or ghost aim only for the active vessel (ADR 0067 later slices).

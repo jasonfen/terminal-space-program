@@ -249,17 +249,20 @@ func TestAscentHeavyDragonsMakeOrbitWithTheBoosterHome(t *testing.T) {
 		heading float64
 		mode    spacecraft.RecoverMode
 		warp    int
+		km      float64 // typed ship distance, 0: auto
 	}{
-		{"Falcon-9-Cargo-Dragon", 90, spacecraft.RecoverLZ, 1},
-		{"Falcon-9-Cargo-Dragon", 45, spacecraft.RecoverShip, 1},
-		{"Falcon-9-Dragon", 45, spacecraft.RecoverShip, 1},
-		{"Falcon-9-Starlink-24", 90, spacecraft.RecoverShip, 0}, // these three burned the first stage
-		{"Falcon-9-Starlink-24", 45, spacecraft.RecoverShip, 1}, // dry between two solves
-		{"Falcon-9-Starlink-24", 120, spacecraft.RecoverShip, 1},
+		{"Falcon-9-Cargo-Dragon", 90, spacecraft.RecoverLZ, 1, 0},
+		{"Falcon-9-Cargo-Dragon", 45, spacecraft.RecoverShip, 1, 0},
+		{"Falcon-9-Dragon", 45, spacecraft.RecoverShip, 1, 0},
+		{"Falcon-9-Starlink-24", 90, spacecraft.RecoverShip, 0, 0}, // these three burned the first stage
+		{"Falcon-9-Starlink-24", 45, spacecraft.RecoverShip, 1, 0}, // dry between two solves
+		{"Falcon-9-Starlink-24", 120, spacecraft.RecoverShip, 1, 0},
+		{"Falcon-9-Dragon", 45, spacecraft.RecoverShip, 1, 500},      // these two cut on a guessed
+		{"Falcon-9-Starlink-24", 90, spacecraft.RecoverShip, 1, 500}, // line, tonnes too early
 	} {
-		t.Run(fmt.Sprintf("%s %.0f mode %v warp %d", tc.id, tc.heading, tc.mode, tc.warp), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s %.0f mode %v %.0f km warp %d", tc.id, tc.heading, tc.mode, tc.km, tc.warp), func(t *testing.T) {
 			t.Parallel()
-			w, c := padVessel(t, tc.id, "earth", DefaultLaunchpadLatitude, tc.heading, RecoverPick{Mode: tc.mode})
+			w, c := padVessel(t, tc.id, "earth", DefaultLaunchpadLatitude, tc.heading, RecoverPick{Mode: tc.mode, ShipKm: tc.km})
 			if err := w.EngageAscent(200e3); err != nil {
 				t.Fatal(err)
 			}

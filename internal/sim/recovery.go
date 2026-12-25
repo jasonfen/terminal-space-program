@@ -327,6 +327,7 @@ type RecoveryMemory struct {
 	HavePrev     bool      `json:"have_prev,omitempty"`
 	Rate         float64   `json:"rate,omitempty"`
 	HaveCut      bool      `json:"have_cut,omitempty"`
+	Guess        bool      `json:"guess,omitempty"`
 	WarmDV       float64   `json:"warm_dv,omitempty"`
 	Rising       bool      `json:"rising,omitempty"`
 	Lost         bool      `json:"lost,omitempty"`
@@ -372,7 +373,7 @@ func (w *World) RecoveryMemoryOf(id uint64) *RecoveryMemory {
 		return err.Error()
 	}
 	return &RecoveryMemory{NextSolve: rt.nextSolve, SeenFeasible: rt.seenFeasible, At: rt.at, PrevAt: rt.prevAt,
-		Slack: rt.slack, PrevSlack: rt.prevSlack, HavePrev: rt.havePrev, Rate: rt.rate, HaveCut: rt.haveCut,
+		Slack: rt.slack, PrevSlack: rt.prevSlack, HavePrev: rt.havePrev, Rate: rt.rate, HaveCut: rt.haveCut, Guess: rt.guess,
 		WarmDV: rt.warmDV, Rising: rt.rising, Lost: rt.lost, LostErr: words(rt.lostErr), AimLimited: rt.aimLimited,
 		Light: rt.light, ShipAt: rt.shipAt, OnFall: rt.onFall, AutoThree: rt.autoThree, Flashed: rt.flashed,
 		NoPlanErr: words(rt.noPlanErr), ThreeHave: l.have, ThreeHavePrev: l.havePrev, ThreeRising: l.rising,
@@ -395,7 +396,7 @@ func (w *World) SetRecoveryMemory(id uint64, m *RecoveryMemory) {
 		w.recRT = map[uint64]*recoveryRuntime{}
 	}
 	w.recRT[id] = &recoveryRuntime{nextSolve: m.NextSolve, seenFeasible: m.SeenFeasible, at: m.At, prevAt: m.PrevAt,
-		slack: m.Slack, prevSlack: m.PrevSlack, havePrev: m.HavePrev, rate: m.Rate, haveCut: m.HaveCut,
+		slack: m.Slack, prevSlack: m.PrevSlack, havePrev: m.HavePrev, rate: m.Rate, haveCut: m.HaveCut, guess: m.Guess,
 		warmDV: m.WarmDV, rising: m.Rising, lost: m.Lost, lostErr: err(m.LostErr), aimLimited: m.AimLimited,
 		light: m.Light, shipAt: m.ShipAt, onFall: m.OnFall, autoThree: m.AutoThree, flashed: m.Flashed,
 		noPlanErr: err(m.NoPlanErr), three: threeEngineLine{have: m.ThreeHave, havePrev: m.ThreeHavePrev,
@@ -414,6 +415,7 @@ type recoveryRuntime struct {
 	havePrev     bool
 	rate         float64 // kg of slack lost per second, measured between solves
 	haveCut      bool    // a closing plan has been solved: the cutoff can be predicted
+	guess        bool    // rate is the first-solve guess, not a measured loss (a slack that rises has none)
 	warmDV       float64 // the last closing plan's burn size: the next solve starts there
 	rising       bool    // the aim needed the full scan (a ship): the next solves window it
 	lost         bool    // a plan closed on this climb and a later solve found none: the cut waits for one to close again
@@ -855,7 +857,8 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 			if rt.havePrev && now.After(rt.prevAt) {
 				rt.rate = (rt.prevSlack - slack) / now.Sub(rt.prevAt).Seconds()
 			}
-			if rt.rate <= 0 { // first solve: the plan loses about 0.4 of each kg the stage burns
+			rt.guess = !rt.havePrev || rt.rate <= 0
+			if rt.guess { // first solve: the plan loses about 0.4 of each kg the stage burns
 				rt.rate = 0.4 * st.Thrust / (st.Isp * stdGravityMps2)
 			}
 			// a ship's solve scans for its root (0.4 s against an LZ's 0.1 s), so it is
@@ -897,6 +900,12 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 		w.noWayHomeFlash(c, rt, rt.noPlanErr)
 	}
 	if near() {
+		// a ship typed far out gains slack while the stage gains speed, and its plan opens
+		// and shuts: a guessed line cut on 7 to 65 t. Burn on until a loss is measured, or
+		// a plan that shut closes again.
+		if rt.guess && st.RecoverMode == spacecraft.RecoverShip {
+			return
+		}
 		if rt.onFall && w.halfTankSparesMore(c, rt) {
 			rt.haveCut, rt.lost = false, false // not the reserve: no line until the next solve draws one
 			return

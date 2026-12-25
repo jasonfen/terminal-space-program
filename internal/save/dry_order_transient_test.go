@@ -70,7 +70,21 @@ func TestAscentSurvivesSaveAndLoad(t *testing.T) {
 	nearCut := func(c *spacecraft.Spacecraft) bool { return upTo(c, 120) }
 	type phase struct {
 		name string
-		at   func(*spacecraft.Spacecraft) bool
+		at   func(*spacecraft.Spacecraft) bool // of the climbing vessel; nil: coreEntry
+	}
+	// 5 s before the `ship auto` core lights its entry burn, its correction look spent
+	coreEntry := func(w *sim.World) bool {
+		for _, b := range w.Crafts {
+			if b.Role != spacecraft.RoleJettisonedStage || b.Stages[0].RecoverMode != spacecraft.RecoverShipAuto {
+				continue
+			}
+			for _, n := range b.Nodes {
+				if lead := n.TriggerTime.Add(-n.Duration / 2).Sub(w.Clock.SimTime); n.AdvisoryKey == sim.AdvisoryKeyEntry && lead > 0 && lead < 5*time.Second {
+					return true
+				}
+			}
+		}
+		return false
 	}
 	lz := []sim.RecoverPick{{Mode: spacecraft.RecoverLZ}}
 	for _, tc := range []struct {
@@ -88,6 +102,8 @@ func TestAscentSurvivesSaveAndLoad(t *testing.T) {
 		{"Falcon Heavy at 0.9", "Falcon-Heavy", 400, func(c *spacecraft.Spacecraft) { c.Throttle, c.CoreAutoOff = 0.9, true },
 			[]sim.RecoverPick{{Mode: spacecraft.RecoverLZ}, {Mode: spacecraft.RecoverLZ}},
 			[]phase{{"pitch", air}, {"coast", coast}}},
+		{"Falcon Heavy core to its ship", "Falcon-Heavy", 400, nil, []sim.RecoverPick{{Mode: spacecraft.RecoverLZ}, {Mode: spacecraft.RecoverShip}},
+			[]phase{{"core just before its entry burn", nil}}},
 		{"Saturn V", "Saturn-V", 200, nil, nil, []phase{{"second stage", func(c *spacecraft.Spacecraft) bool { return !c.Ascent.Air && c.Stages[0].Name == "S-II" }}}},
 		{"Moon", "Lander-Crewed", 100, nil, nil, []phase{{"rise", rise}, {"insertion", func(c *spacecraft.Spacecraft) bool { return !c.Ascent.Rising && !c.Ascent.Coast }}, {"coast", coast}}},
 		{"late L past the speed", "Apollo-TLI", 400, nil, nil, []phase{{"terminal", func(c *spacecraft.Spacecraft) bool { return c.Ascent.Terminal && !c.Ascent.Coast }}}},
@@ -109,7 +125,7 @@ func TestAscentSurvivesSaveAndLoad(t *testing.T) {
 			}
 			dir, saved := t.TempDir(), 0
 			flyOut(t, w, func() {
-				if saved < len(tc.phases) && c.Ascent != nil && tc.phases[saved].at(c) {
+				if saved < len(tc.phases) && (tc.phases[saved].at == nil && coreEntry(w) || tc.phases[saved].at != nil && c.Ascent != nil && tc.phases[saved].at(c)) {
 					if err := Save(w, filepath.Join(dir, tc.phases[saved].name)); err != nil {
 						t.Fatal(err)
 					}
