@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // Review #629 L4: from a form's help page, a digit jump leaves the form's own
@@ -20,7 +20,7 @@ func TestHelpDigitJumpFromFormPageDropsDirect(t *testing.T) {
 	if h.Back() {
 		t.Fatalf("direct page: esc must leave help at once")
 	}
-	h.HandleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'3'}})
+	h.HandleKey(keytest.Runes([]rune{'3'}))
 	if h.page != 2 {
 		t.Fatalf("digit 3 did not jump: page = %d", h.page)
 	}

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // GK Q3 (#589): F1 opens help from every screen, on that screen's own page,
@@ -15,11 +17,11 @@ import (
 // typeText sends s one rune at a time, the way a terminal delivers typing.
 func typeText(a *App, s string) {
 	for _, r := range s {
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		a.Update(keytest.Runes([]rune{r}))
 	}
 }
 
-func f1() tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyF1} }
+func f1() tea.KeyMsg { return keytest.Code(tea.KeyF1) }
 
 func helpTestApp(t *testing.T) *App {
 	t.Helper()
@@ -64,7 +66,7 @@ func helpScreenCases() []helpScreenCase {
 			a := helpTestApp(t)
 			press(a, "n")
 			for i := 0; i < 4; i++ {
-				a.Update(tea.KeyMsg{Type: tea.KeyTab})
+				a.Update(keytest.Code(tea.KeyTab))
 			}
 			return a
 		}, ""},
@@ -72,7 +74,7 @@ func helpScreenCases() []helpScreenCase {
 			a := helpTestApp(t)
 			press(a, "n")
 			for i := 0; i < 4; i++ {
-				a.Update(tea.KeyMsg{Type: tea.KeyTab})
+				a.Update(keytest.Code(tea.KeyTab))
 			}
 			press(a, "enter")
 			press(a, "7")
@@ -117,7 +119,7 @@ func helpScreenCases() []helpScreenCase {
 			a := helpTestApp(t)
 			press(a, "m")
 			for i := 0; i < 2 && !a.maneuver.TextFieldFocused(); i++ {
-				a.Update(tea.KeyMsg{Type: tea.KeyTab})
+				a.Update(keytest.Code(tea.KeyTab))
 			}
 			if !a.maneuver.TextFieldFocused() {
 				t.Fatalf("setup: the planner opened without a text field focused")
@@ -191,7 +193,7 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if closer == "f1" {
 					a.Update(f1())
 				} else {
-					a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+					a.Update(keytest.Code(tea.KeyEsc))
 				}
 				if a.active != c.screen {
 					t.Fatalf("%s returned to screen %v, want %v", closer, a.active, c.screen)
@@ -216,7 +218,7 @@ func TestF1KeepsTheSpawnBoxLive(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "n")
 	for i := 0; i < 4; i++ {
-		a.Update(tea.KeyMsg{Type: tea.KeyTab})
+		a.Update(keytest.Code(tea.KeyTab))
 	}
 	press(a, "enter")
 	press(a, "6")
@@ -266,7 +268,7 @@ func TestQuestionMarkStaysATypedCharacterInNameBoxes(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			a := c.setup(t)
-			a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+			a.Update(keytest.Runes([]rune("?")))
 			if a.active == screenHelp {
 				t.Fatalf("? opened help inside a name box")
 			}

@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ADR 0035 S3: the ~ chat input overlay. The sim keeps running while
@@ -39,16 +40,16 @@ func chatPress(a *App, msg tea.KeyMsg) tea.Cmd {
 func typeRunes(a *App, s string) {
 	for _, r := range s {
 		if r == ' ' {
-			chatPress(a, tea.KeyMsg{Type: tea.KeySpace})
+			chatPress(a, keytest.Space())
 			continue
 		}
-		chatPress(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		chatPress(a, keytest.Runes([]rune{r}))
 	}
 }
 
 func openChat(t *testing.T, a *App) {
 	t.Helper()
-	chatPress(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'~'}})
+	chatPress(a, keytest.Runes([]rune{'~'}))
 	if !a.capturingText() {
 		t.Fatalf("~ must open the chat capture")
 	}
@@ -71,7 +72,7 @@ func TestChatTildeOpensAndCaptures(t *testing.T) {
 	openChat(t, a)
 	// Flight keys are text now — accepted cost (ADR 0035 §5). A typed
 	// backtick must be a literal, not the boss shell (the v0.26 scar).
-	chatPress(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'`'}})
+	chatPress(a, keytest.Runes([]rune{'`'}))
 	if a.active != screenOrbit {
 		t.Fatalf("backtick while chatting must not open the boss shell")
 	}
@@ -84,7 +85,7 @@ func TestChatTildeOpensAndCaptures(t *testing.T) {
 func TestChatSoloToastsInsteadOfOpening(t *testing.T) {
 	a := newChatApp(t)
 	a.world.Session = nil // solo
-	chatPress(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'~'}})
+	chatPress(a, keytest.Runes([]rune{'~'}))
 	if a.capturingText() {
 		t.Fatalf("chat must be unavailable in single-player")
 	}
@@ -97,7 +98,7 @@ func TestChatEnterBroadcasts(t *testing.T) {
 	a := newChatApp(t)
 	openChat(t, a)
 	typeRunes(a, "burning in 30")
-	cmd := chatPress(a, tea.KeyMsg{Type: tea.KeyEnter})
+	cmd := chatPress(a, keytest.Code(tea.KeyEnter))
 	m := sendMsg(cmd)
 	if m == nil || m.Text != "burning in 30" || m.To != "" {
 		t.Fatalf("enter must emit a broadcast ChatSendMsg; got %+v", m)
@@ -114,7 +115,7 @@ func TestChatDMResolvesCaseInsensitive(t *testing.T) {
 	a := newChatApp(t)
 	openChat(t, a)
 	typeRunes(a, "@GERN hold your burn")
-	m := sendMsg(chatPress(a, tea.KeyMsg{Type: tea.KeyEnter}))
+	m := sendMsg(chatPress(a, keytest.Code(tea.KeyEnter)))
 	if m == nil || m.To != "SHA256:gern" || m.ToHandle != "gern" {
 		t.Fatalf("@GERN must resolve to gern's fingerprint; got %+v", m)
 	}
@@ -127,7 +128,7 @@ func TestChatDMUnmatchedRefusedTextIntact(t *testing.T) {
 	a := newChatApp(t)
 	openChat(t, a)
 	typeRunes(a, "@nobody you there")
-	cmd := chatPress(a, tea.KeyMsg{Type: tea.KeyEnter})
+	cmd := chatPress(a, keytest.Code(tea.KeyEnter))
 	if sendMsg(cmd) != nil {
 		t.Fatalf("an unmatched handle must refuse to send — never fall back to broadcast")
 	}
@@ -144,7 +145,7 @@ func TestChatDMOfflineRefused(t *testing.T) {
 	a := newChatApp(t)
 	openChat(t, a)
 	typeRunes(a, "@zed hi")
-	if sendMsg(chatPress(a, tea.KeyMsg{Type: tea.KeyEnter})) != nil {
+	if sendMsg(chatPress(a, keytest.Code(tea.KeyEnter))) != nil {
 		t.Fatalf("a DM to an offline player must refuse to send")
 	}
 }
@@ -153,7 +154,7 @@ func TestChatEscBailsAndClears(t *testing.T) {
 	a := newChatApp(t)
 	openChat(t, a)
 	typeRunes(a, "half a thou")
-	chatPress(a, tea.KeyMsg{Type: tea.KeyEscape})
+	chatPress(a, keytest.Code(tea.KeyEscape))
 	if a.capturingText() {
 		t.Fatalf("esc must bail out")
 	}
@@ -167,17 +168,17 @@ func TestChatTabCompletesAndCycles(t *testing.T) {
 	a := newChatApp(t)
 	openChat(t, a)
 	typeRunes(a, "@g")
-	chatPress(a, tea.KeyMsg{Type: tea.KeyTab})
+	chatPress(a, keytest.Code(tea.KeyTab))
 	first := string(a.chatInput)
 	if first != "@gern" && first != "@gale" {
 		t.Fatalf("tab must complete @g against the online roster; got %q", first)
 	}
-	chatPress(a, tea.KeyMsg{Type: tea.KeyTab})
+	chatPress(a, keytest.Code(tea.KeyTab))
 	second := string(a.chatInput)
 	if second == first || (second != "@gern" && second != "@gale") {
 		t.Fatalf("repeated tab must cycle matches; got %q then %q", first, second)
 	}
-	chatPress(a, tea.KeyMsg{Type: tea.KeyTab})
+	chatPress(a, keytest.Code(tea.KeyTab))
 	if got := string(a.chatInput); got != first {
 		t.Fatalf("cycling must wrap; got %q, want %q", got, first)
 	}
@@ -189,7 +190,7 @@ func TestChatTabIgnoresOfflineAndSelf(t *testing.T) {
 	typeRunes(a, "@")
 	seen := map[string]bool{}
 	for i := 0; i < 6; i++ {
-		chatPress(a, tea.KeyMsg{Type: tea.KeyTab})
+		chatPress(a, keytest.Code(tea.KeyTab))
 		seen[string(a.chatInput)] = true
 	}
 	if seen["@zed"] {
@@ -209,7 +210,7 @@ func TestChatDMMultiWordHandle(t *testing.T) {
 		sim.SessionPlayer{Fingerprint: "SHA256:mc", Handle: "mission control", Online: true})
 	openChat(t, a)
 	typeRunes(a, "@mission control hold the burn")
-	m := sendMsg(chatPress(a, tea.KeyMsg{Type: tea.KeyEnter}))
+	m := sendMsg(chatPress(a, keytest.Code(tea.KeyEnter)))
 	if m == nil || m.To != "SHA256:mc" || m.ToHandle != "mission control" {
 		t.Fatalf("a handle containing spaces must resolve greedily; got %+v", m)
 	}
@@ -227,12 +228,12 @@ func TestChatTabCompletedMultiWordHandleSends(t *testing.T) {
 		sim.SessionPlayer{Fingerprint: "SHA256:mc", Handle: "mission control", Online: true})
 	openChat(t, a)
 	typeRunes(a, "@mis")
-	chatPress(a, tea.KeyMsg{Type: tea.KeyTab})
+	chatPress(a, keytest.Code(tea.KeyTab))
 	if got := string(a.chatInput); got != "@mission control" {
 		t.Fatalf("tab must complete the full handle; got %q", got)
 	}
 	typeRunes(a, " go")
-	if m := sendMsg(chatPress(a, tea.KeyMsg{Type: tea.KeyEnter})); m == nil || m.To != "SHA256:mc" {
+	if m := sendMsg(chatPress(a, keytest.Code(tea.KeyEnter))); m == nil || m.To != "SHA256:mc" {
 		t.Fatalf("the game's own completion must send; got %+v", m)
 	}
 }
@@ -245,7 +246,7 @@ func TestChatTabCyclesPastMultiWordCandidate(t *testing.T) {
 	typeRunes(a, "@g")
 	seen := map[string]bool{}
 	for i := 0; i < 6; i++ {
-		chatPress(a, tea.KeyMsg{Type: tea.KeyTab})
+		chatPress(a, keytest.Code(tea.KeyTab))
 		seen[string(a.chatInput)] = true
 	}
 	if !seen["@gern"] || !seen["@gale"] || !seen["@gern control"] {
@@ -259,7 +260,7 @@ func TestChatDMAmbiguousHandleRefused(t *testing.T) {
 		sim.SessionPlayer{Fingerprint: "SHA256:gern2", Handle: "Gern", Online: true})
 	openChat(t, a)
 	typeRunes(a, "@gern which one are you")
-	if sendMsg(chatPress(a, tea.KeyMsg{Type: tea.KeyEnter})) != nil {
+	if sendMsg(chatPress(a, keytest.Code(tea.KeyEnter))) != nil {
 		t.Fatalf("an ambiguous handle (case-collision) must refuse — a private line must never route by enrollment order")
 	}
 	if !a.capturingText() || a.statusMsg == "" {
@@ -270,7 +271,7 @@ func TestChatDMAmbiguousHandleRefused(t *testing.T) {
 func TestChatTildeInertDuringEndFlightConfirm(t *testing.T) {
 	a := newChatApp(t)
 	a.askEndFlight("wreck")
-	chatPress(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'~'}})
+	chatPress(a, keytest.Runes([]rune{'~'}))
 	if a.capturingText() {
 		t.Fatalf("~ must not open chat over an armed END FLIGHT confirm")
 	}
@@ -288,7 +289,7 @@ func TestChatTildeInertDuringQuickloadConfirm(t *testing.T) {
 	a := newChatApp(t)
 	a.askQuickload()
 	old := a.world
-	chatPress(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'~'}})
+	chatPress(a, keytest.Runes([]rune{'~'}))
 	if a.capturingText() {
 		t.Fatalf("~ must not open chat over an armed quickload confirm")
 	}

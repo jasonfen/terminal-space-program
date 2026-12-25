@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // helpApp opens a fresh app sized to the Design Size floor and presses F1
@@ -16,7 +18,7 @@ func helpApp(t *testing.T) *App {
 		t.Fatalf("New: %v", err)
 	}
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(tea.KeyMsg{Type: tea.KeyF1})
+	a.Update(keytest.Code(tea.KeyF1))
 	if a.active != screenHelp {
 		t.Fatalf("F1 did not open help (active=%v)", a.active)
 	}
@@ -26,15 +28,15 @@ func helpApp(t *testing.T) *App {
 func helpPress(a *App, s string) {
 	switch s {
 	case "esc":
-		a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		a.Update(keytest.Code(tea.KeyEsc))
 	case "enter":
-		a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		a.Update(keytest.Code(tea.KeyEnter))
 	case "down":
-		a.Update(tea.KeyMsg{Type: tea.KeyDown})
+		a.Update(keytest.Code(tea.KeyDown))
 	case "F1":
-		a.Update(tea.KeyMsg{Type: tea.KeyF1})
+		a.Update(keytest.Code(tea.KeyF1))
 	default:
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)})
+		a.Update(keytest.Runes([]rune(s)))
 	}
 }
 

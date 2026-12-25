@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // buildRearmLatchApp docks two vessels and immediately undocks them,
@@ -42,7 +43,7 @@ func buildRearmLatchApp(t *testing.T) *App {
 
 // altU is Option/Alt+u as the terminal delivers it (ADR 0058 decision 3:
 // re-arm docking moved off `c`, which becomes the throttle target).
-var altU = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'u'}, Alt: true}
+var altU = keytest.Alt(keytest.Runes([]rune{'u'}))
 
 // TestReArmDockKeyClearsLatch: pressing `alt+u` with a latched, targeted
 // partner clears the latch and chips the partner's name (#372 acceptance).
@@ -62,7 +63,7 @@ func TestReArmDockKeyClearsLatch(t *testing.T) {
 // press still finds the latch and reports success.
 func TestPlainCNoLongerReArms(t *testing.T) {
 	a := buildRearmLatchApp(t)
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}})
+	pressMsg(a, keytest.Runes([]rune{'c'}))
 	if strings.Contains(a.statusMsg, "re-arm") {
 		t.Errorf("plain c still re-arms: statusMsg = %q", a.statusMsg)
 	}
@@ -97,7 +98,7 @@ func TestReArmDockKeyNoLatchSaysSo(t *testing.T) {
 func TestReArmDockKeyInertWhileBossShellOpen(t *testing.T) {
 	a := buildRearmLatchApp(t)
 
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'`'}})
+	pressMsg(a, keytest.Runes([]rune{'`'}))
 	if a.active != screenBoss {
 		t.Fatalf("setup: backtick did not open the boss shell (active=%v)", a.active)
 	}
@@ -107,7 +108,7 @@ func TestReArmDockKeyInertWhileBossShellOpen(t *testing.T) {
 		t.Fatalf("'c' exited the boss shell (active=%v) — it should have been consumed as shell text", a.active)
 	}
 
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyCtrlD})
+	pressMsg(a, keytest.Code(tea.KeyCtrlD))
 	if a.active == screenBoss {
 		t.Fatalf("setup: ctrl+d did not close the boss shell")
 	}

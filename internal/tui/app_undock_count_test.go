@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // #709, ADR 0063 §4: the undock flash names the one vessel this U released,
@@ -27,7 +28,7 @@ func TestUndockFlashNamesTheReleasedVessel(t *testing.T) {
 	}
 
 	a, _ = pressUndock(t, a)
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter}) // ADR 0074: U opens the list, even for two; enter takes the newest
+	pressMsg(a, keytest.Code(tea.KeyEnter)) // ADR 0074: U opens the list, even for two; enter takes the newest
 
 	if len(a.world.Crafts) != 3 {
 		t.Fatalf("setup: undock left %d vessels, want 3", len(a.world.Crafts))

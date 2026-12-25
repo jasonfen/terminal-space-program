@@ -17,6 +17,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/version"
 )
 
@@ -185,7 +186,7 @@ func TestQuitClosesRecording(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a, dir := recApp(t)
 			rec := a.world.Recording
-			a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+			a.Update(keytest.Code(tea.KeyCtrlC))
 			var cmd tea.Cmd
 			for _, k := range c.keys {
 				_, cmd = a.Update(keyRunes(k))
@@ -447,15 +448,15 @@ func TestTrimKeysWriteRowsWithResult(t *testing.T) {
 	a.active = screenOrbit
 	f := fileOfVessel(t, dir, a.world.ActiveCraft().ID)
 	last := func() string { r := recRows(t, f); return r[len(r)-1] }
-	a.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	a.Update(keytest.Code(tea.KeyLeft))
 	if got := last(); !strings.HasSuffix(got, "trim: pitch −5° hdg 0°") {
 		t.Errorf("after left: %q", got)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyLeft, Alt: true})
+	a.Update(keytest.Alt(keytest.Code(tea.KeyLeft)))
 	if got := last(); !strings.HasSuffix(got, "trim: pitch −6° hdg 0°") {
 		t.Errorf("after alt+left: %q", got)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("|")})
+	a.Update(keytest.Runes([]rune("|")))
 	if got := last(); !strings.HasSuffix(got, "trim reset: pitch 0° hdg 0°") {
 		t.Errorf("after |: %q", got)
 	}

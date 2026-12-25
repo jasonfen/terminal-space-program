@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -66,7 +67,7 @@ func TestSizeGateSwallowsGameplayKeys(t *testing.T) {
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	// WarpUp while gated: dropped.
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	m, _ = m.Update(keytest.Runes([]rune{'.'}))
 	if got := a.world.Clock.Warp(); got != 1 {
 		t.Errorf("warp key acted while gated: warp = %v, want 1", got)
 	}
@@ -79,7 +80,7 @@ func TestSizeGateSwallowsGameplayKeys(t *testing.T) {
 
 	// After resizing up the same key works again.
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	m, _ = m.Update(keytest.Runes([]rune{'.'}))
 	if got := a.world.Clock.Warp(); got != 10 {
 		t.Errorf("warp key dead after gate released: warp = %v, want 10", got)
 	}

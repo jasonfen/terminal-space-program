@@ -8,9 +8,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
-func pressO(a *App) { a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'o'}}) }
+func pressO(a *App) { a.Update(keytest.Runes([]rune{'o'})) }
 
 // TestProximityKeyTogglesAndAnnounces drives the real keyboard dispatch:
 // `o` enters the view and `o` again returns to the map, and BOTH halves
@@ -123,7 +124,7 @@ func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	if !regexp.MustCompile(`trim:\s+0°`).MatchString(before) {
 		t.Fatalf("proximity view shows no trim reading at rest:\n%s", before)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRight})
+	a.Update(keytest.Code(tea.KeyRight))
 	if got := a.world.ActiveCraft().PitchTrim; got == 0 {
 		t.Fatal("setup: the arrow did not trim at all")
 	}
@@ -136,7 +137,7 @@ func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	}
 	// The heading half too.
 	hdgBefore := regexp.MustCompile(`hdg:\s+\S+`).FindString(after)
-	a.Update(tea.KeyMsg{Type: tea.KeyUp})
+	a.Update(keytest.Code(tea.KeyUp))
 	hdgAfter := regexp.MustCompile(`hdg:\s+\S+`).FindString(a.View())
 	if hdgBefore == "" || hdgAfter == "" || hdgBefore == hdgAfter {
 		t.Errorf("an ↑ press changed no visible heading reading: %q -> %q", hdgBefore, hdgAfter)
@@ -181,7 +182,7 @@ func TestChaseKeys(t *testing.T) {
 	}
 	a.world.ViewMode = sim.ViewFollow
 	press := func(k tea.KeyMsg) { a.Update(k) }
-	f4 := tea.KeyMsg{Type: tea.KeyF4}
+	f4 := keytest.Code(tea.KeyF4)
 	a.active = screenMissions
 	press(f4)
 	if a.world.ViewMode != sim.ViewFollow {
@@ -193,7 +194,7 @@ func TestChaseKeys(t *testing.T) {
 		t.Fatalf("after F4: %s, said %q", a.world.ViewMode, a.statusMsg)
 	}
 	for _, k := range []rune{'}', '>'} {
-		press(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{k}})
+		press(keytest.Runes([]rune{k}))
 	}
 	if a.world.ChaseYaw != 5 || a.world.ChaseLiftDeg() != sim.ChaseLiftDefaultDeg+5 {
 		t.Errorf("} and >: swung %v, lift %v", a.world.ChaseYaw, a.world.ChaseLiftDeg())
@@ -201,7 +202,7 @@ func TestChaseKeys(t *testing.T) {
 	if a.world.FollowYaw != 0 || a.world.FollowLift != 0 || a.world.ViewTilt != sim.DefaultViewTilt() {
 		t.Error("the chase camera keys moved a map view's camera")
 	}
-	press(tea.KeyMsg{Type: tea.KeyShiftLeft})
+	press(keytest.Code(tea.KeyShiftLeft))
 	if !strings.Contains(a.statusMsg, "not in the chase view") {
 		t.Errorf("a pan key said %q", a.statusMsg)
 	}

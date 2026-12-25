@@ -13,6 +13,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ansiRE strips CSI, OSC, charset-select, and lone Fe escape sequences
@@ -46,7 +47,7 @@ func TestSessionsRunIndependentWorlds(t *testing.T) {
 	b, _ = b.Update(size)
 
 	// One warp-up on A only, then tick both.
-	a, _ = a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	a, _ = a.Update(keytest.Runes([]rune{'.'}))
 	now := time.Now()
 	a, _ = a.Update(sim.TickMsg(now))
 	b, _ = b.Update(sim.TickMsg(now))
@@ -109,7 +110,7 @@ func TestGuestLookLivesOnTheRosterRow(t *testing.T) {
 	if annApp.Look() != settings.LookDots {
 		t.Fatalf("guest inherited the host's look: %q", annApp.Look())
 	}
-	annApp.Update(tea.KeyMsg{Type: tea.KeyF8})
+	annApp.Update(keytest.Code(tea.KeyF8))
 	if annApp.Look() != settings.LookSolidCoarse {
 		t.Fatalf("ann's F8: look %q", annApp.Look())
 	}
@@ -134,7 +135,7 @@ func TestGuestLookLivesOnTheRosterRow(t *testing.T) {
 		t.Errorf("ann's look after reconnect = %q, want solid-coarse", again.Look())
 	}
 	// F6's ground choice lives on the row the same way (ADR 0080 decision 9).
-	again.Update(tea.KeyMsg{Type: tea.KeyF6})
+	again.Update(keytest.Code(tea.KeyF6))
 	if p, _ := srv.store.FindPlayer(a); p.Ground != string(settings.GroundRelief) {
 		t.Errorf("ann's roster ground = %q, want relief", p.Ground)
 	}
@@ -172,7 +173,7 @@ func TestFirstTimeJoinerGetsAGuestLook(t *testing.T) {
 	if app.Look() != settings.LookDots {
 		t.Fatalf("first-time joiner inherited the host's look: %q", app.Look())
 	}
-	app.Update(tea.KeyMsg{Type: tea.KeyF8})
+	app.Update(keytest.Code(tea.KeyF8))
 	if app.Look() != settings.LookSolidCoarse {
 		t.Errorf("joiner's F8: look %q, want solid-coarse", app.Look())
 	}
@@ -185,9 +186,9 @@ func TestFirstTimeJoinerGetsAGuestLook(t *testing.T) {
 // followed by them must not rewrite the host's settings.json (review A1/P1).
 func TestGuestToggleNeverWritesHostSettings(t *testing.T) {
 	cases := map[string][]tea.KeyMsg{
-		"F3 space":    {{Type: tea.KeyF3}, {Type: tea.KeySpace}},
-		"M 1":         {{Type: tea.KeyRunes, Runes: []rune("M")}, {Type: tea.KeyRunes, Runes: []rune("1")}},
-		"F8 F3 space": {{Type: tea.KeyF8}, {Type: tea.KeyF3}, {Type: tea.KeySpace}},
+		"F3 space":    {keytest.Code(tea.KeyF3), keytest.Space()},
+		"M 1":         {keytest.Runes([]rune("M")), keytest.Runes([]rune("1"))},
+		"F8 F3 space": {keytest.Code(tea.KeyF8), keytest.Code(tea.KeyF3), keytest.Space()},
 	}
 	for name, keys := range cases {
 		t.Run(name, func(t *testing.T) {

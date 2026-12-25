@@ -8,6 +8,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/save"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -16,7 +17,7 @@ import (
 func enterSaveAsNaming(t *testing.T, a *App) {
 	t.Helper()
 	a.openSaves(screens.SavesModeSave)
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter}) // New-save row → name entry
+	a.Update(keytest.Code(tea.KeyEnter)) // New-save row → name entry
 	if !a.saves.CapturingText() {
 		t.Fatal("did not enter the Save-As name-entry state")
 	}
@@ -33,7 +34,7 @@ func TestSavesNameInputSwallowsBacktick(t *testing.T) {
 	}
 	enterSaveAsNaming(t, a)
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("`")})
+	a.Update(keytest.Runes([]rune("`")))
 	if a.active == screenBoss {
 		t.Fatal("backtick opened the boss shell from the name field (finding 9)")
 	}
@@ -65,14 +66,14 @@ func TestSavesNameInputNotLayoutNormalized(t *testing.T) {
 
 	// 'r' opens rename (browse state still normalizes, but 'r' is not a
 	// swapped key, so it maps to itself and opens the field).
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	a.Update(keytest.Runes([]rune("r")))
 	if !a.saves.CapturingText() {
 		t.Fatalf("'r' did not open rename; active=%v", a.active)
 	}
 
 	// Physical 'z' under QWERTZ would normalize to 'y' — the bypass keeps
 	// it raw.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("z")})
+	a.Update(keytest.Runes([]rune("z")))
 	out := a.saves.Render(200, 40)
 	if !strings.Contains(out, "abcz") {
 		t.Errorf("name field did not append the raw 'z' (normalization not bypassed)\n%s", out)

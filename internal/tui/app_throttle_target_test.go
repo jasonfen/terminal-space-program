@@ -3,12 +3,11 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
-var keyC = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}}
+var keyC = keytest.Runes([]rune{'c'})
 
 // liquidPairApp flies a synthetic liquid booster under a liquid core
 // (no catalog vessel has one yet), burning by hand.
@@ -38,7 +37,7 @@ func TestCKeyCyclesThrottleTargetAndFlashes(t *testing.T) {
 	// Routing end to end: boosters target, x, then the core still burns.
 	pressMsg(a, keyC)
 	pressMsg(a, keyC) // boosters
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	pressMsg(a, keytest.Runes([]rune{'x'}))
 	if c.ThrottleTarget != spacecraft.ThrottleBoosters || c.BoosterThrottleEff() != 0 || c.Throttle != 1 {
 		t.Errorf("x on boosters: target=%v boosters=%v core=%v", c.ThrottleTarget, c.BoosterThrottleEff(), c.Throttle)
 	}

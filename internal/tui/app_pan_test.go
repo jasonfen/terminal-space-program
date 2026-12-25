@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // TestShiftArrowsArePanAndPlainArrowsTrim pins the keymap split: ADR 0042
@@ -81,7 +83,7 @@ func TestArrowKeysNoLongerBrowseBodies(t *testing.T) {
 	start := a.selectedBody
 
 	for _, kt := range []tea.KeyType{tea.KeyRight, tea.KeyLeft, tea.KeyUp, tea.KeyDown} {
-		a.Update(tea.KeyMsg{Type: kt})
+		a.Update(keytest.Code(kt))
 		if a.selectedBody != start {
 			t.Errorf("key %v moved selectedBody: %d -> %d (arrows should no longer alias body-browse)", kt, start, a.selectedBody)
 		}
@@ -102,12 +104,12 @@ func TestBodyBrowseStillWorksOnHL(t *testing.T) {
 	}
 	start := a.selectedBody
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}})
+	a.Update(keytest.Runes([]rune{'l'}))
 	if want := (start + 1) % n; a.selectedBody != want {
 		t.Errorf("'l' did not advance selectedBody: got %d, want %d", a.selectedBody, want)
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	a.Update(keytest.Runes([]rune{'h'}))
 	if a.selectedBody != start {
 		t.Errorf("'h' did not step selectedBody back: got %d, want %d", a.selectedBody, start)
 	}
@@ -124,19 +126,19 @@ func TestInfoScreensTakeOnlyTheirOwnKeys(t *testing.T) {
 	n := len(a.world.System().Bodies)
 	a.active = screenBodyInfo
 	start := a.selectedBody
-	a.Update(tea.KeyMsg{Type: tea.KeyRight})
+	a.Update(keytest.Code(tea.KeyRight))
 	if want := (start + 1) % n; a.selectedBody != want {
 		t.Errorf("→ on body info: body %d, want %d", a.selectedBody, want)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	a.Update(keytest.Code(tea.KeyLeft))
 	if a.selectedBody != start {
 		t.Errorf("← on body info: body %d, want %d", a.selectedBody, start)
 	}
 	flight := []tea.KeyMsg{
-		{Type: tea.KeyRunes, Runes: []rune{'.'}}, // warp up
-		{Type: tea.KeyRunes, Runes: []rune{'Z'}}, // throttle +10%
-		{Type: tea.KeyRunes, Runes: []rune{'s'}}, // hold retrograde
-		{Type: tea.KeyRunes, Runes: []rune{'K'}}, // plan a rendezvous (it used to reach the planner from both, #282)
+		keytest.Runes([]rune{'.'}), // warp up
+		keytest.Runes([]rune{'Z'}), // throttle +10%
+		keytest.Runes([]rune{'s'}), // hold retrograde
+		keytest.Runes([]rune{'K'}), // plan a rendezvous (it used to reach the planner from both, #282)
 	}
 	for _, screen := range []screenID{screenBodyInfo, screenMissions} {
 		a.active = screen
@@ -176,7 +178,7 @@ func TestArrowKeysDispatchToOrbitViewPan(t *testing.T) {
 	wantTarget := a.world.Target
 
 	for _, kt := range []tea.KeyType{tea.KeyRight, tea.KeyLeft, tea.KeyUp, tea.KeyDown} {
-		if _, _, panicked := safeUpdate(a, tea.KeyMsg{Type: kt}); panicked {
+		if _, _, panicked := safeUpdate(a, keytest.Code(kt)); panicked {
 			t.Fatalf("arrow key %v panicked through Update", kt)
 		}
 	}

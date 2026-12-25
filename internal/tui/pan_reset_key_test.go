@@ -6,6 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // g drops the Pan and keeps Focus and zoom (Jason 2026-10-10: "there
@@ -23,13 +24,13 @@ func TestGSnapsThePanBackAndKeepsFocus(t *testing.T) {
 	before := a.View()
 	focus := a.world.Focus
 
-	a.Update(tea.KeyMsg{Type: tea.KeyShiftLeft})
-	a.Update(tea.KeyMsg{Type: tea.KeyShiftUp})
+	a.Update(keytest.Code(tea.KeyShiftLeft))
+	a.Update(keytest.Code(tea.KeyShiftUp))
 	if panned := a.View(); panned == before {
 		t.Fatal("setup: shift+arrows did not move the view")
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}})
+	a.Update(keytest.Runes([]rune{'g'}))
 	if a.world.Focus != focus {
 		t.Errorf("g changed Focus to %+v; it should only drop the pan", a.world.Focus)
 	}
@@ -48,7 +49,7 @@ func TestAltSFocusesTheWholeSystem(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.active = screenOrbit
 	a.world.Focus = sim.Focus{Kind: sim.FocusCraft}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}, Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune{'s'})))
 	if a.world.Focus.Kind != sim.FocusSystem {
 		t.Errorf("alt+s left Focus at %+v, want the whole system", a.world.Focus)
 	}

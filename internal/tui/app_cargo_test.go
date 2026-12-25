@@ -7,10 +7,11 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func pressU(a *App) tea.Cmd {
-	_, cmd := a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'u'}})
+	_, cmd := a.Update(keytest.Runes([]rune{'u'}))
 	return cmd
 }
 

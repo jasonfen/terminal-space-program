@@ -2,15 +2,18 @@ package tui
 
 import (
 	"fmt"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
-	"github.com/jasonfen/terminal-space-program/internal/settings"
-	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
-	"github.com/muesli/termenv"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
+
+	"github.com/jasonfen/terminal-space-program/internal/settings"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
+	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -165,7 +168,7 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 	}
 }
 
-func esc(a *App) { a.Update(tea.KeyMsg{Type: tea.KeyEsc}) }
+func esc(a *App) { a.Update(keytest.Code(tea.KeyEsc)) }
 
 // TestBackReturnsToTheScreenThatOpenedYou (B11 / G9 Q3): screens opened
 // from the pause menu go back to the menu, a second esc reaches the map;
@@ -227,7 +230,7 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	a = newChromeApp(t, 140, 40)
 	a.active = screenOrbit
 	a.fromMenu = true
-	a.Update(tea.KeyMsg{Type: tea.KeyF1})
+	a.Update(keytest.Code(tea.KeyF1))
 	if a.active != screenHelp {
 		t.Fatalf("F1 on the map opened %v, want Help", a.active)
 	}
@@ -657,7 +660,7 @@ func TestLoadFromThePauseMenuReleasesTheMenuHold(t *testing.T) {
 	if a.world.Clock.Paused {
 		t.Fatal("the loaded world should be running (saved while running)")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	a.Update(keytest.Code(tea.KeyCtrlC))
 	if !cardKindUp(a, cardQuit) {
 		t.Fatal("ctrl+c did not arm the quit prompt")
 	}

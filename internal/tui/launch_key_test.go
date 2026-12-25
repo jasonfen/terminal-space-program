@@ -8,10 +8,11 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
-func pressV(a *App) { a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'V'}}) }
+func pressV(a *App) { a.Update(keytest.Runes([]rune{'V'})) }
 
 // TestLaunchKeyTogglesAndAnnounces drives the real keyboard dispatch:
 // `V` enters the launch/surface view and `V` again returns to the map,

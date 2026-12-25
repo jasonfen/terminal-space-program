@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // savesTheme returns a style-free Theme so rendered output is plain
@@ -64,13 +65,13 @@ func savesFixture() []save.SaveInfo {
 }
 
 func keyRunes(s string) tea.KeyMsg {
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+	return keytest.Runes([]rune(s))
 }
 
 var (
-	keyEnter = tea.KeyMsg{Type: tea.KeyEnter}
-	keyEsc   = tea.KeyMsg{Type: tea.KeyEsc}
-	keyDown  = tea.KeyMsg{Type: tea.KeyDown}
+	keyEnter = keytest.Code(tea.KeyEnter)
+	keyEsc   = keytest.Code(tea.KeyEsc)
+	keyDown  = keytest.Code(tea.KeyDown)
 )
 
 // TestSavesListRendersRows — the plan's "List renders N rows with the

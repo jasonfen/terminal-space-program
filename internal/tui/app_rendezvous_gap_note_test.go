@@ -6,10 +6,9 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -140,7 +139,7 @@ func TestJoinRendezvousFarCAAddsGapNote(t *testing.T) {
 		Tau: a.world.Clock.SimTime.Add(2 * time.Hour), CA: 500_000,
 	}
 
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	a.Update(keytest.Runes([]rune{'y'}))
 
 	if a.statusMsg == "" {
 		t.Fatal("join produced no status message")

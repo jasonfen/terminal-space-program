@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // The U list carries "S-IVB only" under the fused row for a CSM docked to an LM
@@ -46,8 +47,8 @@ func TestUndockListOffersTheSIVBAlone(t *testing.T) {
 	if !strings.Contains(r, "S-IVB  axial 1") || !strings.Contains(r, "S-IVB only  axial 1") {
 		t.Fatalf("list lacks the fused row and the S-IVB row:\n%s", r)
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyDown})
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(a, keytest.Code(tea.KeyDown))
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	if len(w.Crafts) != 2 || len(w.Crafts[0].DockedComponents) != 2 || w.Crafts[1].Name != "S-IVB-1" || a.statusMsg != "S-IVB released" {
 		t.Errorf("down, enter: %d vessels, flash %q, want the S-IVB out and the CSM and LM still docked", len(w.Crafts), a.statusMsg)
 	}

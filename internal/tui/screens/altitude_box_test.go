@@ -5,9 +5,11 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
-func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+func runes(s string) tea.KeyMsg { return keytest.Runes([]rune(s)) }
 
 // Only digits and a point are an altitude; enter on a positive number closes
 // with metres; enter on nothing keeps the box up; esc closes without a number.
@@ -18,9 +20,9 @@ func TestAltitudeBoxTypingAndAnswer(t *testing.T) {
 		t.Fatalf("open: capturing %v value %q", b.CapturingText(), b.Value())
 	}
 	for range "290" {
-		b.HandleKey(tea.KeyMsg{Type: tea.KeyBackspace})
+		b.HandleKey(keytest.Code(tea.KeyBackspace))
 	}
-	if done, ok, _ := b.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}); done || ok || !b.CapturingText() {
+	if done, ok, _ := b.HandleKey(keytest.Code(tea.KeyEnter)); done || ok || !b.CapturingText() {
 		t.Fatal("enter on an empty box must keep it open")
 	}
 	for _, k := range []string{"5", "x", "5", "-", ".", "5", "e"} {
@@ -29,17 +31,17 @@ func TestAltitudeBoxTypingAndAnswer(t *testing.T) {
 	if b.Value() != "55.5" {
 		t.Fatalf("value = %q, want 55.5 (letters and signs filtered)", b.Value())
 	}
-	done, ok, altM := b.HandleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	done, ok, altM := b.HandleKey(keytest.Code(tea.KeyEnter))
 	if !done || !ok || altM != 55500 || b.CapturingText() {
 		t.Errorf("enter: done %v ok %v altM %v capturing %v", done, ok, altM, b.CapturingText())
 	}
 	b.Open("raise to:", 100)
-	if done, ok, _ := b.HandleKey(tea.KeyMsg{Type: tea.KeyEsc}); !done || ok || b.CapturingText() {
+	if done, ok, _ := b.HandleKey(keytest.Code(tea.KeyEsc)); !done || ok || b.CapturingText() {
 		t.Error("esc must close without an answer")
 	}
 	b.Open("raise to:", 0)
 	b.HandleKey(runes("0"))
-	if done, _, _ := b.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}); done {
+	if done, _, _ := b.HandleKey(keytest.Code(tea.KeyEnter)); done {
 		t.Error("an altitude of zero must not close the box")
 	}
 }
@@ -71,9 +73,9 @@ func TestAltitudeBoxTypingReplacesTheDefault(t *testing.T) {
 		keys []tea.KeyMsg
 		want string
 	}{
-		{"digits", []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("4")}, {Type: tea.KeyRunes, Runes: []rune("00")}}, "400"},
-		{"a letter is not a start", []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("q")}}, "175"},
-		{"backspace edits", []tea.KeyMsg{{Type: tea.KeyBackspace}, {Type: tea.KeyRunes, Runes: []rune("0")}}, "170"},
+		{"digits", []tea.KeyMsg{keytest.Runes([]rune("4")), keytest.Runes([]rune("00"))}, "400"},
+		{"a letter is not a start", []tea.KeyMsg{keytest.Runes([]rune("q"))}, "175"},
+		{"backspace edits", []tea.KeyMsg{keytest.Code(tea.KeyBackspace), keytest.Runes([]rune("0"))}, "170"},
 	} {
 		b.Open("ascent to:", 175)
 		for _, k := range tc.keys {

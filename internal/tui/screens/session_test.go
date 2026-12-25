@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func sessionTheme() Theme {
@@ -141,13 +142,13 @@ func TestSessionScreenExplainsJoining(t *testing.T) {
 func key(s string) tea.KeyMsg {
 	switch s {
 	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return keytest.Code(tea.KeyEnter)
 	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEscape}
+		return keytest.Code(tea.KeyEscape)
 	case "f4":
-		return tea.KeyMsg{Type: tea.KeyF4}
+		return keytest.Code(tea.KeyF4)
 	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		return keytest.Runes([]rune(s))
 	}
 }
 

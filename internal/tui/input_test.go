@@ -8,6 +8,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // TestNormalizeKeyQWERTZ — the ingest chokepoint (ADR 0022): a 'y' typed on a
@@ -15,7 +16,7 @@ import (
 // authored Keymap and raw-string handlers fire under the right physical key.
 func TestNormalizeKeyQWERTZ(t *testing.T) {
 	rune1 := func(s string) tea.KeyMsg {
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		return keytest.Runes([]rune(s))
 	}
 	cases := []struct{ in, want string }{
 		{"y", "z"}, {"z", "y"}, {"Y", "Z"}, {"Z", "Y"},
@@ -33,11 +34,11 @@ func TestNormalizeKeyQWERTZ(t *testing.T) {
 // ctrl combos, function keys) are never touched regardless of layout.
 func TestNormalizeKeyPassthrough(t *testing.T) {
 	special := []tea.KeyMsg{
-		{Type: tea.KeyUp},
-		{Type: tea.KeyCtrlC},
-		{Type: tea.KeyF1},
-		{Type: tea.KeyShiftUp},
-		{Type: tea.KeyRunes, Runes: []rune("z")}, // identity under QWERTY
+		keytest.Code(tea.KeyUp),
+		keytest.Code(tea.KeyCtrlC),
+		keytest.Code(tea.KeyF1),
+		keytest.Code(tea.KeyShiftUp),
+		keytest.Runes([]rune("z")), // identity under QWERTY
 	}
 	for _, m := range special {
 		if got := normalizeKey(keylayout.QWERTY, m); got.String() != m.String() {
@@ -45,7 +46,7 @@ func TestNormalizeKeyPassthrough(t *testing.T) {
 		}
 	}
 	// Under QWERTZ, a special (non-Runes) key still passes through.
-	up := tea.KeyMsg{Type: tea.KeyUp}
+	up := keytest.Code(tea.KeyUp)
 	if got := normalizeKey(keylayout.QWERTZ, up); got.String() != up.String() {
 		t.Errorf("QWERTZ normalizeKey altered a special key %q → %q", up.String(), got.String())
 	}

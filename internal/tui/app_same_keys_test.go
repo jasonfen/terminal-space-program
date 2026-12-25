@@ -14,17 +14,18 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // ADR 0052 (#493, slice B1): same keys in every flight view, arrows trim,
 // pan moves to shift+arrows, tilt/yaw to < > { }, and D / Y ask first.
 // Every key here is driven through the real App.Update path.
 
-func keyType(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t} }
+func keyType(t tea.KeyType) tea.KeyMsg { return keytest.Code(t) }
 
-func keyAlt(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t, Alt: true} }
+func keyAlt(t tea.KeyType) tea.KeyMsg { return keytest.Alt(keytest.Code(t)) }
 
-func keyRunes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+func keyRunes(s string) tea.KeyMsg { return keytest.Runes([]rune(s)) }
 
 // padApp is a 140x40 App with a Saturn V on the pad as the active vessel.
 func padApp(t *testing.T) (*App, *spacecraft.Spacecraft) {
@@ -507,12 +508,12 @@ func TestAltZXFineThrottle(t *testing.T) {
 	if !near(c.Throttle, 0.6) {
 		t.Fatalf("Z: throttle %v, want 0.6", c.Throttle)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Z"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("Z"))))
 	if !near(c.Throttle, 0.61) {
 		t.Errorf("alt+Z: throttle %v, want 0.61", c.Throttle)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("X"), Alt: true})
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("X"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("X"))))
+	a.Update(keytest.Alt(keytest.Runes([]rune("X"))))
 	if !near(c.Throttle, 0.59) {
 		t.Errorf("alt+X x2: throttle %v, want 0.59", c.Throttle)
 	}
@@ -592,12 +593,12 @@ func TestPadWindowHeadingCommandableToTheDegreeAndZeroesDeltaIncl(t *testing.T) 
 func TestOptionZXFineThrottleWithoutShift(t *testing.T) {
 	a, c := padApp(t)
 	c.Throttle = 0.5
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("z"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("z"))))
 	if !near(c.Throttle, 0.51) {
 		t.Errorf("alt+z: throttle %v, want 0.51", c.Throttle)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x"), Alt: true})
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x"), Alt: true})
+	a.Update(keytest.Alt(keytest.Runes([]rune("x"))))
+	a.Update(keytest.Alt(keytest.Runes([]rune("x"))))
 	if !near(c.Throttle, 0.49) {
 		t.Errorf("alt+x x2: throttle %v, want 0.49", c.Throttle)
 	}
@@ -1074,7 +1075,7 @@ func TestArrowsWriteNoTrimUnderEngagedSite(t *testing.T) {
 	press := func() {
 		for _, k := range []tea.KeyType{tea.KeyLeft, tea.KeyRight, tea.KeyUp, tea.KeyDown} {
 			a.Update(keyType(k))
-			a.Update(tea.KeyMsg{Type: k, Alt: true})
+			a.Update(keytest.Alt(keytest.Code(k)))
 		}
 	}
 	press()
@@ -1197,4 +1198,4 @@ func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 }
 
 // altL is the raise / comsat spacing key (ADR 0081 decision 4).
-func altL() tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("l"), Alt: true} }
+func altL() tea.KeyMsg { return keytest.Alt(keytest.Runes([]rune("l"))) }

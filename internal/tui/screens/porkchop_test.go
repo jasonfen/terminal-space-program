@@ -10,6 +10,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // TestPorkchopLoadAndRender: smoke test covering load + render of the
@@ -69,7 +70,7 @@ func TestPorkchopHandleKeyCursorBounds(t *testing.T) {
 	p.grid = [][]float64{{1000, 2000}, {3000, 4000}}
 	p.selDep, p.selTof = 0, 0
 
-	rightKey := tea.KeyMsg{Type: tea.KeyRight}
+	rightKey := keytest.Code(tea.KeyRight)
 	p.HandleKey(rightKey)
 	if p.selDep != 1 {
 		t.Errorf("right: selDep=%d, want 1", p.selDep)
@@ -90,7 +91,7 @@ func TestPorkchopOptionsSubmenu(t *testing.T) {
 	p.tofDays = []float64{100}
 	p.grid = [][]float64{{1000}}
 
-	key := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	key := func(s string) tea.KeyMsg { return keytest.Runes([]rune(s)) }
 
 	p.HandleKey(key("o"))
 	if !p.optsOpen {
@@ -133,7 +134,7 @@ func TestPorkchopPendingPlantCarriesOptions(t *testing.T) {
 	p.opts = sim.TransferOptions{NRev: 2, Retrograde: true, LongBranch: true}
 	p.targetIdx = 4
 
-	enterKey := tea.KeyMsg{Type: tea.KeyEnter}
+	enterKey := keytest.Code(tea.KeyEnter)
 	if _, done := p.HandleKey(enterKey); !done {
 		t.Fatal("Enter on a feasible cell should signal done=true")
 	}

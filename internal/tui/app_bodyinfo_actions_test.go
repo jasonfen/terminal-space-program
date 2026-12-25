@@ -8,6 +8,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 func bodyInfoApp(t *testing.T, id string) (*App, int) {
@@ -114,7 +115,7 @@ func TestTargetMenuEscClosesAndWarpKeysPass(t *testing.T) {
 	if !a.targetMenuOpen {
 		t.Fatalf("menu closed on a stray key")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.targetMenuOpen || a.world.Target.Kind != sim.TargetNone {
 		t.Errorf("esc: open=%v target=%v, want closed and untouched", a.targetMenuOpen, a.world.Target)
 	}
@@ -189,7 +190,7 @@ func moonSiteApp(t *testing.T) *App {
 	return a
 }
 
-func tapKey(a *App, k tea.KeyType) { a.Update(tea.KeyMsg{Type: k}) }
+func tapKey(a *App, k tea.KeyType) { a.Update(keytest.Code(k)) }
 
 // pickSiteRow walks the cursor to the site row (down is bounded by the list).
 func pickSiteRow(t *testing.T, a *App) {

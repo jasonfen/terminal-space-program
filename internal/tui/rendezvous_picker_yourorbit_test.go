@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // Wave B review fix (REVIEW LOW 164): on "your orbit" the partner burns, and
@@ -33,14 +34,14 @@ func TestRendezvousPicker_YourOrbitUnsafeRow_RefusalPointsAtTheirOrbit(t *testin
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRight}) // your orbit
+	a.Update(keytest.Code(tea.KeyRight)) // your orbit
 	ladder := a.orbitView.RendezvousPickerLadder()
 	for i := range ladder.Rows {
 		if ladder.Rows[i].Reason == "burn drops periapsis unsafely" {
 			for j := 0; j < i; j++ {
-				a.Update(tea.KeyMsg{Type: tea.KeyDown})
+				a.Update(keytest.Code(tea.KeyDown))
 			}
-			a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			a.Update(keytest.Code(tea.KeyEnter))
 			msg := a.statusMsg
 			if !strings.Contains(msg, "their orbit") {
 				t.Errorf("refusal %q should point the pilot at [←] their orbit", msg)
@@ -82,7 +83,7 @@ func TestRendezvousPlan_TargetBoxReadsPlanBeforeAndAfterBurn(t *testing.T) {
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if len(c.Nodes) != 1 {
 		t.Fatalf("Enter planted %d nodes, want 1", len(c.Nodes))
 	}

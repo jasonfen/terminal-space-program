@@ -17,6 +17,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -127,17 +128,17 @@ func TestCraftSlotKeyJumps(t *testing.T) {
 	}
 
 	// '3' → craft index 2.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'3'}})
+	a.Update(keytest.Runes([]rune{'3'}))
 	if a.world.ActiveCraftIdx != 2 {
 		t.Errorf("after '3' = %d, want 2", a.world.ActiveCraftIdx)
 	}
 	// '9' → empty slot, no-op (stays on 2).
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'9'}})
+	a.Update(keytest.Runes([]rune{'9'}))
 	if a.world.ActiveCraftIdx != 2 {
 		t.Errorf("after empty-slot '9' = %d, want 2 (no-op)", a.world.ActiveCraftIdx)
 	}
 	// '1' → back to craft index 0.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
+	a.Update(keytest.Runes([]rune{'1'}))
 	if a.world.ActiveCraftIdx != 0 {
 		t.Errorf("after '1' = %d, want 0", a.world.ActiveCraftIdx)
 	}
@@ -161,7 +162,7 @@ func TestSettingsScreenRoundTripPersists(t *testing.T) {
 	// Open the menu, then press `t` to reach the Settings screen.
 	a.menu.Reset()
 	a.active = screenMenu
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	a.Update(keytest.Runes([]rune{'t'}))
 	if a.active != screenSettings {
 		t.Fatalf("after menu `t`, active = %v, want screenSettings", a.active)
 	}
@@ -173,7 +174,7 @@ func TestSettingsScreenRoundTripPersists(t *testing.T) {
 	}
 
 	// Space toggles the highlighted chip off — in memory and on disk.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
+	a.Update(keytest.Runes([]rune{' '}))
 	if a.orbitView.Settings().ChipEnabled(first) {
 		t.Errorf("%q still enabled after toggle (in-memory)", first)
 	}
@@ -183,11 +184,11 @@ func TestSettingsScreenRoundTripPersists(t *testing.T) {
 
 	// Esc goes back to the menu that opened Settings (B11 / G9 Q3), a
 	// second esc to the map, without losing the edit.
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.active != screenMenu {
 		t.Errorf("after esc, active = %v, want the pause menu", a.active)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.active != screenOrbit {
 		t.Errorf("after second esc, active = %v, want screenOrbit", a.active)
 	}
@@ -207,20 +208,20 @@ func TestVABOpensFromMenuAndCloses(t *testing.T) {
 	}
 	a.menu.Reset()
 	a.active = screenMenu
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}})
+	a.Update(keytest.Runes([]rune{'b'}))
 	if a.active != screenVAB {
 		t.Fatalf("after menu `b`, active = %v, want screenVAB", a.active)
 	}
 	// A build key is consumed by the screen (does not fall through / crash).
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}}) // new stage
+	a.Update(keytest.Runes([]rune{'n'})) // new stage
 	if a.active != screenVAB {
 		t.Errorf("VAB build key leaked screen change: active = %v", a.active)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.active != screenMenu {
 		t.Fatalf("after esc, active = %v, want screenMenu", a.active)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.active != screenOrbit {
 		t.Errorf("after second esc, active = %v, want screenOrbit", a.active)
 	}
@@ -236,8 +237,8 @@ func TestVABEscReturnsToMenu(t *testing.T) {
 	}
 	a.menu.Reset()
 	a.active = screenMenu
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}})
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Runes([]rune{'b'}))
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.active != screenMenu {
 		t.Errorf("esc from VAB: active = %v, want screenMenu", a.active)
 	}
@@ -254,11 +255,11 @@ func TestMenuHelpRowOpensHelpOverlay(t *testing.T) {
 	}
 	a.menu.Reset()
 	a.active = screenMenu
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	a.Update(keytest.Runes([]rune{'h'}))
 	if a.active != screenHelp {
 		t.Fatalf("after menu `h`, active = %v, want screenHelp", a.active)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.active != screenMenu { // B11 / G9 Q3: back to the opener
 		t.Errorf("after esc from help (opened via menu), active = %v, want the pause menu", a.active)
 	}
@@ -302,22 +303,22 @@ func TestAutoWarpKeyToggleAndManualCancel(t *testing.T) {
 	})
 
 	// `G` engages.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	a.Update(keytest.Runes([]rune{'G'}))
 	if !a.world.AutoWarpEngaged() {
 		t.Fatal("G did not engage Auto-Warp")
 	}
 	// `G` again disengages.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	a.Update(keytest.Runes([]rune{'G'}))
 	if a.world.AutoWarpEngaged() {
 		t.Fatal("second G did not disengage Auto-Warp")
 	}
 
 	// Re-engage, then a manual `.` cancels it.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	a.Update(keytest.Runes([]rune{'G'}))
 	if !a.world.AutoWarpEngaged() {
 		t.Fatal("re-engage failed")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	a.Update(keytest.Runes([]rune{'.'}))
 	if a.world.AutoWarpEngaged() {
 		t.Error("manual warp `.` did not cancel Auto-Warp")
 	}
@@ -383,7 +384,7 @@ func TestCancelWarpKeyDropsToOneX(t *testing.T) {
 	}
 	// Manual warp up, no auto-warp → `/` drops to 1×.
 	a.world.Clock.WarpIdx = 4
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	a.Update(keytest.Runes([]rune{'/'}))
 	if a.world.Clock.WarpIdx != 0 {
 		t.Errorf("`/` left WarpIdx at %d, want 0 (1×)", a.world.Clock.WarpIdx)
 	}
@@ -398,7 +399,7 @@ func TestCancelWarpKeyDropsToOneX(t *testing.T) {
 	if !a.world.EngageAutoWarp() {
 		t.Fatal("engage failed")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	a.Update(keytest.Runes([]rune{'/'}))
 	if a.world.AutoWarpEngaged() {
 		t.Error("`/` did not cancel Auto-Warp")
 	}
@@ -489,11 +490,11 @@ func TestQuestionMarkOpensHelpPitchTrimResetOnPipe(t *testing.T) {
 	}
 
 	// F1 still toggles the help overlay.
-	a.Update(tea.KeyMsg{Type: tea.KeyF1})
+	a.Update(keytest.Code(tea.KeyF1))
 	if a.active != screenHelp {
 		t.Errorf("F1 did not open help (active=%v)", a.active)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyF1})
+	a.Update(keytest.Code(tea.KeyF1))
 	if a.active == screenHelp {
 		t.Error("second F1 did not close help")
 	}
@@ -504,20 +505,20 @@ func TestQuestionMarkOpensHelpPitchTrimResetOnPipe(t *testing.T) {
 		t.Fatal("expected an active craft")
 	}
 	c.PitchTrim = 0.3
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	a.Update(keytest.Runes([]rune{'?'}))
 	if a.active != screenHelp {
 		t.Error("`?` did not open help")
 	}
 	if c.PitchTrim != 0.3 {
 		t.Errorf("`?` touched pitch trim (PitchTrim=%v), want untouched 0.3", c.PitchTrim)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	a.Update(keytest.Runes([]rune{'?'}))
 	if a.active == screenHelp {
 		t.Error("second `?` did not close help")
 	}
 
 	// `|` resets pitch trim and does NOT open help.
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'|'}})
+	a.Update(keytest.Runes([]rune{'|'}))
 	if a.active == screenHelp {
 		t.Error("`|` opened help; it should reset pitch trim instead")
 	}
@@ -544,7 +545,7 @@ func TestPitchTrimResetAlsoResetsHeadingTrim(t *testing.T) {
 	}
 	c.PitchTrim = 0.2
 	c.HeadingTrim = 0.3
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'|'}})
+	a.Update(keytest.Runes([]rune{'|'}))
 	if c.PitchTrim != 0 {
 		t.Errorf("`|` did not reset pitch trim (PitchTrim=%v)", c.PitchTrim)
 	}
@@ -587,7 +588,7 @@ func TestClickToEditGhostBoundNodePreservesBinding(t *testing.T) {
 	// Click-to-edit: LoadNode captures the node's OWN binding.
 	a.maneuver.LoadNode(0, c.Nodes[0])
 
-	cmd, ok := a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}, c.Nodes)
+	cmd, ok := a.maneuver.HandleKey(keytest.Code(tea.KeyEnter), c.Nodes)
 	if !ok || cmd == nil {
 		t.Fatal("Enter did not commit")
 	}
@@ -666,12 +667,12 @@ func TestClickToEditUntargetedNodeAfterGhostBoundLoadClearsBinding(t *testing.T)
 		}
 	}
 	for i := 0; i < nonTR; i++ {
-		if _, done := a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyRight}, c.Nodes); done {
+		if _, done := a.maneuver.HandleKey(keytest.Code(tea.KeyRight), c.Nodes); done {
 			t.Fatalf("right press %d unexpectedly ended the form", i)
 		}
 	}
 
-	cmd, ok := a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}, c.Nodes)
+	cmd, ok := a.maneuver.HandleKey(keytest.Code(tea.KeyEnter), c.Nodes)
 	if !ok || cmd == nil {
 		t.Fatal("Enter did not commit")
 	}
@@ -735,16 +736,16 @@ func TestEditedAdvisoryNudgeKeepsIdentityAndAutoWarpHonorsIt(t *testing.T) {
 	// LoadNode focuses the mode field (0); tab twice to reach the Δv
 	// input (2), clear the loaded "20", and type a genuinely different
 	// value.
-	a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyTab}, c.Nodes)
-	a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyTab}, c.Nodes)
+	a.maneuver.HandleKey(keytest.Code(tea.KeyTab), c.Nodes)
+	a.maneuver.HandleKey(keytest.Code(tea.KeyTab), c.Nodes)
 	for i := 0; i < 4; i++ {
-		a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyBackspace}, c.Nodes)
+		a.maneuver.HandleKey(keytest.Code(tea.KeyBackspace), c.Nodes)
 	}
 	for _, r := range "999" {
-		a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}, c.Nodes)
+		a.maneuver.HandleKey(keytest.Runes([]rune{r}), c.Nodes)
 	}
 
-	cmd2, ok2 := a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}, c.Nodes)
+	cmd2, ok2 := a.maneuver.HandleKey(keytest.Code(tea.KeyEnter), c.Nodes)
 	if !ok2 || cmd2 == nil {
 		t.Fatal("Enter did not commit")
 	}
@@ -816,7 +817,7 @@ func TestEditedSpacingBurnKeepsItsPeriod(t *testing.T) {
 			TriggerTime: a.world.Clock.SimTime.Add(time.Hour), AdvisoryKey: sim.AdvisoryKeySpacing,
 		})
 		a.maneuver.LoadNode(0, c.Nodes[0])
-		cmd, ok := a.maneuver.HandleKey(tea.KeyMsg{Type: tea.KeyEnter}, c.Nodes)
+		cmd, ok := a.maneuver.HandleKey(keytest.Code(tea.KeyEnter), c.Nodes)
 		if !ok || cmd == nil {
 			t.Fatal("Enter did not commit")
 		}
@@ -869,12 +870,12 @@ func TestArrowsTurnTheInertialHoldNotTheTrims(t *testing.T) {
 		step float64
 		up   bool // pitch (elevation changes) vs heading (stays level)
 	}{
-		{"left", tea.KeyMsg{Type: tea.KeyLeft}, 5, false},
-		{"right", tea.KeyMsg{Type: tea.KeyRight}, 5, false},
-		{"up", tea.KeyMsg{Type: tea.KeyUp}, 5, true},
-		{"down", tea.KeyMsg{Type: tea.KeyDown}, 5, true},
-		{"alt+left", tea.KeyMsg{Type: tea.KeyLeft, Alt: true}, 1, false},
-		{"alt+up", tea.KeyMsg{Type: tea.KeyUp, Alt: true}, 1, true},
+		{"left", keytest.Code(tea.KeyLeft), 5, false},
+		{"right", keytest.Code(tea.KeyRight), 5, false},
+		{"up", keytest.Code(tea.KeyUp), 5, true},
+		{"down", keytest.Code(tea.KeyDown), 5, true},
+		{"alt+left", keytest.Alt(keytest.Code(tea.KeyLeft)), 1, false},
+		{"alt+up", keytest.Alt(keytest.Code(tea.KeyUp)), 1, true},
 	}
 	for _, tc := range cases {
 		a, err := New(nil)
@@ -899,7 +900,7 @@ func TestArrowsTurnTheInertialHoldNotTheTrims(t *testing.T) {
 	}
 	a, _ := New(nil)
 	a.world.ActiveCraft().AttitudeMode = spacecraft.BurnPrograde
-	a.Update(tea.KeyMsg{Type: tea.KeyRight})
+	a.Update(keytest.Code(tea.KeyRight))
 	if a.world.ActiveCraft().PitchTrim == 0 {
 		t.Error("→ under Prograde no longer trims")
 	}
@@ -913,8 +914,8 @@ func TestSurfaceMarksCardFlipsPersistsAndSwallows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	press := func(r rune) { a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}) }
-	a.Update(tea.KeyMsg{Type: tea.KeyF3})
+	press := func(r rune) { a.Update(keytest.Runes([]rune{r})) }
+	a.Update(keytest.Code(tea.KeyF3))
 	if !a.marksCardOpen {
 		t.Fatal("F3 did not open the marks card")
 	}
@@ -932,7 +933,7 @@ func TestSurfaceMarksCardFlipsPersistsAndSwallows(t *testing.T) {
 	if !a.orbitView.Settings().ChipEnabled(settings.ChipMarksWrecks) {
 		t.Error("f also switched wrecks off")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.marksCardOpen {
 		t.Error("esc left the card open")
 	}
@@ -1008,7 +1009,7 @@ func TestF8FlipsLookNamesItAndSavesForLocalPlayer(t *testing.T) {
 		look  settings.Look
 		flash string
 	}{{settings.LookSolidCoarse, "look: solid, coarse"}, {settings.LookSolidFine, "look: solid, fine"}} {
-		a.Update(tea.KeyMsg{Type: tea.KeyF8})
+		a.Update(keytest.Code(tea.KeyF8))
 		if got := a.orbitView.Settings().LookMode(); got != step.look {
 			t.Fatalf("after F8 look = %q, want %q", got, step.look)
 		}
@@ -1022,7 +1023,7 @@ func TestF8FlipsLookNamesItAndSavesForLocalPlayer(t *testing.T) {
 	if other.orbitView.Settings().LookMode() != settings.LookDots {
 		t.Error("another seat's look moved with this seat's F8")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	a.Update(keytest.Code(tea.KeyF8))
 	if a.orbitView.Settings().LookMode() != settings.LookDots || a.statusMsg != "look: dots" {
 		t.Errorf("second F8: look %q flash %q, want dots", a.orbitView.Settings().LookMode(), a.statusMsg)
 	}
@@ -1043,7 +1044,7 @@ func TestF6StepsGroundNamesItAndSaves(t *testing.T) {
 		g     settings.Ground
 		flash string
 	}{{settings.GroundRelief, "ground: relief only"}, {settings.GroundClouds, "ground: clouds only"}, {settings.GroundNone, "ground: neither"}, {settings.GroundAll, "ground: clouds and relief"}} {
-		a.Update(tea.KeyMsg{Type: tea.KeyF6})
+		a.Update(keytest.Code(tea.KeyF6))
 		if got := a.orbitView.Settings().GroundMode(); got != step.g || a.statusMsg != step.flash {
 			t.Fatalf("after F6 ground %q flash %q, want %q %q", got, a.statusMsg, step.g, step.flash)
 		}
@@ -1059,7 +1060,7 @@ func TestF6StepsGroundNamesItAndSaves(t *testing.T) {
 	var onRoster settings.Ground
 	g.guestSave = func(*sim.World) error { return nil }
 	g.SetGuestGround("", func(x settings.Ground) error { onRoster = x; return nil })
-	g.Update(tea.KeyMsg{Type: tea.KeyF6})
+	g.Update(keytest.Code(tea.KeyF6))
 	if g.orbitView.Settings().GroundMode() != settings.GroundRelief || onRoster != settings.GroundRelief {
 		t.Errorf("guest F6: ground %q, roster %q; want relief on both", g.orbitView.Settings().GroundMode(), onRoster)
 	}
@@ -1075,7 +1076,7 @@ func TestF8InAGuestSessionNeverWritesTheHostsSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.guestSave = func(*sim.World) error { return nil }
-	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	a.Update(keytest.Code(tea.KeyF8))
 	if a.orbitView.Settings().LookMode() != settings.LookSolidCoarse {
 		t.Fatal("the guest's own look did not flip")
 	}
@@ -1135,12 +1136,12 @@ func TestF8InAGuestSessionSavesToTheRosterSink(t *testing.T) {
 		}
 		return nil
 	})
-	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	a.Update(keytest.Code(tea.KeyF8))
 	if len(got) != 1 || got[0] != settings.LookSolidCoarse {
 		t.Fatalf("sink got %v, want [solid-coarse]", got)
 	}
 	fail = true
-	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	a.Update(keytest.Code(tea.KeyF8))
 	if a.statusMsg != "look not saved on the roster" {
 		t.Errorf("flash after failed save = %q", a.statusMsg)
 	}
@@ -1268,7 +1269,7 @@ func TestSpaceAtADockingJointDoesNothingAndSaysNothing(t *testing.T) {
 	a.world.DockCrafts(0, 1)
 	n := len(a.world.ActiveCraft().Stages)
 	a.statusMsg = ""
-	pressMsg(a, tea.KeyMsg{Type: tea.KeySpace})
+	pressMsg(a, keytest.Space())
 	if a.statusMsg != "" {
 		t.Errorf("flash %q, want none", a.statusMsg)
 	}
@@ -1314,13 +1315,13 @@ func TestUndockListPicksTheVesselToPart(t *testing.T) {
 	if r := a.card.Render(); !strings.Contains(r, "PPE  axial 1") || !strings.Contains(r, "Dragon-1  axial 2") {
 		t.Errorf("list lacks the rows:\n%s", r)
 	}
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEsc})
+	pressMsg(a, keytest.Code(tea.KeyEsc))
 	if len(a.world.Crafts) != 1 || a.card != nil {
 		t.Fatalf("esc: %d vessels, card up %v", len(a.world.Crafts), a.card != nil)
 	}
 	a, _ = pressUndock(t, a)
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyUp})
-	pressMsg(a, tea.KeyMsg{Type: tea.KeyEnter})
+	pressMsg(a, keytest.Code(tea.KeyUp))
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	// the flown component is the spawned Gateway's first block, PPE: it keeps the slot
 	if len(a.world.Crafts) != 2 || a.world.Crafts[0].Name != "PPE" || a.world.Crafts[1].Name != "Gateway-1" || len(a.world.Crafts[1].DockedComponents) != 2 {
 		t.Errorf("up, enter: %d vessels, want PPE out and Gateway-1 (HALO + Dragon) staying", len(a.world.Crafts))
@@ -1403,7 +1404,7 @@ func TestSettingsCoverageRowSharesTheLapCycle(t *testing.T) {
 	for i, c := range settings.AllChips {
 		if c == settings.ChipCoverageNow {
 			for ; i > 0; i-- {
-				a.Update(tea.KeyMsg{Type: tea.KeyDown})
+				a.Update(keytest.Code(tea.KeyDown))
 			}
 		}
 	}
@@ -1412,7 +1413,7 @@ func TestSettingsCoverageRowSharesTheLapCycle(t *testing.T) {
 		return [2]bool{s.ChipEnabled(settings.ChipCoverageNow), s.CoverageLap}
 	}
 	for i, want := range [][2]bool{{false, true}, {false, false}, {true, false}} { // lap, off, now
-		a.Update(tea.KeyMsg{Type: tea.KeySpace})
+		a.Update(keytest.Space())
 		if got := state(); got != want {
 			t.Fatalf("Settings press %d: now,lap = %v, want %v", i+1, got, want)
 		}
@@ -1438,7 +1439,7 @@ func TestF7CyclesCoverageTintFromTheMap(t *testing.T) {
 		want  [2]bool
 		flash string
 	}{{[2]bool{false, true}, "coverage: over a lap"}, {[2]bool{false, false}, "coverage: off"}, {[2]bool{true, false}, "coverage: now"}} {
-		a.Update(tea.KeyMsg{Type: tea.KeyF7})
+		a.Update(keytest.Code(tea.KeyF7))
 		if got := state(a.orbitView.Settings()); got != step.want {
 			t.Fatalf("F7 press %d: now,lap = %v, want %v", i+1, got, step.want)
 		}
@@ -1478,7 +1479,7 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	if _, block := count(); block != 0 {
 		t.Errorf("dots look: %d block cells in the planner, want 0", block)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyF8})
+	a.Update(keytest.Code(tea.KeyF8))
 	if braille, block := count(); block <= braille {
 		t.Errorf("solid look: braille=%d block=%d in the planner, want blocks to dominate", braille, block)
 	}
@@ -1587,25 +1588,25 @@ func TestTargetMenuSlashFindsAndKeepsWarp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	a.Update(keytest.Runes([]rune{'t'}))
 	if !a.targetMenuOpen {
 		t.Fatal("t did not open the card")
 	}
 	a.world.Clock.WarpIdx = 4
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	a.Update(keytest.Runes([]rune{'/'}))
 	if a.world.Clock.WarpIdx != 4 || !a.targetMenu.CapturingText() || !a.capturingText() {
 		t.Errorf("after /: warp %d, find up %v, app captures %v; want 4, true, true",
 			a.world.Clock.WarpIdx, a.targetMenu.CapturingText(), a.capturingText())
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'.'}})
+	a.Update(keytest.Runes([]rune{'.'}))
 	if a.world.Clock.WarpIdx == 4 {
 		t.Error("`.` stopped warping while finding")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if !a.targetMenuOpen || a.targetMenu.CapturingText() {
 		t.Error("first esc should clear the find line and keep the card")
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	a.Update(keytest.Code(tea.KeyEsc))
 	if a.targetMenuOpen {
 		t.Error("second esc did not close the card")
 	}
@@ -1618,10 +1619,10 @@ func TestTargetMenuPointFieldTakesDecimalPoint(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
+	a.Update(keytest.Runes([]rune{'t'}))
 	a.world.Clock.WarpIdx = 4
 	for _, r := range "p-89.5 0" {
-		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		a.Update(keytest.Runes([]rune{r}))
 	}
 	if a.world.Clock.WarpIdx != 4 {
 		t.Errorf("a `.` in the point field moved warp to %d", a.world.Clock.WarpIdx)
@@ -1630,7 +1631,7 @@ func TestTargetMenuPointFieldTakesDecimalPoint(t *testing.T) {
 		t.Errorf("field read %v %v ok=%v, want -89.5 0", lat, lon, ok)
 	}
 	n := len(a.world.Sites)
-	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	a.Update(keytest.Code(tea.KeyEnter))
 	if len(a.world.Sites) != n+1 || a.world.Sites[n].Name != "point -89.5 0" {
 		t.Errorf("enter did not make the point: %d sites, last %+v", len(a.world.Sites), a.world.Sites[len(a.world.Sites)-1])
 	}
