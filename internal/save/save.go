@@ -181,8 +181,8 @@ import (
 // spacing burn by its estimate.
 //
 // Schema 29 (ADR 0081): Craft.ascent, the launch autopilot, with the lit engine
-// and throttle it flies on, and Craft.recovery, the landing-reserve solver's
-// memory. Absent decodes to no ascent and the engine off, the
+// and throttle it flies on, Craft.recovery, the landing-reserve solver's
+// memory, and a landing's spent correction look. Absent decodes to no ascent and the engine off, the
 // truth for every earlier save, so there is no transform; the bump makes a v28
 // binary refuse the file instead of dropping an ascent mid climb.
 const SchemaVersion = 29
@@ -235,6 +235,8 @@ type LandingWire struct {
 	NavAcrossM   float64 `json:"nav_across_m,omitempty"`
 	NavSeeded    bool    `json:"nav_seeded,omitempty"`
 	NavFixed     bool    `json:"nav_fixed,omitempty"` // additive in v22 (ADR 0004: omitempty, no bump); absent = an update may still fire
+	SawBoost     bool    `json:"saw_boost,omitempty"` // schema v29: a boostback was queued
+	Corrected    bool    `json:"corrected,omitempty"` // schema v29: the one correction look is spent
 }
 
 // RaiseWire is spacecraft.RaiseOrder on the wire (StartAt as UnixNano).
@@ -1056,6 +1058,9 @@ func payloadFromWorld(w *sim.World) Payload {
 		if wc.Ascent != nil && wc.Ascent.LitNano != 0 {
 			wc.Recovery = w.RecoveryMemoryOf(c.ID)
 		}
+		if wc.Landing != nil {
+			wc.Landing.SawBoost, wc.Landing.Corrected = w.CorrectionLook(c.ID)
+		}
 		p.Crafts = append(p.Crafts, wc)
 	}
 	p.ActiveCraftIdx = w.ActiveCraftIdx
@@ -1142,6 +1147,9 @@ func worldFromPayload(p Payload, systems []bodies.System) (*sim.World, error) {
 		w.Crafts = append(w.Crafts, c)
 		if c.Ascent != nil && c.ManualBurn != nil {
 			w.SetRecoveryMemory(c.ID, wc.Recovery)
+		}
+		if wc.Landing != nil {
+			w.SetCorrectionLook(c, wc.Landing.SawBoost, wc.Landing.Corrected)
 		}
 	}
 	w.NextCraftID = p.NextCraftID
