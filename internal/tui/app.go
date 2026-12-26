@@ -2144,6 +2144,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				default:
 					a.flash("Site+ off")
 				}
+			} else if a.world.RCSActive() && !wasBurning && c.ActiveBurn == nil {
+				a.flash("engine: rcs (press r for main)")
+				a.orbitView.BlinkEngineMode(flashLifetime)
 			}
 			a.world.RecordAction(missions.ActionToggleBurn) // ADR 0025 §7
 			// Ignite only when the engine actually lit (not on a cut, and

@@ -647,3 +647,44 @@ func TestEngineBoxBadgeCountsToDryUntilALandingWorks(t *testing.T) {
 		t.Errorf("climb read DRY T- on %d ticks, the cutoff clock on %d, switched %d times; want both and one switch", dry, cut, flips)
 	}
 }
+
+// `b` in rcs mode blinks the mode: cell amber, without moving it, until the time
+// is up or the player leaves rcs.
+func TestEngineModeBlinksInRCS(t *testing.T) {
+	orig := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(orig)
+	theme := launchThemeForTest()
+	theme.Warning = lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorWarning))
+	v := NewOrbitView(theme)
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	c.EngineMode = spacecraft.EngineRCS
+	at := time.UnixMilli(0)
+	v.SetBlinkClock(func() time.Time { return at })
+	plain := v.buildEngineBox(w)[1]
+	v.BlinkEngineMode(3 * time.Second)
+	for _, tc := range []struct {
+		ms    int64
+		mode  spacecraft.EngineMode
+		amber bool
+	}{
+		{150, spacecraft.EngineRCS, false},
+		{450, spacecraft.EngineRCS, true},
+		{450, spacecraft.EngineMain, false},
+		{2999, spacecraft.EngineRCS, true},
+		{3000, spacecraft.EngineRCS, false},
+	} {
+		at, c.EngineMode = time.UnixMilli(tc.ms), tc.mode
+		row := v.buildEngineBox(w)[1]
+		if got := strings.Contains(row, theme.Warning.Render("rcs")) && strings.Contains(row, theme.Warning.Render("mode:")); got != tc.amber {
+			t.Errorf("%d ms, %s: amber = %v, want %v: %q", tc.ms, tc.mode, got, tc.amber, row)
+		}
+		if tc.mode == spacecraft.EngineRCS && lipgloss.Width(row) != lipgloss.Width(plain) {
+			t.Errorf("%d ms: row width %d, want %d", tc.ms, lipgloss.Width(row), lipgloss.Width(plain))
+		}
+	}
+}

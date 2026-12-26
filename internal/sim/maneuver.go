@@ -114,6 +114,7 @@ func (w *World) ToggleManualBurn() {
 	if c == nil {
 		return
 	}
+	w.burnKeyFoundLit = c.ManualBurn != nil
 	if c.ManualBurn != nil {
 		if c.Ascent != nil && !w.canCommand(c) {
 			return // the engine is the ascent's, and it takes no command
