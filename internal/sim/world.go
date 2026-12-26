@@ -580,6 +580,10 @@ type World struct {
 	// HUD reads CommBlockedFlash. Session scoped, not persisted.
 	commBlockedUntil time.Time
 
+	// burnKeyFoundLit: the engine was burning when the last `b` arrived, so the
+	// Flight Recording can tell a cut from a press that did nothing.
+	burnKeyFoundLit bool
+
 	// enabledMissionPrograms gates which mission programs (ADR 0025 §2 Program
 	// tag) the evaluator and player surface treat as active (v0.21 Slice 7).
 	// A nil map means "all programs enabled" — the back-compat default for

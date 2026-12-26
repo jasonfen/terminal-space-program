@@ -1050,14 +1050,22 @@ func TestThrottleEngineAndRODRows(t *testing.T) {
 	if got, want := lastEv(t, path), "throttle_up: 70%"; got != want {
 		t.Errorf("throttle row = %q, want %q", got, want)
 	}
-	w.RecordAction(missions.ActionToggleBurn)
-	if got := lastEv(t, path); got != "toggle_burn: cut" {
-		t.Errorf("engine row = %q, want toggle_burn: cut", got)
-	}
-	c.ManualBurn = &spacecraft.ManualBurn{}
-	w.RecordAction(missions.ActionToggleBurn)
-	if got := lastEv(t, path); got != "toggle_burn: lit" {
-		t.Errorf("engine row = %q, want toggle_burn: lit", got)
+	for _, b := range []struct {
+		mode     spacecraft.EngineMode
+		throttle float64
+		want     string
+	}{
+		{spacecraft.EngineMain, 0.7, "lit"},
+		{spacecraft.EngineMain, 0.7, "cut"},
+		{spacecraft.EngineMain, 0, "ignored"},
+		{spacecraft.EngineRCS, 0.7, "ignored (rcs)"},
+	} {
+		c.EngineMode, c.Throttle = b.mode, b.throttle
+		w.ToggleManualBurn()
+		w.RecordAction(missions.ActionToggleBurn)
+		if got := lastEv(t, path); got != "toggle_burn: "+b.want {
+			t.Errorf("engine row = %q, want toggle_burn: %s", got, b.want)
+		}
 	}
 	w2, c2, path2 := siteRecWorld(t)
 	c2.Landing.Engaged, c2.Landing.Nose, c2.Landing.Phase = true, false, spacecraft.PhaseApproach

@@ -303,6 +303,9 @@ type OrbitView struct {
 	// blinkNow overrides the wall clock behind the vessel blink (tests).
 	blinkNow func() time.Time
 
+	// modeBlinkUntil: ENGINE's mode: cell blinks until then (BlinkEngineMode).
+	modeBlinkUntil time.Time
+
 	// descentStopCache / descentStopCacheComputes: the predict-on-change
 	// cache for the descent corridor's integrated stop-burn forecast and
 	// "burn at" search (issue #377), following the same discipline as
@@ -577,11 +580,14 @@ func (v *OrbitView) blinkVesselColor() render.Color {
 // pink half of the vessel blink. The navball's locked marker blinks on the
 // same clock: the rung segment shows in this half, the marker in the other.
 func (v *OrbitView) blinkSecondHalf() bool {
-	now := time.Now
+	return v.blinkClock().UnixMilli()/vesselBlinkMs%2 != 0
+}
+
+func (v *OrbitView) blinkClock() time.Time {
 	if v.blinkNow != nil {
-		now = v.blinkNow
+		return v.blinkNow()
 	}
-	return now().UnixMilli()/vesselBlinkMs%2 != 0
+	return time.Now()
 }
 
 // vesselBlinkPink is the pink half of the blink (Jason, 2026-12-14). A light

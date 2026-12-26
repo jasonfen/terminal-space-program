@@ -43,12 +43,31 @@ func (v *OrbitView) buildEngineBox(w *sim.World) []string {
 		}
 	}
 	label, throttle := engineThrottleTarget(c)
+	modeLabel, mode := v.engineModeCell(c)
 	return []string{
 		title,
-		chipRow2(engineCols, label, v.engineThrottleLabelAt(w, c, throttle), "mode:", c.EngineMode.String()),
+		chipRow2(engineCols, label, v.engineThrottleLabelAt(w, c, throttle), modeLabel, mode),
 		v.engineTWRCell(c),
 		v.engineNodeLine(w, c),
 	}
+}
+
+// engineModeBlinkMs is each half of the mode: blink.
+const engineModeBlinkMs = 300
+
+// BlinkEngineMode blinks ENGINE's mode: cell for d: `b` was pressed in rcs mode,
+// where it lights nothing.
+func (v *OrbitView) BlinkEngineMode(d time.Duration) { v.modeBlinkUntil = v.blinkClock().Add(d) }
+
+// engineModeCell is the mode: label and value, amber in the lit half of a blink.
+// Leaving rcs ends the blink.
+func (v *OrbitView) engineModeCell(c *spacecraft.Spacecraft) (label, value string) {
+	label, value = "mode:", c.EngineMode.String()
+	left := v.modeBlinkUntil.Sub(v.blinkClock()).Milliseconds()
+	if c.EngineMode == spacecraft.EngineRCS && left > 0 && left/engineModeBlinkMs%2 == 0 {
+		return v.theme.Warning.Render(label), v.theme.Warning.Render(value)
+	}
+	return label, value
 }
 
 // engineTitleWithQueue right-aligns the queued node's over-budget "⚠" and
