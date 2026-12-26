@@ -59,11 +59,11 @@ type captureDone struct{}
 // TestShiftedKeysWorkInEveryTerminalKeyMode: a terminal in xterm
 // modifyOtherKeys mode (Ghostty after another program switched it on)
 // sends shift+\ as ESC[27;2;124~, and a kitty-protocol terminal as
-// ESC[124;2u or ESC[92;2u; | (reset trims) and Z/X (throttle 10%) once did
+// ESC[124;2u; | (reset trims) and Z/X (throttle 10%) once did
 // nothing at all in those (Jason's playtest 2026-10-04). Fed as real bytes,
 // through App.Update, each must act as the key the player pressed.
 func TestShiftedKeysWorkInEveryTerminalKeyMode(t *testing.T) {
-	resets := []string{"\x1b[27;2;124~", "\x1b[124;2u", "\x1b[92;2u"}
+	resets := []string{"\x1b[27;2;124~", "\x1b[124;2u"}
 	for i, msg := range parsedEach(t, resets...) {
 		raw := resets[i]
 		a, c := padApp(t)
@@ -153,6 +153,8 @@ func TestDecodeModifiedKeyTable(t *testing.T) {
 		{"\x1bOP", "f1"},
 		{"\x1b[20~", "f9"},
 	}
+	// Not here: a kitty symbol with shift held (ESC[92;2u for |). In the one
+	// kitty mode the game turns on, a key that types text arrives as that text.
 	// One real parse of every row plus a key release.
 	raws := make([]string, 0, len(rows)+1)
 	for _, r := range rows {
