@@ -19,7 +19,7 @@ import (
 // the menu, a vessel switch from the sim side, a world swap from a load.
 // The tests mutate that state directly and then drive the real Update.
 
-func askShown(a *App) bool { return a.card != nil && !strings.Contains(a.View(), "[y/n]") }
+func askShown(a *App) bool { return a.card != nil && !strings.Contains(a.View().Content, "[y/n]") }
 
 func TestTransposeAskDropsWhenScreenChanges(t *testing.T) {
 	a := apolloReadyApp(t)

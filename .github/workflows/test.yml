@@ -111,7 +111,11 @@ jobs:
       # does not update it in flake.nix fails here, the new hash on "got:".
       - name: nix build (flake)
         run: |
-          nix build .#default -L && ./result/bin/terminal-space-program --version
+          # One command a line: a failure in "a && b" does not stop the step, and
+          # the recipe build's leftover result link then passed the test below.
+          rm -f result
+          nix build .#default -L
+          ./result/bin/terminal-space-program --version
           # The package installs the game and nothing else (no dev tools).
           test "$(ls result/bin)" = terminal-space-program
 

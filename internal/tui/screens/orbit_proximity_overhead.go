@@ -16,7 +16,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -282,17 +282,17 @@ func (v *OrbitView) drawOverhead(w *sim.World, st sim.ProximityState) (alongBarM
 		c.PlotPolylineClass(tr, render.ColorPredictedPath, widgets.ClassPlanned)
 	}
 	if m.hasStop {
-		c.SetCellOverlayColored(pt(m.stop[0], m.stop[1]), landingStopGlyph, lipgloss.Color(render.ColorPredictedPath))
+		c.SetCellOverlayColored(pt(m.stop[0], m.stop[1]), landingStopGlyph, lipgloss.Color(string(render.ColorPredictedPath)))
 	}
 	// ⌖ first, ⚑ over it, as the side picture does.
 	differs := computerSiteWorld(st).Sub(st.TargetWorld).Norm() > 0.5
-	c.SetCellOverlayColored(pt(m.cs[0], m.cs[1]), computerSiteGlyph, lipgloss.Color(render.ColorTarget))
+	c.SetCellOverlayColored(pt(m.cs[0], m.cs[1]), computerSiteGlyph, lipgloss.Color(string(render.ColorTarget)))
 	if flagRevealed(differs, st.RangeM) {
-		c.SetCellOverlayColored(pt(0, 0), landingSiteMark(w), lipgloss.Color(render.ColorTarget))
+		c.SetCellOverlayColored(pt(0, 0), landingSiteMark(w), lipgloss.Color(string(render.ColorTarget)))
 	}
 	for _, z := range m.lzs { // the digit at each centre; the flown-to LZ has the flag
 		if z.n != m.flown {
-			c.SetCellOverlayColored(pt(z.along, z.left), rune('0'+z.n), lipgloss.Color(lzCol))
+			c.SetCellOverlayColored(pt(z.along, z.left), rune('0'+z.n), lipgloss.Color(string(lzCol)))
 		}
 	}
 	for _, z := range m.stand { // a standing vessel, on its LZ
@@ -300,7 +300,7 @@ func (v *OrbitView) drawOverhead(w *sim.World, st sim.ProximityState) (alongBarM
 		if z.color != "" {
 			col = render.Color(z.color)
 		}
-		c.SetCellOverlayColored(pt(z.along, z.left), overheadStandGlyph, lipgloss.Color(col))
+		c.SetCellOverlayColored(pt(z.along, z.left), overheadStandGlyph, lipgloss.Color(string(col)))
 	}
 
 	// You, with the ground-velocity stub (dotted) and the thrust pointer (solid).
@@ -322,7 +322,7 @@ func (v *OrbitView) drawOverhead(w *sim.World, st sim.ProximityState) (alongBarM
 			c.PlotPolylineClass([]orbital.Vec3{here, here.Add(d.Scale(n / pxPerM))}, render.ColorWarning, widgets.ClassReal)
 		}
 	}
-	c.SetCellOverlayColored(here, '➤', lipgloss.Color(own))
+	c.SetCellOverlayColored(here, '➤', lipgloss.Color(string(own)))
 	return alongBarM, crossBarM
 }
 

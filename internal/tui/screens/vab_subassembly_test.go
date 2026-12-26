@@ -47,6 +47,10 @@ func stackOf(v *VAB, at int, parts ...string) {
 
 func typeText(v *VAB, s string) {
 	for _, r := range s {
+		if r == ' ' {
+			v.HandleKey(KeySpace) // as the app sends the space bar
+			continue
+		}
 		v.HandleKey(string(r))
 	}
 }

@@ -37,7 +37,6 @@ func loadSolBody(t *testing.T, id string) bodies.CelestialBody {
 // survives the per-cell dominant-color aggregation and is actually
 // visible, not averaged away.
 func TestTerminatorReachesDistinctCells(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1")
 	c := NewCanvas(40, 20)
 	c.SetScale(1)
 	c.Center(orbital.Vec3{})

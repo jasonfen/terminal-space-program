@@ -8,9 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -203,19 +200,12 @@ func TestUnfoldedPlaneAngleDegDoesNotFoldPastNinety(t *testing.T) {
 
 // TestDepartRowNeverWarningColoured pins ADR 0050's Consequences: "depart:
 // takes no Warning colour. It states a fact rather than a hazard." Uses
-// plainThemeColored (distinguishable ANSI per style, unlike
-// chipTestTheme's no-op styles) with the color profile forced to ANSI
-// (go test's non-TTY stdout would otherwise make every Render a no-op
-// regardless of style, per TestOrbitChipSubSurfacePeriapsisIsWarningColoured's
-// own doc comment), on a pad whose depart value (~52°, the high end of
-// the Earth swing) sits well past the 30° threshold that DOES colour
-// the neighbouring Δincl row: proving the absence is deliberate, not
-// an artifact of a low number that would never have triggered Warning
-// anyway.
+// plainThemeColored (distinguishable ANSI per style, unlike chipTestTheme's
+// no-op styles) on a pad whose depart value (~52°, the high end of the Earth
+// swing) sits well past the 30° threshold that DOES colour the neighbouring
+// Δincl row: proving the absence is deliberate, not an artifact of a low
+// number that would never have triggered Warning anyway.
 func TestDepartRowNeverWarningColoured(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	w, c := spawnLandedOnEarthAt28p6(t)
 	v := NewOrbitView(plainThemeColored())

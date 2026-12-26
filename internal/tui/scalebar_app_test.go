@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
-// App-level guards for #602: the bar is in what App.View() returns, in every
+// App-level guards for #602: the bar is in what App.View().Content returns, in every
 // map projection the `v` key reaches, follows the zoom and focus keys, and
 // is there in the Proximity and launch views. (Honesty against the canvas is
 // pinned in screens/scalebar_test.go, where the canvas is reachable.)
@@ -20,7 +20,7 @@ var appScaleBarRE = regexp.MustCompile(`├─+┤ \d+(?:\.\d+)? (?:m|km|Mm|Gm|A
 var ansiRE = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
 
 func appBar(a *App) string {
-	return appScaleBarRE.FindString(ansiRE.ReplaceAllString(a.View(), ""))
+	return appScaleBarRE.FindString(ansiRE.ReplaceAllString(a.View().Content, ""))
 }
 
 func sizedApp(t *testing.T, cols, rows int) *App {
@@ -33,7 +33,7 @@ func sizedApp(t *testing.T, cols, rows int) *App {
 	return a
 }
 
-func runeKey(r rune) tea.KeyMsg { return keytest.Runes([]rune{r}) }
+func runeKey(r rune) tea.KeyPressMsg { return keytest.Runes([]rune{r}) }
 
 var scaleBarSizes = [][2]int{{140, 40}, {181, 49}}
 
@@ -43,7 +43,7 @@ func TestScaleBarAppEveryProjectionViaTheVKey(t *testing.T) {
 		a.world.ViewMode = sim.ViewTilted
 		for i := 0; i < len(sim.ProjectionViewModes); i++ {
 			if bar := appBar(a); bar == "" {
-				t.Errorf("%dx%d %s: App.View() has no scale bar", sz[0], sz[1], a.world.ViewMode.Label())
+				t.Errorf("%dx%d %s: App.View().Content has no scale bar", sz[0], sz[1], a.world.ViewMode.Label())
 			}
 			a.Update(runeKey('v'))
 		}
@@ -98,7 +98,7 @@ func TestScaleBarAppProximityAndLaunch(t *testing.T) {
 			t.Fatalf("setup: not in the launch view (%s)", a.world.ViewMode)
 		}
 		if bar := appBar(a); bar == "" {
-			t.Errorf("%dx%d: launch view has no scale bar\n%s", sz[0], sz[1], strings.Split(a.View(), "\n")[sz[1]-2])
+			t.Errorf("%dx%d: launch view has no scale bar\n%s", sz[0], sz[1], strings.Split(a.View().Content, "\n")[sz[1]-2])
 		}
 	}
 }

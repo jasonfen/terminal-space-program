@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/recorder"
@@ -186,7 +186,7 @@ func TestQuitClosesRecording(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a, dir := recApp(t)
 			rec := a.world.Recording
-			a.Update(keytest.Code(tea.KeyCtrlC))
+			a.Update(keytest.Code('c', tea.ModCtrl))
 			var cmd tea.Cmd
 			for _, k := range c.keys {
 				_, cmd = a.Update(keyRunes(k))

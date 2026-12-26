@@ -26,7 +26,6 @@ func newRingCacheTestCanvas() *Canvas {
 // (first draw) produces byte-identical canvas output to the uncached
 // RingTiltedOutlineTagged.
 func TestRingTiltedOutlineCachedTaggedMatchesUncached(t *testing.T) {
-	forceANSIColor(t)
 	center, e1, e2, r := testRingEmbedding()
 	tag := CellTag{Color: "#00FF00"}
 
@@ -45,7 +44,6 @@ func TestRingTiltedOutlineCachedTaggedMatchesUncached(t *testing.T) {
 // second call is a cache hit (no recompute) and still renders the same
 // picture.
 func TestRingTiltedOutlineCachedTaggedHitsOnRepeat(t *testing.T) {
-	forceANSIColor(t)
 	center, e1, e2, r := testRingEmbedding()
 	tag := CellTag{Color: "#00FF00"}
 
@@ -72,7 +70,6 @@ func TestRingTiltedOutlineCachedTaggedHitsOnRepeat(t *testing.T) {
 // TestRingTiltedOutlineCachedTaggedColorOnlyChangeStillHits confirms the
 // cache is keyed on GEOMETRY, not color.
 func TestRingTiltedOutlineCachedTaggedColorOnlyChangeStillHits(t *testing.T) {
-	forceANSIColor(t)
 	center, e1, e2, r := testRingEmbedding()
 
 	c := newRingCacheTestCanvas()
@@ -123,7 +120,6 @@ func TestRingTiltedOutlineCachedTaggedEmptyCurveIDNeverCaches(t *testing.T) {
 // confirming the assertions actually exercise the view-state coverage
 // rather than passing regardless of what the key contains.
 func TestRingTiltedOutlineCachedTaggedBustsOnViewChange(t *testing.T) {
-	forceANSIColor(t)
 	center, e1, e2, r := testRingEmbedding()
 
 	cases := []struct {
@@ -167,7 +163,6 @@ func TestRingTiltedOutlineCachedTaggedBustsOnViewChange(t *testing.T) {
 // (well past quantization) change to the ring's own embedding — center,
 // basis, or radius — busts the cache too.
 func TestRingTiltedOutlineCachedTaggedBustsOnEmbeddingChange(t *testing.T) {
-	forceANSIColor(t)
 	center, e1, e2, r := testRingEmbedding()
 
 	cases := []struct {

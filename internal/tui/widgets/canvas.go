@@ -7,7 +7,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -218,7 +218,7 @@ type Canvas struct {
 	// readout) can render in the theme palette even though they sit on
 	// untagged background cells. Cells absent from this map fall back to
 	// the pixelTag-derived color (terminal default when untagged).
-	cellOverlayColors map[[2]int]lipgloss.TerminalColor
+	cellOverlayColors map[[2]int]termColor
 
 	// cellBG is the per-cell background layer (#639): a tint behind
 	// whatever the cell draws, row-major cols*rows, "" = none. It is paint,
@@ -404,14 +404,14 @@ func (c *Canvas) SetCellOverlay(w orbital.Vec3, glyph rune) {
 // body's pixels outvote the glyph's own tag) — so e.g. a vessel marker
 // flips to Earth-blue while passing in front of Earth. Pinning keeps
 // vessel glyphs in their own color regardless of what's behind them.
-func (c *Canvas) SetCellOverlayColored(w orbital.Vec3, glyph rune, color lipgloss.TerminalColor) {
+func (c *Canvas) SetCellOverlayColored(w orbital.Vec3, glyph rune, color termColor) {
 	c.SetCellOverlayOffsetColored(w, 0, 0, glyph, color, false)
 }
 
 // SetCellOverlayOffsetColored is SetCellOverlayColored in the cell dCol
 // columns and dRow rows from the one w falls in (the vessel cross's arms).
 // With keep set, a cell that already holds an overlay keeps it.
-func (c *Canvas) SetCellOverlayOffsetColored(w orbital.Vec3, dCol, dRow int, glyph rune, color lipgloss.TerminalColor, keep bool) {
+func (c *Canvas) SetCellOverlayOffsetColored(w orbital.Vec3, dCol, dRow int, glyph rune, color termColor, keep bool) {
 	px, py, ok := c.Project(w)
 	if !ok {
 		return
@@ -428,7 +428,7 @@ func (c *Canvas) SetCellOverlayOffsetColored(w orbital.Vec3, dCol, dRow int, gly
 	}
 	c.cellOverlays[[2]int{cellX, cellY}] = glyph
 	if c.cellOverlayColors == nil {
-		c.cellOverlayColors = make(map[[2]int]lipgloss.TerminalColor)
+		c.cellOverlayColors = make(map[[2]int]termColor)
 	}
 	c.cellOverlayColors[[2]int{cellX, cellY}] = color
 }
@@ -516,10 +516,10 @@ func (c *Canvas) CellOccupied(col, row int) bool {
 // foreground to color, so corner-overlay HUD text reads in the theme
 // palette instead of the terminal default. Same right-going,
 // one-rune-per-cell, skip-out-of-bounds behavior as SetCellLabel.
-func (c *Canvas) SetCellLabelColored(col, row int, text string, color lipgloss.TerminalColor) {
+func (c *Canvas) SetCellLabelColored(col, row int, text string, color termColor) {
 	c.SetCellLabel(col, row, text)
 	if c.cellOverlayColors == nil {
-		c.cellOverlayColors = make(map[[2]int]lipgloss.TerminalColor)
+		c.cellOverlayColors = make(map[[2]int]termColor)
 	}
 	i := 0
 	for range text {
@@ -2156,7 +2156,7 @@ func (c *Canvas) String() string {
 	// Style.Render() is only ever called once per contiguous run of
 	// identically-styled cells now — same bytes out, far fewer calls.
 	var runBuf []rune
-	var runFg lipgloss.TerminalColor
+	var runFg termColor
 	var runBg render.Color
 	var runStyled bool
 	flushRun := func() {
@@ -2206,7 +2206,7 @@ func (c *Canvas) String() string {
 			}
 			color := ink.colorAt(cellIdx)
 			hasColor := color != ""
-			var fg lipgloss.TerminalColor = lipgloss.Color(color)
+			var fg termColor = lipgloss.Color(string(color))
 			// A pinned overlay color (SetCellLabelColored) wins over the
 			// pixelTag-derived cell color so labels render in the theme
 			// palette even on untagged background cells.
@@ -2275,7 +2275,7 @@ func (c *Canvas) CountColor(color render.Color) int {
 func (c *Canvas) CountOverlayColor(color render.Color) int {
 	n := 0
 	for _, oc := range c.cellOverlayColors {
-		if oc == lipgloss.Color(color) {
+		if oc == lipgloss.Color(string(color)) {
 			n++
 		}
 	}

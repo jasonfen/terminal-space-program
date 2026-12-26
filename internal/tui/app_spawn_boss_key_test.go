@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -30,7 +30,7 @@ func newSpawnApp(t *testing.T) *App {
 	return a
 }
 
-func pressMsg(a *App, msg tea.KeyMsg) {
+func pressMsg(a *App, msg tea.KeyPressMsg) {
 	a.Update(msg)
 }
 

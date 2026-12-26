@@ -38,10 +38,10 @@ func TestSpawnFormDragonRows(t *testing.T) {
 		}
 	}
 	want := map[string]struct{ group, crew string }{
-		"Falcon 9 - Crew Dragon": {"Mission Stacks", " crewed"},
+		"Falcon 9 - Crew Dragon":  {"Mission Stacks", " crewed"},
 		"Falcon 9 - Cargo Dragon": {"Mission Stacks", "uncrewed"},
-		"Dragon":            {"Landers & Capsules", " crewed"},
-		"Cargo Dragon":      {"Landers & Capsules", "uncrewed"},
+		"Dragon":                  {"Landers & Capsules", " crewed"},
+		"Cargo Dragon":            {"Landers & Capsules", "uncrewed"},
 	}
 	for name, w := range want {
 		row, ok := rows[name]

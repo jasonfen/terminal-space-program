@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -12,7 +12,7 @@ import (
 // GK Q3 (#589): F1 opens help from every screen, on that screen's own page,
 // and F1 or esc puts the player back exactly where they were: same screen,
 // same focus, any half-typed text kept. Everything runs through App.Update
-// and App.View() at 140x40; "exactly" is a byte-equal View.
+// and App.View().Content at 140x40; "exactly" is a byte-equal View.
 
 // typeText sends s one rune at a time, the way a terminal delivers typing.
 func typeText(a *App, s string) {
@@ -21,7 +21,7 @@ func typeText(a *App, s string) {
 	}
 }
 
-func f1() tea.KeyMsg { return keytest.Code(tea.KeyF1) }
+func f1() tea.KeyPressMsg { return keytest.Code(tea.KeyF1) }
 
 func helpTestApp(t *testing.T) *App {
 	t.Helper()
@@ -176,7 +176,7 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if a.active != c.screen {
 					t.Fatalf("setup: active = %v, want %v", a.active, c.screen)
 				}
-				before := a.View()
+				before := a.View().Content
 				if c.typed != "" && !strings.Contains(before, c.typed) {
 					t.Fatalf("setup: %q is not on screen before F1", c.typed)
 				}
@@ -186,7 +186,7 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if a.active != screenHelp {
 					t.Fatalf("F1 left the player on screen %v, want help", a.active)
 				}
-				if v := a.View(); !strings.Contains(v, c.page) {
+				if v := a.View().Content; !strings.Contains(v, c.page) {
 					t.Fatalf("help did not open on %q:\n%s", c.page, v)
 				}
 
@@ -201,10 +201,10 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if a.fromMenu != fromMenu {
 					t.Errorf("fromMenu changed %v -> %v across help", fromMenu, a.fromMenu)
 				}
-				if after := a.View(); after != before {
+				if after := a.View().Content; after != before {
 					t.Errorf("%s did not restore the screen exactly:\n--- before\n%s\n--- after\n%s", closer, before, after)
 				}
-				if c.typed != "" && !strings.Contains(a.View(), c.typed) {
+				if c.typed != "" && !strings.Contains(a.View().Content, c.typed) {
 					t.Errorf("typed text %q was thrown away", c.typed)
 				}
 			})
@@ -275,8 +275,8 @@ func TestQuestionMarkStaysATypedCharacterInNameBoxes(t *testing.T) {
 			if !c.in(a) {
 				t.Fatalf("? took the player out of the box (active=%v)", a.active)
 			}
-			if !strings.Contains(a.View(), "zq?") {
-				t.Errorf("? was not typed into the box:\n%s", a.View())
+			if !strings.Contains(a.View().Content, "zq?") {
+				t.Errorf("? was not typed into the box:\n%s", a.View().Content)
 			}
 			// Only F1 gets out, and it comes straight back with the text.
 			a.Update(f1())
@@ -284,7 +284,7 @@ func TestQuestionMarkStaysATypedCharacterInNameBoxes(t *testing.T) {
 				t.Fatalf("F1 did not open help from the box")
 			}
 			a.Update(f1())
-			if !strings.Contains(a.View(), "zq?") {
+			if !strings.Contains(a.View().Content, "zq?") {
 				t.Errorf("the typed name did not survive F1")
 			}
 		})
@@ -296,7 +296,7 @@ func TestQuestionMarkOpensHelpOnTheFormsPage(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "n")
 	press(a, "?")
-	if a.active != screenHelp || !strings.Contains(a.View(), "SPAWN FORM · ") {
+	if a.active != screenHelp || !strings.Contains(a.View().Content, "SPAWN FORM · ") {
 		t.Fatalf("? on the spawn form: active=%v", a.active)
 	}
 }

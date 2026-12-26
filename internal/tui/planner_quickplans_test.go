@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -75,7 +75,7 @@ func TestManeuverPlannerCtrlKStillClearsAll(t *testing.T) {
 	// HandleKey's ctrl+k path returns a tea.Cmd (NodeClearAllMsg) rather
 	// than mutating state directly — the same two-step a real bubbletea
 	// run loop performs: execute the Cmd, feed its Msg back through Update.
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	if cmd == nil {
 		t.Fatal("ctrl+k produced no Cmd")
 	}

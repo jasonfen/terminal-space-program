@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -250,7 +250,7 @@ func main() {
 	// live for headless/scripted parity.
 	model := serve.WrapHost(app, srv, servePort)
 
-	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseAllMotion())
+	p := tea.NewProgram(model)
 	final, runErr := p.Run()
 	// Recover any listener — the one --serve started, or one [h] started
 	// mid-session — from the final model (value-receiver wrapper carries

@@ -6,9 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 )
 
 func testRows() []CardRow {
@@ -186,12 +185,8 @@ func TestCardOpensOnTheRowItIsGiven(t *testing.T) {
 	}
 }
 
-// The ▸ row's label is the Primary colour and no other row's is. Forced
-// profile: lipgloss renders no colour under go test, so without it this
-// assertion would pass on any output.
+// The ▸ row's label is the Primary colour and no other row's is.
 func TestCardCursorRowIsPrimary(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	primary := lipgloss.NewStyle().Foreground(lipgloss.Color("#00D7FF"))
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("#5F5F5F"))
 	th := sessionTheme()

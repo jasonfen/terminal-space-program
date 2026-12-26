@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -260,7 +260,7 @@ func TestBodyClickStillMovesTheCursorAndAlsoInspects(t *testing.T) {
 		t.Skip("no body disk on the canvas to click")
 	}
 	a.selectedBody = -1
-	a.Update(tea.MouseMsg{X: col, Y: row, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: row, Button: tea.MouseLeft})
 
 	if a.selectedBody < 0 || a.world.System().Bodies[a.selectedBody].ID != bodyID {
 		t.Errorf("clicking body %q did not move the body Cursor onto it (cursor at %d)", bodyID, a.selectedBody)
@@ -307,7 +307,7 @@ func clickSistersOrbitLine(t *testing.T, width, height int, scale float64) {
 
 	nodesBefore := len(a.world.ActiveCraft().Nodes)
 	orbit := a.active
-	a.Update(tea.MouseMsg{X: col, Y: row, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: row, Button: tea.MouseLeft})
 
 	ref, _, inspecting := a.orbitView.InspectedRef()
 	if !inspecting || ref != want {
@@ -426,7 +426,7 @@ func TestClickingAnAmbiguousOrbitCellNeverOpensThePlanner(t *testing.T) {
 
 	nodesBefore := len(a.world.ActiveCraft().Nodes)
 	orbit := a.active
-	a.Update(tea.MouseMsg{X: col, Y: row, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: row, Button: tea.MouseLeft})
 
 	if a.active != orbit {
 		t.Errorf("clicking an ambiguous orbit cell left the map for %v", a.active)
@@ -567,7 +567,7 @@ func TestClickingAnOffCanvasVesselsOrbitLineStillInspects(t *testing.T) {
 	nodesBefore := len(a.world.ActiveCraft().Nodes)
 	orbit := a.active
 	pausedBefore := a.world.Clock.Paused
-	a.Update(tea.MouseMsg{X: col, Y: row, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: row, Button: tea.MouseLeft})
 
 	if a.active != orbit {
 		t.Errorf("clicking an off-canvas vessel's orbit line left the map for %v", a.active)
@@ -601,7 +601,7 @@ func TestOffCanvasInspectStillPaintsItsNameChip(t *testing.T) {
 	if _, ok := a.orbitView.InspectByOwner(key); !ok {
 		t.Skip("the sister's track was not drawn this frame")
 	}
-	if !strings.Contains(a.View(), "Sister") {
+	if !strings.Contains(a.View().Content, "Sister") {
 		t.Error("the inspected off-canvas vessel's name chip never rendered")
 	}
 }
@@ -620,7 +620,7 @@ func TestOwnOrbitLineStillStagesABurnWhenZoomedIn(t *testing.T) {
 	if !ok {
 		t.Skip("no unambiguous, click-reachable own-orbit cell on the canvas")
 	}
-	a.Update(tea.MouseMsg{X: col, Y: row, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: row, Button: tea.MouseLeft})
 	if a.active != screenManeuver {
 		t.Errorf("clicking your own orbit line landed on %v, want the maneuver screen", a.active)
 	}

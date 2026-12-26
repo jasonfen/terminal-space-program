@@ -4,8 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -14,9 +13,6 @@ import (
 // TestEngineBoxThrottleRowShowsDryOrder (#466): a standing throttle order
 // on a dry lit stage reads "✕ DRY" in the warning colour, not "idle".
 func TestEngineBoxThrottleRowShowsDryOrder(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	warn := lipgloss.NewStyle().Foreground(lipgloss.Color("#ff8800"))
 	v := NewOrbitView(Theme{

@@ -70,10 +70,9 @@ func bodyFocusFrameAt(t *testing.T, id string, hours int) string {
 // A small body gets the Sun's day and night like a big one (GM Q3). Phobos has
 // no texture data: it used to be one flat colour at every size.
 func TestSmallBodyIsTwoTone(t *testing.T) {
-	forceTrueColour(t)
 	frame := bodyFocusFrame(t, "phobos")
 	if !strings.Contains(frame, "38;2;") {
-		t.Fatal("setup: no truecolor in the frame, the profile is not forced")
+		t.Fatal("setup: no truecolor in the frame, the frame has no colour")
 	}
 	phobos := [3]int{0x5A, 0x50, 0x48}
 	shades := shadesOf(frame, phobos)
@@ -102,7 +101,6 @@ func TestSmallBodyIsTwoTone(t *testing.T) {
 // The night side is lit to at least the floor on screen too, not only in the
 // factor (GM Q4): Io at body focus is mostly night.
 func TestNightSideStaysAboveFloorOnScreen(t *testing.T) {
-	forceTrueColour(t)
 	io := [3]int{0xE8, 0xD9, 0x40}
 	// Io sits in Jupiter's shadow at the epoch (one shade, 0.10, the eclipse
 	// floor), so walk the clock until it is out of eclipse with a lit and a

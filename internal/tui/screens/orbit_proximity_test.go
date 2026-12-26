@@ -6,8 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -1387,9 +1386,6 @@ func TestProximityHullBoxOnlyBeyondTheRadiiSum(t *testing.T) {
 // outline in the TARGET colour, dotted, port mark kept; your own hull is
 // still filled (ADR 0055 B1).
 func TestProximityHullBoxIsADottedOutlineInTargetGreen(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 	v, w, st, tp, op := boxScene(t, "rcs-tug", "nudge-tug", orbital.Vec3{Z: 8}, 3)
 	basis := widgets.Basis{X: st.Frame.AlongTrack, Y: st.Frame.RadialOut}
 	sx, sy := stackDirScreen(w.Crafts[1].CurrentAttitudeDir, basis)
@@ -1406,7 +1402,7 @@ func TestProximityHullBoxIsADottedOutlineInTargetGreen(t *testing.T) {
 	}
 	dark := 0
 	for i := 1; i < 40; i++ {
-		px, py, _ := v.canvas.Project(st.TargetWorld.Add(along.Scale(tail+(head-tail)*float64(i)/40)).Add(across.Scale(u)))
+		px, py, _ := v.canvas.Project(st.TargetWorld.Add(along.Scale(tail + (head-tail)*float64(i)/40)).Add(across.Scale(u)))
 		if !v.canvas.SubPixelSet(px, py) {
 			dark++
 		}
@@ -1424,8 +1420,8 @@ func TestProximityHullBoxIsADottedOutlineInTargetGreen(t *testing.T) {
 	corner := st.TargetWorld.Add(along.Scale(tail)).Add(across.Scale(u))
 	_, py, _ := v.canvas.Project(corner)
 	rows := strings.Split(v.canvas.String(), "\n")
-	if py/4 >= len(rows) || !strings.Contains(rows[py/4], "60;220;131") {
-		t.Errorf("box corner row has no TARGET green (#3DDC84 quantised to 60;220;131): %q", rows[py/4])
+	if py/4 >= len(rows) || !strings.Contains(rows[py/4], "61;220;132") {
+		t.Errorf("box corner row has no TARGET green (#3DDC84 quantised to 61;220;132): %q", rows[py/4])
 	}
 	// Both ports sit on one screen cell here (they differ only in depth), so
 	// the mark is checked at that cell.

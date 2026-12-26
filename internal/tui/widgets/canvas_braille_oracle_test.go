@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 )
@@ -102,6 +102,8 @@ func renderOracle(s oracleScene) string {
 }
 
 // oracleHashes: sha256 of renderOracle, captured from the drawille canvas.
+// The three coloured ones were re-pinned at the Charm v2 move (#1199) after
+// showing every cell the same: only the escape bytes changed.
 var oracleHashes = map[string]string{
 	"empty-4x4":               "0d7bd89c58055054d15b2377681dfb9a7411aa31ad19d3db9d7205016f74a5d4",
 	"empty-40x12-after-clear": "c3423257423cb82abe12b449d998fc8faf1171ecfb0adb3022258bd45133a759",
@@ -110,13 +112,12 @@ var oracleHashes = map[string]string{
 	"edges-17x9":              "006e16772e7697e544c4c2b65ac7c3466d9b12c08f2cad20cf49bb5c695479e2",
 	"stripes-9x6":             "f395d12af63d62a49a34563ffdf9c6b3b6c7fe34d7779dc5f7831e16bf41d662",
 	"full-6x5":                "3b153c53c911da520fd13b93bad819f2b86ca7b9105b62fc68b22e940d4750d5",
-	"scene-coloured-40x12":    "32c3fd512fd367991c2a8fe95cb562bf22f2569ccd89333c7d125fa90d490e23",
-	"scene-uncoloured-140x40": "8384666ab1889d02df5f604909d65c8f3d5228c7bff6ddaaa743835e852bec53",
-	"bg-tint-12x6":            "d2347a3cec4813948f4fd0781210eae4d489324ba82ed1c26da24a8c7d03ed22",
+	"scene-coloured-40x12":    "713ae3968e0cfce225f1c183ab5ee0a4904bc4173a5adfc21f8edab7b71fbb74",
+	"scene-uncoloured-140x40": "18b7288134193a27dc40d1b87ce1f9d0d77f4f4431672e7a0ff576d8e307b9e1",
+	"bg-tint-12x6":            "cac235d2dfbe66333920fbb229f96ada6cc70a0fbda490fc73f464406fe4c879",
 }
 
 func TestBrailleOracleByteIdentical(t *testing.T) {
-	trueColour(t)
 	for _, s := range oracleScenes() {
 		out := renderOracle(s)
 		sum := sha256.Sum256([]byte(out))

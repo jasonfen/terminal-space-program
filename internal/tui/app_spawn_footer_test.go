@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // GK Q5 (#589): the spawn form's bottom edge follows what Enter and Esc do at
@@ -35,7 +35,7 @@ func spawnApp(t *testing.T) *App {
 
 // bottomEdge is the frame's last row (the legend lives in it).
 func bottomEdge(a *App) string {
-	lines := strings.Split(strings.TrimRight(a.View(), "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(a.View().Content, "\n"), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		if strings.Contains(lines[i], "╰") {
 			return lines[i]
@@ -75,7 +75,7 @@ func TestSpawnBottomEdgeFollowsEnterAndEsc(t *testing.T) {
 				press(a, string(r))
 			}
 			// Moment 2: typing in the box.
-			v := a.View()
+			v := a.View().Content
 			if e := bottomEdge(a); !strings.Contains(e, spawnEdgeBox) {
 				t.Errorf("in the box the edge = %q, want %q", e, spawnEdgeBox)
 			}
@@ -91,7 +91,7 @@ func TestSpawnBottomEdgeFollowsEnterAndEsc(t *testing.T) {
 			// Moment 3: after the box closes, the launch edge plus the
 			// warning beside the number.
 			press(a, "enter")
-			v = a.View()
+			v = a.View().Content
 			if e := bottomEdge(a); !strings.Contains(e, spawnEdgeLaunch) {
 				t.Errorf("after the box the edge = %q, want %q", e, spawnEdgeLaunch)
 			}

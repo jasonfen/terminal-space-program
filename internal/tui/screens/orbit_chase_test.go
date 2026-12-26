@@ -5,9 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -466,8 +463,6 @@ func TestChaseClosestZoom(t *testing.T) {
 // BenchmarkChaseView is a frame with the view moving (ADR 0080 decision 10: 5 ms
 // at 140x40): low over the day and night line, the dearest case, in each look.
 func BenchmarkChaseView(b *testing.B) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	for _, look := range []string{"dots", "solid-coarse", "solid-fine"} {
 		b.Run(look, func(b *testing.B) {
 			w, v, c := chaseWorld(b, "Orion", "earth", 2e3, 85)

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -340,7 +340,7 @@ func (v *OrbitView) buildNavballPanel(g navballGeom, disk string, mode sim.NavMo
 			if len(label) < navballLabelW {
 				label += strings.Repeat(" ", navballLabelW-len(label))
 			}
-			face = lipgloss.NewStyle().Foreground(lipgloss.Color(b.color)).Render(string(b.glyph)) +
+			face = lipgloss.NewStyle().Foreground(lipgloss.Color(string(b.color))).Render(string(b.glyph)) +
 				" " + btnStyle.Render(label) // 1 + 1 + navballLabelW = navballBtnW
 		}
 		region := strings.Repeat(" ", g.diskRegionW)
@@ -385,7 +385,7 @@ func headingStrip(w int, hdg float64) (ticks, labels string) {
 	mod := func(a int) int { return ((a % cells) + cells) % cells }
 	shift := mod(int(math.Floor(hdg/5 + 0.5)))
 	c := w / 2
-	grid := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorNavballGrid))
+	grid := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorNavballGrid)))
 	tk := make([]string, w)
 	lb := make([]string, w)
 	for x := range tk {
@@ -394,7 +394,7 @@ func headingStrip(w int, hdg float64) (ticks, labels string) {
 			tk[x] = grid.Render("╵")
 		}
 	}
-	tk[c] = lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorNavballCentreRung)).Render("▼")
+	tk[c] = lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorNavballCentreRung))).Render("▼")
 	names := [12]string{"N", "030", "060", "E", "120", "150", "S", "210", "240", "W", "300", "330"}
 	for k, n := range names {
 		off := mod(6*k - shift)
@@ -432,7 +432,7 @@ func headingStrip(w int, hdg float64) (ticks, labels string) {
 // and building each cell from runes cost 23 microseconds a row when every cell
 // has its own colours (#1118).
 func splitStyledCells(s string) []string {
-	const sgrReset = "\x1b[0m"
+	const sgrReset = "\x1b[m"
 	cells := make([]string, 0, min(len(s), 160)) // a line is rarely wider
 	// active is the SGR in force. While it is one unbroken piece of s it is
 	// s[activeAt:activeEnd]; activeEnd is -1 once it had to be joined up.

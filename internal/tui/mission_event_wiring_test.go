@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -69,7 +69,7 @@ func TestBurnButtonClickRecordsAutoWarpAction(t *testing.T) {
 		if !ok {
 			t.Fatalf("%v: no [»Burn] hit-test range", view)
 		}
-		a.Update(tea.MouseMsg{X: col, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		a.Update(tea.MouseClickMsg{X: col, Y: 0, Button: tea.MouseLeft})
 		if !a.world.AutoWarpEngaged() {
 			t.Fatalf("%v: the click did not engage Auto-Warp", view)
 		}

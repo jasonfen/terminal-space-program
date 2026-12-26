@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -64,7 +64,7 @@ func savesFixture() []save.SaveInfo {
 	}
 }
 
-func keyRunes(s string) tea.KeyMsg {
+func keyRunes(s string) tea.KeyPressMsg {
 	return keytest.Runes([]rune(s))
 }
 

@@ -8,8 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -855,9 +854,6 @@ func TestInsetCanvasesFollowTheLookSetting(t *testing.T) {
 // the Side Boosters carry) blinks just the same, and an inspected vessel keeps
 // the inspect colour instead of blinking.
 func TestOwnVesselArrowBlinksYellowAndPinkWhateverItsColour(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	for _, carried := range []string{"#FF00FF", "#E8E8E8", "#FFD93D", ""} {
 		v := NewOrbitView(ghostTestTheme())
@@ -922,9 +918,6 @@ func TestVesselCrossArmsSitOnTheVesselsDot(t *testing.T) {
 // braille dots in the dots look, blocks in both solid looks (Jason,
 // 2026-12-14: braille made no sense in solid).
 func TestVesselCrossArmsFollowTheLook(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 	sgr := regexp.MustCompile(`^\x1b\[([0-9;]*)m`)
 	for _, look := range []widgets.Look{widgets.LookDots, widgets.LookSolidCoarse, widgets.LookSolidFine} {
 		v := NewOrbitView(ghostTestTheme())
@@ -974,9 +967,6 @@ func TestVesselCrossArmsFollowTheLook(t *testing.T) {
 // switched to, with the clock paused so nothing else moves (the blink is
 // held). Red if a cache serves the old look's far side.
 func TestLookChangeWhilePausedMatchesAFreshViewInThatLook(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	frame := func(v *OrbitView, w *sim.World, l settings.Look) string {
 		s := settings.Default()
@@ -1285,9 +1275,6 @@ func TestViewFollowBasis(t *testing.T) {
 // the camera looks down at it from 35 degrees above the orbit, so it is always
 // on the near side of the body and drawn. Every 30 degrees of a full orbit.
 func TestFollowRidesRoundWithYourVessel(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 	for _, tc := range []struct {
 		body string
 		altM float64

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -110,7 +110,7 @@ func TestPlannerClearAllLeavesNoBurnRunning(t *testing.T) {
 	if a.active != screenManeuver {
 		t.Fatal("setup: planner did not open")
 	}
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	if cmd == nil {
 		t.Fatal("setup: ctrl+k produced no Cmd")
 	}

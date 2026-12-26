@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -21,12 +21,12 @@ func TestGSnapsThePanBackAndKeepsFocus(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.active = screenOrbit
 	a.world.Focus = sim.Focus{Kind: sim.FocusCraft}
-	before := a.View()
+	before := a.View().Content
 	focus := a.world.Focus
 
-	a.Update(keytest.Code(tea.KeyShiftLeft))
-	a.Update(keytest.Code(tea.KeyShiftUp))
-	if panned := a.View(); panned == before {
+	a.Update(keytest.Code(tea.KeyLeft, tea.ModShift))
+	a.Update(keytest.Code(tea.KeyUp, tea.ModShift))
+	if panned := a.View().Content; panned == before {
 		t.Fatal("setup: shift+arrows did not move the view")
 	}
 
@@ -34,7 +34,7 @@ func TestGSnapsThePanBackAndKeepsFocus(t *testing.T) {
 	if a.world.Focus != focus {
 		t.Errorf("g changed Focus to %+v; it should only drop the pan", a.world.Focus)
 	}
-	if after := a.View(); after != before {
+	if after := a.View().Content; after != before {
 		t.Error("after g the view is not back where it was before panning")
 	}
 }

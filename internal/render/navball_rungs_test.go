@@ -27,7 +27,6 @@ func cellAt(t *testing.T, out string, row, col int) navballCell {
 // row 8. Each is a two-digit number on the two cells straddling the centre
 // vertical (cols 11, 12) in the grid grey, flanked by dashes.
 func TestNavballRungsNumbered10(t *testing.T) {
-	forceTrueColor(t)
 	out := NavballString(24, 12, 30, -90, nil)
 	for _, tc := range []struct {
 		row    int
@@ -60,7 +59,6 @@ func TestNavballRungsNumbered10(t *testing.T) {
 // its digits (13.75: the 10 rung is dropped, leaving no dashes without digits).
 // Review L4 F5: at pitch 30 (the old pitch) neither guard was ever reached.
 func TestNavballRungYieldsToHorizon(t *testing.T) {
-	forceTrueColor(t)
 	rows := strings.Split(NavballString(24, 12, -46.5, -90, nil), "\n")
 	cells := navballCells(rows[2])
 	found := false
@@ -96,7 +94,6 @@ func TestNavballRungYieldsToHorizon(t *testing.T) {
 // cell (markers win a contested cell). The +60 rung digit cell (row 3,
 // col 11) sits at lat 60 on the centre meridian.
 func TestNavballMarkerWinsRungCell(t *testing.T) {
-	forceTrueColor(t)
 	m := NavballMarker{LatDeg: 60, LonDeg: -90, Glyph: '⊕', Color: ColorNavballMarkerPrograde}
 	out := NavballString(24, 12, 30, -90, []NavballMarker{m})
 	hit := false
@@ -122,7 +119,6 @@ func TestNavballMarkerWinsRungCell(t *testing.T) {
 // off the pole (sub-observer lat 88.9, the last degree before the pole hides them) the rungs
 // ring below the centre and none is drawn above it.
 func TestNavballRungsPoleView(t *testing.T) {
-	forceTrueColor(t)
 	out := NavballString(24, 12, 88.9, -90, nil)
 	for r, line := range strings.Split(out, "\n") {
 		has := strings.Contains(line, "─")
@@ -152,7 +148,6 @@ func isDigit(g string) bool { return len(g) == 1 && g[0] >= '0' && g[0] <= '9' }
 // different number (`6△`, `4⊕`, `1E`). Sweep a marker across the +60 rung's
 // cells and require that every row shows either both digits or none.
 func TestNavballRungNeverShowsHalfNumber(t *testing.T) {
-	forceTrueColor(t)
 	hits := 0
 	for lon := -100.0; lon <= -80.0; lon += 0.5 {
 		for _, lat := range []float64{58, 60, 62} {
@@ -185,7 +180,6 @@ func TestNavballRungNeverShowsHalfNumber(t *testing.T) {
 // ladder reads the same numbers above and below the horizon; a row shared by
 // two rungs goes to the one nearer the horizon on both sides.
 func TestNavballRungsSymmetricAtLevel(t *testing.T) {
-	forceTrueColor(t)
 	out := NavballString(24, 12, 0, -90, nil)
 	above, below := map[string]bool{}, map[string]bool{}
 	for r := range strings.Split(out, "\n") {
@@ -220,7 +214,6 @@ func TestNavballRungsSymmetricAtLevel(t *testing.T) {
 // of the pole the rungs are concentric circles and carry no information, so
 // none is drawn; one step off the pole the ladder returns.
 func TestNavballRungsHiddenAtPole(t *testing.T) {
-	forceTrueColor(t)
 	for _, lat := range []float64{90, 89.5, -90} {
 		if out := NavballString(24, 12, lat, -90, nil); strings.Contains(out, "─") {
 			t.Errorf("sub-observer lat %g draws rungs (%d dashes)", lat, strings.Count(out, "─"))
@@ -258,7 +251,6 @@ func navLadder(t *testing.T, out string, cols int) (rungs map[int]int, horizon i
 // possible gap), the horizon is drawn on the ladder's 0 slot, the ladder
 // mirrors at level, and the 30/60 rungs sit on the ball's own 30/60 parallel.
 func TestNavballLadderIsEvenlySpaced(t *testing.T) {
-	forceTrueColor(t)
 	for _, rows := range []int{12, 13, 18, 22} {
 		cols := 3 * rows
 		R := rows / 2
@@ -330,7 +322,6 @@ func parallelRow(rows, cols int, subLat, lat float64) int {
 // 45 put the 50 on the centre row (45 is the exact half-row tie); level puts
 // none there.
 func TestNavballCentreRowNumberStaysInItsColumn(t *testing.T) {
-	forceTrueColor(t)
 	const whiteSGR = "38;2;255;255;255"
 	for _, rows := range []int{12, 13, 18} {
 		cols := rows * 2
@@ -422,7 +413,6 @@ func lonOnCol(t *testing.T, lat float64, row, col int) float64 {
 // blinks) or the rungCell test (a marker hides anywhere) and the later
 // subtests go red.
 func TestNavballLockedMarkerBlinksItsRungSegment(t *testing.T) {
-	forceTrueColor(t)
 	bare := NavballString(24, 12, 30, -90, nil)
 	for _, seg := range []struct {
 		name string
@@ -455,7 +445,6 @@ func TestNavballLockedMarkerBlinksItsRungSegment(t *testing.T) {
 // TestNavballOnlyTheLockedMarkerBlinks: an unheld marker on a rung, and a held
 // marker off every rung, draw the same in both phases.
 func TestNavballOnlyTheLockedMarkerBlinks(t *testing.T) {
-	forceTrueColor(t)
 	for _, tc := range []struct {
 		name     string
 		lat, lon float64

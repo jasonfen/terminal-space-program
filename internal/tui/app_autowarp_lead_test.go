@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -78,7 +78,7 @@ func TestBurnButtonInsideTheLaunchWindowLeadRetrimsTheHeading(t *testing.T) {
 		t.Fatal("setup: Launch View never computed a [»Burn] hit-test range")
 	}
 
-	a.Update(tea.MouseMsg{X: col, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: 0, Button: tea.MouseLeft})
 
 	gotDeg := (spacecraft.HeadingTrimDueEastRad + c.HeadingTrim) * 180 / math.Pi
 	if want := math.Round(lw.HeadingDeg); math.Abs(gotDeg-want) > 1e-9 {

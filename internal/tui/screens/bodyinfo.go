@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -46,7 +46,7 @@ func (b *BodyInfo) Render(w *sim.World, selectedIdx, cols, rows int) string {
 	lw := (inner - 1) / 2
 	rw := inner - lw - 1
 
-	titleStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorFor(cb))).Bold(true)
+	titleStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorFor(cb)))).Bold(true)
 	source := sys.Source
 	if source == "" {
 		source = "embedded"

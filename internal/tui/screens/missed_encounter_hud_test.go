@@ -27,8 +27,6 @@ func moonTransferWorld(t *testing.T, shortMps float64) *sim.World {
 
 // hudMoonClaims returns the rendered HUD surfaces that name the Moon as
 // an encounter: plan: row, FRAME TRANSITION box, CAPTURE PREVIEW box.
-// (Text assertions only: lipgloss is colourless under go test, which is
-// fine here because the claim is in the words.)
 func hudMoonClaims(w *sim.World) (plan, frame, capture bool) {
 	v := NewOrbitView(launchThemeForTest())
 	plan = strings.Contains(v.buildNavigationBox(w)[7], "Moon encounter")

@@ -10,9 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
@@ -66,14 +63,11 @@ func TestGuidanceBoxHoldAndNavAlwaysPresent(t *testing.T) {
 // colour whenever it differs from the navball's, and in the plain colour when
 // the two agree.
 func TestGuidanceHoldFrameWordIsMarkedWhenItDiffersFromNav(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 
 	th := plainThemeColored()
 	marked := th.Warning.Render("SURF")
 	if marked == "SURF" {
-		t.Fatal("instrument is blind: the Warning style adds no escape under this colour profile")
+		t.Fatal("instrument is blind: the Warning style adds no escape in this render")
 	}
 
 	w, c := spawnSaturnVOnPad(t)
@@ -154,9 +148,6 @@ func TestGuidanceHeadingFollowsTheInertialHold(t *testing.T) {
 // included) reads in the Warning colour, the theme's armed/active accent (as in
 // "armed → ..." and the active-stage line); a disengaged Site+ is plain.
 func TestGuidanceSiteHoldIsAccentedOnlyWhileEngaged(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 
 	th := plainThemeColored()
 	w, c := spawnSaturnVOnPad(t)
@@ -189,9 +180,6 @@ func TestGuidanceSiteHoldIsAccentedOnlyWhileEngaged(t *testing.T) {
 // P34 (ADR 0067): heading: reads in the Warning colour while the heading trim
 // is non-zero, like trim: does for the pitch trim, and plain at zero.
 func TestGuidanceHeadingIsMarkedWhileHeadingTrimIsSet(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 
 	th := plainThemeColored()
 	w, c := spawnSaturnVOnPad(t)

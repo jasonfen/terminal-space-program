@@ -3,6 +3,8 @@ package screens
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // TestVABFooterWrapsAndKeepsSaveOpenAt104Columns is the #373 repro for the
@@ -15,7 +17,7 @@ import (
 func TestVABFooterWrapsAndKeepsSaveOpenAt104Columns(t *testing.T) {
 	v := NewVAB(Theme{})
 	v.Reset(testVABComps())
-	out := v.Render(104, 40)
+	out := ansi.Strip(v.Render(104, 40))
 
 	for _, ln := range strings.Split(out, "\n") {
 		if len([]rune(ln)) > 104 {

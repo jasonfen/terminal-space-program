@@ -7,9 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -217,8 +216,6 @@ func TestPlannedLegAndEncounterEndAtGround(t *testing.T) {
 // dim (the no-burn path) once a node is planted, and the red below-ground ⊕
 // is gone.
 func TestEncounterArcEndsAtGroundInDimImpact(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	impact := string(render.MarkerGlyph(render.MarkerImpact))
 	colorBefore := func(out string, c render.Color) bool {
 		r, g, b := hexRGB(t, c)

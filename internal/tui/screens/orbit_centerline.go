@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -166,7 +166,7 @@ func (v *OrbitView) drawCenterline(w *sim.World, st sim.ProximityState, g center
 	}
 	ringCells := centerlineRingPx(scale) // diameter in cells = radius in dots
 	if ringCells < centerlineGlyphCells || e > centerlineStepOutFrac*v.clStepM/2 {
-		c.SetCellOverlayColored(centre, proximityPortMarkGlyph, lipgloss.Color(render.ColorTarget))
+		c.SetCellOverlayColored(centre, proximityPortMarkGlyph, lipgloss.Color(string(render.ColorTarget)))
 	} else {
 		pts := proximityRingPoints(centre, x, y, centerlineRingRadiusM)
 		c.PlotPolylineClass(pts, render.ColorTarget, proximityPortLineClass(w, st))
@@ -176,7 +176,7 @@ func (v *OrbitView) drawCenterline(w *sim.World, st sim.ProximityState, g center
 	if ringCells >= centerlineCrossCells && e <= centerlineStepOutFrac*v.clStepM/2 {
 		dr, du := centerlineCrossOffsetM(st)
 		cross := centerlineClampToWindow(g, scale, centre, orbital.Vec3{X: dr, Y: du})
-		c.SetCellOverlayColored(centre.Add(cross), '+', lipgloss.Color(own))
+		c.SetCellOverlayColored(centre.Add(cross), '+', lipgloss.Color(string(own)))
 	}
 	return v.clStepM
 }

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/missions"
@@ -559,11 +559,11 @@ func (a *App) sizeGated() bool {
 // Update routes every tea.Msg. Globals handled here; screen-scoped
 // keys delegate to the active screen.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// A terminal in modifyOtherKeys / kitty mode sends shifted keys as CSI
-	// sequences Bubble Tea v1 drops; turn them back into the key pressed
-	// (modified_keys.go) so `|`, `Z`, `X` and the rest still work.
-	if k, ok := decodeModifiedKey(msg); ok {
-		msg = k
+	switch m := msg.(type) {
+	case tea.PasteMsg:
+		return a.paste(m.Content)
+	case tea.KeyPressMsg:
+		msg = canonKey(m)
 	}
 	a.dropStaleAsks()
 	switch m := msg.(type) {
@@ -863,12 +863,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.flashStoppedBurn(stopped)
 		return a, nil
 
-	case tea.MouseMsg:
+	case tea.MouseClickMsg:
 		// v0.6.4: click-only selection. Left-press only; motion /
 		// release / wheel ignored. Per-screen routing: orbit's hit
 		// dispatch is most-specific-first (vessel → node → body →
 		// HUD); porkchop click sets the cell selection.
-		if m.Action != tea.MouseActionPress || m.Button != tea.MouseButtonLeft {
+		if m.Button != tea.MouseLeft {
 			return a, nil
 		}
 		// v0.27 S2: clicks against a gate screen would hit-test stale
@@ -893,7 +893,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			x, y := a.cardOrigin(screens.CardW, c.Height())
 			if vis, ok := c.HitRow(m.X-x, m.Y-y); ok {
 				c.SetCursor(vis)
-				return a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+				return a.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 			}
 			return a, nil
 		}
@@ -903,7 +903,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.active != screenOrbit && a.active != screenBoss {
 			if m.Y == 0 {
 				if m.X >= a.backStart && m.X < a.backEnd {
-					return a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+					return a.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 				}
 				return a, nil
 			}
@@ -1134,7 +1134,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		// Flight Recording: one row per press that moved a trim, the aim or the
 		// descent rate, with the resulting value (a.world may be replaced by a
 		// load, so the closure reads it at return).
@@ -1229,7 +1229,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// layout map so normalization passed it through untouched). Not
 		// while a card is up: the card above swallows the ~, so chat can
 		// never open over an armed question.
-		if a.active == screenOrbit && m.Type == tea.KeyRunes && len(m.Runes) == 1 && m.Runes[0] == '~' {
+		if a.active == screenOrbit && m.Text == "~" {
 			if a.world.Session == nil {
 				// Solo: say so — a dead key reads as broken (v0.30 lesson).
 				a.toast("chat is multiplayer — host or join a session [O]")
@@ -1369,15 +1369,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Handled here so its keys don't fall through to the orbit flight
 		// controls.
 		if a.active == screenVAB {
-			// A terminal delivers fast typing (or a paste) as one multi-rune
-			// message; while a text box is open it is a run of characters,
-			// not a named key, so feed them one at a time.
-			if m.Type == tea.KeyRunes && len(m.Runes) > 1 && a.vab.CapturingText() {
-				for _, r := range m.Runes {
-					a.vab.HandleKey(string(r))
-				}
-				return a, nil
-			}
 			if a.vab.HandleKey(m.String()) == screens.VABActionCancel {
 				a.backToOpener()
 			}
@@ -1536,9 +1527,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if a.active == screenBodyInfo {
 				switch m.String() {
 				case "right":
-					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}}
+					m = tea.KeyPressMsg{Code: 'l', Text: "l"}
 				case "left":
-					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}}
+					m = tea.KeyPressMsg{Code: 'h', Text: "h"}
 				}
 			}
 			own := key.Matches(m, a.keys.Back, a.keys.Help, a.keys.Save, a.keys.Load)
@@ -2892,7 +2883,7 @@ func (a *App) raiseCard(kind cardKind, c *screens.Card, answer func(a *App, id s
 // every other key is swallowed, so no flight key slips through mid-question.
 // An action row asks once more before it acts (call 1); the way-out row acts
 // at once.
-func (a *App) handleCardKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// A flight ask raised before the window shrank below the design size is
 	// not answerable blind; the quit card still is (ctrl+c is honoured from
 	// the size gate, and so is its way out).
@@ -3254,7 +3245,7 @@ func (a *App) startOrbitAltitude() {
 
 // handleAltBoxKey routes a key to the altitude box; enter on a number checks
 // the order and raises the card, which is the second place a refusal can land.
-func (a *App) handleAltBoxKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleAltBoxKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	done, ok, altM := a.altBox.HandleKey(m)
 	if !done || !ok {
 		return a, nil
@@ -3960,26 +3951,24 @@ func (a *App) capturingText() bool {
 }
 
 // handleChatKey routes every keypress while the chat input is up
-// (ADR 0035 S3). Switch on msg.Type, not String, and return
+// (ADR 0035 S3). Return
 // unconditionally — the mint-invite discipline — so nothing leaks to
 // flight controls.
-func (a *App) handleChatKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch m.Type {
-	case tea.KeyEscape:
+func (a *App) handleChatKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch m.String() {
+	case "esc":
 		a.chatOpen, a.chatInput, a.chatTabbing = false, a.chatInput[:0], false
-	case tea.KeyEnter:
+	case "enter":
 		return a.sendChat()
-	case tea.KeyBackspace:
+	case "backspace":
 		if len(a.chatInput) > 0 {
 			a.chatInput = a.chatInput[:len(a.chatInput)-1]
 		}
 		a.chatTabbing = false
-	case tea.KeyTab:
+	case "tab":
 		a.chatTabComplete()
-	case tea.KeySpace:
-		a.chatAppend(' ')
-	case tea.KeyRunes:
-		for _, r := range m.Runes {
+	default:
+		for _, r := range m.Text {
 			a.chatAppend(r)
 		}
 	}
@@ -4829,7 +4818,7 @@ const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out. [
 // picker (ADR 0045 S6, #399) is open. Mirrors the chat/end-flight-confirm
 // discipline in the caller: switch and return unconditionally so nothing
 // leaks to camera pan or flight controls while the picker holds input.
-func (a *App) handleRendezvousPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleRendezvousPickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(m, a.keys.PickerLeft):
 		a.orbitView.RendezvousPickerLeft()
@@ -4849,7 +4838,7 @@ func (a *App) handleRendezvousPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.world.DropWarpForPlanning()
 		a.refreshRendezvousPickerLadder()
 		a.flash("rendezvous plan: rows re-solved from now, burns ~5 min out")
-	case m.Type == tea.KeyEnter:
+	case m.Code == tea.KeyEnter:
 		a.planRendezvousPickerSelection()
 	case key.Matches(m, a.keys.Back):
 		a.orbitView.CloseRendezvousPicker()
@@ -4872,7 +4861,7 @@ func (a *App) refreshRendezvousPickerLadder() {
 
 // handleSpacingPickerKey routes every key while L's comsat spacing list is up,
 // so none reaches the flight controls. A refused row keeps the list open.
-func (a *App) handleSpacingPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleSpacingPickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	count := 0
 	switch {
 	case key.Matches(m, a.keys.PickerLeft):
@@ -4883,7 +4872,7 @@ func (a *App) handleSpacingPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.orbitView.MoveSpacingRow(-1)
 	case key.Matches(m, a.keys.PickerDown):
 		a.orbitView.MoveSpacingRow(1)
-	case m.Type == tea.KeyEnter:
+	case m.Code == tea.KeyEnter:
 		if err := a.world.PlanComsatSpacing(a.orbitView.SpacingSelection()); err != nil {
 			a.flash(err.Error())
 			return a, nil
@@ -4944,9 +4933,17 @@ func (a *App) planRendezvousPickerSelection() {
 	a.orbitView.CloseRendezvousPicker()
 }
 
-// View delegates to the active screen, then overlays a transient
+// View draws the frame on the alternate screen with the mouse reporting.
+func (a *App) View() tea.View {
+	v := tea.NewView(a.viewString())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeAllMotion
+	return v
+}
+
+// viewString delegates to the active screen, then overlays a transient
 // status line at the bottom for ~3s after a save / load.
-func (a *App) View() string {
+func (a *App) viewString() string {
 	if a.width == 0 {
 		return "initializing…"
 	}
@@ -5544,13 +5541,13 @@ func (a *App) plantCircularize(low bool) {
 
 // handleCircularizePickerKey routes every key while C's card is up, so none
 // reaches the flight controls. Enter on a row that cannot be planted does nothing.
-func (a *App) handleCircularizePickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleCircularizePickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(m, a.keys.PickerUp):
 		a.orbitView.MoveCircularizeRow(-1)
 	case key.Matches(m, a.keys.PickerDown):
 		a.orbitView.MoveCircularizeRow(1)
-	case m.Type == tea.KeyEnter:
+	case m.Code == tea.KeyEnter:
 		if low, ok := a.orbitView.CircularizeSelection(); ok {
 			a.orbitView.CloseCircularizePicker()
 			a.plantCircularize(low)
@@ -5652,7 +5649,7 @@ func orbitalSemiMajor(c *spacecraft.Spacecraft) float64 {
 }
 
 // handleMarksCardKey routes a key while the `y` card is up.
-func (a *App) handleMarksCardKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleMarksCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	chip, flip, closeCard := a.marksCard.HandleKey(m.String())
 	if flip {
 		a.toggleChip(chip)
@@ -5666,7 +5663,7 @@ func (a *App) handleMarksCardKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 // handleTargetMenuKey routes a key while the `t` card is up. esc closes it,
 // `t` or enter aim at the highlighted row (what one `t` press aimed at before
 // the menu), `r` renames and `d` deletes a site you own.
-func (a *App) handleTargetMenuKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleTargetMenuKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch a.targetMenu.HandleKey(m.String()) {
 	case screens.TargetMenuClose:
 		a.targetMenuOpen = false

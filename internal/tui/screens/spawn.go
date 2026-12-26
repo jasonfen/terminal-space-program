@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -650,7 +650,7 @@ func (s *SpawnCraft) HandleKey(key string) SpawnAction {
 			return SpawnActionNone
 		}
 		return SpawnActionConfirm
-	case KeySpace, "space":
+	case KeySpace:
 		if s.fieldIdx == recoverFieldIdx && s.recoverOffered() {
 			s.recCur = (s.recCur + 1) % len(s.recoverGroups())
 		}
@@ -1150,7 +1150,7 @@ func (s *SpawnCraft) handleFindKey(key string) SpawnAction {
 		s.cycleField(-1)
 	case "down", "right":
 		s.cycleField(+1)
-	case "space", KeySpace:
+	case KeySpace:
 		s.typeFind(' ')
 	default:
 		if utf8.RuneCountInString(key) == 1 {

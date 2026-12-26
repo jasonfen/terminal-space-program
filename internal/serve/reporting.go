@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/relay"
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
@@ -844,7 +844,7 @@ func (m *reportingModel) refreshSession(now time.Time) {
 	w.ChatLines = m.srv.chat.linesFor(m.owner)
 }
 
-func (m reportingModel) View() string { return m.inner.View() }
+func (m reportingModel) View() tea.View { return m.inner.View() }
 
 // HostModel wraps the host's own in-process game so the host's craft
 // enter the store like any guest's (the host is roster entry #1, not

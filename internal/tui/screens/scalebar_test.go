@@ -8,8 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -451,9 +450,6 @@ func TestScaleBarProximityLongNameKeepsTheStrip(t *testing.T) {
 // With real colour on, the launch row's styled bar is still whole (the HUD
 // strip's width is measured without the escapes).
 func TestScaleBarLaunchSurvivesColour(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 	th := launchThemeForTest()
 	th.Primary = lipgloss.NewStyle().Foreground(lipgloss.Color("#88CCFF"))
 	w, _ := spawnSaturnVOnPad(t)

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -33,10 +33,10 @@ func quitFlowApp(t *testing.T, where string) (*App, string) {
 		a.Update(keytest.Code(tea.KeyEsc))
 		a.Update(keyRunes("q"))
 	} else {
-		a.Update(keytest.Code(tea.KeyCtrlC))
+		a.Update(keytest.Code('c', tea.ModCtrl))
 	}
 	if _, ok := cardUp(a, cardSave); !ok {
-		t.Fatalf("%s: no %q card:\n%s", where, cardSave, ansi.Strip(a.View()))
+		t.Fatalf("%s: no %q card:\n%s", where, cardSave, ansi.Strip(a.View().Content))
 	}
 	return a, dir
 }
@@ -46,7 +46,7 @@ func cursorRow(t *testing.T, a *App, title string) string {
 	t.Helper()
 	card, ok := cardUp(a, title)
 	if !ok {
-		t.Fatalf("no %q card:\n%s", title, ansi.Strip(a.View()))
+		t.Fatalf("no %q card:\n%s", title, ansi.Strip(a.View().Content))
 	}
 	for _, ln := range strings.Split(card, "\n") {
 		if k := strings.Index(ln, "▸"); k >= 0 {
@@ -63,7 +63,7 @@ func cursorRow(t *testing.T, a *App, title string) string {
 // clickCardRow clicks the row labelled label in the card titled title.
 func clickCardRow(t *testing.T, a *App, title, label string) {
 	t.Helper()
-	col, top, rows := cardGeometry(a.View(), title)
+	col, top, rows := cardGeometry(a.View().Content, title)
 	if col < 0 {
 		t.Fatalf("no %q card to click", title)
 	}
@@ -219,10 +219,10 @@ func TestQuitFlowSwallowsStrayKeys(t *testing.T) {
 				t.Fatalf("%s: %q quit", title, k)
 			}
 			if _, ok := cardUp(a, title); !ok {
-				t.Fatalf("%s: %q changed the card:\n%s", title, k, ansi.Strip(a.View()))
+				t.Fatalf("%s: %q changed the card:\n%s", title, k, ansi.Strip(a.View().Content))
 			}
 		}
-		for _, k := range []tea.KeyType{tea.KeyF1, tea.KeyTab, tea.KeyLeft, tea.KeyRight} {
+		for _, k := range []rune{tea.KeyF1, tea.KeyTab, tea.KeyLeft, tea.KeyRight} {
 			a.Update(keytest.Code(k))
 			if _, ok := cardUp(a, title); !ok {
 				t.Fatalf("%s: key %v changed the card", title, k)
@@ -253,10 +253,10 @@ func TestQuitFlowClicks(t *testing.T) {
 	}
 	clickCardRow(t, a, cardSave, "No")
 	_, cmd := func() (tea.Model, tea.Cmd) {
-		col, top, rows := cardGeometry(a.View(), cardSure)
+		col, top, rows := cardGeometry(a.View().Content, cardSure)
 		for i, r := range rows {
 			if i > 1 && strings.Contains(r, "Yes") {
-				return a.Update(tea.MouseMsg{X: col + 6, Y: top + i, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+				return a.Update(tea.MouseClickMsg{X: col + 6, Y: top + i, Button: tea.MouseLeft})
 			}
 		}
 		t.Fatal("no Yes row")

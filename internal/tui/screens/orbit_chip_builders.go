@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/missions"
@@ -1517,7 +1517,7 @@ func (v *OrbitView) buildSOIPassChip(w *sim.World) []string {
 		}
 	}
 
-	nameStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorFor(body))).Bold(true)
+	nameStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorFor(body)))).Bold(true)
 	lines := []string{
 		v.theme.Primary.Render("SOI PASS"),
 		chipRow("body:", nameStyle.Render(body.EnglishName)),

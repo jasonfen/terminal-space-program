@@ -7,15 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -48,7 +47,7 @@ func newChromeApp(t *testing.T, w, h int) *App {
 }
 
 func firstRow(a *App) string {
-	return strings.SplitN(stripANSIForTest(a.View()), "\n", 2)[0]
+	return strings.SplitN(stripANSIForTest(a.View().Content), "\n", 2)[0]
 }
 
 // TestManeuverScreenKeepsTitleRow (B11 / G9 contradiction 3, first commit
@@ -60,7 +59,7 @@ func TestManeuverScreenKeepsTitleRow(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		a := newChromeApp(t, sz[0], sz[1])
 		a.active = screenManeuver
-		out := a.View()
+		out := a.View().Content
 		if n := strings.Count(out, "\n") + 1; n > sz[1] {
 			t.Errorf("%dx%d: frame is %d rows, want <= %d", sz[0], sz[1], n, sz[1])
 		}
@@ -114,7 +113,7 @@ func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
 			// [Back] click == esc: the screen must change.
 			before := a.active
 			a.View()
-			a.Update(tea.MouseMsg{X: a.backStart, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+			a.Update(tea.MouseClickMsg{X: a.backStart, Y: 0, Button: tea.MouseLeft})
 			if a.active == before {
 				t.Errorf("%s %dx%d: a click on [Back] left the screen on %v", tc.name, sz[0], sz[1], before)
 			}
@@ -209,7 +208,7 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	a.active = screenMenu
 	a.applyMenuAction(screens.MenuActionSettings)
 	a.View()
-	a.Update(tea.MouseMsg{X: a.backStart, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: a.backStart, Y: 0, Button: tea.MouseLeft})
 	if a.active != screenMenu {
 		t.Errorf("[Back] from settings went to %v, want the pause menu", a.active)
 	}
@@ -275,7 +274,7 @@ func TestFormsLiveInsideTheSharedFrame(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(a)
 			}
-			plain := stripANSIForTest(a.View())
+			plain := stripANSIForTest(a.View().Content)
 			lines := strings.Split(plain, "\n")
 			if len(lines) != sz[1] {
 				t.Errorf("%s %dx%d: %d rows, want %d", tc.name, sz[0], sz[1], len(lines), sz[1])
@@ -298,7 +297,7 @@ func TestFormsLiveInsideTheSharedFrame(t *testing.T) {
 			}
 			// A flash takes the Flash Row and leaves the frame whole.
 			a.flash("hello flash")
-			lines = strings.Split(stripANSIForTest(a.View()), "\n")
+			lines = strings.Split(stripANSIForTest(a.View().Content), "\n")
 			if got := lines[len(lines)-2]; got != edge {
 				t.Errorf("%s %dx%d: flash changed the bottom edge:\n got %q\nwant %q", tc.name, sz[0], sz[1], got, edge)
 			}
@@ -319,7 +318,7 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 		if tc.setup != nil {
 			tc.setup(a)
 		}
-		plain := stripANSIForTest(a.View())
+		plain := stripANSIForTest(a.View().Content)
 		for _, bad := range []string{"➤", "◀", "▶"} {
 			if strings.Contains(plain, bad) {
 				t.Errorf("%s: screen still draws %q", tc.name, bad)
@@ -347,7 +346,7 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 		if tc.open != screens.MenuActionNone {
 			a.applyMenuAction(tc.open) // the real opener resets the screen's state
 		}
-		if !strings.Contains(stripANSIForTest(a.View()), "▸") {
+		if !strings.Contains(stripANSIForTest(a.View().Content), "▸") {
 			t.Errorf("%s: no ▸ cursor on screen", tc.name)
 		}
 	}
@@ -358,7 +357,7 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 	}{{"settings", screenSettings}, {"spawn", screenSpawn}, {"controls", screenControls}} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
-		if !strings.Contains(stripANSIForTest(a.View()), "‹ ") {
+		if !strings.Contains(stripANSIForTest(a.View().Content), "‹ ") {
 			t.Errorf("%s: no ‹ value › cycling mark on screen", tc.name)
 		}
 	}
@@ -404,7 +403,7 @@ func TestPauseMenuReallyPauses(t *testing.T) {
 	if !ok {
 		t.Fatal("no [Menu] hit range")
 	}
-	a.Update(tea.MouseMsg{X: col, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: 0, Button: tea.MouseLeft})
 	if a.active != screenMenu || !a.world.Clock.Paused {
 		t.Errorf("[Menu] click: active %v paused %v, want the menu and a stopped clock", a.active, a.world.Clock.Paused)
 	}
@@ -422,14 +421,11 @@ func findMenuButtonCol(a *App) (int, bool) {
 // TestPauseCardOverDimmedMap (B11 / G9 Q6): the menu is a 40x13 card centred
 // over the map, which stays in view, dimmed; clicks land on the card's rows.
 func TestPauseCardOverDimmedMap(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 	const cyan, grey = "38;2;95;215;255", "38;2;95;95;95"
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		a := newChromeApp(t, sz[0], sz[1])
 		esc(a)
-		raw := a.View()
+		raw := a.View().Content
 		rawLines := strings.Split(raw, "\n")
 		plain := strings.Split(stripANSIForTest(raw), "\n")
 		if len(plain) != sz[1] {
@@ -481,7 +477,7 @@ func TestPauseCardOverDimmedMap(t *testing.T) {
 				settingsRow = i - 1 // Settings is the row above
 			}
 		}
-		a.Update(tea.MouseMsg{X: x + 5, Y: settingsRow, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		a.Update(tea.MouseClickMsg{X: x + 5, Y: settingsRow, Button: tea.MouseLeft})
 		if a.active != screenSettings {
 			t.Errorf("%dx%d: click on the Settings row opened %v", sz[0], sz[1], a.active)
 		}
@@ -517,10 +513,10 @@ func TestQuitFromThePauseMenuStillAutosaves(t *testing.T) {
 // App.Update, the way a mouse would arrive (screen coordinates, row 0 the
 // Title Row). Returns false when the text is not on screen.
 func clickOn(a *App, text string) bool {
-	for y, ln := range strings.Split(stripANSIForTest(a.View()), "\n") {
+	for y, ln := range strings.Split(stripANSIForTest(a.View().Content), "\n") {
 		if i := strings.Index(ln, text); i >= 0 {
 			x := lipgloss.Width(ln[:i])
-			a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+			a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 			return true
 		}
 	}
@@ -558,7 +554,7 @@ func TestFormClicksStillLandAfterTheFrame(t *testing.T) {
 		if !clickOn(a, "New save") {
 			t.Fatalf("%dx%d: no New save row", sz[0], sz[1])
 		}
-		if !strings.Contains(stripANSIForTest(a.View()), "name the new save") {
+		if !strings.Contains(stripANSIForTest(a.View().Content), "name the new save") {
 			t.Errorf("%dx%d: clicking the selected New-save row did not open the name prompt", sz[0], sz[1])
 		}
 		// Keyboard layout: the row cycles QWERTY <-> QWERTZ.
@@ -660,7 +656,7 @@ func TestLoadFromThePauseMenuReleasesTheMenuHold(t *testing.T) {
 	if a.world.Clock.Paused {
 		t.Fatal("the loaded world should be running (saved while running)")
 	}
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	if !cardKindUp(a, cardQuit) {
 		t.Fatal("ctrl+c did not arm the quit prompt")
 	}
@@ -692,7 +688,7 @@ func TestPauseCardKeepsAClearMarginOverTheMap(t *testing.T) {
 				a.world.ViewMode = sim.ViewLaunch
 			}
 			esc(a)
-			plain := strings.Split(stripANSIForTest(a.View()), "\n")
+			plain := strings.Split(stripANSIForTest(a.View().Content), "\n")
 			top := -1
 			for i, ln := range plain {
 				if strings.Contains(ln, "╭") && i > 0 && strings.Contains(plain[i+1], "Terminal Space Program") {

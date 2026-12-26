@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
@@ -206,7 +206,7 @@ func TestSessionAdminMintCollisionSurfacesRefusal(t *testing.T) {
 	if meta, _ := srv.store.Meta(); len(meta.Invites) != 0 {
 		t.Fatalf("colliding mint was not refused: invites = %+v", meta.Invites)
 	}
-	out := stripANSI(m.View())
+	out := stripANSI(m.View().Content)
 	if !strings.Contains(out, "collide") {
 		t.Errorf("mint refusal not surfaced to the admin: %q", out)
 	}

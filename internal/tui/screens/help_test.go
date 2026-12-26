@@ -4,15 +4,15 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // helpKey makes a KeyMsg from a key name for driving Help.HandleKey.
-func helpKey(s string) tea.KeyMsg {
+func helpKey(s string) tea.KeyPressMsg {
 	switch s {
 	case "up":
 		return keytest.Code(tea.KeyUp)
@@ -193,4 +193,3 @@ func TestHelpTitleAndFooterAlwaysShown(t *testing.T) {
 		}
 	}
 }
-

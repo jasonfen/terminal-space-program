@@ -6,15 +6,15 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // expandRunsToPerChar undoes the #364 run-length coalescing: every
-// "open-code + N-rune content + \x1b[0m" group becomes N separate
-// "open-code + 1 rune + \x1b[0m" groups, the exact shape String()
+// "open-code + N-rune content + \x1b[m" group becomes N separate
+// "open-code + 1 rune + \x1b[m" groups, the exact shape String()
 // produced before #364. Uncolored spans (no ESC) pass through
 // unchanged. Used so the regression tests below can assert the
 // coalesced output is byte-for-byte equivalent to the old per-cell
@@ -22,7 +22,7 @@ import (
 // color, just wrapped in fewer, larger escape sequences.
 func expandRunsToPerChar(s string) string {
 	const esc = "\x1b"
-	const reset = "\x1b[0m"
+	const reset = "\x1b[m"
 	var out strings.Builder
 	i := 0
 	for i < len(s) {
@@ -100,7 +100,7 @@ func (c *Canvas) referenceString() string {
 				ch = overlay
 			}
 			color, hasColor := cellColor[[2]int{x, i}]
-			var fg lipgloss.TerminalColor = lipgloss.Color(color)
+			var fg termColor = lipgloss.Color(string(color))
 			if oc, ok := c.cellOverlayColors[[2]int{x, i}]; ok {
 				fg, hasColor = oc, true
 			}
@@ -126,7 +126,6 @@ func (c *Canvas) referenceString() string {
 // label). Any divergence here is a real visual regression, not a
 // harmless implementation-detail change.
 func TestStringCoalescedMatchesPerCellReference(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1") // force lipgloss to emit ANSI in tests
 
 	c := NewCanvas(40, 20)
 	c.SetScale(1)
@@ -158,7 +157,6 @@ func TestStringCoalescedMatchesPerCellReference(t *testing.T) {
 // coalescing bug that a single fixed scene might not trigger — e.g. an
 // off-by-one at a run boundary that only shows up at certain widths.
 func TestStringCoalescedMatchesReferenceAcrossPalette(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1")
 
 	colors := []render.Color{"#FF0000", "#00FF00", "#0000FF", "#FFFF00"}
 	for _, r := range []int{1, 3, 6, 10, 15} {
@@ -185,7 +183,6 @@ func TestStringCoalescedMatchesReferenceAcrossPalette(t *testing.T) {
 // to batch anything — a bug there could otherwise hide behind the
 // "long same-color run" scenes every other test in this file uses.
 func TestStringCoalescedMatchesReferenceEveryCellDistinctColor(t *testing.T) {
-	t.Setenv("CLICOLOR_FORCE", "1")
 
 	c := NewCanvas(30, 15)
 	c.SetScale(1)

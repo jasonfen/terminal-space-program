@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -19,7 +19,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		for _, c := range []struct {
 			name  string
-			key   tea.KeyMsg
+			key   tea.KeyPressMsg
 			title string
 			rows  []string
 		}{
@@ -31,7 +31,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 			a := rosterApp(t)
 			a.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 			a.Update(c.key)
-			out := a.View()
+			out := a.View().Content
 			if strings.Contains(out, "[y/n]") {
 				t.Errorf("%s %dx%d: [y/n] on screen", c.name, sz[0], sz[1])
 			}
@@ -62,7 +62,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 func TestRosterCardSwallowsStrayKeys(t *testing.T) {
 	a := rosterApp(t)
 	a.Update(keyRunes("x"))
-	for _, k := range []tea.KeyMsg{keyRunes("q"), keyRunes("O"), keyRunes("t"), keyRunes("m"), keytest.Code(tea.KeyTab)} {
+	for _, k := range []tea.KeyPressMsg{keyRunes("q"), keyRunes("O"), keyRunes("t"), keyRunes("m"), keytest.Code(tea.KeyTab)} {
 		a.Update(k)
 		if a.active != screenSession {
 			t.Fatalf("%q left the roster under a card", k.String())
@@ -76,7 +76,7 @@ func TestRosterCardSwallowsStrayKeys(t *testing.T) {
 // cardRowClick clicks the card row whose label is label.
 func cardRowClick(t *testing.T, a *App, label string) {
 	t.Helper()
-	out := a.View()
+	out := a.View().Content
 	y := rowY(out, label)
 	if y < 0 {
 		t.Fatalf("no row %q on screen:\n%s", label, ansi.Strip(out))
@@ -123,7 +123,7 @@ func TestRosterCardClickElsewhereIsSwallowed(t *testing.T) {
 // ADR 0054 slice D wired the seam: each roster answer reaches the serve
 // wrapper as its own admin command (the purge flag travels with the kick).
 func TestRosterAnswersMapOntoTheServerSeam(t *testing.T) {
-	run := func(keys ...tea.KeyMsg) tea.Msg {
+	run := func(keys ...tea.KeyPressMsg) tea.Msg {
 		a := rosterApp(t)
 		var cmd tea.Cmd
 		for _, k := range keys {
