@@ -126,3 +126,27 @@ func TestStagingFlashNamesDroppedStageAndRemainingCount(t *testing.T) {
 		t.Errorf("flash %q doesn't name the dropped stage", a.statusMsg)
 	}
 }
+
+// `b` lights nothing in rcs mode, so it says which engine is selected; in main
+// mode it stays quiet.
+func TestBurnKeyInRCSNamesTheEngine(t *testing.T) {
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := a.world.ActiveCraft()
+	for _, tc := range []struct {
+		mode spacecraft.EngineMode
+		lit  bool
+		want string
+	}{
+		{spacecraft.EngineRCS, false, "engine: rcs (press r for main)"},
+		{spacecraft.EngineMain, true, ""},
+	} {
+		c.EngineMode, a.statusMsg = tc.mode, ""
+		a.Update(keytest.Runes([]rune{'b'}))
+		if a.statusMsg != tc.want || (c.ManualBurn != nil) != tc.lit {
+			t.Errorf("b in %s: flash %q, lit %v; want %q, %v", tc.mode, a.statusMsg, c.ManualBurn != nil, tc.want, tc.lit)
+		}
+	}
+}

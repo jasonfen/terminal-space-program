@@ -549,9 +549,15 @@ func (w *World) recordAction(a missions.Action) {
 	case missions.ActionThrottleUp, missions.ActionThrottleDown:
 		detail = fmt.Sprintf("%d%%", int(math.Round(c.EffectiveThrottle()*100)))
 	case missions.ActionToggleBurn:
-		detail = "cut"
-		if c.ManualBurn != nil {
+		switch {
+		case c.ManualBurn != nil:
 			detail = "lit"
+		case w.burnKeyFoundLit:
+			detail = "cut"
+		case c.EngineMode == spacecraft.EngineRCS:
+			detail = "ignored (rcs)"
+		default:
+			detail = "ignored"
 		}
 	}
 	if detail != "" {

@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -322,6 +323,7 @@ func TestRendezvousPickerArrowKeysLeaveNoResidualPan(t *testing.T) {
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
+	a.orbitView.SetBlinkClock(func() time.Time { return time.UnixMilli(0) }) // two views are compared below
 	startPlace := a.orbitView.RendezvousPickerOrbit()
 	before := a.View().Content
 

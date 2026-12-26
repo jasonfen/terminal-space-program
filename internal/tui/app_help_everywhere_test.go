@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -30,6 +31,8 @@ func helpTestApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	// Held still: the vessel's blink would otherwise change colour between two views.
+	a.orbitView.SetBlinkClock(func() time.Time { return time.UnixMilli(0) })
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	return a
 }
