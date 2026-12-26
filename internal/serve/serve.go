@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	charmlog "charm.land/log/v2"
 	"charm.land/ssh"
 	"charm.land/wish/v2"
 	"charm.land/wish/v2/activeterm"
@@ -266,6 +268,9 @@ func New(cfg Config) (*Server, error) {
 	srv.idleTimeout = idle
 	srv.keepaliveEvery = min(defaultKeepaliveEvery, idle/4)
 	srv.goneAfter = 3 * srv.keepaliveEvery
+	// Wish logs every dropped guest as an error, on stderr: the terminal the
+	// host is playing in.
+	charmlog.SetOutput(io.Discard)
 	s, err := wish.NewServer(
 		wish.WithAddress(cfg.Addr),
 		wish.WithHostKeyPath(cfg.HostKeyPath),

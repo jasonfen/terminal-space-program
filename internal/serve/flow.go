@@ -3,6 +3,7 @@ package serve
 import (
 	"errors"
 	"strings"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -53,6 +54,9 @@ func (m guestFlow) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// An invite code or a handle is usually pasted; a paste never answers the card.
 		if !m.declined && (m.phase == phaseCode || m.phase == phaseHandle) {
 			for _, r := range v.Content {
+				if unicode.IsControl(r) {
+					continue // a copied line break is the Enter key
+				}
 				next, _ := m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 				m = next.(guestFlow)
 			}
@@ -95,7 +99,7 @@ func (m guestFlow) updateCard(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m guestFlow) updateCode(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case k.Code == tea.KeyEnter:
+	case k.Code == tea.KeyEnter || k.Code == tea.KeyKpEnter:
 		code := string(m.input)
 		inv, err := m.store.Peek(code)
 		if err != nil {
@@ -126,7 +130,7 @@ func (m guestFlow) updateCode(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m guestFlow) updateHandle(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case k.Code == tea.KeyEnter:
+	case k.Code == tea.KeyEnter || k.Code == tea.KeyKpEnter:
 		p, err := m.store.Enroll(m.code, m.fp, string(m.input))
 		if err != nil {
 			m.errMsg = err.Error()

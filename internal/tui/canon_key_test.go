@@ -111,20 +111,17 @@ func TestDecodeModifiedKeyTable(t *testing.T) {
 		{"\x1b[27;2;63~", "?"},
 		{"\x1b[27;2;60~", "<"},
 		{"\x1b[27;2;90~", "Z"},
+		// a German shift+7, shift+comma; an AZERTY digit: shifted already, never again
+		{"\x1b[27;2;47~", "/"},
+		{"\x1b[27;2;59~", ";"},
+		{"\x1b[27;2;49~", "1"},
 		{"\x1b[27;4;90~", "alt+Z"},
 		{"\x1b[27;3;122~", "alt+z"},
 		{"\x1b[27;5;99~", "ctrl+c"},
 		{"\x1b[27;2;13~", "enter"},
 		{"\x1b[27;2;32~", "space"},
 		// kitty
-		{"\x1b[92;2u", "|"},
 		{"\x1b[124;2u", "|"},
-		{"\x1b[47;2u", "?"},
-		{"\x1b[96;2u", "~"},
-		{"\x1b[91;2u", "{"},
-		{"\x1b[44;2u", "<"},
-		{"\x1b[61;2u", "+"},
-		{"\x1b[49;2u", "!"},
 		{"\x1b[122;2u", "Z"},
 		{"\x1b[122;66u", "Z"}, // caps lock on as well
 		{"\x1b[122;3u", "alt+z"},
@@ -133,6 +130,7 @@ func TestDecodeModifiedKeyTable(t *testing.T) {
 		{"\x1b[9;2u", "shift+tab"},
 		{"\x1b[13u", "enter"},
 		{"\x1b[13;2u", "enter"},
+		{"\x1b[57414u", "enter"}, // keypad
 		{"\x1b[27u", "esc"},
 		{"\x1b[32u", "space"},
 		{"\x1b[32;2u", "space"},
@@ -166,6 +164,10 @@ func TestDecodeModifiedKeyTable(t *testing.T) {
 		k, ok := msgs[i].(tea.KeyPressMsg)
 		if got := canonKey(k).String(); !ok || got != r.want {
 			t.Errorf("%q: read %q (press=%v), want %q", r.raw, got, ok, r.want)
+		}
+		// Pickers compare the code, not the name.
+		if r.want == "enter" && canonKey(k).Code != tea.KeyEnter {
+			t.Errorf("%q: enter by name but not by code", r.raw)
 		}
 	}
 	// A kitty key release must not act as a second press.

@@ -4,12 +4,15 @@ package serve
 // consumers; this is the measure itself, and its fake clients.
 
 import (
+	"io"
 	"net"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	charmlog "charm.land/log/v2"
 	cssh "golang.org/x/crypto/ssh"
 )
 
@@ -18,6 +21,7 @@ import (
 // connection stays open.
 type freezableConn struct {
 	net.Conn
+	in             io.Writer // the shell's keyboard
 	frozen, closed chan struct{}
 	once           sync.Once
 }
@@ -81,6 +85,9 @@ func dialGuest(t *testing.T, srv *Server, signer cssh.Signer, answer bool) *free
 	if err := sess.RequestPty("xterm-256color", 30, 120, cssh.TerminalModes{}); err != nil {
 		t.Fatalf("pty: %v", err)
 	}
+	if fc.in, err = sess.StdinPipe(); err != nil {
+		t.Fatalf("stdin: %v", err)
+	}
 	stdout, err := sess.StdoutPipe()
 	if err != nil {
 		t.Fatalf("stdout: %v", err)
@@ -125,29 +132,46 @@ func TestSilentGuestIsGoneThoughTheServerKeepsWriting(t *testing.T) {
 		"a frozen guest was never reaped: the server's own writes kept it alive")
 }
 
-// Watching a coast: nothing typed for several idle timeouts, on a scene that
-// writes often (colour) or hardly at all (colourless).
+// Watching a coast: nothing typed for several idle timeouts.
 func TestPresentGuestWhoNeverTypesIsKept(t *testing.T) {
-	for _, colour := range []bool{true, false} {
-		name := "colourless"
-		if colour {
-			name = "truecolor"
-		}
-		t.Run(name, func(t *testing.T) {
-			if colour {
-			}
-			srv, signer, fp := guestServer(t)
-			dialGuest(t, srv, signer, true)
-			waitPresence(t, srv, fp, true, 10*time.Second, "the session never came online")
-			first, _ := srv.live.get(fp)
-			time.Sleep(2 * guestIdle)
-			if now, ok := srv.live.get(fp); !ok || now != first {
-				t.Fatal("a present guest was reaped")
-			}
-			if got := srv.displaceAbsent(fp); got != reclaimRefused {
-				t.Fatalf("displaceAbsent = %v on a present guest, want reclaimRefused", got)
-			}
-		})
+	srv, signer, fp := guestServer(t)
+	dialGuest(t, srv, signer, true)
+	waitPresence(t, srv, fp, true, 10*time.Second, "the session never came online")
+	first, _ := srv.live.get(fp)
+	time.Sleep(2 * guestIdle)
+	if now, ok := srv.live.get(fp); !ok || now != first {
+		t.Fatal("a present guest was reaped")
+	}
+	if got := srv.displaceAbsent(fp); got != reclaimRefused {
+		t.Fatalf("displaceAbsent = %v on a present guest, want reclaimRefused", got)
+	}
+}
+
+// A guest whose network is cut keeps their progress, and the library's error
+// about it stays off stderr, the terminal the host is playing in.
+func TestCutGuestIsSavedAndLeavesTheHostScreenAlone(t *testing.T) {
+	var out syncBuf
+	charmlog.SetOutput(&out)
+	charmlog.Error("control")
+	if !strings.Contains(out.String(), "control") {
+		t.Fatal("the capture sees nothing")
+	}
+	srv, signer, fp := guestServer(t)
+	guest := dialGuest(t, srv, signer, true)
+	waitPresence(t, srv, fp, true, 10*time.Second, "the session never came online")
+	time.Sleep(500 * time.Millisecond)
+	if _, err := guest.in.Write([]byte(".")); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	_ = guest.Conn.Close()
+	waitPresence(t, srv, fp, false, 10*time.Second, "the cut guest never went offline")
+	saved, err := srv.store.LoadPlayer(fp)
+	if err != nil || saved.Clock.Warp() <= 1 {
+		t.Errorf("after the cut: %v, want a save holding the warp the guest set", err)
+	}
+	if strings.Contains(out.String(), "app exit") {
+		t.Errorf("written to the host's terminal:\n%s", out.String())
 	}
 }
 

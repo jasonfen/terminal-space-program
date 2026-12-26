@@ -202,3 +202,23 @@ func TestFlowEnrollIntoSizeGate(t *testing.T) {
 		t.Errorf("expected the size gate on an 80×24 enroll, got:\n%s", firstLines(out, 5))
 	}
 }
+
+// A code or handle is usually copied with a line break after it, and a line
+// break is the Enter key: it must neither answer the prompt nor reach the game.
+func TestFlowPasteWithLineBreaksOnlyTypes(t *testing.T) {
+	store, m := newFlowFixture(t)
+	inv, err := store.MintInvite("dave")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = typeString(m, "y")
+	m, _ = m.Update(tea.PasteMsg{Content: inv.Code + "\r\n\r"})
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "invite code:") {
+		t.Fatalf("the paste answered the code prompt:\n%s", out)
+	}
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyKpEnter})
+	m, _ = m.Update(tea.PasteMsg{Content: "x\r"})
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "your handle:") || !strings.Contains(out, "davex") {
+		t.Fatalf("after the code, keypad enter and a pasted x: want the handle prompt with davex:\n%s", out)
+	}
+}
