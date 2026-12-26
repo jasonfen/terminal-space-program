@@ -1,11 +1,12 @@
 package screens
 
 import (
-	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"math"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jasonfen/terminal-space-program/internal/orbital"
 
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"

@@ -4,9 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -25,8 +24,6 @@ func askRow(out string) string {
 }
 
 func TestRosterAskingKeysAreMarked(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 	amber := lipgloss.NewStyle().Foreground(lipgloss.Color("#FFAF00"))
 	grey := lipgloss.NewStyle().Foreground(lipgloss.Color("#5F5F5F"))
 	th := sessionTheme()

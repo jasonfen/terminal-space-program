@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -68,7 +68,7 @@ func approx(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 func TestPortArrowsTipTheNoseOneDegreeAcrossThePortFace(t *testing.T) {
 	cases := []struct {
 		name         string
-		msg          tea.KeyMsg
+		msg          tea.KeyPressMsg
 		wantU, wantR float64
 	}{
 		{"up", keyType(tea.KeyUp), 1, 0},

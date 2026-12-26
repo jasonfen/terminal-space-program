@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -323,7 +323,7 @@ func TestRendezvousPickerArrowKeysLeaveNoResidualPan(t *testing.T) {
 		t.Fatalf("setup: picker did not open")
 	}
 	startPlace := a.orbitView.RendezvousPickerOrbit()
-	before := a.View()
+	before := a.View().Content
 
 	for i := 0; i < 3; i++ {
 		a.Update(keytest.Code(tea.KeyLeft))
@@ -332,7 +332,7 @@ func TestRendezvousPickerArrowKeysLeaveNoResidualPan(t *testing.T) {
 	if got := a.orbitView.RendezvousPickerOrbit(); got != startPlace {
 		t.Fatalf("test invariant broken: 3 lefts should complete a full Place lap (got %v, started %v) — cycle length changed?", got, startPlace)
 	}
-	after := a.View()
+	after := a.View().Content
 	if after != before {
 		t.Errorf("view differs after a full lap of Left presses (residual camera pan?)\n--- before ---\n%s\n--- after ---\n%s", before, after)
 	}

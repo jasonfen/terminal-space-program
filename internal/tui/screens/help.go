@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
@@ -661,7 +661,7 @@ func (h *Help) Back() bool {
 // HandleKey scrolls the body, jumps pages and moves the index cursor.
 // Called by the app while the help screen is active; F1/esc closing is
 // handled by the app (via Back), not here.
-func (h *Help) HandleKey(msg tea.KeyMsg) {
+func (h *Help) HandleKey(msg tea.KeyPressMsg) {
 	k := msg.String()
 	if len(k) == 1 && k[0] >= '1' && k[0] <= '9' {
 		h.OpenPage(int(k[0] - '1'))
@@ -692,7 +692,7 @@ func (h *Help) HandleKey(msg tea.KeyMsg) {
 		h.ScrollBy(1)
 	case "pgup", "b":
 		h.Page(-1)
-	case "pgdown", " ":
+	case "pgdown", KeySpace:
 		h.Page(1)
 	case "home", "g":
 		h.scroll = 0

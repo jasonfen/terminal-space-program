@@ -4,8 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -104,18 +103,14 @@ func TestCenterlineChipPortRowUnsignedBothWays(t *testing.T) {
 	}
 }
 
-// The glyph is TARGET-coloured like the ring it replaces. lipgloss is
-// colourless under go test, so force a profile or the assert is vacuous.
+// The glyph is TARGET-coloured like the ring it replaces.
 func TestCenterlineBehindGlyphIsTargetColoured(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 	_, out := renderSplit(t, axialWorld(t, -4.12))
 	cx, cy := cellAt(0, 0)
 	line := strings.Split(out, "\n")[clDiscRow0+cy+clFrameLine]
 	// The ring's colour is the TARGET colour; the cell is wrapped in its escape.
-	want := lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorTarget)).Render("◌")
-	if !strings.Contains(line, strings.TrimSuffix(want, "\x1b[0m")) {
+	want := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorTarget))).Render("◌")
+	if !strings.Contains(line, strings.TrimSuffix(want, "\x1b[m")) {
 		t.Errorf("disc cell (%d, %d) is not '◌' in TARGET colour; want prefix %q in %q", cx, cy, want, line)
 	}
 }

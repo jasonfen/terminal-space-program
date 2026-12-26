@@ -6,7 +6,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -388,10 +388,10 @@ func (v *OrbitView) drawChaseVessels(w *sim.World, c *spacecraft.Spacecraft, k *
 			}
 			v.canvas.FillColoredDiskTagged(pos, 1, widgets.CellTag{Color: color})
 			if g := []rune(glyph); len(g) > 0 {
-				v.canvas.SetCellOverlayColored(pos, g[0], lipgloss.Color(color))
+				v.canvas.SetCellOverlayColored(pos, g[0], lipgloss.Color(string(color)))
 			}
 			if col, row, ok := v.canvasCell(pos); ok && name != "" {
-				v.canvas.SetCellLabelColored(col+2, row, name, lipgloss.Color(color))
+				v.canvas.SetCellLabelColored(col+2, row, name, lipgloss.Color(string(color)))
 			}
 		}})
 	}

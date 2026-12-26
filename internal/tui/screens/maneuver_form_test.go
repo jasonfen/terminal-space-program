@@ -5,24 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
-
-// forceTrueColour pins the lipgloss profile for the test and restores the
-// ambient one (go test is not a TTY, so every style renders colourless
-// otherwise and a colour assertion is vacuous).
-func forceTrueColour(t *testing.T) {
-	t.Helper()
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
-}
 
 // warnMarkerTheme gives Warning a colour no other style in the theme
 // uses, so its escape code in a row means "this row rendered Warning".
@@ -57,7 +46,6 @@ func focusRow(t *testing.T, m *Maneuver, n int) {
 // iterate render in Warning when focused; the two number rows used to
 // give no cue at all.
 func TestPlannerDvAndThrottleRowsShowFocus(t *testing.T) {
-	forceTrueColour(t)
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatal(err)

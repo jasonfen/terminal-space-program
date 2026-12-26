@@ -2,10 +2,11 @@ package screens
 
 import (
 	"fmt"
+	"image/color"
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
@@ -311,17 +312,17 @@ func (v *OrbitView) paintBodyNames(w *sim.World, chips []builtChip, scale float6
 // grey, so a name reads as the body's own and stays quieter than any
 // instrument text (clarity 60: no third grey). Non-hex colours pass
 // through unchanged.
-func dimBodyColor(b bodies.CelestialBody) lipgloss.TerminalColor {
+func dimBodyColor(b bodies.CelestialBody) color.Color {
 	c := render.ColorFor(b)
 	s := string(c)
 	if len(s) != 7 || s[0] != '#' {
-		return lipgloss.Color(c)
+		return lipgloss.Color(string(c))
 	}
 	var ch [3]int
 	for i := 0; i < 3; i++ {
 		x, err := strconv.ParseUint(s[1+2*i:3+2*i], 16, 8)
 		if err != nil {
-			return lipgloss.Color(c)
+			return lipgloss.Color(string(c))
 		}
 		ch[i] = int(float64(x)*0.7 + 95*0.3)
 	}

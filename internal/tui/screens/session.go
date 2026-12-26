@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
@@ -136,7 +136,7 @@ func (s *SessionScreen) CapturingText() bool { return s.minting }
 
 // HandleKey routes a keypress. w supplies the slate (rows, ghosts for
 // targeting).
-func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyMsg) SessionCommand {
+func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionCommand {
 	info := w.Session
 	if info == nil {
 		s.card, s.cardAsk = nil, askNone // the session ended under a card
@@ -178,31 +178,30 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyMsg) SessionCommand {
 	}
 
 	if s.minting {
-		switch msg.Type {
-		case tea.KeyEnter:
+		switch msg.String() {
+		case "enter":
 			handle := strings.TrimSpace(string(s.mintInput))
 			s.minting, s.mintInput = false, nil
 			if handle == "" {
 				return SessionCommand{}
 			}
 			return SessionCommand{Kind: SessionCmdMint, Handle: handle}
-		case tea.KeyEscape:
+		case "esc":
 			s.minting, s.mintInput = false, nil
 			return SessionCommand{}
-		case tea.KeyBackspace:
+		case "backspace":
 			if len(s.mintInput) > 0 {
 				s.mintInput = s.mintInput[:len(s.mintInput)-1]
 			}
 			return SessionCommand{}
-		case tea.KeyRunes:
-			for _, r := range msg.Runes {
+		default:
+			for _, r := range msg.Text {
 				if len(s.mintInput) < 24 {
 					s.mintInput = append(s.mintInput, r)
 				}
 			}
 			return SessionCommand{}
 		}
-		return SessionCommand{}
 	}
 
 	// A card swallows every key but its own (the ADR 0052 modal rule): no
@@ -622,7 +621,7 @@ func (s *SessionScreen) ActiveCard() *Card { return s.card }
 // cardKey answers the card that is up: ↑/↓ (and j/k) move the ▸, enter picks
 // the highlighted row, each row's own letters pick it directly, and every
 // other key is swallowed.
-func (s *SessionScreen) cardKey(msg tea.KeyMsg) SessionCommand {
+func (s *SessionScreen) cardKey(msg tea.KeyPressMsg) SessionCommand {
 	switch k := msg.String(); k {
 	case "up", "k":
 		s.card.Up()

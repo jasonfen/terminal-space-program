@@ -3,7 +3,7 @@ package sim
 import (
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // TickMsg is emitted by the Bubble Tea runtime on each physics step.

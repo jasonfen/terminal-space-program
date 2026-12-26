@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -139,7 +139,7 @@ func TestSoloWrapperInert(t *testing.T) {
 		t.Errorf("solo wrapper populated a session slate: %+v", info)
 	}
 	// The frame is still the game (wrapper transparent).
-	if out := stripANSI(m.View()); !strings.Contains(out, "warp 1x") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "warp 1x") {
 		t.Errorf("solo wrapper broke rendering:\n%s", firstLines(out, 3))
 	}
 }
@@ -279,7 +279,7 @@ func TestStartHostingPortConflict(t *testing.T) {
 	if info := app.World().Session; info != nil {
 		t.Errorf("failed start populated a slate: %+v", info)
 	}
-	if out := stripANSI(m.View()); !strings.Contains(out, "can't host") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "can't host") {
 		t.Errorf("port conflict didn't toast; frame:\n%s", firstLines(out, 4))
 	}
 }

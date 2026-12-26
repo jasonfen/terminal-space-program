@@ -5,27 +5,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/recorder"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
-// forceColour pins the lipgloss profile so style assertions are not
-// vacuous under go test's non-TTY stdout.
-func forceColour(t *testing.T) {
-	t.Helper()
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
-}
-
 // TestTitleBarClockNotDim: the clock and warp rate are read constantly,
 // so they must not render in the Dim style (#498).
 func TestTitleBarClockNotDim(t *testing.T) {
-	forceColour(t)
 	th := plainThemeColored()
 	v := NewOrbitView(th)
 	w, err := sim.NewWorld()
@@ -104,7 +93,6 @@ func TestLaunchTitleWidthStableAcrossWarpSteps(t *testing.T) {
 // TestHelpMoreBelowCueNotDim: the scroll cue must not use the Footer
 // (dimmest) style (#498).
 func TestHelpMoreBelowCueNotDim(t *testing.T) {
-	forceColour(t)
 	th := plainThemeColored()
 	th.Footer = lipgloss.NewStyle().Foreground(lipgloss.Color("8")).Italic(true)
 	h := NewHelp(th)

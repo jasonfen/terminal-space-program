@@ -5,9 +5,6 @@ package screens
 import (
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -119,15 +116,11 @@ func fhOnPad(t testing.TB, look settings.Look, throttle float64, burn bool) (*si
 	return w, NewLaunchView(th, hud)
 }
 
-// Colours counted off the real chase-cam canvas, with the colour profile forced
-// so the rendered string is coloured too (lipgloss is colourless under go test).
+// Colours counted off the real chase-cam canvas.
 //
 // The engine-section band went with the flat sprite (ADR 0080 decision 3): the
 // turned hull draws the engines themselves, the same in every look.
 func TestLaunchViewFlameOnlyWhileTheEngineBurns(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 	flame := flameCoreColor // every flame (core or booster) has this hot spine
 	for _, c := range []struct {
 		look     settings.Look

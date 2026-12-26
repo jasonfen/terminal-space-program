@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -90,7 +90,7 @@ func TestRendezvousPlan_TargetBoxReadsPlanBeforeAndAfterBurn(t *testing.T) {
 	n := c.Nodes[0]
 	planned := func(when string) {
 		t.Helper()
-		v := ansi.Strip(a.View())
+		v := ansi.Strip(a.View().Content)
 		if !strings.Contains(v, "plan:") || !strings.Contains(v, "miss:") {
 			t.Errorf("%s: TARGET box lacks the plan row", when)
 		}

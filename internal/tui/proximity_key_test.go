@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -118,7 +118,7 @@ func proximityApp(t *testing.T) *App {
 // and the footer row advertises [←→↑↓] trim. Goes through App.Update.
 func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	a := proximityApp(t)
-	before := ansi.Strip(a.View())
+	before := ansi.Strip(a.View().Content)
 	if !strings.Contains(before, "[←→↑↓] trim") {
 		t.Errorf("proximity footer does not name the arrow trims:\n%s", before)
 	}
@@ -129,7 +129,7 @@ func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	if got := a.world.ActiveCraft().PitchTrim; got == 0 {
 		t.Fatal("setup: the arrow did not trim at all")
 	}
-	after := ansi.Strip(a.View())
+	after := ansi.Strip(a.View().Content)
 	if !regexp.MustCompile(`trim:\s+5° down`).MatchString(after) {
 		t.Errorf("a → press changed no visible trim reading in the proximity view:\n%s", after)
 	}
@@ -139,7 +139,7 @@ func TestProximityViewShowsTheTrimItsArrowsMove(t *testing.T) {
 	// The heading half too.
 	hdgBefore := regexp.MustCompile(`hdg:\s+\S+`).FindString(after)
 	a.Update(keytest.Code(tea.KeyUp))
-	hdgAfter := regexp.MustCompile(`hdg:\s+\S+`).FindString(ansi.Strip(a.View()))
+	hdgAfter := regexp.MustCompile(`hdg:\s+\S+`).FindString(ansi.Strip(a.View().Content))
 	if hdgBefore == "" || hdgAfter == "" || hdgBefore == hdgAfter {
 		t.Errorf("an ↑ press changed no visible heading reading: %q -> %q", hdgBefore, hdgAfter)
 	}
@@ -182,7 +182,7 @@ func TestChaseKeys(t *testing.T) {
 		t.Fatal("setup: no vessel")
 	}
 	a.world.ViewMode = sim.ViewFollow
-	press := func(k tea.KeyMsg) { a.Update(k) }
+	press := func(k tea.KeyPressMsg) { a.Update(k) }
 	f4 := keytest.Code(tea.KeyF4)
 	a.active = screenMissions
 	press(f4)
@@ -203,7 +203,7 @@ func TestChaseKeys(t *testing.T) {
 	if a.world.FollowYaw != 0 || a.world.FollowLift != 0 || a.world.ViewTilt != sim.DefaultViewTilt() {
 		t.Error("the chase camera keys moved a map view's camera")
 	}
-	press(keytest.Code(tea.KeyShiftLeft))
+	press(keytest.Code(tea.KeyLeft, tea.ModShift))
 	if !strings.Contains(a.statusMsg, "not in the chase view") {
 		t.Errorf("a pan key said %q", a.statusMsg)
 	}

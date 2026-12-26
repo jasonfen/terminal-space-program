@@ -3,7 +3,7 @@ package screens
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // chipTier groups the eight instrument boxes into three tiers that each

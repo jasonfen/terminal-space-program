@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/render"
 )
@@ -104,7 +104,7 @@ var offDiscMask = func() (t [256]uint8) {
 // Dotted and dashed ink still yields to a body. An overlay glyph (a marker, a
 // vessel mark) over a body takes the body's colour as its background. With
 // tinted, bg is a tint (SetCellTint) and the body's colours are lifted by it.
-func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch rune, fg lipgloss.TerminalColor, bg render.Color, hasColor bool) (rune, lipgloss.TerminalColor, render.Color, bool, bool) {
+func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch rune, fg termColor, bg render.Color, hasColor bool) (rune, termColor, render.Color, bool, bool) {
 	g := &c.pixelTags
 	var areaMask, hullMask, strongMask, lineMask, ownMask uint8
 	var area, strong, line, own colorTally
@@ -167,9 +167,9 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 		if areaMask == 0 {
 			if c.look == LookSolidCoarse {
 				r, f, _ := coarseGlyph(ownMask, f, "")
-				return r, lipgloss.Color(f), bg, true, true
+				return r, lipgloss.Color(string(f)), bg, true, true
 			}
-			return octantRune[offDiscMask[ownMask]], lipgloss.Color(f), bg, true, true
+			return octantRune[offDiscMask[ownMask]], lipgloss.Color(string(f)), bg, true, true
 		}
 		strongMask, strong = ownMask, own
 	}
@@ -180,7 +180,7 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 	if isOverlay {
 		// Not when the glyph is already the body colour (an unpinned body
 		// identity glyph), or it would vanish into its own background.
-		if bits.OnesCount8(areaMask) >= 4 && fg != lipgloss.Color(s.palette[a]) {
+		if bits.OnesCount8(areaMask) >= 4 && fg != lipgloss.Color(string(s.palette[a])) {
 			bg = s.palette[a]
 		}
 		return ch, fg, bg, hasColor, false
@@ -253,7 +253,7 @@ func (c *Canvas) solidCell(s *inkScratch, cx, cy int, isOverlay, tinted bool, ch
 	if k != "" {
 		bg = k
 	}
-	return r, lipgloss.Color(f), bg, f != "", true
+	return r, lipgloss.Color(string(f)), bg, f != "", true
 }
 
 // nearer reports whether c is closer to a than to b ("#RRGGBB" colours).

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 )
@@ -100,9 +100,9 @@ type SavesCommand struct {
 }
 
 func NewSavesScreen(th Theme) *SavesScreen {
-	in := textinput.New()
+	in := newInput()
 	in.CharLimit = 48
-	in.Width = 40
+	in.SetWidth(40)
 	// bubbles deleteWordForward indexes out of range on the last rune and
 	// crashes the game; nothing here needs it.
 	in.KeyMap.DeleteWordForward.SetEnabled(false)
@@ -182,7 +182,7 @@ func (sc *SavesScreen) entryAt(row int) (save.SaveInfo, bool) {
 // screen state (cursor, confirm gates, the name input) and return
 // Kind == SavesActionNone; a command with any other Kind is a
 // finalised intent for the App to dispatch.
-func (sc *SavesScreen) HandleKey(msg tea.KeyMsg) SavesCommand {
+func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 	key := msg.String()
 	switch sc.state {
 	case savesStateNameNew, savesStateRename:

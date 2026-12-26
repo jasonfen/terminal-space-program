@@ -28,11 +28,11 @@ func TestFormLegendSurvivesFlash(t *testing.T) {
 		for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 			a := newChromeApp(t, sz[0], sz[1])
 			a.active = f.screen
-			if clean := stripANSIForTest(a.View()); !strings.Contains(clean, f.legend) {
+			if clean := stripANSIForTest(a.View().Content); !strings.Contains(clean, f.legend) {
 				t.Fatalf("%s %dx%d: legend %q not on the clean form (guard blind):\n%s", f.name, sz[0], sz[1], f.legend, clean)
 			}
 			a.flash(flash)
-			out := stripANSIForTest(a.View())
+			out := stripANSIForTest(a.View().Content)
 			if !strings.Contains(out, flash) {
 				t.Errorf("%s %dx%d: the flash is not drawn:\n%s", f.name, sz[0], sz[1], out)
 			}

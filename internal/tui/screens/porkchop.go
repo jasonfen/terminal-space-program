@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -102,7 +102,7 @@ func (p *Porkchop) recompute() {
 // With the transfer-options sub-menu open (`o`), keys instead drive
 // the option toggles (n nRev / r retrograde / b branch) and esc/enter/o
 // closes the menu — re-solving the grid on close.
-func (p *Porkchop) HandleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+func (p *Porkchop) HandleKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	if p.optsOpen {
 		switch msg.String() {
 		case "n":

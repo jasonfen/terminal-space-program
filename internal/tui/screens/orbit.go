@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -1346,12 +1346,12 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 		ghostColor = v.inspectLineColor(ghostRef, ghostColor)
 		v.canvas.PlotColoredTagged(g.Pos, widgets.CellTag{Color: ghostColor, Owner: ghostRef.OwnerKey()})
 		if gl := []rune(g.Glyph); len(gl) > 0 {
-			v.canvas.SetCellOverlayColored(g.Pos, gl[0], lipgloss.Color(ghostColor))
+			v.canvas.SetCellOverlayColored(g.Pos, gl[0], lipgloss.Color(string(ghostColor)))
 		}
 		if g.Handle != "" {
 			// Project yields pixel coords; braille cells are 2×4 px.
 			if px, py, ok := v.canvas.Project(g.Pos); ok {
-				v.canvas.SetCellLabelColored(px/2+2, py/4, g.Handle, lipgloss.Color(ghostColor))
+				v.canvas.SetCellLabelColored(px/2+2, py/4, g.Handle, lipgloss.Color(string(ghostColor)))
 			}
 		}
 	}
@@ -1555,7 +1555,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 					if g := []rune(other.Glyph); len(g) > 0 {
 						// Pin the glyph color (see active-craft note below)
 						// so non-active vessels keep it over a body disk.
-						v.canvas.SetCellOverlayColored(otherInertial, g[0], lipgloss.Color(otherColor))
+						v.canvas.SetCellOverlayColored(otherInertial, g[0], lipgloss.Color(string(otherColor)))
 					}
 				}
 			}
@@ -1579,7 +1579,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 				// Pin the glyph color so it stays the vessel's own color
 				// instead of flipping to the body's color when the marker
 				// overlaps a body disk (e.g. low orbit over Earth).
-				v.canvas.SetCellOverlayColored(craftInertial, g[0], lipgloss.Color(activeColor))
+				v.canvas.SetCellOverlayColored(craftInertial, g[0], lipgloss.Color(string(activeColor)))
 			}
 			// Arms around the arrow, blinking with it, so your vessel stands
 			// out at any zoom (Jason, 2026-12-14: a ring was too big). An arm
@@ -1590,7 +1590,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 					dCol, dRow int
 					mask       uint8
 				}{{-1, 0, across}, {1, 0, across}, {0, -1, above}, {0, 1, below}} {
-					v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), lipgloss.Color(activeColor), true)
+					v.canvas.SetCellOverlayOffsetColored(craftInertial, arm.dCol, arm.dRow, crossArmGlyph(v.canvas.Look(), arm.mask), lipgloss.Color(string(activeColor)), true)
 				}
 			}
 		}
@@ -2179,7 +2179,7 @@ func drawMarkerAt(canvas *widgets.Canvas, pos, glyphPos orbital.Vec3, t render.M
 		tag.Color = color
 		canvas.PlotColoredTagged(glyphPos, tag)
 	}
-	canvas.SetCellOverlayColored(glyphPos, render.MarkerGlyph(t), lipgloss.Color(color))
+	canvas.SetCellOverlayColored(glyphPos, render.MarkerGlyph(t), lipgloss.Color(string(color)))
 }
 
 // drawNodes plots every planned maneuver node at its projected inertial

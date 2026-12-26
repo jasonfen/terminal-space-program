@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
+	tea "charm.land/bubbletea/v2"
 )
 
 // ADR 0056 S2: the palette find row is a free-text surface, so it joins
@@ -28,8 +28,8 @@ func TestVABFindCapturesGlobalKeys(t *testing.T) {
 	if a.active != screenVAB {
 		t.Fatalf("a global key left the VAB while typing in find (active=%v)", a.active)
 	}
-	if !strings.Contains(a.View(), "find: `?qm") {
-		t.Errorf("global keys did not type into the find field:\n%s", a.View())
+	if !strings.Contains(a.View().Content, "find: `?qm") {
+		t.Errorf("global keys did not type into the find field:\n%s", a.View().Content)
 	}
 	press(a, "esc")
 	if a.capturingText() || a.active != screenVAB {
@@ -37,15 +37,15 @@ func TestVABFindCapturesGlobalKeys(t *testing.T) {
 	}
 }
 
-// A terminal hands fast typing over as one multi-rune message; the find field
-// takes it as characters, not as an unknown named key.
+// A paste arrives as one message; the find field takes it as characters, not
+// as an unknown named key.
 func TestVABFindTakesRunsOfTypedCharacters(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "esc")
 	press(a, "b")
 	press(a, "/")
-	a.Update(keytest.Runes([]rune("rel")))
-	if !strings.Contains(a.View(), "find: rel") {
-		t.Errorf("a multi-rune message did not type into find:\n%s", a.View())
+	a.Update(tea.PasteMsg{Content: "rel"})
+	if !strings.Contains(a.View().Content, "find: rel") {
+		t.Errorf("a pasted run did not type into find:\n%s", a.View().Content)
 	}
 }

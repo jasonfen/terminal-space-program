@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -116,7 +116,7 @@ func renderStackPicture(th Theme, stages []spacecraft.Stage, labels []string, fo
 			}
 		}
 		row := h - 1 - key[1]
-		lines[row][key[0]] = lipgloss.NewStyle().Foreground(lipgloss.Color(best)).Render(string(rune(0x2800) + c.bits))
+		lines[row][key[0]] = lipgloss.NewStyle().Foreground(lipgloss.Color(string(best))).Render(string(rune(0x2800) + c.bits))
 	}
 
 	// Stage labels to the right of the rocket, at each stage's middle row.

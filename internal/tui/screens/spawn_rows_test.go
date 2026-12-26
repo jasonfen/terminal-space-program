@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 )
 
 // catalogPlainRows renders the real CRAFT TYPE catalog (craftTypeLines, the
@@ -77,16 +76,13 @@ func TestSpawnRowsColumnTheirNumbers(t *testing.T) {
 // Dim style and the name/figures are not (#595). Colour forced; the Dim and
 // Primary styles are given distinct colours so the instrument can tell them.
 func TestSpawnRowTailIsDim(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 
 	dim := lipgloss.NewStyle().Foreground(lipgloss.Color("#112233"))
 	pri := lipgloss.NewStyle().Foreground(lipgloss.Color("#445566"))
 	th := Theme{Dim: dim, Primary: pri, Warning: pri}
 
 	// Positive first: the instrument sees the Dim SGR prefix on a Dim run.
-	dimOpen := strings.TrimSuffix(dim.Render("x"), "x\x1b[0m")
+	dimOpen := strings.TrimSuffix(dim.Render("x"), "x\x1b[m")
 	if !strings.Contains(dimOpen, "38;2;17;34;51") {
 		t.Fatalf("colour not forced: Dim.Render(x) = %q", dim.Render("x"))
 	}

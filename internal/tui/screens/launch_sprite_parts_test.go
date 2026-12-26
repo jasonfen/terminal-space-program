@@ -108,7 +108,6 @@ func TestShadeHex(t *testing.T) {
 // exactly as they did before the rule: the relay carriers author one green
 // for every stage on purpose.
 func TestLaunchStackLayout_CatalogLoadoutsKeepAuthoredColours(t *testing.T) {
-	forceTrueColor(t)
 	cmd, basis := upBasis()
 	checked := 0
 	for _, id := range spacecraft.LoadoutOrder {

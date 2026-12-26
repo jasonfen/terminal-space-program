@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -32,7 +32,7 @@ func newChatApp(t *testing.T) *App {
 	return a
 }
 
-func chatPress(a *App, msg tea.KeyMsg) tea.Cmd {
+func chatPress(a *App, msg tea.KeyPressMsg) tea.Cmd {
 	_, cmd := a.Update(msg)
 	return cmd
 }
@@ -79,6 +79,21 @@ func TestChatTildeOpensAndCaptures(t *testing.T) {
 	typeRunes(a, "hi")
 	if got := string(a.chatInput); got != "`hi" {
 		t.Fatalf("input = %q, want literal backtick + hi", got)
+	}
+}
+
+// A paste is text for the open field, never a command (#1199).
+func TestPasteIsTextNeverACommand(t *testing.T) {
+	a := newChatApp(t)
+	warp := a.world.Clock.Warp()
+	a.Update(tea.PasteMsg{Content: ".~`"})
+	if a.world.Clock.Warp() != warp || a.capturingText() || a.active != screenOrbit {
+		t.Fatalf("a paste with no field open acted: warp %v, capturing %v, screen %v", a.world.Clock.Warp(), a.capturingText(), a.active)
+	}
+	openChat(t, a)
+	a.Update(tea.PasteMsg{Content: "go .\nnow\x07"})
+	if got := string(a.chatInput); got != "go . now" {
+		t.Errorf("chat input = %q, want %q", got, "go . now")
 	}
 }
 

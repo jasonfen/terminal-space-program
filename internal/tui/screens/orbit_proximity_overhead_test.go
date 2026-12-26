@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -300,7 +300,7 @@ func rowsText(rows [][]rune) string {
 // blueBGCells counts the cells painted with the ocean background: a styled run
 // may span several cells, so it sums the runs' widths.
 func blueBGCells(raw string) (n int) {
-	re := regexp.MustCompile("\x1b\\[[0-9;]*" + oceanBG + "m([^\x1b]*)\x1b\\[0m")
+	re := regexp.MustCompile("\x1b\\[[0-9;]*" + oceanBG + "m([^\x1b]*)\x1b\\[m")
 	for _, m := range re.FindAllStringSubmatch(raw, -1) {
 		n += lipgloss.Width(m[1])
 	}

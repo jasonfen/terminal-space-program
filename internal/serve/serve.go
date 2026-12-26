@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -21,11 +22,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/ssh"
-	"github.com/charmbracelet/wish"
-	"github.com/charmbracelet/wish/activeterm"
-	bm "github.com/charmbracelet/wish/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	charmlog "charm.land/log/v2"
+	"charm.land/ssh"
+	"charm.land/wish/v2"
+	"charm.land/wish/v2/activeterm"
+	bm "charm.land/wish/v2/bubbletea"
+	"github.com/charmbracelet/colorprofile"
 	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
@@ -265,6 +268,9 @@ func New(cfg Config) (*Server, error) {
 	srv.idleTimeout = idle
 	srv.keepaliveEvery = min(defaultKeepaliveEvery, idle/4)
 	srv.goneAfter = 3 * srv.keepaliveEvery
+	// Wish logs every dropped guest as an error, on stderr: the terminal the
+	// host is playing in.
+	charmlog.SetOutput(io.Discard)
 	s, err := wish.NewServer(
 		wish.WithAddress(cfg.Addr),
 		wish.WithHostKeyPath(cfg.HostKeyPath),
@@ -288,7 +294,7 @@ func New(cfg Config) (*Server, error) {
 		// fingerprints resume, unknown ones face the invite-code flow.
 		wish.WithPublicKeyAuth(func(ssh.Context, ssh.PublicKey) bool { return true }),
 		wish.WithMiddleware(
-			bm.Middleware(srv.sessionHandler),
+			bm.MiddlewareWithProgramHandler(srv.program),
 			srv.persistMiddleware,   // runs after the game ends — final payload write
 			activeterm.Middleware(), // require a PTY before handing off to bubbletea
 		),
@@ -400,17 +406,28 @@ const (
 	ctxKeyDone   // closed after this session's final payload write (ADR 0036)
 )
 
+// program is the guest's Bubble Tea program. Every guest gets full colour
+// (#1199): ssh seldom forwards COLORTERM, so detecting from the guest's own
+// terminal would give most of them 256. The option has to follow MakeOptions,
+// which sets a detected profile of its own.
+func (s *Server) program(sess ssh.Session) *tea.Program {
+	m := s.sessionHandler(sess)
+	if m == nil {
+		return nil
+	}
+	return tea.NewProgram(m, append(bm.MakeOptions(sess), tea.WithColorProfile(colorprofile.TrueColor))...)
+}
+
 // sessionHandler builds the per-connection model. Enrolled keys go
 // straight to their game (restored from the session directory when a
 // payload exists); unknown keys get the guest flow (card → code →
 // handle). The bubbletea middleware wires the session's PTY as the
 // program's input/output and translates window changes.
-func (s *Server) sessionHandler(sess ssh.Session) (tea.Model, []tea.ProgramOption) {
-	opts := []tea.ProgramOption{tea.WithAltScreen(), tea.WithMouseAllMotion()}
+func (s *Server) sessionHandler(sess ssh.Session) tea.Model {
 	key := sess.PublicKey()
 	if key == nil {
 		wish.Fatalln(sess, "terminal-space-program: public-key auth required")
-		return nil, nil
+		return nil
 	}
 	fp := gossh.FingerprintSHA256(key)
 
@@ -439,13 +456,13 @@ func (s *Server) sessionHandler(sess ssh.Session) (tea.Model, []tea.ProgramOptio
 		switch s.displaceAbsent(fp) {
 		case reclaimRefused:
 			wish.Fatalln(sess, "terminal-space-program: this key already has a live session — disconnect it first")
-			return nil, nil
+			return nil
 		case reclaimStalled:
 			// Their old session is gone; telling them to disconnect it would
 			// be a lie, and loading its world now could lose the write still
 			// in flight.
 			wish.Fatalln(sess, "terminal-space-program: your previous session is still shutting down — reconnect in a moment")
-			return nil, nil
+			return nil
 		}
 		reclaimed = true
 	}
@@ -454,10 +471,10 @@ func (s *Server) sessionHandler(sess ssh.Session) (tea.Model, []tea.ProgramOptio
 	if err != nil {
 		if errors.Is(err, save.ErrCatalogMismatch) {
 			wish.Fatalln(sess, "terminal-space-program: your saved program was created under a different body catalog than this build — ask your host to sort the session directory out")
-			return nil, nil
+			return nil
 		}
 		wish.Fatalln(sess, "terminal-space-program:", err)
-		return nil, nil
+		return nil
 	}
 	sess.Context().SetValue(ctxKeyApp, app)
 	sess.Context().SetValue(ctxKeyFingerprint, fp)
@@ -490,7 +507,7 @@ func (s *Server) sessionHandler(sess ssh.Session) (tea.Model, []tea.ProgramOptio
 			s.presence.event(sim.SessionEventJoin, fp, p.Handle, "")
 		}
 		sess.Context().SetValue(ctxKeyJoined, true)
-		return game, opts
+		return game
 	}
 	// Unknown key → enroll flow. Presence starts when (if) the flow
 	// commits the enrollment.
@@ -507,7 +524,7 @@ func (s *Server) sessionHandler(sess ssh.Session) (tea.Model, []tea.ProgramOptio
 		s.presence.event(sim.SessionEventJoin, fp, handle, "")
 		ctx.SetValue(ctxKeyJoined, true)
 	}
-	return newGuestFlow(s.store, fp, game, onEnroll), opts
+	return newGuestFlow(s.store, fp, game, onEnroll)
 }
 
 // newGuestApp builds the game for fp: the persisted world when a

@@ -5,8 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -186,14 +185,9 @@ func TestRendezvousPickerNav_UpDownClamp(t *testing.T) {
 // canvas contract every other chip builder is checked against
 // (assertChipCellWidthConsistent, orbit_chips_test.go): every line the
 // builder emits must measure identically via lipgloss.Width and
-// splitStyledCells, under a REAL themed style (not chipTestTheme's
-// no-op), so an ANSI-styled row can't silently widen the overlay. Forces
-// termenv.TrueColor so DefaultTheme-shaped colors actually emit ANSI
-// here rather than degrading to no-color in a non-TTY test binary.
+// splitStyledCells, under a REAL themed style (not chipTestTheme's no-op),
+// so an ANSI-styled row can't silently widen the overlay.
 func TestRendezvousPickerChip_CellWidthConsistent(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	th := Theme{
 		Primary: lipgloss.NewStyle().Foreground(lipgloss.Color("#5FD7FF")),

@@ -1,8 +1,10 @@
 package tui
 
 import (
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
+	"unicode"
+
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
@@ -15,18 +17,19 @@ import (
 // untouched, as do runes the active layout doesn't remap. This is the one
 // ingest chokepoint that lets DefaultKeymap and every raw-string screen
 // handler stay authored in QWERTY.
-func normalizeKey(layout keylayout.Layout, m tea.KeyMsg) tea.KeyMsg {
-	if layout == keylayout.QWERTY || m.Type != tea.KeyRunes || len(m.Runes) != 1 {
+func normalizeKey(layout keylayout.Layout, m tea.KeyPressMsg) tea.KeyPressMsg {
+	if layout == keylayout.QWERTY || m.Mod&(tea.ModCtrl|tea.ModSuper|tea.ModMeta|tea.ModHyper) != 0 {
 		return m
 	}
-	r := keylayout.Normalize(layout, m.Runes[0])
-	if r == m.Runes[0] {
-		return m
+	// A printable key carries its character in Text; an alt chord only in Code.
+	// m is passed by value, so the caller's message is untouched.
+	switch rs := []rune(m.Text); {
+	case len(rs) == 1:
+		r := keylayout.Normalize(layout, rs[0])
+		m.Text, m.Code = string(r), unicode.ToLower(r)
+	case m.Text == "" && m.Code < unicode.MaxASCII && unicode.IsPrint(m.Code):
+		m.Code = keylayout.Normalize(layout, m.Code)
 	}
-	// m is passed by value; replacing the Runes slice leaves the caller's
-	// original message unmodified. m.String() now reports the translated
-	// rune, so key.Matches and raw msg.String() comparisons both see QWERTY.
-	m.Runes = []rune{r}
 	return m
 }
 

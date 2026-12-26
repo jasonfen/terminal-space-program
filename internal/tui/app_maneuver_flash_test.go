@@ -17,11 +17,11 @@ func TestManeuverPlannerLegendSurvivesAFlash(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		a := newChromeApp(t, sz[0], sz[1])
 		a.active = screenManeuver
-		if clean := stripANSIForTest(a.View()); !strings.Contains(clean, "[tab] field") {
+		if clean := stripANSIForTest(a.View().Content); !strings.Contains(clean, "[tab] field") {
 			t.Fatalf("%dx%d: the legend is not on the clean planner at all (guard blind):\n%s", sz[0], sz[1], clean)
 		}
 		a.flash(flash)
-		out := stripANSIForTest(a.View())
+		out := stripANSIForTest(a.View().Content)
 		if !strings.Contains(out, flash) {
 			t.Errorf("%dx%d: the flash is not drawn:\n%s", sz[0], sz[1], out)
 		}

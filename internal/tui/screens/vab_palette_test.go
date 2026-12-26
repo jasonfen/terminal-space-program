@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
@@ -48,7 +50,7 @@ func TestVABPaletteRowNamesChemistry(t *testing.T) {
 			continue
 		}
 		n++
-		row := paletteRowFor(t, v, i)
+		row := ansi.Strip(paletteRowFor(t, v, i))
 		if !strings.Contains(row, c.FuelType) {
 			t.Errorf("%s row %q does not name its chemistry %q", c.ID, strings.TrimSpace(row), c.FuelType)
 		}

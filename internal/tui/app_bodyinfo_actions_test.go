@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -153,7 +153,7 @@ func TestBodyInfoFlashKeepsFooter(t *testing.T) {
 	a, _ := bodyInfoApp(t, "mars")
 	a.width, a.height = 140, 40
 	pressKey(a, 't')
-	v := a.View()
+	v := a.View().Content
 	for _, want := range []string{"target: Mars", "[t] target  [H] transfer  [P] porkchop"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q", want)
@@ -190,7 +190,7 @@ func moonSiteApp(t *testing.T) *App {
 	return a
 }
 
-func tapKey(a *App, k tea.KeyType) { a.Update(keytest.Code(k)) }
+func tapKey(a *App, k rune) { a.Update(keytest.Code(k)) }
 
 // pickSiteRow walks the cursor to the site row (down is bounded by the list).
 func pickSiteRow(t *testing.T, a *App) {

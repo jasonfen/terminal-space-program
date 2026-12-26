@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -37,7 +39,7 @@ func TestOrbitViewRendersGhosts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	before := v.Render(w, 0, 200, 60)
+	before := ansi.Strip(v.Render(w, 0, 200, 60))
 	if strings.Contains(before, "gern") {
 		t.Fatal("handle rendered with no ghosts set")
 	}
@@ -50,7 +52,7 @@ func TestOrbitViewRendersGhosts(t *testing.T) {
 		Owner: "SHA256:x", Handle: "gern", Name: "gern's ship",
 		Glyph: "◆", PrimaryID: c.Primary.ID, Pos: ghostPos,
 	}}
-	out := v.Render(w, 0, 200, 60)
+	out := ansi.Strip(v.Render(w, 0, 200, 60))
 	if !strings.Contains(out, "gern") {
 		t.Error("ghost handle not rendered")
 	}

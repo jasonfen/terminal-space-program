@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -49,9 +49,9 @@ func s7RoundTrip(t *testing.T, a *App) {
 func TestSecondTransferCaptionMatchesEngineNodeRow(t *testing.T) {
 	a := s7Moon(t)
 	pressKey(a, 'H')
-	row := regexp.MustCompile(`node:\s+▸ in (\S+)\s+Prograde\s+3068 m/s`).FindStringSubmatch(a.View())
+	row := regexp.MustCompile(`node:\s+▸ in (\S+)\s+Prograde\s+3068 m/s`).FindStringSubmatch(a.View().Content)
 	if row == nil {
-		t.Fatalf("setup: no queued Prograde node: row in the frame:\n%s", a.View())
+		t.Fatalf("setup: no queued Prograde node: row in the frame:\n%s", a.View().Content)
 	}
 	pressKey(a, 'H')
 	want := "transfer: a burn is already planted (Prograde 3068 m/s in " + row[1] + "); clear it in [m] first"
@@ -156,7 +156,7 @@ func s7NoBurn(t *testing.T, a *App, what string) {
 func TestPlannerClearAllStopsBurnUnderWarpAndAcrossSaveLoad(t *testing.T) {
 	a := s7MercuryBurning(t, 2)
 	pressKey(a, 'm')
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	a.Update(cmd())
 	s7RoundTrip(t, a)
 	s7NoBurn(t, a, "after ctrl+k and save/load")
@@ -179,7 +179,7 @@ func TestPlannerDeletingEveryRowStopsFiringBurn(t *testing.T) {
 		}
 		pressKey(a, 'm')
 		a.Update(keytest.Code(tea.KeyUp)) // Plan Cursor off the new-node row onto the last planted row
-		_, cmd := a.Update(keytest.Code(tea.KeyCtrlD))
+		_, cmd := a.Update(keytest.Code('d', tea.ModCtrl))
 		if cmd == nil {
 			t.Fatal("ctrl+d produced no Cmd")
 		}
@@ -200,7 +200,7 @@ func TestPlannerClearAllWithNothingFiringDoesNotClaimAStop(t *testing.T) {
 	a := s7Moon(t)
 	pressKey(a, 'H')
 	pressKey(a, 'm')
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	a.Update(cmd())
 	if strings.Contains(a.statusMsg, "burn stopped") {
 		t.Errorf("flash %q claims a burn stopped when none was firing", a.statusMsg)
@@ -229,7 +229,7 @@ func TestEngineNodeRowSaysWhyAnApsisNodeWaits(t *testing.T) {
 	if c.Nodes[0].IsResolved() {
 		t.Fatal("setup: the node resolved on a circular orbit")
 	}
-	row := rowWith(a.View(), "node:")
+	row := rowWith(a.View().Content, "node:")
 	if !strings.Contains(row, "next apo (undefined)") || !strings.Contains(row, "Prograde") || !strings.Contains(row, "300 m/s") {
 		t.Errorf("ENGINE node: row = %q, want `▸ next apo (undefined)  Prograde  300 m/s`", row)
 	}
@@ -250,7 +250,7 @@ func TestEngineNodeRowResolvedApsisNodeHasNoUndefined(t *testing.T) {
 	c.State.V = perp.Scale(1.05 * sqrtF(mu/r))
 	a.world.PlanNode(sim.ManeuverNode{Event: sim.TriggerNextApo, Mode: spacecraft.BurnPrograde, DV: 300, PrimaryID: c.Primary.ID})
 	triageTick(a, 2)
-	row := rowWith(a.View(), "node:")
+	row := rowWith(a.View().Content, "node:")
 	if strings.Contains(row, "undefined") || !strings.Contains(row, " in ") {
 		t.Errorf("ENGINE node: row = %q, want a countdown", row)
 	}

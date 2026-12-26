@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -52,7 +52,7 @@ func TestSessionsRunIndependentWorlds(t *testing.T) {
 	a, _ = a.Update(sim.TickMsg(now))
 	b, _ = b.Update(sim.TickMsg(now))
 
-	av, bv := stripANSI(a.View()), stripANSI(b.View())
+	av, bv := stripANSI(a.View().Content), stripANSI(b.View().Content)
 	if !strings.Contains(av, "warp 10x") {
 		t.Errorf("session A: expected 'warp 10x' in frame after WarpUp, got clock chip:\n%s", firstLines(av, 3))
 	}
@@ -79,7 +79,7 @@ func newSessionApp() (tea.Model, []tea.ProgramOption, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return app, []tea.ProgramOption{tea.WithAltScreen(), tea.WithMouseAllMotion()}, nil
+	return app, nil, nil
 }
 
 // ADR 0072 decision 6: a guest's F8 look lives on their roster row. It
@@ -185,7 +185,7 @@ func TestFirstTimeJoinerGetsAGuestLook(t *testing.T) {
 // A guest's in-session toggles (F3 marks card, Missions 1) and a guest's F8
 // followed by them must not rewrite the host's settings.json (review A1/P1).
 func TestGuestToggleNeverWritesHostSettings(t *testing.T) {
-	cases := map[string][]tea.KeyMsg{
+	cases := map[string][]tea.KeyPressMsg{
 		"F3 space":    {keytest.Code(tea.KeyF3), keytest.Space()},
 		"M 1":         {keytest.Runes([]rune("M")), keytest.Runes([]rune("1"))},
 		"F8 F3 space": {keytest.Code(tea.KeyF8), keytest.Code(tea.KeyF3), keytest.Space()},
