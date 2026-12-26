@@ -641,11 +641,8 @@ func TestEngineBoxBadgeCountsToDryUntilALandingWorks(t *testing.T) {
 // `b` in rcs mode blinks the mode: cell amber, without moving it, until the time
 // is up or the player leaves rcs.
 func TestEngineModeBlinksInRCS(t *testing.T) {
-	orig := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(orig)
 	theme := launchThemeForTest()
-	theme.Warning = lipgloss.NewStyle().Foreground(lipgloss.Color(render.ColorWarning))
+	theme.Warning = lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorWarning)))
 	v := NewOrbitView(theme)
 	w, err := sim.NewWorld()
 	if err != nil {
