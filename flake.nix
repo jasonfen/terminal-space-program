@@ -20,7 +20,7 @@
           version = "dev";
           src = self;
           # Changes whenever go.mod/go.sum do: CI's flake build fails and prints the new one.
-          vendorHash = "sha256-E38bkMuBZlmBpl1shEVsJs+LaMTDhanRLyTIMLZlpdM=";
+          vendorHash = "sha256-Ctbn0TEVErtmG/5J9l6bEuqpb/0RJtB0H6B3Wh9obxQ=";
           ldflags = old.ldflags ++ [
             "-X github.com/jasonfen/terminal-space-program/internal/version.Commit=${self.shortRev or "dirty"}"
           ];
