@@ -2,6 +2,7 @@ package tui
 
 import (
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -20,6 +21,7 @@ func TestGSnapsThePanBackAndKeepsFocus(t *testing.T) {
 	}
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.active = screenOrbit
+	a.orbitView.SetBlinkClock(func() time.Time { return time.UnixMilli(0) }) // two views are compared below
 	a.world.Focus = sim.Focus{Kind: sim.FocusCraft}
 	before := a.View().Content
 	focus := a.world.Focus
