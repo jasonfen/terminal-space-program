@@ -289,3 +289,45 @@ func TestVABStageHeaderNewtonsUnderOneKN(t *testing.T) {
 		}
 	}
 }
+
+// The Load design list finds by part of a name, capitals ignored: letters type
+// (x deletes nothing), enter loads the match, esc clears; the wheel stops at
+// the ends where the arrows wrap.
+func TestVABLoadFindAndWheel(t *testing.T) {
+	v := subVAB(t)
+	v.HandleKey("o")
+	v.Wheel(-1)
+	if v.loadIdx != 0 {
+		t.Errorf("wheel up at the top moved to %d", v.loadIdx)
+	}
+	v.HandleKey("up")
+	if v.loadIdx != v.loadCount()-1 {
+		t.Errorf("up at the top: %d, want the last row", v.loadIdx)
+	}
+	v.HandleKey("/")
+	if !v.CapturingText() {
+		t.Error("find open and not capturing text")
+	}
+	for _, k := range "xx" {
+		v.HandleKey(string(k))
+	}
+	v.HandleKey("enter")
+	if v.mode != vabModeLoad || v.confirmDelete {
+		t.Fatalf("no match: mode=%v delete=%v, want the list still open", v.mode, v.confirmDelete)
+	}
+	if out := v.Render(140, 40); !strings.Contains(out, `(no design matches "xx")`) {
+		t.Errorf("no-match line missing:\n%s", out)
+	}
+	v.HandleKey("esc")
+	v.HandleKey("/")
+	for _, k := range "SATURN" {
+		v.HandleKey(string(k))
+	}
+	if out := v.Render(140, 40); !strings.Contains(out, "find: SATURN") || !strings.Contains(out, "Saturn V") || strings.Contains(out, "Falcon") {
+		t.Errorf("find did not narrow the list:\n%s", out)
+	}
+	v.HandleKey("enter")
+	if v.mode != vabModeBuild || !strings.Contains(v.flash, "Saturn V") {
+		t.Errorf("enter: mode=%v flash=%q, want Saturn V loaded", v.mode, v.flash)
+	}
+}

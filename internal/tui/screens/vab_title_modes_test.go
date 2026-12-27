@@ -43,6 +43,13 @@ func TestVABModesNameThemselvesOnTheTitleRow(t *testing.T) {
 					t.Errorf("%dx%d %s: missing %q:\n%s", sz[0], sz[1], c.title, want, out)
 				}
 			}
+			// The typed value sits on the fact line, where its readout is.
+			if typedAt := map[string]string{"s": "design: 7▏", "t": "/ 7▏ m/s"}[c.key]; typedAt != "" {
+				v.HandleKey("7")
+				if fact := strings.Split(stripANSI(v.Render(sz[0], sz[1])), "\n")[2]; !strings.Contains(fact, typedAt) {
+					t.Errorf("key %q: fact line %q lacks %q", c.key, fact, typedAt)
+				}
+			}
 			v.HandleKey("esc")
 			if got := v.TitleScreen(); got != build {
 				t.Errorf("key %q then esc: TitleScreen = %q, want %q", c.key, got, build)

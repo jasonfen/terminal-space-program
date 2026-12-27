@@ -152,3 +152,32 @@ func TestVABVehicleColumnWindowsAroundCursor(t *testing.T) {
 		}
 	}
 }
+
+// Only the focused column's cursor is bright (ADR 0082); the other keeps a dim
+// ▸, and a typed box leaves neither lit.
+func TestVABOnlyTheFocusedCursorIsBright(t *testing.T) {
+	th := vabColourTheme(t)
+	v := NewVAB(th)
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	v.focusStageInStack(0)
+	bright, dim := th.Primary.Render("x"), th.Dim.Render("▸")
+	bright = bright[:strings.Index(bright, "x")] + "▸"
+	cursors := func() (string, string) {
+		return strings.Join(v.renderPalette(46, 20), "\n"), strings.Join(v.renderVehicleColumn(60, 0), "\n")
+	}
+	pal, veh := cursors()
+	if strings.Contains(pal, bright) || !strings.Contains(pal, dim) || !strings.Contains(veh, bright) {
+		t.Errorf("vehicle focus:\n%q\n%q", pal, veh)
+	}
+	v.HandleKey("tab")
+	pal, veh = cursors()
+	if !strings.Contains(pal, bright) || strings.Contains(veh, bright) || !strings.Contains(veh, dim) {
+		t.Errorf("parts focus:\n%q\n%q", pal, veh)
+	}
+	v.HandleKey("s")
+	pal, veh = cursors()
+	if strings.Contains(pal, bright) || strings.Contains(veh, bright) {
+		t.Errorf("naming: a cursor is still lit:\n%q\n%q", pal, veh)
+	}
+}
