@@ -279,7 +279,7 @@ var helpSections = []helpSection{
 	{"MISSIONS (ladder screen, open with M)", [][2]string{
 		{"↑ / ↓", "read another mission's steps (the wheel does too); the active mission stays as it is"},
 		{"pgup / pgdn", "scroll the steps on a short screen"},
-		{"1", "turn Flight School on / off (the row under its list says which)"},
+		{"1", "turn Flight School on / off"},
 		{"2", "turn the Challenge ladder on / off"},
 	}},
 	{"SAVES (menu → Save / Load Game)", [][2]string{

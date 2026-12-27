@@ -335,7 +335,7 @@ func (m *Missions) stepsPane(mi missions.Mission, active bool, needs string, wid
 			out = append(out, mark+st.Render(line))
 		}
 	}
-	add(m.theme.Title, "", mi.Name)
+	add(lipgloss.NewStyle().Bold(true), "", mi.Name) // not cyan: one bright row
 	add(m.theme.Dim, "", needs)
 	out = append(out, "")
 	current := currentStep(mi.Objectives)

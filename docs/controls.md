@@ -194,7 +194,7 @@ Display.
 | `Tab` | Switch star system (Sol first, then alphabetical: Alpha Centauri, Kepler-452, Lumen, TRAPPIST-1). A camera toggle only; vessels stay in the system they spawned in |
 | `i` | Body info screen, opening on the body you are in the SOI of. There `←`/`→` step the body (`h`/`l` too); flight keys do nothing there or on the mission ladder |
 | `M` | Mission ladder: program and objective progress, the active mission's checklist, and locked rungs with what unlocks them. Same as the `[Missions]` button. Flight School (the tutorial) is **on unless switched off**; the Challenge ladder stays opt-in; enable it in `[Menu]` → Settings |
-| `O` | Session roster (multiplayer). See [Multiplayer](#multiplayer) |
+| `O` | Multiplayer. See [Multiplayer](#multiplayer) |
 
 ### Camera and views
 
@@ -470,29 +470,29 @@ docking, chat) are in [multiplayer.md](multiplayer.md). The keys:
 
 | Key | Where | Action |
 |---|---|---|
-| `O` | flight view | Open the **session roster**: one row per player with online state, last-known system, vessel count, and time offset vs you |
+| `O` | flight view | Open **Multiplayer**: one row per player with online state (`●` online, `○` offline, `◐` away), last-known system, vessel count, range and time offset vs you; for the host and admins the invites follow |
+| `↑` / `↓`, `k` / `j` | Multiplayer | Move through the players, then the invites (the wheel does too); `Tab` jumps between the two |
+| `Enter` | Multiplayer | Not in a session: start hosting (`h` does too) |
 | `~` | flight view | **Chat**. `enter` broadcasts, `esc` bails; a leading `@handle` sends a private line, `tab` completes the handle, and a typo refuses to send. Messages show as chips for ~30 s; nothing is stored |
 | `J` | flight view | Transfer control of a docked stack to the guest docked to it |
-| `t` | roster | Target a player's vessel (expands to a picker when they have several in your system; `esc` backs out) |
-| `v` | roster | Spectate: fit the camera to their ghost orbit and follow it. `f` returns to your own vessel |
-| `s` | roster | Sync-warp forward to a player's time (forward only; a player behind you syncs to you) |
-| `w` | roster | Agree to a rendezvous warp with them: commits to an encounter when one's found (a planted node's own arrival, or the current course inside 4 h), otherwise arms with no plan yet; they answer `y` on their main screen |
+| `t` | Multiplayer | Target a player's vessel (expands to a picker when they have several in your system; `esc` backs out) |
+| `v` | Multiplayer | Spectate: fit the camera to their ghost orbit and follow it. `f` returns to your own vessel |
+| `s` | Multiplayer | Sync-warp forward to a player's time (forward only; a player behind you syncs to you) |
+| `w` | Multiplayer | Agree to a rendezvous warp with them: commits to an encounter when one's found (a planted node's own arrival, or the current course inside 4 h), otherwise arms with no plan yet; they answer `y` on their main screen |
 | `y` | flight view | Accept a rendezvous warp |
 | `/` | flight view | Cancel a rendezvous warp (either side) |
-| `h` | roster | Host: start hosting from single-player in place, or stop hosting (stop asks first: a card; it drops every guest cleanly and keeps progress) |
-| `d` | roster | Host or admin: disconnect the selected player now. They reconnect at once with the same key (asks first: a card) |
-| `i` / `r` | roster | Host or admin: mint / revoke an invite code. In the invite box `Enter` keeps the typed handle and mints, `Esc` cancels |
-| `x` | roster | Host or admin: kick the selected player (asks first: a card with `kick`, `kick and delete vessels` and `cancel`). They are dropped now and need a new invite to return; their vessels stay saved unless you pick `kick and delete vessels`, which backs them up first |
-| `p` | roster | Host only: promote the selected player to admin, or demote them |
-| `F4` | roster | Host or admin: restart the server. Everyone is warned and drained with progress saved; on a self-updating host it adopts a newer release. Asks first: a card |
+| `h` | Multiplayer | Host: start hosting from single-player in place, or stop hosting (stop asks first: a card; it drops every guest cleanly and keeps progress) |
+| `d` | Multiplayer | Host or admin: disconnect the selected player now. They reconnect at once with the same key (asks first: a card) |
+| `i` / `r` | Multiplayer | Host or admin: mint / revoke an invite code. In the invite box `Enter` keeps the typed handle and mints, `Esc` cancels |
+| `x` | Multiplayer | Host or admin: kick the selected player (asks first: a card with `kick`, `kick and delete vessels` and `cancel`). They are dropped now and need a new invite to return; their vessels stay saved unless you pick `kick and delete vessels`, which backs them up first |
+| `p` | Multiplayer | Host only: promote the selected player to admin, or demote them |
+| `F4` | Multiplayer | Host or admin: restart the server. Everyone is warned and drained with progress saved; on a self-updating host it adopts a newer release. Asks first: a card |
 
-The roster's KEYS box shows the keys that ask first (`d` disconnect, `x` kick, `F4` restart server, `h` stop hosting) on their own amber row. On a card, `↑`/`↓` + `Enter` pick the highlighted row, `y` says yes, `n` or `Esc` says no, and a click on a row picks it; picking an action row asks once more before it acts.
-
-Flight controls are inactive on the roster; only the keys listed apply.
+The key line shows the keys that act on the highlighted row plus the page's own; a key pressed on a row it doesn't apply to still answers as before. The keys that ask first (`d` disconnect, `x` kick, `F4` restart server, `h` stop hosting) sit on their own amber line. On a card, `↑`/`↓` + `Enter` pick the highlighted row, `y` says yes, `n` or `Esc` says no, and a click on a row picks it; picking an action row asks once more before it acts.
 
 ### Mouse
 
-Click, and the wheel on Saves and F1 help (it moves the list or scrolls the page); no dragging, no scroll-to-zoom. Saves and F1 help have no clickable rows and no `[Back]`.
+Click, and the wheel on Saves, Missions, Multiplayer and F1 help (it moves the list or scrolls the page); no dragging, no scroll-to-zoom. Saves, Missions, Multiplayer and F1 help have no clickable rows and no `[Back]`.
 
 | Click | Action |
 |---|---|
@@ -865,20 +865,22 @@ Designs are stored as portable files under
 
 ### Missions ladder (`M`)
 
-The active mission (if any) shows as a checklist card on top; below it, two
-headed lists, **Flight School** and **Challenges**, each with their own
-progress count. A locked rung is dimmed with what unlocks it; an available
-rung reads bright; completed and failed rungs are marked. Each program
-carries a one-key row: `turn on` in place of its list while it's off,
-`turn off` under its list while it's on. Flight School is on by default;
-if you'd rather fly unguided, `M`, `1`, `Esc` switches it off for good
-(the same toggle lives in Settings).
+One list, **Flight School** and then **Challenges**, each heading with its own
+progress count: `●` the active mission, `○` open, `⚿` locked (with what it
+needs), `✓` done, `✗` failed. The highlighted mission's steps show beside the
+list, every step's text in full; `●` there is the active mission's current
+step. The cursor only reads: it never changes which mission is active, and the
+screen opens on the active one. A program that's off shows `turn on` under its
+heading. Flight School is on by default; if you'd rather fly unguided, `M`,
+`1`, `Esc` switches it off for good (the same toggle lives in Settings).
 
 | Key | Action |
 |---|---|
+| `↑` / `↓`, `k` / `j` | Read another mission (the wheel does too) |
+| `PgUp` / `PgDn` | Scroll the steps, on a screen too short to show them all |
 | `1` | Turn Flight School on / off |
 | `2` | Turn the Challenge ladder on / off |
-| `Esc` | Back to the map |
+| `Esc` | Back to where you opened it |
 
 ### Saves (`Esc → [Save Game]` / `[Load Game]`)
 
