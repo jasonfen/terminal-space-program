@@ -728,35 +728,6 @@ func TestSessionScreenTargetableCount(t *testing.T) {
 	}
 }
 
-// Opening the craft picker from the invites pane must pull focus back to
-// the player rows (v0.30 S7 review). t/v/w always act on the selected
-// player row, but the sub-list only renders when the invites pane isn't
-// focused — so without this the screen enters an invisible picker mode
-// where j/k silently drive a craft cursor the player can't see.
-func TestSessionScreenGhostPickerFromInvitesPane(t *testing.T) {
-	s := NewSessionScreen(sessionTheme())
-	w := sessionWorld(t, true)
-	w.Ghosts = []sim.Ghost{
-		{Owner: "SHA256:guest", CraftID: 10, Handle: "gern", Name: "Scout"},
-		{Owner: "SHA256:guest", CraftID: 11, Handle: "gern", Name: "Hauler"},
-	}
-	s.HandleKey(w, key("j"))   // gern
-	s.HandleKey(w, key("tab")) // focus the invites pane
-	s.HandleKey(w, key("t"))   // opens the picker
-
-	out := s.Render(w, 140, 40)
-	for _, want := range []string{"Scout", "Hauler"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("picker opened from the invites pane but never rendered %q:\n%s", want, out)
-		}
-	}
-	// The cursor now drives the craft list, not the invites section.
-	s.HandleKey(w, key("j"))
-	if cmd := s.HandleKey(w, key("t")); cmd.Kind != SessionCmdTargetGhost || cmd.CraftID != 11 {
-		t.Errorf("[t] after moving in the picker = %+v, want target craft 11", cmd)
-	}
-}
-
 // A shrinking ghost slate must not strand the craft cursor past the end
 // (v0.30 S7 review): pickGhost would return no selection and no empty
 // flag, so t/v/w silently did nothing — with no toast — until the player
@@ -1055,6 +1026,11 @@ func TestSessionScreenOneCursorAndRowKeys(t *testing.T) {
 	s.HandleKey(w, key("j"))
 	s.HandleKey(w, key("j")) // off the last player onto the invite
 	check("newbie", []string{"[r] revoke code", "[tab] players"}, []string{"[t]", "[p]", "[d]", "[x]"})
+	for _, k := range []string{"t", "v", "s", "w"} { // never on the player highlighted before
+		if cmd := s.HandleKey(w, key(k)); cmd.Kind != SessionCmdToast || !strings.Contains(cmd.Message, "[tab] back to the roster") {
+			t.Errorf("[%s] on an invite row = %+v, want a refusal", k, cmd)
+		}
+	}
 	if cmd := s.HandleKey(w, key("p")); cmd.Kind != SessionCmdToast || !strings.Contains(cmd.Message, "[tab] back to the roster") {
 		t.Errorf("[p] on an invite = %+v, want the roster refusal", cmd)
 	}

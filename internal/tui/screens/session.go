@@ -192,6 +192,13 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionComm
 		return s.cardKey(msg)
 	}
 
+	switch k := msg.String(); k {
+	case "t", "v", "s", "w": // on an invite row they would act on a player you can't see picked
+		if msg, refused := s.sectionRefusal("[" + k + "] acts on a player"); refused && s.inInvites {
+			return toast(msg)
+		}
+	}
+
 	switch msg.String() {
 	case "esc":
 		// esc pops the craft sub-list one level before closing the screen
@@ -488,12 +495,6 @@ func (s *SessionScreen) pickGhost(w *sim.World, p sim.SessionPlayer) (g sim.Ghos
 	if len(ghosts) == 1 {
 		return ghosts[0], true, false
 	}
-	// Opening the picker takes focus off the invites pane (S7 review).
-	// t/v/w act on the player row from either section, but the sub-list
-	// only renders when the invites pane isn't focused — so opening it
-	// without this left the screen in an invisible picker mode where j/k
-	// drove a craft cursor the player could not see.
-	s.inInvites = false
 	s.inCraftList, s.craftCursor = true, 0
 	return sim.Ghost{}, false, false
 }
