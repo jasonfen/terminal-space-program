@@ -82,10 +82,8 @@ func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
 		{"settings", screenSettings, "Settings"},
 		{"controls", screenControls, "Keyboard layout"},
 		{"missions", screenMissions, "Missions"},
-		{"saves", screenSaves, "Saves"},
 		{"spawn", screenSpawn, "Spawn vessel"},
 		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
-		{"help", screenHelp, "Help"},
 		{"session", screenSession, "Session"},
 		{"bodyinfo", screenBodyInfo, "Body info"},
 		{"maneuver", screenManeuver, "Maneuver planner"},
@@ -151,7 +149,7 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 	a.world.Clock.WarpIdx = 2
 	runningDist := fromRight()
 	a.world.Clock.Paused = true
-	for name, screen := range map[string]screenID{"map": screenOrbit, "settings": screenSettings, "help": screenHelp} {
+	for name, screen := range map[string]screenID{"map": screenOrbit, "settings": screenSettings} {
 		a.active = screen
 		if d := fromRight(); d != runningDist {
 			t.Errorf("paused %s clock is %d cells from the right edge, running map's is %d", name, d, runningDist)
@@ -250,10 +248,8 @@ var formFrameScreens = []struct {
 	{"settings", screenSettings, nil},
 	{"controls", screenControls, nil},
 	{"missions", screenMissions, nil},
-	{"saves", screenSaves, nil},
 	{"spawn", screenSpawn, nil},
 	{"vab", screenVAB, nil},
-	{"help", screenHelp, nil},
 	{"session", screenSession, nil},
 	{"bodyinfo", screenBodyInfo, nil},
 	// Review #614 M2 S9w: porkchop is routed through formScreen at flashH too.
@@ -547,16 +543,6 @@ func TestFormClicksStillLandAfterTheFrame(t *testing.T) {
 		if a.orbitView.Settings().AutosaveIntervalMinutes() == before {
 			t.Errorf("%dx%d: clicking the autosave row did not cycle it", sz[0], sz[1])
 		}
-		// Saves (save mode): clicking the already-selected New-save row opens the name prompt.
-		a = newChromeApp(t, sz[0], sz[1])
-		a.active = screenMenu
-		a.applyMenuAction(screens.MenuActionSave)
-		if !clickOn(a, "New save") {
-			t.Fatalf("%dx%d: no New save row", sz[0], sz[1])
-		}
-		if !strings.Contains(stripANSIForTest(a.View().Content), "name the new save") {
-			t.Errorf("%dx%d: clicking the selected New-save row did not open the name prompt", sz[0], sz[1])
-		}
 		// Keyboard layout: the row cycles QWERTY <-> QWERTZ.
 		a = newChromeApp(t, sz[0], sz[1])
 		a.active = screenControls
@@ -769,6 +755,55 @@ func TestClosingTheMenuRestoresThePreMenuPauseWithNoArm(t *testing.T) {
 		esc(a)
 		if a.world.Clock.Paused != was {
 			t.Errorf("was=%v: closing the menu left paused=%v", was, a.world.Clock.Paused)
+		}
+	}
+}
+
+// TestOpenPagesHaveNoTitleRowBackOrRowClicks (ADR 0082): Saves and F1 are
+// open pages: no frame, no [Back], a click does nothing, the wheel moves, the
+// flash takes the status line above the key line, and the clock reads PAUSED.
+func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
+	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
+		for _, key := range []string{"s", "h"} {
+			a := newChromeApp(t, sz[0], sz[1])
+			press(a, "esc")
+			press(a, key)
+			page := a.active
+			a.flash("hello flash")
+			plain := stripANSIForTest(a.View().Content)
+			lines := strings.Split(plain, "\n")
+			if len(lines) != sz[1] {
+				t.Fatalf("%q %dx%d: %d rows", key, sz[0], sz[1], len(lines))
+			}
+			for i, ln := range lines {
+				if w := lipgloss.Width(ln); w > sz[0] {
+					t.Errorf("%q: row %d is %d cells", key, i, w)
+				}
+			}
+			for _, gone := range []string{"[Back]", "Terminal Space Program", "╭", "│"} {
+				if strings.Contains(plain, gone) {
+					t.Errorf("%q %dx%d: %q on an open page:\n%s", key, sz[0], sz[1], gone, plain)
+				}
+			}
+			if !strings.HasSuffix(lines[1], "PAUSED") {
+				t.Errorf("%q: title row %q does not end with the paused clock", key, lines[1])
+			}
+			if !strings.Contains(lines[sz[1]-3], "hello flash") || !strings.Contains(lines[sz[1]-1], "[esc]") {
+				t.Errorf("%q: status %q / keys %q", key, lines[sz[1]-3], lines[sz[1]-1])
+			}
+			before := stripANSIForTest(a.View().Content)
+			for y := 0; y < sz[1]; y++ {
+				mouseClick(a, 8, y)
+			}
+			mouseClick(a, 0, 0)
+			if a.active != page || stripANSIForTest(a.View().Content) != before {
+				t.Errorf("%q: a click changed the page (active=%v)", key, a.active)
+			}
+			a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+			// Save mode on a fresh app has the one New save row: nowhere to go.
+			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h") {
+				t.Errorf("%q: wheel moved=%v", key, moved)
+			}
 		}
 	}
 }

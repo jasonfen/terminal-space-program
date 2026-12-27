@@ -1129,9 +1129,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case screens.ControlsActionCancel:
 				a.backToOpener()
 			}
-		case screenSaves:
-			return a.applySavesCommand(a.saves.HandleClick(m.X, m.Y))
 		}
+		return a, nil
+
+	case tea.MouseWheelMsg:
+		a.wheel(m.Button)
 		return a, nil
 
 	case tea.KeyPressMsg:
@@ -4966,7 +4968,10 @@ func (a *App) viewString() string {
 	flashH := bodyH - 1
 	switch a.active {
 	case screenHelp:
-		base = a.formScreen("Help", "", a.help.Render(a.width, flashH, a.layout))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.help.Head = h
+			return a.help.Render(a.width, a.height, a.layout)
+		})
 	case screenBodyInfo:
 		// The legend that advertises t/H/P rides the frame's bottom edge;
 		// a "target: Mars" flash lands on the Flash Row formScreen leaves
@@ -4990,7 +4995,10 @@ func (a *App) viewString() string {
 	case screenVAB:
 		base = a.formScreen(a.vab.TitleScreen(), "", a.vab.Render(a.width, flashH))
 	case screenSaves:
-		base = a.formScreen("Saves", a.saves.TitleContext(), a.saves.Render(a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.saves.Head = h
+			return a.saves.Render(a.width, a.height)
+		})
 	case screenBoss:
 		base = a.boss.Render(a.width, a.height)
 	case screenSession:
@@ -5009,7 +5017,8 @@ func (a *App) viewString() string {
 	// footer is gone, so these ride the canvas's bottom border instead
 	// — short-lived flight-state lines embedded in the frame edge.
 	border := lipgloss.NewStyle().Foreground(a.theme.Primary.GetForeground())
-	if a.statusMsg != "" && time.Now().Before(a.statusExpires) {
+	// An open page carries the status on its own line.
+	if a.statusMsg != "" && time.Now().Before(a.statusExpires) && !a.openPageUp() {
 		base = overlayBottomBorder(base, a.theme.Warning.Render(a.statusMsg), border)
 	}
 	// Chat input (ADR 0035 S3) rides the same band and wins it while
@@ -5049,6 +5058,42 @@ func (a *App) viewString() string {
 		base = a.cardOver(base, c.Render(), screens.CardW)
 	}
 	return base
+}
+
+// openPageUp reports a screen drawn as an open page (ADR 0082).
+func (a *App) openPageUp() bool { return a.active == screenHelp || a.active == screenSaves }
+
+// openPage draws one: no Title Row, so no [Back] to hit.
+func (a *App) openPage(render func(screens.PageHead) string) string {
+	a.backStart, a.backEnd = 0, 0
+	h := screens.PageHead{Clock: screens.ClockText(a.screensTheme(), a.world), Back: "fly"}
+	if a.fromMenu {
+		h.Back = "menu"
+	}
+	if a.statusMsg != "" && time.Now().Before(a.statusExpires) {
+		h.Status = a.theme.Warning.Render(a.statusMsg)
+	}
+	return render(h)
+}
+
+// wheel scrolls the open pages; a card over one holds it still.
+func (a *App) wheel(b tea.MouseButton) {
+	delta := 0
+	switch b {
+	case tea.MouseWheelUp:
+		delta = -1
+	case tea.MouseWheelDown:
+		delta = 1
+	}
+	if delta == 0 || a.card != nil || a.sizeGated() {
+		return
+	}
+	switch a.active {
+	case screenHelp:
+		a.help.Wheel(delta)
+	case screenSaves:
+		a.saves.Wheel(delta)
+	}
 }
 
 // cardScreen is a screen that asks questions as cards. It keeps the ask state
@@ -5140,7 +5185,9 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 		mr = 0
 	}
 	for i := 1; i < len(lines); i++ {
+		// Padded: an open page's rows are short, and the card must not slide left.
 		plain := ansi.Strip(lines[i])
+		plain += strings.Repeat(" ", max(0, a.width-lipgloss.Width(plain)))
 		if r := i - y; r >= 0 && r < len(card) {
 			lines[i] = dim.Render(ansi.Truncate(plain, x-ml, "")+strings.Repeat(" ", ml)) + card[r] +
 				dim.Render(strings.Repeat(" ", mr)+ansi.TruncateLeft(plain, x+cardW+mr, ""))

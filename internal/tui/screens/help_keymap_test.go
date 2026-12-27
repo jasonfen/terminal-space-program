@@ -221,7 +221,7 @@ func TestHelpGlossaryNamesBoosterReadouts(t *testing.T) {
 func TestSpawnFormArrowsRowNamesFrozenEllipse(t *testing.T) {
 	h := screens.NewHelp(screens.Theme{})
 	h.OpenFor("SPAWN FORM")
-	f1 := strings.Join(strings.Fields(h.Render(140, 40, keylayout.QWERTY)), " ")
+	f1 := strings.Join(strings.Fields(h.Render(140, 100, keylayout.QWERTY)), " ")
 	doc, err := os.ReadFile("../../../docs/controls.md")
 	if err != nil {
 		t.Fatal(err)
@@ -243,7 +243,7 @@ func TestSpawnFormArrowsRowNamesFrozenEllipse(t *testing.T) {
 func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 	h := screens.NewHelp(screens.Theme{})
 	h.OpenFor("MANUAL FLIGHT")
-	f1 := strings.Join(strings.Fields(h.Render(140, 40, keylayout.QWERTY)), " ")
+	f1 := strings.Join(strings.Fields(h.Render(140, 100, keylayout.QWERTY)), " ")
 	doc, err := os.ReadFile("../../../docs/controls.md")
 	if err != nil {
 		t.Fatal(err)

@@ -27,8 +27,8 @@ func TestHelpDigitJumpFromFormPageDropsDirect(t *testing.T) {
 	if h.direct {
 		t.Errorf("a digit jump left direct set: esc would claim to return to the form from page 3")
 	}
-	if strings.Contains(h.footer(), "back to where you were") {
-		t.Errorf("footer still promises the form after a jump: %q", h.footer())
+	if strings.Contains(keyLine(h.theme, h.pageKeys(true)), "back to where you were") {
+		t.Errorf("key line still promises the form after a jump")
 	}
 	if !h.Back() || h.page != helpIndexPage {
 		t.Errorf("esc after a jump must step to the index (page = %d)", h.page)

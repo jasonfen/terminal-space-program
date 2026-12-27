@@ -96,16 +96,10 @@ func TestHelpMoreBelowCueNotDim(t *testing.T) {
 	th := plainThemeColored()
 	th.Footer = lipgloss.NewStyle().Foreground(lipgloss.Color("8")).Italic(true)
 	h := NewHelp(th)
-	_ = h.Render(100, 10, keylayout.QWERTY)
-	foot := h.footer()
-	if !strings.Contains(foot, "▼") {
-		t.Fatalf("test setup: expected a more-below cue, got %q", foot)
-	}
-	if !strings.Contains(foot, th.Primary.Render("▼  ")) {
-		t.Errorf("more-below cue not in Primary style: %q", foot)
-	}
-	if strings.Contains(foot, th.Footer.Render("▼")) {
-		t.Errorf("more-below cue rendered in the dim Footer style: %q", foot)
+	h.OpenPage(5)
+	out := h.Render(100, 16, keylayout.QWERTY)
+	if !strings.Contains(out, th.Primary.Render("▼ more")) {
+		t.Errorf("more-below cue not in Primary style:\n%q", out)
 	}
 }
 

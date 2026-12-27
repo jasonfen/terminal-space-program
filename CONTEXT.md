@@ -4053,8 +4053,15 @@ row up when a long label fills the row; it never covers a key hint, and is
 dropped before it would.
 _Avoid_: Ruler, zoom readout.
 
+**Open Page** (ADR 0082): a full-screen menu with no border and no boxes:
+title top left, date, warp and `PAUSED` top right, one dim fact line, the
+content at a four-cell margin, one status line (where an **Event Flash**
+lands) and one dim key line on the last row naming only the keys that work on
+the highlighted row. No **Title Row**, no `[Back]`, no row clicks. Saves and
+F1 help so far (`screens/openpage.go`).
+
 **Title Row** (grilled 2026-10-04, G9, B11 / #508):
-Row 0 of every screen, one template: the **Wordmark** with the version,
+Row 0 of every screen but an **Open Page**, one template: the **Wordmark** with the version,
 then the screen and its context (the map: system, active vessel, focus;
 a form: its name, e.g. `Settings`), the clock and warp (`PAUSED` while the
 clock is stopped), and the way out on the right, in a fixed-width button
@@ -4086,7 +4093,7 @@ row for free; guard `TestFormLegendSurvivesFlash`. Only Event Flashes reach
 it today: the confirm prompts (quickload, End Flight, transpose, deploy) are
 armed on the orbit screen, not on a form.
 
-**Back rule** (G9 Q3): `esc` and `[Back]` go to the screen that opened you.
+**Back rule** (G9 Q3): `esc` and `[Back]` (where there is one) go to the screen that opened you.
 A screen opened from the pause menu (Saves, Settings, Keyboard layout,
 Help, VAB) returns to the menu; one opened by a key (Missions, Spawn, Body
 info, Session, the planner) returns to the map; a second `esc` from the menu

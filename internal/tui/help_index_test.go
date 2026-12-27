@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -42,14 +43,13 @@ func helpPress(a *App, s string) {
 
 // TestHelpOpensOnIndex (#494, grill G1 Q1): F1 opens on an index whose
 // first row is "Your first flight", every section is numbered with a
-// when-clause, and the footer carries a position line instead of a bare
-// scroll cue.
+// when-clause, and the fact line counts the pages.
 func TestHelpOpensOnIndex(t *testing.T) {
 	a := helpApp(t)
-	v := a.View().Content
+	v := ansi.Strip(a.View().Content)
 	for _, want := range []string{
 		"Your first flight", "MANUAL FLIGHT", "READOUT GLOSSARY",
-		"you are flying by hand", "INDEX", "20 pages",
+		"you are flying by hand", "    Help ", "20 pages",
 	} {
 		if !strings.Contains(v, want) {
 			t.Errorf("index missing %q:\n%s", want, v)
@@ -71,12 +71,12 @@ func TestHelpOpensOnIndex(t *testing.T) {
 func TestHelpIndexDigitJumpEscAndReopen(t *testing.T) {
 	a := helpApp(t)
 	helpPress(a, "6") // 1 = first flight, 2 = GENERAL ... 6 = MANUAL FLIGHT
-	v := a.View().Content
-	if !strings.Contains(v, "MANUAL FLIGHT · 6 of 20") || !strings.Contains(v, "throttle full") {
+	v := ansi.Strip(a.View().Content)
+	if !strings.Contains(v, "Help · page 6 of 20") || !strings.Contains(v, "throttle full") {
 		t.Errorf("digit 6 did not open MANUAL FLIGHT with a position line:\n%s", v)
 	}
 	helpPress(a, "esc")
-	if a.active != screenHelp || !strings.Contains(a.View().Content, "Your first flight") {
+	if a.active != screenHelp || !strings.Contains(ansi.Strip(a.View().Content), "Your first flight") {
 		t.Fatalf("esc from a page should return to the index (active=%v)", a.active)
 	}
 	helpPress(a, "esc")
@@ -90,7 +90,7 @@ func TestHelpIndexDigitJumpEscAndReopen(t *testing.T) {
 		t.Fatal("F1 on a page should close help")
 	}
 	helpPress(a, "F1")
-	if !strings.Contains(a.View().Content, "INDEX") {
+	if !strings.Contains(ansi.Strip(a.View().Content), "20 pages") {
 		t.Error("reopening help did not land on the index")
 	}
 }
@@ -103,7 +103,7 @@ func TestHelpIndexCursorReachesPagesPastNine(t *testing.T) {
 		helpPress(a, "down")
 	}
 	helpPress(a, "enter")
-	if v := a.View().Content; !strings.Contains(v, "MAP MARKERS · 20 of 20") {
+	if v := ansi.Strip(a.View().Content); !strings.Contains(v, "Help · page 20 of 20") {
 		t.Errorf("down x19 + enter did not open the last page:\n%s", v)
 	}
 }
@@ -114,8 +114,8 @@ func TestHelpIndexCursorReachesPagesPastNine(t *testing.T) {
 func TestHelpFirstFlightPage(t *testing.T) {
 	a := helpApp(t)
 	helpPress(a, "1")
-	v := a.View().Content
-	if !strings.Contains(v, "Your first flight · 1 of 20") {
+	v := ansi.Strip(a.View().Content)
+	if !strings.Contains(v, "Help · page 1 of 20") {
 		t.Errorf("no position line on the first-flight page:\n%s", v)
 	}
 	orbit := strings.Index(v, "ORBIT START")

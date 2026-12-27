@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -73,7 +74,7 @@ func TestHelpRelabelsForQWERTZ(t *testing.T) {
 func TestHelpScrollsToLastRow(t *testing.T) {
 	h := NewHelp(chipTestTheme())
 	h.OpenPage(helpGlossaryPage(t)) // READOUT GLOSSARY
-	const w, ht = 100, 12
+	const w, ht = 100, 16
 
 	top := h.Render(w, ht, keylayout.QWERTY)
 	if !strings.Contains(top, "READOUT GLOSSARY") {
@@ -94,23 +95,23 @@ func TestHelpScrollsToLastRow(t *testing.T) {
 func TestHelpScrollClamps(t *testing.T) {
 	h := NewHelp(chipTestTheme())
 	h.OpenPage(helpGlossaryPage(t))
-	const w, ht = 100, 12
+	const w, ht = 100, 16
 	h.Render(w, ht, keylayout.QWERTY) // populate geometry
 
 	h.HandleKey(helpKey("up")) // already at top
-	if h.scroll != 0 {
-		t.Errorf("scroll went above the top: %d", h.scroll)
+	if h.vp.YOffset() != 0 {
+		t.Errorf("scroll went above the top: %d", h.vp.YOffset())
 	}
 
 	h.HandleKey(helpKey("end"))
-	atEnd := h.scroll
+	atEnd := h.vp.YOffset()
 	h.HandleKey(helpKey("down")) // past the end
 	h.HandleKey(helpKey("pgdown"))
-	if h.scroll != atEnd {
-		t.Errorf("scroll ran past the end: %d, want %d", h.scroll, atEnd)
+	if h.vp.YOffset() != atEnd {
+		t.Errorf("scroll ran past the end: %d, want %d", h.vp.YOffset(), atEnd)
 	}
-	if h.scroll != h.maxScroll {
-		t.Errorf("end scroll %d != maxScroll %d", h.scroll, h.maxScroll)
+	if atEnd == 0 || !h.vp.AtBottom() {
+		t.Errorf("end scroll %d is not the bottom", atEnd)
 	}
 }
 
@@ -120,12 +121,12 @@ func TestHelpResetScroll(t *testing.T) {
 	h.OpenPage(helpGlossaryPage(t))
 	h.Render(100, 12, keylayout.QWERTY)
 	h.HandleKey(helpKey("end"))
-	if h.scroll == 0 {
+	if h.vp.YOffset() == 0 {
 		t.Fatal("setup: expected a non-zero scroll after End")
 	}
 	h.ResetScroll()
-	if h.scroll != 0 || h.page != helpIndexPage {
-		t.Errorf("ResetScroll left scroll=%d page=%d, want 0 on the index", h.scroll, h.page)
+	if h.vp.YOffset() != 0 || h.page != helpIndexPage {
+		t.Errorf("ResetScroll left scroll=%d page=%d, want 0 on the index", h.vp.YOffset(), h.page)
 	}
 }
 
@@ -135,30 +136,100 @@ func TestHelpPageAdvancesViewport(t *testing.T) {
 	h.OpenPage(helpGlossaryPage(t))
 	const ht = 10
 	h.Render(100, ht, keylayout.QWERTY)
-	before := h.scroll
+	before := h.vp.YOffset()
 	h.HandleKey(helpKey("pgdown"))
-	moved := h.scroll - before
-	if moved < h.viewH-2 || moved > h.viewH {
-		t.Errorf("PgDn moved %d rows, want ~viewH (%d)", moved, h.viewH)
+	moved := h.vp.YOffset() - before
+	if moved < h.vp.Height()-2 || moved > h.vp.Height() {
+		t.Errorf("PgDn moved %d rows, want ~viewH (%d)", moved, h.vp.Height())
 	}
 }
 
-// TestHelpTruncatesToWidth — no rendered row exceeds the width, so long
-// rows never wrap and desync the 1-entry-per-row scroll math.
-func TestHelpTruncatesToWidth(t *testing.T) {
-	h := NewHelp(chipTestTheme())
-	const w = 50
-	for page := -1; page < helpPageCount(); page++ {
-		h.ResetScroll()
-		if page >= 0 {
-			h.OpenPage(page)
-		}
-		out := h.Render(w, 30, keylayout.QWERTY)
-		for i, ln := range strings.Split(out, "\n") {
-			if lw := lipgloss.Width(ln); lw > w {
-				t.Errorf("page %d row %d width %d exceeds %d: %q", page, i, lw, w, ln)
+// TestHelpRowsWrapAndNothingIsCut: at the Design Size, and at the size gate's
+// floor, every page's every row is on screen in full across its scroll, none
+// wider than the screen, none cut with …, and a long description continues
+// under its own text.
+func TestHelpRowsWrapAndNothingIsCut(t *testing.T) {
+	for _, size := range [][2]int{{140, 40}, {MinTerminalWidth, MinTerminalHeight}} {
+		w, ht := size[0], size[1]
+		h := NewHelp(chipTestTheme())
+		wrapped := 0
+		for page := -1; page < helpPageCount(); page++ {
+			h.ResetScroll()
+			if page >= 0 {
+				h.OpenPage(page)
+			}
+			var seen []string
+			for {
+				out := ansi.Strip(h.Render(w, ht, keylayout.QWERTY))
+				for i, ln := range strings.Split(out, "\n") {
+					if lw := lipgloss.Width(ln); lw > w {
+						t.Errorf("%dx%d page %d row %d width %d: %q", w, ht, page, i, lw, ln)
+					}
+					if i >= 4 && i < ht-4 {
+						seen = append(seen, strings.TrimSpace(ln))
+					}
+				}
+				before := h.vp.YOffset()
+				h.ScrollBy(1)
+				if page < 0 || h.vp.YOffset() == before {
+					break
+				}
+			}
+			if page < 0 {
+				continue
+			}
+			for _, ln := range h.bodyLines(keylayout.QWERTY, w-2*pageMargin) {
+				plain := strings.TrimSpace(ansi.Strip(ln))
+				found := false
+				for _, s := range seen {
+					found = found || s == plain
+				}
+				if !found {
+					t.Errorf("%dx%d page %d: row never fully on screen: %q", w, ht, page, plain)
+				}
+				if strings.HasPrefix(ansi.Strip(ln), strings.Repeat(" ", helpKeyColumn)) {
+					wrapped++
+				}
 			}
 		}
+		if wrapped == 0 {
+			t.Errorf("%dx%d: no row wrapped under its own text (guard blind)", w, ht)
+		}
+	}
+}
+
+// TestHelpOpenPage (ADR 0082): title and page facts above, keys on the last
+// row, the index cursor's row in the primary colour.
+func TestHelpOpenPage(t *testing.T) {
+	th := plainThemeColored()
+	th.Primary = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
+	h := NewHelp(th)
+	h.Head = PageHead{Clock: "2000-02-24  warp 1x"}
+	out := h.Render(140, 40, keylayout.QWERTY)
+	rows := strings.Split(ansi.Strip(out), "\n")
+	if len(rows) != 40 || strings.ContainsAny(ansi.Strip(out), "╭│╰") {
+		t.Fatalf("index is not a 40 row open page:\n%s", out)
+	}
+	for i, want := range map[int]string{1: "    Help ", 2: "    20 pages", 4: "    ▸ 1  Your first flight     you are new",
+		39: "    [↑/↓] move · [enter] open · [1-9] jump · [esc] close"} {
+		if !strings.HasPrefix(rows[i], want) {
+			t.Errorf("row %d = %q, want prefix %q", i, rows[i], want)
+		}
+	}
+	if !strings.Contains(out, th.Primary.Render("▸ "+strings.TrimPrefix(rows[4], "    ▸ "))) {
+		t.Errorf("the cursor row is not one primary run: %q", strings.Split(out, "\n")[4])
+	}
+	h.OpenPage(5)
+	page := ansi.Strip(h.Render(140, 40, keylayout.QWERTY))
+	for _, want := range []string{"    MANUAL FLIGHT", "    Help · page 6 of 20 · rows 1 to 31 of ", "▼ more",
+		"    [↑/↓] scroll · [PgUp/PgDn] page · [esc] index · [F1] close"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q:\n%s", want, page)
+		}
+	}
+	h.Wheel(1)
+	if h.vp.YOffset() != 3 {
+		t.Errorf("wheel scrolled to %d, want 3", h.vp.YOffset())
 	}
 }
 
