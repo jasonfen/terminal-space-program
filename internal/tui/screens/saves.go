@@ -104,6 +104,7 @@ type SavesCommand struct {
 func NewSavesScreen(th Theme) *SavesScreen {
 	in := newInput()
 	in.CharLimit = 48
+	in.Prompt = ""
 	in.SetWidth(40)
 	// bubbles deleteWordForward indexes out of range on the last rune and
 	// crashes the game; nothing here needs it.

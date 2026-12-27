@@ -284,7 +284,7 @@ var helpSections = []helpSection{
 		{"d", "delete the highlighted save (a card asks first)"},
 		{"a card", "opens on the way out: ↑ / ↓ + enter pick a row, y the first, n or esc the way out; an action row asks once more"},
 		{"r", "rename a named save (quicksave / autosaves can't be renamed)"},
-		{"esc", "back to the map"},
+		{"esc", "clears a find, else back to the menu"},
 	}},
 	{"MULTIPLAYER (session screen, open with O)", [][2]string{
 		{"~", "chat (flight view): type + enter broadcasts; @handle DMs, tab completes; esc bails"},
