@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -26,6 +27,7 @@ import (
 type SessionScreen struct {
 	theme Theme
 	Head  PageHead
+	Port  int // where [h] hosts; 0 is the default, 23234
 
 	cursor int // index into the players list
 
@@ -787,7 +789,7 @@ func (s *SessionScreen) Render(w *sim.World, width, height int) string {
 	if info == nil {
 		s.card, s.cardAsk = nil, askNone // the session ended under a card
 		body := renderList(s.theme, []listRow{
-			{text: padCells("Start hosting", 21), note: "accept ssh guests on this machine, port 23234"},
+			{text: padCells("Start hosting", 21), note: fmt.Sprintf("accept ssh guests on this machine, port %d", cmp.Or(s.Port, 23234))},
 		}, 0, 1)
 		// Half of multiplayer is being a guest: name the connect step.
 		body = append(body, "",

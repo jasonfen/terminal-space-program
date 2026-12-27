@@ -5792,6 +5792,9 @@ func (a *App) openSpawn() {
 	a.world.RecordAction(missions.ActionSpawnCraft) // ADR 0025 §7
 }
 
+// SetHostPort tells the Multiplayer page the port [h] will host on.
+func (a *App) SetHostPort(port int) { a.session.Port = port }
+
 // openMissions opens the mission screen on the Active Mission.
 func (a *App) openMissions() {
 	a.missions.Reset(a.world)
