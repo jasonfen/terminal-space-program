@@ -145,6 +145,11 @@ type App struct {
 	selectedBody int
 
 	width, height int
+	// pageOut is the open page as last drawn, for pageKey: a tick that changes
+	// neither clock nor status redraws nothing. Any other message drops it.
+	pageOut string
+	pageKey openPageKey
+
 	// backStart/backEnd: the [Back] button's display-cell span on the
 	// Title Row of the last form screen rendered (B11 / G9 Q1).
 	backStart, backEnd int
@@ -566,6 +571,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		msg = canonKey(m)
 	}
 	a.dropStaleAsks()
+	if _, tick := msg.(sim.TickMsg); !tick {
+		a.pageOut = ""
+	}
 	switch m := msg.(type) {
 	case sim.TickMsg:
 		// ADR 0058 decision 5: note which vessels burn lit solids going in, so
@@ -5073,7 +5081,17 @@ func (a *App) openPage(render func(screens.PageHead) string) string {
 	if a.statusMsg != "" && time.Now().Before(a.statusExpires) {
 		h.Status = a.theme.Warning.Render(a.statusMsg)
 	}
-	return render(h)
+	key := openPageKey{a.active, a.width, a.height, h}
+	if a.pageOut == "" || key != a.pageKey {
+		a.pageKey, a.pageOut = key, render(h)
+	}
+	return a.pageOut
+}
+
+type openPageKey struct {
+	screen        screenID
+	width, height int
+	head          screens.PageHead
 }
 
 // wheel scrolls the open pages; a card over one holds it still.

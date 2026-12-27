@@ -807,3 +807,30 @@ func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 		}
 	}
 }
+
+// TestPausedOpenPageIsDrawnOnce: a tick that changes neither the clock nor
+// the status hands back the page already drawn; a key redraws it.
+func TestPausedOpenPageIsDrawnOnce(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	press(a, "esc")
+	press(a, "h")
+	a.View()
+	a.help.Head.Clock = "stale" // a redraw would overwrite this
+	a.Update(sim.TickMsg(time.Now()))
+	a.View()
+	if a.help.Head.Clock != "stale" {
+		t.Error("a paused tick redrew the page")
+	}
+	before := stripANSIForTest(a.View().Content)
+	press(a, "down")
+	if stripANSIForTest(a.View().Content) == before {
+		t.Error("a key did not redraw the page")
+	}
+	a.help.Head.Clock = "stale"
+	a.world.Clock.Paused = false // a running clock redraws as it moves
+	a.world.Clock.SimTime = a.world.Clock.SimTime.Add(48 * time.Hour)
+	a.View()
+	if a.help.Head.Clock == "stale" {
+		t.Error("a moved clock did not redraw the page")
+	}
+}
