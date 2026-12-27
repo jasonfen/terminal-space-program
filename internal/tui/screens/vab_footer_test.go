@@ -48,6 +48,11 @@ func TestVABKeyLinesAtDesignSize(t *testing.T) {
 	if !strings.Contains(lines[len(lines)-5], "a flash") {
 		t.Errorf("the status line is not over the key lines: %q", lines[len(lines)-5])
 	}
+	for _, ln := range lines[len(lines)-3:] {
+		if !strings.HasPrefix(ln, "    [") {
+			t.Errorf("key line not at the page margin: %q", ln)
+		}
+	}
 	for _, k := range v.buildKeys() {
 		if want := "[" + k.key + "] " + k.act; !strings.Contains(foot, want) {
 			t.Errorf("the three key lines lack %q:\n%s", want, foot)

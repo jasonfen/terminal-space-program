@@ -650,7 +650,7 @@ func (v *VAB) page(width, height int, title string, facts []string, keys []keyHi
 	keyRows := v.keyRows(keys, avail)
 	var above []string
 	for _, ln := range keyRows[:len(keyRows)-1] {
-		above = append(above, indent+ln)
+		above = append(above, ln) // openPage indents them
 	}
 
 	// The App's flash is the newer news; else the VAB's own.
@@ -691,9 +691,12 @@ func (v *VAB) page(width, height int, title string, facts []string, keys []keyHi
 	return strings.Join(out, "\n")
 }
 
-// keyRows packs the key hints into lines, two spaces apart: every build key
-// fits three lines at the Design Size.
+// keyRows packs the key hints into lines, two spaces apart where they need
+// more than one: every build key fits three lines at the Design Size.
 func (v *VAB) keyRows(keys []keyHint, w int) []string {
+	if one := keyLine(v.theme, keys); lipgloss.Width(one) <= w {
+		return []string{one} // one line reads as on every page
+	}
 	hints := make([]string, len(keys))
 	for i, k := range keys {
 		hints[i] = keyLine(v.theme, []keyHint{k})
@@ -807,7 +810,7 @@ func (v *VAB) columns(w, rows int) []string {
 	var right []string
 	if beside {
 		picW := w - partsW - vehW - 2*vabColGap
-		right = append([]string{head("Picture")}, v.renderPicture(picW, clampI(rows-1, 0, vabPictureMax))...)
+		right = append([]string{head("Picture")}, v.renderPicture(picW, clampI(minInt(rows-1, listH), 0, vabPictureMax))...)
 	} else if room := rows - len(mid) - 2; room >= vabUnderMinH {
 		mid = append(append(mid, "", head("Picture")), v.renderPicture(vehW, minInt(room, vabPictureMax))...)
 	}
