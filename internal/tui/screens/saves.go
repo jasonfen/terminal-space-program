@@ -466,6 +466,12 @@ func (sc *SavesScreen) cardPicked(row int, done bool) SavesCommand {
 // focused, cursor at the end so typing appends.
 func (sc *SavesScreen) beginNaming(state savesState, prefill string) {
 	sc.state = state
+	st := sc.input.Styles()
+	st.Focused.Text = lipgloss.NewStyle()
+	if state == savesStateNameNew {
+		st.Focused.Text = actionStyle // as the New save row it replaces
+	}
+	sc.input.SetStyles(st)
 	sc.input.SetValue(prefill)
 	sc.input.CursorEnd()
 	sc.input.Focus()
@@ -570,11 +576,7 @@ func (sc *SavesScreen) Render(width, height int) string {
 	var rows []listRow
 	for _, i := range sc.rows() {
 		if i == newRow {
-			text := "New save"
-			if sc.state == savesStateNameNew {
-				text = padCell(text, savesColName)
-			}
-			rows = append(rows, listRow{text: text, action: true})
+			rows = append(rows, listRow{text: "New save", action: true})
 			continue
 		}
 		info := sc.entries[i]
@@ -588,7 +590,8 @@ func (sc *SavesScreen) Render(width, height int) string {
 		padCell("IN-GAME", savesColInGame) + "VESSEL")}
 	list := renderList(sc.theme, rows, sc.cursor, listH)
 	if sc.state == savesStateNameNew && len(list) > 0 {
-		list[0] += sc.input.View() // New save is row 0, the cursor's
+		// New save is row 0, the cursor's: the name is typed in its place.
+		list[0] = sc.theme.Primary.Render("▸") + " " + sc.input.View()
 	}
 	body = append(body, list...)
 	if len(rows) == 0 {

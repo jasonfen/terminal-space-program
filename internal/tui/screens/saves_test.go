@@ -631,7 +631,8 @@ func TestSavesTakenName(t *testing.T) {
 	}
 }
 
-// TestSavesNewRowStandsOut: New save is styled apart, cursor on it or not.
+// TestSavesNewRowStandsOut: New save is styled apart, cursor on it or not, and
+// its name is typed in its place, in the same style.
 func TestSavesNewRowStandsOut(t *testing.T) {
 	sc := NewSavesScreen(savesTheme())
 	sc.Open(SavesModeSave, savesFixture(), "x")
@@ -641,5 +642,11 @@ func TestSavesNewRowStandsOut(t *testing.T) {
 			t.Errorf("cursor %s: New save is not in the action style", on)
 		}
 		sc.HandleKey(keyDown)
+	}
+	sc.Open(SavesModeSave, savesFixture(), "Moon trip")
+	sc.HandleKey(keyEnter)
+	out := sc.Render(140, 40)
+	if !strings.Contains(out, "▸ "+actionStyle.Render("Moon trip")) || strings.Contains(out, "New save") {
+		t.Errorf("the name is not typed in the New save row's place\n%s", out)
 	}
 }
