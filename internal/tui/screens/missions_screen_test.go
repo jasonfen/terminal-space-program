@@ -255,7 +255,13 @@ func TestMissionsMarksAndCursor(t *testing.T) {
 		t.Errorf("steps did not follow the cursor:\n%s", out)
 	}
 	scr.Move(w, 9) // clamps on the last
-	wants(render(), "▸ "+lockGlyph+" Locked Three", "· far step")
+	out = render()
+	wants(out, "▸ "+lockGlyph+" Locked Three", "· far step")
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "▸") && !strings.Contains(line, "needs: Available Two") {
+			t.Errorf("the cursor's locked row dropped what it needs: %q", line)
+		}
+	}
 	scr.Move(w, -9)
 	wants(render(), "▸ ✓ Done Zero")
 	if a := w.ActiveMission(); a == nil || a.ID != "c1" {
@@ -280,6 +286,20 @@ func TestMissionsNarrowKeepsStepText(t *testing.T) {
 		t.Fatalf("NewWorld: %v", err)
 	}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true, missions.ProgramChallenge: true})
+	// The list keeps its "needs:" only while the pane keeps missionPaneW.
+	edge := 2*pageMargin + missionListW + missionPaneW
+	listNeeds := func(width int) bool {
+		scr.Reset(w)
+		for _, line := range strings.Split(scr.Render(w, width, 40), "\n") {
+			if r := []rune(line); strings.Contains(string(r[:minInt(len(r), pageMargin+missionNarrow+10)]), "needs:") {
+				return true
+			}
+		}
+		return false
+	}
+	if !listNeeds(edge) || listNeeds(edge-1) {
+		t.Errorf("list \"needs:\" at %d = %v, at %d = %v; want true, false", edge, listNeeds(edge), edge-1, listNeeds(edge-1))
+	}
 	for _, mi := range w.Missions {
 		scr.pick, scr.paneTop = mi.ID, 0
 		var seen strings.Builder

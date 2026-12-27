@@ -244,7 +244,11 @@ func TestHostingFromTheStartMenuContinuesFirst(t *testing.T) {
 func TestMainMenuThenContinueThenNewFlight(t *testing.T) {
 	testStateDirs(t)
 	a := startApp(t)
+	a.SetHostPort(2222) // the seat's, so New flight keeps it
 	startRow(t, a, "New flight")
+	if a.session.Port != 2222 {
+		t.Errorf("New flight lost the hosting port: %d", a.session.Port)
+	}
 	if a.atStart || a.active != screenOrbit || !a.world.Clock.SimTime.Equal(sim.FreshGameStart) || a.world.Clock.Paused {
 		t.Fatalf("New flight: screen %v clock %v", a.active, a.world.Clock.SimTime)
 	}
