@@ -215,7 +215,11 @@ func TestHostingFromTheStartMenuContinuesFirst(t *testing.T) {
 	testStateDirs(t)
 	saved := flownAutosave(t)
 	a := startApp(t)
+	a.SetHostPort(2222) // survives the flight hosting begins
 	startRow(t, a, "Multiplayer")
+	if out := stripANSIForTest(a.View().Content); !strings.Contains(out, "port 2222") {
+		t.Errorf("page does not name the hosting port:\n%s", out)
+	}
 	_, cmd := a.Update(keyRunes("h"))
 	if cmd == nil {
 		t.Fatal("h sent no host request")
@@ -225,6 +229,9 @@ func TestHostingFromTheStartMenuContinuesFirst(t *testing.T) {
 	}
 	if a.atStart || a.active != screenSession || !a.world.Clock.SimTime.Equal(saved.Clock.SimTime) {
 		t.Fatalf("atStart %v screen %v clock %v", a.atStart, a.active, a.world.Clock.SimTime)
+	}
+	if a.session.Port != 2222 {
+		t.Errorf("starting the flight lost the hosting port: %d", a.session.Port)
 	}
 	a.Update(keytest.Code(tea.KeyEsc))
 	if a.active != screenOrbit {
