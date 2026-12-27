@@ -1453,6 +1453,11 @@ func chaseHorizontalAxis(c *spacecraft.Spacecraft, body bodies.CelestialBody, ca
 // assertion is vacuous). It returns the raw frame and the canvas's bottom-row
 // ground background.
 func shipV(t *testing.T, kind sim.SiteKind, altM float64) (frame string, ground render.Color) {
+	frame, v, _ := shipVView(t, kind, altM)
+	return frame, v.canvas.CellBackground(v.canvas.Cols()/2, v.canvas.Rows()-1)
+}
+
+func shipVView(t *testing.T, kind sim.SiteKind, altM float64) (string, *LaunchView, *sim.World) {
 	t.Helper()
 	forceTrueColor(t)
 	w := moonSiteDescentWorld(t, false)
@@ -1466,8 +1471,27 @@ func shipV(t *testing.T, kind sim.SiteKind, altM float64) (frame string, ground 
 	c.State.R = up.Scale(c.Primary.RadiusMeters() + altM)
 	c.State.V = orbital.Vec3{}
 	v := NewLaunchView(launchThemeForTest(), NewOrbitView(launchThemeForTest()))
-	frame = v.Render(w, DesignWidth, DesignHeight)
-	return frame, v.canvas.CellBackground(v.canvas.Cols()/2, v.canvas.Rows()-1)
+	return v.Render(w, DesignWidth, DesignHeight), v, w
+}
+
+// Close up the ship is its real 91 m deck, its top level with the ground the
+// vessel stands on, instead of the three-cell mark.
+func TestLaunchViewDeckToScale(t *testing.T) {
+	frame, v, w := shipVView(t, sim.SitePoint, 0)
+	if strings.Contains(ansi.Strip(frame), "▄⚑") {
+		t.Error("the ▄⚑▄ mark is drawn over the deck")
+	}
+	c := w.ActiveCraft()
+	v.hulls.drawn = dotBox{}
+	v.drawTargetSiteMarks(w, orbital.Vec3{}, c.State.R)
+	deck := v.hulls.drawn
+	if got, want := float64(deck.x1-deck.x0), 91*v.canvas.Scale(); math.Abs(got-want) > 2 {
+		t.Errorf("deck is %v dots wide, want %.1f", got, want)
+	}
+	_, ground, _ := v.canvas.Project(c.State.R.Unit().Scale(c.Primary.RadiusMeters()))
+	if d := deck.y0 - ground; d < -1 || d > 1 {
+		t.Errorf("deck top is at dot row %d, the ground at %d", deck.y0, ground)
+	}
 }
 
 // #1034: coming down onto a drone ship the V view's ground is the ocean and

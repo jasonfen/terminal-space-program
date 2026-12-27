@@ -1791,8 +1791,13 @@ func (v *LaunchView) drawTargetSiteMarks(w *sim.World, bodyPos, camFromBody orbi
 		v.canvas.SetCellOverlayColored(bodyPos.Add(cs), computerSiteGlyph, lipgloss.Color(render.ColorTarget))
 	}
 	if flagRevealed(differs, st.RangeM) { // the landing view's reveal rule
-		if vShipSea(w) { // the deck: one cell either side of the flag along the screen's horizontal
-			cell := v.canvas.Basis().X.Scale(2 / v.canvas.Scale())
+		cell := v.canvas.Basis().X.Scale(2 / v.canvas.Scale())
+		if vShipSea(w) && shipDeckM*v.canvas.Scale() > shipDeckMarkDots {
+			up, toEye := flag.Unit(), v.canvas.Basis().DepthAxis()
+			// Lit from the eye: in the Sun's light its side is black.
+			v.hulls.draw(v.canvas, &shipDeck, bodyPos.Add(flag), up, v.canvas.Basis().X, toEye, toEye, widgets.CellTag{Area: true})
+			flag = flag.Add(up.Scale(canvasCellPxH / 2 / v.canvas.Scale())) // the flag stands on the deck
+		} else if vShipSea(w) { // too small: one cell either side of the flag along the screen's horizontal
 			for _, d := range []orbital.Vec3{flag.Sub(cell), flag.Add(cell)} {
 				v.canvas.SetCellOverlayColored(bodyPos.Add(d), landingDeckGlyph, lipgloss.Color(render.ColorTarget))
 			}
@@ -1800,6 +1805,25 @@ func (v *LaunchView) drawTargetSiteMarks(w *sim.World, bodyPos, camFromBody orbi
 		v.canvas.SetCellOverlayColored(bodyPos.Add(flag), flagGlyph, lipgloss.Color(render.ColorTarget))
 	}
 }
+
+// A drone ship's deck is about 91 by 52 m. The view is side on, so it is always
+// the long side: a booster that counts as landed (43 m) stands on it. Its top is
+// the ground the vessel stands on.
+const (
+	shipDeckM     = 91.0
+	shipDeckHighM = 5.0
+	// shipDeckMarkDots is the width of the ▄⚑▄ that stands for a deck no wider.
+	shipDeckMarkDots = 6.0
+	shipDeckColor    = render.Color("#59626D")
+)
+
+// shipDeck is the deck's side, facing the eye. X is up, Y along the screen.
+var shipDeck = turnedHull{plates: []hullPlate{{
+	mid:   orbital.Vec3{X: -shipDeckHighM / 2},
+	u:     orbital.Vec3{Y: shipDeckM / 2},
+	v:     orbital.Vec3{X: shipDeckHighM / 2},
+	color: shipDeckColor,
+}}}
 
 // shipSeaNear is when the V view shows sea: the aimed site is a drone ship and
 // the vessel is within the flag-reveal range of it (boundary included), the
