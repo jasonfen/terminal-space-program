@@ -198,6 +198,32 @@ func TestHelpRowsWrapAndNothingIsCut(t *testing.T) {
 	}
 }
 
+// TestHelpWrapFitsAtEveryWidth: a wrapped line ending on a hyphen ran one cell
+// over and lost it ("T-" read "T" on a 204-cell window).
+func TestHelpWrapFitsAtEveryWidth(t *testing.T) {
+	h := NewHelp(savesTheme())
+	for w := MinTerminalWidth; w <= 230; w++ {
+		textW := w - 2*pageMargin
+		for _, s := range helpSections {
+			for _, r := range s.rows {
+				var got []string
+				for i, l := range h.renderRows(keylayout.QWERTY, [][2]string{r}, textW) {
+					if lipgloss.Width(l) > textW {
+						t.Errorf("%q at %d cells: line is %d wide, room for %d", r[0], w, lipgloss.Width(l), textW)
+					}
+					if i == 0 {
+						l = strings.TrimPrefix(l, r[0])
+					}
+					got = append(got, strings.Fields(l)...)
+				}
+				if strings.Join(got, " ") != strings.Join(strings.Fields(r[1]), " ") {
+					t.Errorf("%q at %d cells: text changed", r[0], w)
+				}
+			}
+		}
+	}
+}
+
 // TestHelpOpenPage (ADR 0082): title and page facts above, keys on the last
 // row, the index cursor's row in the primary colour.
 func TestHelpOpenPage(t *testing.T) {
