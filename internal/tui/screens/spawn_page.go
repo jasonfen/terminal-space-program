@@ -342,6 +342,9 @@ func (s *SpawnCraft) whereKeys(cur spawnRow) []keyHint {
 	if s.mode() != posOrbit || !s.altBandEmpty {
 		keys = append(keys, keyHint{"enter", "spawn"})
 	}
+	if s.IsCustomSelected() {
+		return append(keys, keyHint{"esc", "back to the stack"})
+	}
 	return append(keys, keyHint{"esc", "back to the vessel"})
 }
 

@@ -103,6 +103,9 @@ func TestSpawnCustomStepsForwardAndBack(t *testing.T) {
 	if s.step != stepWhere || !strings.Contains(stripANSI(s.Render(DesignWidth, DesignHeight)), "step 3 of 3") {
 		t.Fatalf("a built stack did not reach step 3 (step %v)", s.step)
 	}
+	if out := stripANSI(s.Render(DesignWidth, DesignHeight)); !strings.Contains(out, "[esc] back to the stack") {
+		t.Errorf("step 3's key line does not say esc goes to the stack:\n%s", out)
+	}
 	s.HandleKey("esc")
 	if s.step != stepStack || len(s.customStages) != 1 {
 		t.Fatalf("esc from step 3: step %v stages %d", s.step, len(s.customStages))
