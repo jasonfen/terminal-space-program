@@ -171,7 +171,7 @@ func main() {
 	app.SetLookDefault(settings.DetectLook(os.Getenv))
 
 	// --load: resolve after the legacy import so an imported save is findable.
-	// It replaces both the resume card and the --serve autosave resume.
+	// It replaces both the start menu and the --serve autosave resume.
 	if loadArg != "" {
 		if err := loadStartSave(app, loadArg); err != nil {
 			fmt.Fprintf(os.Stderr, "terminal-space-program: %v\n", err)
@@ -179,9 +179,9 @@ func main() {
 		}
 	}
 
-	// A solo launch with no custom start asks to resume the newest autosave.
+	// A solo launch with no custom start opens on the start menu (ADR 0082).
 	if !serveMode && scenario == nil && loadArg == "" {
-		app.OfferResume()
+		app.ShowStartMenu()
 	}
 
 	// v0.27 S1 (ADR 0034): --serve starts the embedded SSH listener next

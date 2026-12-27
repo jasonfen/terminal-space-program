@@ -17,6 +17,8 @@ behind a one-row `▸ +N hidden` marker rather than overlap each other.
 - [Quick tour](#quick-tour): your first trip to the Moon
 - [Surface launches](#surface-launches): flying a Saturn V off the pad
 - [Keyboard layout](#keyboard-layout): QWERTZ support
+- [Start menu](#start-menu)
+- [Settings](#settings)
 - [Keybindings](#keybindings)
   - [Global](#global)
   - [Camera and views](#camera-and-views)
@@ -133,8 +135,8 @@ readout shows you why before you watch it fall back.
 ## Keyboard layout
 
 The keys below are written for **QWERTY**. If you play on a **QWERTZ** keyboard
-(where the physical `Y` and `Z` keys are swapped), open `Esc → Keyboard layout` and
-switch the layout to QWERTZ. Letter bindings then stay under the same finger as
+(where the physical `Y` and `Z` keys are swapped), open `Esc → Settings`,
+`Tab` to **Keyboard** and switch the layout to QWERTZ. Letter bindings then stay under the same finger as
 on QWERTY, and the in-game help overlay (`F1`) relabels itself to match your
 keycaps. **Only the letters move** (the swap is `Y` and `Z`, nothing else).
 Punctuation does not: `+` `-` `,` `.` `;` `<` `>` `{` `}` `|` `/` `[` `]` are
@@ -143,7 +145,35 @@ character, which may not be under the same finger as on QWERTY. The choice is
 saved to your config and applies to every game. AZERTY, Dvorak, and free
 per-key remapping aren't supported yet.
 
-On the Keyboard layout screen `←` / `→`, `Space` or `Enter` cycle the layout and `Esc` goes back. On Settings, `↑` / `↓` pick a row, `Tab` jumps between the left and right columns, `Space` or `Enter` flips or cycles it (`Enter` does the same as `Space`), and `Esc` goes back to the pause menu.
+## Start menu
+
+A solo game with no `--load`, no spawn flag and no `--serve` opens on the start
+menu: Continue, New flight, Load a game, Multiplayer, Build a vessel, Settings,
+Help, Quit. Nothing autosaves until a flight begins. SSH guests never see it.
+
+| Key | Action |
+|---|---|
+| `↑` / `↓`, `j` / `k` | Pick a row (the wheel does too) |
+| `Enter` | Open it |
+| `q` | Quit, asking nothing |
+| `Esc` | On a screen opened from here: back here, the cursor where it was |
+
+**Continue** loads the newest autosave that loads, or returns to the flight you
+left with Main menu. With neither, the row is not there. Hosting (`h` on
+Multiplayer) from here begins Continue's flight, or a new one, then hosts.
+
+## Settings
+
+Sections across the top: Display, Chips, Gameplay, Saves, Keyboard. Opens on
+Display.
+
+| Key | Action |
+|---|---|
+| `Tab` / `Shift+Tab` | Next / previous section |
+| `↑` / `↓`, `j` / `k` | Pick a row (the wheel does too). `↑` from the first row reaches the section names: `←` / `→` change section there, `↓` goes back to the rows |
+| `←` / `→` | Step the value back / forward |
+| `Space`, `Enter` | Step it forward, or tick the box |
+| `Esc` | Back |
 
 ## Keybindings
 
@@ -151,9 +181,9 @@ On the Keyboard layout screen `←` / `→`, `Space` or `Enter` cycle the layout
 
 | Key | Action |
 |---|---|
-| `Esc` | Back to the screen that opened you: a screen opened from the pause menu (saves, settings, keyboard layout, help, build) returns to the menu, one opened by a key (missions, spawn, body info, session) returns to the map. On the main view, open the pause menu: a card over the dimmed map with save / load / build / settings / keyboard layout / help / quit. While the card is open the clock is stopped (the flight bar reads `PAUSED`); closing it hands the clock back as it was. `↑`/`↓` pick a row (it is highlighted) and `Enter` opens it; the letter beside each row (`s` `l` `b` `t` `k` `h` `q`) is a shortcut. A second `Esc` from the menu flies |
+| `Esc` | Back to the screen that opened you: a screen opened from the pause menu (saves, settings, new vessel, missions, multiplayer, help, build) returns to the menu, one opened from the start menu returns there, one opened by a key (missions, spawn, body info, session) returns to the map. On the main view, open the pause menu: a card over the dimmed map with save / load / build / settings / keyboard layout / help / quit. While the card is open the clock is stopped (the flight bar reads `PAUSED`); closing it hands the clock back as it was. `↑`/`↓` pick a row (it is highlighted) and `Enter` opens it; the letter beside each row (`s` `l` `b` `t` `k` `h` `q`) is a shortcut. A second `Esc` from the menu flies |
 | `Ctrl+C` | Quit: Save before quitting? `y` saves and quits, `n` asks Are you sure? (`y` quits without saving, `n` goes back to the first card), `esc` goes back to where you were. The pause menu's Quit row asks the same two cards |
-| A card | A question over the dimmed map (the quit prompt, the launch resume, `E`, `D`, `Y`, `F9`). `↑`/`↓` move the `▸`, `Enter` picks that row, `y` picks the first row, `n` or `Esc` is the way out. An action row asks once more on the same card before it acts, and there `y` says yes and `n` or `Esc` says no; the way out acts at once; the two quit cards act at once on every row. A click on a row picks it; a click anywhere else does nothing. The clock keeps running under the card |
+| A card | A question over the dimmed map (the quit prompt, `E`, `D`, `Y`, `F9`). `↑`/`↓` move the `▸`, `Enter` picks that row, `y` picks the first row, `n` or `Esc` is the way out. An action row asks once more on the same card before it acts, and there `y` says yes and `n` or `Esc` says no; the way out acts at once; the two quit cards act at once on every row. A click on a row picks it; a click anywhere else does nothing. The clock keeps running under the card |
 | `F1` or `?` | Toggle the help overlay. It opens on an index: "Your first flight" first, then every section with a note on when you would want it. `1`-`9` jump to a page (from a form's own page a jump also drops the way back, so `Esc` then goes to the index), `↑`/`↓` + `Enter` reach the rest, `Esc` goes back to the index (and closes from the index), `F1` closes from anywhere. Long pages scroll with `↑`/`↓`, `PgUp`/`PgDn`, `Home`/`End` or the wheel, and long rows wrap under their own text. `?` opens the same overlay as `F1` everywhere `F1` does. From a form (spawn, VAB, roster, planner, porkchop, missions, saves, settings, keyboard layout, the pause menu) it opens on that screen's own page; from body info and the map it opens the index, and `F1` or `Esc` puts you back exactly where you were: same field, any half-typed number or name kept. Inside a name or number box only `F1` opens it (`?` is a typed character there) |
 | `Enter` | Does the highlighted or typed thing; each screen's table says what. On the map it does nothing, except while `j` inspects |
 | `F2` | Declutter: hide all eight instrument boxes, the navball, the Centerline scope and the OVERHEAD inset together for a clean look at the orbit. Press again to restore. ENGINE and PROPELLANT stay up while an engine is lit, so fuel and a live burn are never hidden mid-burn |
@@ -468,7 +498,7 @@ Click, and the wheel on Saves and F1 help (it moves the list or scrolls the page
 |---|---|
 | `[»Burn]` (top-right) | Toggle auto-warp to the next burn, or on the pad to the launch window, or on a descent to the brake cue (same as `G`). Shows `[■Burn]` while running, dimmed with nothing to warp to |
 | `»` after `Ap` / `Pe` (NAVIGATION) | Warp to 30 s before that apsis, then drop to 1×, like `[»Burn]`; the countdown beside it takes the click too. Shows `■` while running (click again to cancel), dimmed inside the last 30 s. Only an orbit with a countdown on that apsis has one. Key: `alt+g` |
-| `[Menu]` (top-right) | Save / load / build / settings / keyboard layout / help / quit menu |
+| `[Menu]` (top-right) | Pause menu, same as `Esc`: Save Game `s`, Load Game `l`, New vessel `n`, Missions `M`, Multiplayer `O`, Build (VAB) `b`, Settings `t`, Help `h`, Main menu, Quit `q`. Main menu autosaves the flight and opens the start menu; not there for an SSH guest or while hosting |
 | Settings → **Empty readings** | What the instrument boxes do with boxes and rows that have nothing to say. **Full**: every box and row always drawn, dashes and all, TARGET included. **Tidy** (default): no TARGET box while nothing is targeted, and NAVIGATION drops its trailing dash rows while TARGET is absent. **Compact**: Tidy, plus every box drops its trailing dash rows. Rows fold from the bottom of a box only; box widths never change |
 | Settings → **Recording window** | How much of a vessel's Flight Recording is kept: sim-days, default 7; older rows are dropped from the file as it is written |
 | `[Missions]` (top-right) | Mission ladder (same as `M`). Flight School is on unless switched off; the Challenge ladder stays opt-in; enable it in `[Menu]` → Settings |
@@ -858,10 +888,8 @@ One browser for every save: your named saves plus the managed quicksave
 saved, the in-game date, and the vessel you were flying. `[Save Game]` opens
 it in save mode (with a `New save` row), `[Load Game]` in load mode.
 
-On launch, if an autosave exists (quitting with save writes one), a card asks
-`Resume your last flight?` with the vessel and when it was saved: `y` resumes
-the newest autosave, `n` or `Esc` starts a new game. A `--serve` host resumes
-without asking; a start with flags such as `--orbit` never asks.
+A solo launch opens on the [start menu](#start-menu); Continue resumes the
+newest autosave. A `--serve` host resumes it without asking.
 
 | Key | Action |
 |---|---|

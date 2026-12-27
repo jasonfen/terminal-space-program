@@ -61,6 +61,7 @@ func openPage(th Theme, width, height int, head PageHead, title, fact string, bo
 // listRow is one row of the shared list, plain text.
 type listRow struct {
 	text   string
+	note   string // dim, after text; bright with it on the cursor's row
 	dim    bool
 	action bool // makes something new, unlike the rows it leads
 }
@@ -83,6 +84,10 @@ func renderList(th Theme, rows []listRow, cursor, height int) []string {
 	}
 	for i := start; i < end; i++ {
 		r := rows[i]
+		note := ""
+		if r.note != "" {
+			note = th.Dim.Render(r.note)
+		}
 		switch {
 		case i == cursor && r.action:
 			out = append(out, th.Primary.Render("▸")+" "+actionStyle.Render(r.text))
@@ -91,11 +96,11 @@ func renderList(th Theme, rows []listRow, cursor, height int) []string {
 		case i == cursor && r.dim:
 			out = append(out, th.Primary.Render("▸")+" "+th.Dim.Render(r.text))
 		case i == cursor:
-			out = append(out, th.Primary.Render("▸ "+r.text))
+			out = append(out, th.Primary.Render("▸ "+r.text+r.note))
 		case r.dim:
 			out = append(out, "  "+th.Dim.Render(r.text))
 		default:
-			out = append(out, "  "+r.text)
+			out = append(out, "  "+r.text+note)
 		}
 	}
 	if end < len(rows) {

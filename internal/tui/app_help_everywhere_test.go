@@ -166,10 +166,9 @@ func helpScreenCases() []helpScreenCase {
 			press(a, "t")
 			return a
 		}, ""},
-		{"keyboard layout", screenControls, "    PAUSE MENU ", func(t *testing.T) *App {
+		{"start menu", screenStart, "    PAUSE MENU", func(t *testing.T) *App {
 			a := helpTestApp(t)
-			press(a, "esc")
-			press(a, "k")
+			a.ShowStartMenu()
 			return a
 		}, ""},
 	}

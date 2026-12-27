@@ -60,7 +60,7 @@ var helpSections = []helpSection{
 		{"F1 / ?", "help, opened on the page for the screen you are on; F1 or esc puts you back exactly where you were"},
 		{"F1 (in a box)", "inside a name or number box only F1 opens help (? is a typed character there); what you typed is kept"},
 		{"enter (any screen)", "does the highlighted or typed thing (each page says what); on the map nothing, except while [j] inspects"},
-		{"esc", "back to the screen that opened you: a screen opened from the pause menu returns to the menu, one opened by a key returns to the map (esc on the map opens the pause menu)"},
+		{"esc", "back to the screen that opened you: a screen opened from the pause menu returns to the menu (from the start menu, to the start menu), one opened by a key returns to the map (esc on the map opens the pause menu)"},
 		{"F5 / F9", "quicksave / quickload (F9 asks first: a card, enter picks the highlighted row)"},
 		{"ctrl+c", "quit: Save before quitting? y saves and quits, n asks Are you sure? (y quits without saving, n goes back to the first card), esc goes back to where you were"},
 		{"a card", "a question over the dimmed map: ↑ / ↓ move the ▸, enter picks that row, y picks the first row, n or esc is the way out; an action row asks once more on the same card before it acts, and there y says yes and n or esc says no; the way out acts at once; the two quit cards act at once on every row"},
@@ -71,10 +71,14 @@ var helpSections = []helpSection{
 	{"PAUSE MENU (esc from the map)", [][2]string{
 		{"esc", "fly again: the menu stops the clock while it is open (the flight bar reads PAUSED) and closing it gives the clock back as it was; esc again from a screen the menu opened returns here"},
 		{"↑ / ↓", "pick a row (it is highlighted); [enter] opens it"},
-		{"s l b t k h", "shortcuts beside each row: save / load / build (VAB) / settings / keyboard layout / help"},
+		{"s l n M O b t h", "beside each row: save, load, new vessel, missions, multiplayer, build (VAB), settings, help"},
+		{"Main menu", "autosaves the flight, then the start menu; Continue returns to it; not there for an SSH guest or while hosting"},
 		{"q", "quit: the same two cards as ctrl+c (menu only; in flight q is radial+); esc on either returns here"},
-		{"in Settings", "↑ / ↓ pick a row; tab switches column; space or enter flips or cycles the highlighted setting; esc back to the menu"},
-		{"in Keyboard layout", "← / →, space or enter cycle the layout (QWERTY / QWERTZ moves letters only); esc back to the menu"},
+		{"in Settings", "sections Display, Chips, Gameplay, Saves, Keyboard: tab / shift+tab change section, ↑ / ↓ (j / k) pick a row; ↑ from the first row reaches the section names, then ← / → change section"},
+		{"Settings: change", "← / → step the value both ways; space or enter step it forward or tick the box; the wheel scrolls; esc back"},
+		{"Keyboard section", "QWERTY / QWERTZ (moves letters only)"},
+		{"start menu", "what a solo game opens on: ↑ / ↓ and enter choose, q quits; nothing autosaves until a flight begins"},
+		{"Continue", "the newest autosave that loads, or the flight Main menu left; hosting from here begins it first"},
 	}},
 	{"CAMERA & VIEW", [][2]string{
 		{"f / F", "cycle camera focus forward / back (system → bodies → vessels; exits spectate)"},
@@ -435,7 +439,7 @@ const firstFlightEnd = "F1 → MANUAL FLIGHT for the rest"
 // has one.
 var helpWhen = map[string]string{
 	"GENERAL":            "you want to close this, quit, or quicksave",
-	"PAUSE MENU":         "you pressed esc on the map: save, load, quit, settings, keyboard layout",
+	"PAUSE MENU":         "you pressed esc on the map, or are on the start menu: save, load, settings, quit",
 	"CAMERA & VIEW":      "the map is too crowded, too far, or from the wrong angle",
 	"TIME & WARP":        "you are waiting on a burn or an orbit",
 	"MANUAL FLIGHT":      "you are flying by hand: throttle, engine, pointing the nose",
