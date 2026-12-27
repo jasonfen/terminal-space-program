@@ -34,8 +34,9 @@ func keyLine(th Theme, hints []keyHint) string {
 func pageBodyHeight(height int) int { return maxInt(1, height-pageChromeRows) }
 
 // openPage draws exactly height rows (8 at least), none wider than width.
-// title and body come styled; fact is plain.
-func openPage(th Theme, width, height int, head PageHead, title, fact string, body []string, keys []keyHint) string {
+// title and body come styled; fact is plain. above is styled key lines drawn
+// over the last one; the status line and the body make room for them.
+func openPage(th Theme, width, height int, head PageHead, title, fact string, body []string, keys []keyHint, above ...string) string {
 	height = maxInt(pageChromeRows, height)
 	rows := make([]string, height)
 	indent := strings.Repeat(" ", pageMargin)
@@ -50,10 +51,13 @@ func openPage(th Theme, width, height int, head PageHead, title, fact string, bo
 		rows[1] = clipLine(rows[1]+strings.Repeat(" ", maxInt(1, pad))+head.Clock, width)
 	}
 	put(2, th.Dim.Render(fact))
-	for i := 0; i < pageBodyHeight(height) && i < len(body); i++ {
+	for i := 0; i < pageBodyHeight(height)-len(above) && i < len(body); i++ {
 		put(4+i, body[i])
 	}
-	put(height-3, head.Status)
+	put(height-3-len(above), head.Status)
+	for i, line := range above {
+		put(height-1-len(above)+i, line)
+	}
 	put(height-1, keyLine(th, keys))
 	return strings.Join(rows, "\n")
 }

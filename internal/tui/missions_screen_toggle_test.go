@@ -1,9 +1,14 @@
 package tui
 
 import (
+	"strings"
 	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
+	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
 // #426 item F, decision 5, plus the opt-out Jason asked for on
@@ -84,5 +89,45 @@ func TestMissionsScreenDigitsInertElsewhere(t *testing.T) {
 
 	if a.orbitView.Settings().TutorialOn() {
 		t.Errorf("pressing 1 on the orbit screen turned Flight School on; the intercept must be missions-screen-only")
+	}
+}
+
+// ADR 0082: ↑ ↓ j k and the wheel move the missions cursor, reopening goes
+// back to the Active Mission, and a paused page still redraws on a tick that
+// passed a step.
+func TestMissionsCursorKeysWheelAndRedraw(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	at := func(name string) {
+		t.Helper()
+		plain := stripANSIForTest(a.View().Content)
+		for _, ln := range strings.Split(plain, "\n") {
+			if strings.Contains(ln, "▸") && strings.Contains(ln, name) {
+				return
+			}
+		}
+		t.Errorf("cursor not on %q:\n%s", name, plain)
+	}
+	press(a, "M")
+	at("Flight School: Orientation")
+	press(a, "down")
+	at("Plan a Burn")
+	press(a, "j")
+	at("Fly It")
+	press(a, "up")
+	at("Plan a Burn")
+	press(a, "k")
+	at("Orientation")
+	a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	at("Plan a Burn")
+	press(a, "esc")
+	press(a, "M")
+	at("Flight School: Orientation")
+
+	a.world.Clock.Paused = true
+	a.View()
+	a.world.Missions[0].Objectives[0].Status = missions.Passed
+	a.Update(sim.TickMsg(time.Now()))
+	if out := stripANSIForTest(a.View().Content); !strings.Contains(out, "step 2 of 2") {
+		t.Errorf("a passed step was not redrawn:\n%s", out)
 	}
 }

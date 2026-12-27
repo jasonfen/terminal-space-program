@@ -10,9 +10,8 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
-// GK Q1 (#589): the keys that ask [y/n] before acting get their own amber row
-// in the roster's KEYS box, off the grey rows. The row names exactly the keys
-// this seat can press that arm an ask.
+// GK Q1 (#589): the keys that ask before acting get their own amber key line.
+// It names exactly the keys that open a card from the highlighted row.
 
 func askRow(out string) string {
 	for _, ln := range strings.Split(out, "\n") {
@@ -34,7 +33,11 @@ func TestRosterAskingKeysAreMarked(t *testing.T) {
 	}
 
 	t.Run("host", func(t *testing.T) {
-		out := NewSessionScreen(th).Render(sessionWorld(t, true), 140, 0)
+		w := sessionWorld(t, true)
+		w.Ghosts = []sim.Ghost{{Owner: "SHA256:guest", CraftID: 42, Handle: "gern"}}
+		s := NewSessionScreen(th)
+		s.HandleKey(w, key("j")) // gern
+		out := s.Render(w, 140, 40)
 		row := askRow(out)
 		if row == "" {
 			t.Fatalf("no 'asks first:' row on the host roster:\n%s", out)
@@ -61,7 +64,7 @@ func TestRosterAskingKeysAreMarked(t *testing.T) {
 				}
 			}
 		}
-		if !strings.Contains(out, "[t] target vessel") || !strings.Contains(out, "[tab] section") {
+		if !strings.Contains(out, "[t] target vessel") || !strings.Contains(out, "[tab] invites") {
 			t.Errorf("the other keys must stay on the grey rows:\n%s", out)
 		}
 	})
@@ -69,7 +72,8 @@ func TestRosterAskingKeysAreMarked(t *testing.T) {
 	t.Run("admin sees x and F4 but not h", func(t *testing.T) {
 		w := sessionWorld(t, false)
 		w.Session.CanAdminister = true
-		row := askRow(NewSessionScreen(th).Render(w, 140, 0))
+		w.Session.Players[0].Role = "guest" // so the admin may drop them
+		row := askRow(NewSessionScreen(th).Render(w, 140, 40))
 		if got := strings.TrimSpace(strings.Trim(strings.TrimSpace(ansi.Strip(row)), "│")); got != "asks first:  [d] disconnect  [x] kick (new invite to return)  [F4] restart server" {
 			t.Errorf("admin ask row = %q", got)
 		}
@@ -79,7 +83,7 @@ func TestRosterAskingKeysAreMarked(t *testing.T) {
 	})
 
 	t.Run("guest sees no ask row", func(t *testing.T) {
-		out := NewSessionScreen(th).Render(sessionWorld(t, false), 140, 0)
+		out := NewSessionScreen(th).Render(sessionWorld(t, false), 140, 40)
 		if row := askRow(out); row != "" {
 			t.Errorf("guest sees an ask row: %q", row)
 		}
@@ -90,7 +94,7 @@ func TestRosterAskingKeysAreMarked(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if row := askRow(NewSessionScreen(th).Render(w, 140, 0)); row != "" {
+		if row := askRow(NewSessionScreen(th).Render(w, 140, 40)); row != "" {
 			t.Errorf("solo roster shows an ask row: %q", row)
 		}
 	})

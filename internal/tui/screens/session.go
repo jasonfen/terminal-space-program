@@ -7,23 +7,26 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
 )
 
-// SessionScreen is the multiplayer roster (v0.27 S6, ADR 0034): one
+// SessionScreen is the Multiplayer page (v0.27 S6, ADR 0034; ADR 0082): one
 // row per player — online state, handle, last-known system/SOI, craft
-// count, subspace Δt vs the viewer — plus, for the host, the Invites
-// section (mint / outstanding codes / revoke / remove player, the
-// same operations as the `serve invite` CLI). Persistent state gets a
+// count, subspace Δt vs the viewer — plus, for the host and admins, the
+// invites (mint / outstanding codes / revoke, the same operations as the
+// `serve invite` CLI), one cursor through both. Persistent state gets a
 // screen; moments get chips (the orbit canvas shows join/leave).
 //
 // It renders from w.Session (the serve-layer slate) and returns
 // SessionCommands for the App/serve layers to execute — the screen
 // itself mutates nothing.
 type SessionScreen struct {
-	theme  Theme
+	theme Theme
+	Head  PageHead
+
 	cursor int // index into the players list
 
 	inviteCursor int  // index into the invites list (host)
@@ -146,36 +149,13 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionComm
 		switch msg.String() {
 		case "esc", "O", "q":
 			return SessionCommand{Kind: SessionCmdClose}
-		case "h":
+		case "h", "enter":
 			return SessionCommand{Kind: SessionCmdStartHost}
 		}
 		return SessionCommand{}
 	}
 
-	// Normalise section focus (review follow-up): revoking the last
-	// invite while focused there must not strand the cursor in an
-	// empty section with tab gated off.
-	if s.inInvites && len(info.Invites) == 0 {
-		s.inInvites = false
-	}
-
-	// Normalise craft-picker focus (v0.30 S6): if the selected player's
-	// targetable ghosts vanished (they landed the craft or left the
-	// system between ticks), pop the sub-list so keys can't strand on an
-	// empty picker. A slate that merely SHRANK clamps instead (S7 review)
-	// — leaving the cursor past the end deadened t/v/w silently.
-	if s.inCraftList {
-		p, ok := s.selectedPlayer(info)
-		n := 0
-		if ok {
-			n = len(playerGhosts(w, p.Fingerprint))
-		}
-		if n == 0 {
-			s.inCraftList = false
-		} else {
-			s.craftCursor = clamp(s.craftCursor, 0, n-1)
-		}
-	}
+	s.normalise(w, info)
 
 	if s.minting {
 		switch msg.String() {
@@ -408,6 +388,46 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionComm
 	return SessionCommand{}
 }
 
+// normalise keeps the cursor on a row that exists: the slate moves under it.
+func (s *SessionScreen) normalise(w *sim.World, info *sim.SessionInfo) {
+	// Revoking the last invite under the cursor must not strand it (review
+	// follow-up).
+	if s.inInvites && (!info.CanAdminister || len(info.Invites) == 0) {
+		s.inInvites = false
+	}
+	s.cursor = clamp(s.cursor, 0, len(info.Players)-1)
+	s.inviteCursor = clamp(s.inviteCursor, 0, len(info.Invites)-1)
+
+	// If the selected player's targetable ghosts vanished (they landed the
+	// craft or left the system between ticks), pop the sub-list so keys can't
+	// strand on an empty picker (v0.30 S6). A slate that merely SHRANK clamps
+	// instead (S7 review).
+	if s.inCraftList {
+		p, ok := s.selectedPlayer(info)
+		n := 0
+		if ok {
+			n = len(playerGhosts(w, p.Fingerprint))
+		}
+		if n == 0 {
+			s.inCraftList = false
+		} else {
+			s.craftCursor = clamp(s.craftCursor, 0, n-1)
+		}
+	}
+}
+
+// Wheel moves the cursor; a card or a half-typed handle holds it.
+func (s *SessionScreen) Wheel(w *sim.World, delta int) {
+	info := w.Session
+	if info == nil || s.card != nil || s.minting {
+		return
+	}
+	s.normalise(w, info)
+	s.moveCursor(w, info, delta)
+}
+
+// moveCursor steps the one cursor: down off the last player is the first
+// invite, up off the first invite is the last player.
 func (s *SessionScreen) moveCursor(w *sim.World, info *sim.SessionInfo, d int) {
 	if s.inCraftList {
 		if p, ok := s.selectedPlayer(info); ok {
@@ -417,7 +437,15 @@ func (s *SessionScreen) moveCursor(w *sim.World, info *sim.SessionInfo, d int) {
 		return
 	}
 	if s.inInvites {
+		if s.inviteCursor+d < 0 {
+			s.inInvites, s.cursor = false, len(info.Players)-1
+			return
+		}
 		s.inviteCursor = clamp(s.inviteCursor+d, 0, len(info.Invites)-1)
+		return
+	}
+	if info.CanAdminister && len(info.Invites) > 0 && s.cursor+d >= len(info.Players) {
+		s.inInvites, s.inviteCursor = true, 0
 		return
 	}
 	s.cursor = clamp(s.cursor+d, 0, len(info.Players)-1)
@@ -697,9 +725,6 @@ const (
 	colRange        = 10
 	colInviteCode   = 12
 	colInviteHandle = 20
-	// rowIndent is the lead-in every roster row shares: two spaces, the
-	// two-cell cursor marker, the one-cell presence dot, and a space.
-	rowIndent = 6
 )
 
 // vesselNoun returns "vessel" for a count of exactly one and "vessels"
@@ -755,250 +780,275 @@ func clamp(v, lo, hi int) int {
 	return v
 }
 
-// Render draws the roster inside the shared form frame (B11 / G9 Q4): a
-// ROSTER box, an INVITES box for admins, a NOTES box for the standing
-// reminders and prompts, and a KEYS box; the legend on the bottom edge is
-// the way out. width x height is the whole framed block.
+// Render draws the page. width x height is the whole screen.
 func (s *SessionScreen) Render(w *sim.World, width, height int) string {
-	var roster, invites, notes strings.Builder
-	b := &roster
-	boxW := width - 2*frameInset
+	title := s.theme.Title.Render("Multiplayer")
 	info := w.Session
 	if info == nil {
 		s.card, s.cardAsk = nil, askNone // the session ended under a card
-		b.WriteString("  Not in a multiplayer session.\n\n")
-		b.WriteString(s.theme.Dim.Render("  [h] start hosting — accept ssh guests on this machine; invite them with serve invite.") + "\n\n")
-		// item-3 UX batch (features finding 13): half of multiplayer —
-		// being a guest — had no in-game description at all. Name the
-		// actual connect step so a guest isn't left with only a CLI
-		// phrase and no context for where the invite code comes from.
-		// Two short lines rather than one long one — this screen has no
-		// wrap helper and the hosting line above already sets the
-		// precedent for clipping at low widths.
-		b.WriteString(s.theme.Dim.Render("  Joining someone else's session: connect with `ssh -p 23234 <their host>`,") + "\n")
-		b.WriteString(s.theme.Dim.Render("  then enroll with the invite code they gave you from `serve invite`.") + "\n\n")
-		return formFrame(s.theme, formBox(s.theme, "SESSION", splitLines(roster.String()), boxW), width, height,
-			s.theme.Footer.Render("[h] start hosting · [esc] close"))
+		body := renderList(s.theme, []listRow{
+			{text: padCells("Start hosting", 21), note: "accept ssh guests on this machine, port 23234"},
+		}, 0, 1)
+		// Half of multiplayer is being a guest: name the connect step.
+		body = append(body, "",
+			s.theme.Dim.Render("  To join a game, leave this one and run:  ssh -p 23234 <their host>"),
+			s.theme.Dim.Render("  Then type the invite code they gave you."))
+		return openPage(s.theme, width, height, s.Head, title, "not in a session", body,
+			[]keyHint{{"enter", "start hosting"}, {"esc", s.Head.Back}})
+	}
+	s.normalise(w, info)
+
+	role := "joined"
+	switch {
+	case info.IsHost:
+		role = "hosting"
+	case info.CanAdminister:
+		role = "admin"
+	}
+	fact := role + " · " + plural(len(info.Players), "player")
+	if info.CanAdminister {
+		fact += " · " + plural(len(info.Invites), "invite")
 	}
 
-	b.WriteString(s.theme.Dim.Render(strings.Repeat(" ", rowIndent)+
-		padStyled("PLAYER", colName)+" "+
-		padStyled("LOCATION", colWhere)+" "+
-		padStyled("VESSEL", colCraft)+" "+
-		padStyled("RANGE", colRange)+" TIME") + "\n")
-	for i, p := range info.Players {
-		marker := "  "
-		if !s.inInvites && i == s.cursor {
-			marker = s.theme.Primary.Render("▸ ")
+	main, asks := s.keys(w, info)
+	// The keys that ask first sit on their own amber line (GK Q1, #589).
+	var above []string
+	avail := width - 2*pageMargin
+	if len(asks) > 0 {
+		for _, ln := range wrapFooterHints("asks first:  "+strings.Join(asks, "  "), avail) {
+			above = append(above, strings.Repeat(" ", pageMargin)+s.theme.Warning.Render(ln))
 		}
-		dot := s.theme.Dim.Render("○")
-		if p.Online {
-			dot = s.theme.Primary.Render("●")
+	}
+	for len(main) > 0 {
+		n := len(main)
+		for n > 1 && lipgloss.Width(keyLine(s.theme, main[:n])) > avail {
+			n--
 		}
-		// Away (ADR 0036 S5): connected and still simulating, but nobody at
-		// the controls. Half-filled between online and offline, because that
-		// is exactly where the state sits — and dimmed, since the thing the
-		// reader needs to know is that this player will not answer.
-		if p.Away {
-			dot = s.theme.Dim.Render("◐")
+		if n == len(main) {
+			break
 		}
-		var tags []string
-		switch p.Role {
-		case "host":
-			tags = append(tags, "host")
-		case "admin":
-			tags = append(tags, "admin")
-		}
-		if p.Fingerprint == info.Self {
-			tags = append(tags, "you")
-		}
-		if p.Away {
-			tags = append(tags, "away") // ADR 0036 S5: the glyph alone is too subtle to carry it
-		}
-		if p.DockedGuest {
-			tags = append(tags, "docked") // v0.28 S5: live — docked to another player's stack
-		}
-		// Rendezvous Warp arm markers (v0.29 S2): who's waiting on whom.
-		if p.WantsRendezvous {
-			tags = append(tags, "wants rendezvous")
-		}
-		if p.RendezvousOut {
-			tags = append(tags, "rendezvous armed")
-		}
-		where := "—"
-		if p.System != "" {
-			where = p.System
-			if p.Primary != "" {
-				where += "/" + p.Primary
-			}
-		}
-		// Craft count: the reported total can include landed / other-
-		// system craft the viewer can't target. When the player is in the
-		// viewer's system and fewer craft are targetable here than reported,
-		// spell out the targetable-here count so "%d craft" doesn't mislead
-		// (v0.30 S6 trap). Other-system players read from the system column.
-		// Never on your own row (v0.30.1): the ghost slate excludes the
-		// viewer by construction — you don't ghost yourself — so the count
-		// would always read "(0 here)". It measures what YOU can target,
-		// which is meaningless pointed at yourself.
-		// With no live report there is no count to state (#297): rendering
-		// the zero value turned "hasn't connected since the server started"
-		// into "their fleet is empty" — read, minutes after a fleet-reset
-		// deploy, as the reset having wiped everyone. LOCATION already falls
-		// back to "—" on the same row; the count mirrors it.
-		here := len(playerGhosts(w, p.Fingerprint))
-		craft := "—"
-		switch {
-		case !p.HasReport:
-		case p.Fingerprint != info.Self && p.System != "" && p.System == w.System().Name && here < p.CraftCount:
-			craft = fmt.Sprintf("%d %s (%d here)", p.CraftCount, vesselNoun(p.CraftCount), here)
-		default:
-			craft = fmt.Sprintf("%d %s", p.CraftCount, vesselNoun(p.CraftCount))
-		}
-		// RANGE (ADR 0037 §5): the live distance to their nearest craft in
-		// your SOI, so the warp-lock neighbourhood is a number you watch
-		// close rather than a line you cross blind. Blank — never "0 m" —
-		// when there is nothing to measure, mirroring the CRAFT and
-		// LOCATION columns' honesty about missing reports (#297).
-		rangeCell := "—"
-		if p.HasRange && p.Fingerprint != info.Self {
-			rangeCell = readout.Distance(p.RangeM)
-			if p.RangeM <= sim.CoWarpCoupleRangeM {
-				rangeCell = s.theme.Primary.Render(rangeCell)
-			}
-		}
-		b.WriteString("  " + padStyled(marker, 2) + dot + " " +
-			s.nameCell(p.Handle, tags, colName) + " " +
-			padStyled(where, colWhere) + " " +
-			padStyled(craft, colCraft) + " " +
-			padStyled(rangeCell, colRange) + " " +
-			formatDeltaT(p, info.Self == p.Fingerprint) + "\n")
+		above = append(above, strings.Repeat(" ", pageMargin)+keyLine(s.theme, main[:n]))
+		main = main[n:]
+	}
 
-		// Craft picker (v0.30 S6): when this player's sub-list is open,
-		// enumerate their targetable ghosts (glyph + name) with a second
-		// cursor, mirroring the two-level invites idiom.
-		if s.inCraftList && !s.inInvites && i == s.cursor {
+	rows, cursor := s.rows(w, info)
+	body := renderList(s.theme, rows, cursor, pageBodyHeight(height)-len(above))
+	return openPage(s.theme, width, height, s.Head, title, fact, body, main, above...)
+}
+
+// keys is the key line for the highlighted row: the keys that act on it plus
+// the page's own, and apart from them the ones that open a card first
+// (ADR 0054). Every other key still answers as it did.
+func (s *SessionScreen) keys(w *sim.World, info *sim.SessionInfo) (main []keyHint, asks []string) {
+	main = []keyHint{{"↑/↓", "move"}}
+	add := func(ok bool, key, act string) {
+		if ok {
+			main = append(main, keyHint{key, act})
+		}
+	}
+	p, ok := s.selectedPlayer(info)
+	onPlayer := ok && !s.inInvites
+	if onPlayer && p.Fingerprint != info.Self {
+		here := len(playerGhosts(w, p.Fingerprint)) > 0
+		add(here, "t", "target vessel")
+		add(here, "v", "spectate")
+		add(p.HasReport && p.DeltaT > 0, "s", "sync-to")
+		add(here && p.HasReport && p.DeltaT.Abs() <= sim.CoWarpSubspaceTolerance, "w", "rendezvous warp")
+		if info.IsHost && !s.inCraftList {
+			add(p.Role == "guest", "p", "promote")
+			add(p.Role == "admin", "p", "demote")
+		}
+	}
+	add(s.inInvites, "r", "revoke code")
+	if s.inCraftList {
+		add(true, "esc", "close the list")
+	} else {
+		add(info.CanAdminister, "i", "invite")
+		if info.CanAdminister && len(info.Invites) > 0 {
+			other := "invites"
+			if s.inInvites {
+				other = "players"
+			}
+			add(true, "tab", other)
+		}
+		add(true, "esc", s.Head.Back)
+	}
+	if s.minting {
+		return []keyHint{{"type", "a handle"}, {"enter", "invite"}, {"esc", "cancel"}}, nil
+	}
+
+	if info.CanAdminister && onPlayer && !s.inCraftList {
+		if dropRefusal(info, p, "disconnect") == "" {
+			if p.Online {
+				asks = append(asks, "[d] disconnect")
+			}
+			asks = append(asks, "[x] kick (new invite to return)")
+		}
+	}
+	if info.CanAdminister && !s.inCraftList {
+		asks = append(asks, restartKeyLabel(info))
+	}
+	if info.IsHost && !s.inCraftList {
+		asks = append(asks, "[h] stop hosting")
+	}
+	return main, asks
+}
+
+// rows is the page's list: players (the open craft picker under one), invites,
+// then the standing notes. The cursor's row is plain, so all of it lights.
+func (s *SessionScreen) rows(w *sim.World, info *sim.SessionInfo) (rows []listRow, cursor int) {
+	head := func(text string) { rows = append(rows, listRow{head: true, text: text}) }
+	row := func(on bool, text string) {
+		if on {
+			cursor, text = len(rows), ansi.Strip(text)
+		}
+		rows = append(rows, listRow{text: text})
+	}
+	head("    " +
+		padStyled("PLAYER", colName) + " " +
+		padStyled("LOCATION", colWhere) + " " +
+		padStyled("VESSEL", colCraft) + " " +
+		padStyled("RANGE", colRange) + " TIME")
+	for i, p := range info.Players {
+		onThis := !s.inInvites && i == s.cursor
+		row(onThis && !s.inCraftList, s.playerLine(w, info, p))
+		// Craft picker (v0.30 S6): their targetable ghosts, with its own cursor.
+		if onThis && s.inCraftList {
 			for gi, g := range playerGhosts(w, p.Fingerprint) {
-				gmark := "      "
-				if gi == s.craftCursor {
-					gmark = "    " + s.theme.Primary.Render("▸ ")
-				}
 				glyph := g.Glyph
 				if glyph == "" {
 					glyph = "·"
 				}
-				b.WriteString(gmark + glyph + " " + s.theme.Dim.Render(g.Name) + "\n")
+				row(gi == s.craftCursor, "    "+glyph+" "+s.theme.Dim.Render(g.Name))
 			}
 		}
 	}
 
 	if info.CanAdminister {
-		b = &invites
-		// Normalise section focus (review follow-up): revoking the last
-		// invite while focused there must not strand the cursor in an
-		// empty section with tab gated off.
-		if s.inInvites && len(info.Invites) == 0 {
-			s.inInvites = false
-		}
-
-		if s.minting {
-			b.WriteString("  new invite handle: " + string(s.mintInput) + "▌\n")
-		} else if len(info.Invites) == 0 {
-			b.WriteString(s.theme.Dim.Render("  no outstanding codes — [i] to mint one") + "\n")
-		}
-		if len(info.Invites) > 0 {
-			b.WriteString(s.theme.Dim.Render("    "+
-				padStyled("CODE", colInviteCode)+" "+
-				padStyled("HANDLE", colInviteHandle)+" AGE") + "\n")
+		head("")
+		head("  Invites")
+		if len(info.Invites) == 0 && !s.minting {
+			head("    no outstanding codes, [i] to mint one")
+		} else {
+			head("    " + padStyled("CODE", colInviteCode) + " " + padStyled("HANDLE", colInviteHandle) + " AGE")
 		}
 		for i, inv := range info.Invites {
-			marker := "  "
-			if s.inInvites && i == s.inviteCursor {
-				marker = s.theme.Primary.Render("▸ ")
-			}
-			b.WriteString("  " + padStyled(marker, 2) +
-				padStyled(truncWidth(inv.Code, colInviteCode), colInviteCode) + " " +
-				padStyled(truncWidth(inv.Handle, colInviteHandle), colInviteHandle) + " " +
-				s.theme.Dim.Render(readout.Duration(inv.Age)+" old") + "\n")
+			row(s.inInvites && !s.minting && i == s.inviteCursor, "  "+
+				padStyled(truncWidth(inv.Code, colInviteCode), colInviteCode)+" "+
+				padStyled(truncWidth(inv.Handle, colInviteHandle), colInviteHandle)+" "+
+				s.theme.Dim.Render(readout.Duration(inv.Age)+" old"))
+		}
+		if s.minting {
+			// The handle is typed in the row where the invite will appear.
+			cursor = len(rows)
+			rows = append(rows, listRow{action: true, text: "  " + padStyled("", colInviteCode) + " " + string(s.mintInput) + "▌"})
 		}
 	}
 
-	b = &notes
-	// State the neighbourhood rule where the ranges are read (ADR 0037 §5).
-	// Quoted from the sim's own gate constants so the sentence can never
-	// drift from the behaviour it describes.
-	b.WriteString(s.theme.Dim.Render(fmt.Sprintf(
-		"  warps lock together inside %s when you're closing slower than %s",
-		readout.Distance(sim.CoWarpCoupleRangeM), readout.Speed(sim.CoWarpCoupleSpeedMs))) + "\n")
-
-	// Version surface (v0.30 S5): always show the running version; when a
-	// newer release exists, show it, and — on a box with no adopt tooling
-	// — point at the manual update path so the UI never offers an update
-	// it can't perform.
+	head("")
+	// The neighbourhood rule where the ranges are read (ADR 0037 §5), quoted
+	// from the sim's own gate constants.
+	head(fmt.Sprintf("  warps lock together inside %s when you're closing slower than %s",
+		readout.Distance(sim.CoWarpCoupleRangeM), readout.Speed(sim.CoWarpCoupleSpeedMs)))
+	// Version surface (v0.30 S5): the UI never offers an update it can't
+	// perform.
 	if info.RunningVersion != "" {
 		line := "  running " + displayVer(info.RunningVersion)
 		if info.AvailableVersion != "" {
 			line += " · update available: " + displayVer(info.AvailableVersion)
 		}
-		b.WriteString(s.theme.Dim.Render(line) + "\n")
+		head(line)
 		if info.AvailableVersion != "" && !info.AdoptCapable {
-			b.WriteString(s.theme.Dim.Render("  update manually: "+releasesPageURL) + "\n")
+			head("  update manually: " + releasesPageURL)
 		}
 	}
-
-	// #289: t/v/s/w here are roster verbs, not the flight view's attitude
-	// and target keys that happen to share those letters — an accepted
-	// once-annoying overlap (the decision doesn't "fix" it), but worth a
-	// standing reminder since it's the same confusion that misdirected a
-	// player toward [F4] before the restart verb moved off `u`.
-	b.WriteString(s.theme.Dim.Render("  flight controls are inactive on this screen, only the keys below apply") + "\n")
-
-	keys := "[t] target vessel  [v] spectate  [s] sync-to  [w] rendezvous warp"
-	if info.CanAdminister {
-		keys += "  [i] invite  [r] revoke code"
-	}
-	if info.IsHost {
-		keys += "  [p] promote/demote"
-	}
-	if info.CanAdminister {
-		keys += "  [tab] section"
-	}
-	// GK Q1 (#589), ADR 0054: the keys that ask first (each opens a card)
-	// sit on their own amber row, so the grey rows are the keys that act at
-	// once. Exactly the asking keys this seat can press: d, x and F4 for the
-	// host and admins, h for the host.
-	var asks []string
-	if info.CanAdminister {
-		asks = append(asks, "[d] disconnect", "[x] kick (new invite to return)", restartKeyLabel(info))
-	}
-	if info.IsHost {
-		asks = append(asks, "[h] stop hosting")
-	}
-	var body []string
-	body = append(body, formBox(s.theme, "ROSTER  "+fmt.Sprintf("%d players", len(info.Players)), splitLines(roster.String()), boxW)...)
-	if info.CanAdminister {
-		body = append(body, formBox(s.theme, s.sectionTitle("INVITES", s.inInvites), splitLines(invites.String()), boxW)...)
-	}
-	body = append(body, formBox(s.theme, "NOTES", splitLines(notes.String()), boxW)...)
-	var keyLines []string
-	for _, ln := range wrapFooterHints(keys, boxW-4) {
-		keyLines = append(keyLines, s.theme.Footer.Render(ln))
-	}
-	if len(asks) > 0 {
-		for _, ln := range wrapFooterHints("asks first:  "+strings.Join(asks, "  "), boxW-4) {
-			keyLines = append(keyLines, s.theme.Warning.Render(ln))
-		}
-	}
-	body = append(body, formBox(s.theme, "KEYS", keyLines, boxW)...)
-	return formFrame(s.theme, body, width, height, s.theme.Footer.Render("[esc] close"))
+	return rows, cursor
 }
 
-// sectionTitle bolds a box title while its section has the cursor.
-func (s *SessionScreen) sectionTitle(label string, focused bool) string {
-	if focused {
-		return s.theme.Title.Render(label)
+// playerLine is one roster row, dot and columns.
+func (s *SessionScreen) playerLine(w *sim.World, info *sim.SessionInfo, p sim.SessionPlayer) string {
+	dot := s.theme.Dim.Render("○")
+	if p.Online {
+		dot = s.theme.Primary.Render("●")
 	}
-	return label
+	// Away (ADR 0036 S5): connected and still simulating, but nobody at
+	// the controls. Half-filled between online and offline, because that
+	// is exactly where the state sits — and dimmed, since the thing the
+	// reader needs to know is that this player will not answer.
+	if p.Away {
+		dot = s.theme.Dim.Render("◐")
+	}
+	var tags []string
+	switch p.Role {
+	case "host":
+		tags = append(tags, "host")
+	case "admin":
+		tags = append(tags, "admin")
+	}
+	if p.Fingerprint == info.Self {
+		tags = append(tags, "you")
+	}
+	if p.Away {
+		tags = append(tags, "away") // ADR 0036 S5: the glyph alone is too subtle to carry it
+	}
+	if p.DockedGuest {
+		tags = append(tags, "docked") // v0.28 S5: live — docked to another player's stack
+	}
+	// Rendezvous Warp arm markers (v0.29 S2): who's waiting on whom.
+	if p.WantsRendezvous {
+		tags = append(tags, "wants rendezvous")
+	}
+	if p.RendezvousOut {
+		tags = append(tags, "rendezvous armed")
+	}
+	where := "—"
+	if p.System != "" {
+		where = p.System
+		if p.Primary != "" {
+			where += "/" + p.Primary
+		}
+	}
+	// Craft count: the reported total can include landed / other-
+	// system craft the viewer can't target. When the player is in the
+	// viewer's system and fewer craft are targetable here than reported,
+	// spell out the targetable-here count so "%d craft" doesn't mislead
+	// (v0.30 S6 trap). Other-system players read from the system column.
+	// Never on your own row (v0.30.1): the ghost slate excludes the
+	// viewer by construction — you don't ghost yourself — so the count
+	// would always read "(0 here)". It measures what YOU can target,
+	// which is meaningless pointed at yourself.
+	// With no live report there is no count to state (#297): rendering
+	// the zero value turned "hasn't connected since the server started"
+	// into "their fleet is empty" — read, minutes after a fleet-reset
+	// deploy, as the reset having wiped everyone. LOCATION already falls
+	// back to "—" on the same row; the count mirrors it.
+	here := len(playerGhosts(w, p.Fingerprint))
+	craft := "—"
+	switch {
+	case !p.HasReport:
+	case p.Fingerprint != info.Self && p.System != "" && p.System == w.System().Name && here < p.CraftCount:
+		craft = fmt.Sprintf("%d %s (%d here)", p.CraftCount, vesselNoun(p.CraftCount), here)
+	default:
+		craft = fmt.Sprintf("%d %s", p.CraftCount, vesselNoun(p.CraftCount))
+	}
+	// RANGE (ADR 0037 §5): the live distance to their nearest craft in
+	// your SOI, so the warp-lock neighbourhood is a number you watch
+	// close rather than a line you cross blind. Blank — never "0 m" —
+	// when there is nothing to measure, mirroring the CRAFT and
+	// LOCATION columns' honesty about missing reports (#297).
+	rangeCell := "—"
+	if p.HasRange && p.Fingerprint != info.Self {
+		rangeCell = readout.Distance(p.RangeM)
+		if p.RangeM <= sim.CoWarpCoupleRangeM {
+			rangeCell = s.theme.Primary.Render(rangeCell)
+		}
+	}
+	return dot + " " +
+		s.nameCell(p.Handle, tags, colName) + " " +
+		padStyled(where, colWhere) + " " +
+		padStyled(craft, colCraft) + " " +
+		padStyled(rangeCell, colRange) + " " +
+		formatDeltaT(p, info.Self == p.Fingerprint)
 }
 
 // splitLines splits a built block into lines, dropping the trailing newline.

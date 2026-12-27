@@ -277,6 +277,8 @@ var helpSections = []helpSection{
 		{"x (design list)", "delete a design or subassembly: a card asks twice, opening on keep it; built-in vessels can't be deleted"},
 	}},
 	{"MISSIONS (ladder screen, open with M)", [][2]string{
+		{"↑ / ↓", "read another mission's steps (the wheel does too); the active mission stays as it is"},
+		{"pgup / pgdn", "scroll the steps on a short screen"},
 		{"1", "turn Flight School on / off (the row under its list says which)"},
 		{"2", "turn the Challenge ladder on / off"},
 	}},
@@ -290,7 +292,9 @@ var helpSections = []helpSection{
 		{"r", "rename a named save, to a name no other save has (quicksave / autosaves can't be renamed)"},
 		{"esc", "clears a find, else back to the menu"},
 	}},
-	{"MULTIPLAYER (session screen, open with O)", [][2]string{
+	{"MULTIPLAYER (open with O)", [][2]string{
+		{"↑ / ↓", "move through the players, then the invites (the wheel does too); tab jumps between them"},
+		{"enter", "not in a session: start hosting (h does too)"},
 		{"~", "chat (flight view): type + enter broadcasts; @handle DMs, tab completes; esc bails"},
 		{"t", "target their ghost vessel; 2+ vessels opens a picker ([esc] backs out)"},
 		{"v", "spectate: fit + camera-follow their ghost's orbit ([f] to return)"},
@@ -302,7 +306,7 @@ var helpSections = []helpSection{
 		{"i / r / x", "host + admins: mint invite / revoke code / kick player (x asks first)"},
 		{"enter (invite box)", "keep the typed handle and mint the invite; esc cancels"},
 		{"x (what it does)", "kicked: dropped now, needs a new invite; vessels stay unless you pick kick and delete vessels (backed up first)"},
-		{"asks first", "d disconnect, x kick, F4 restart server, h stop hosting: the roster shows them on their own amber row"},
+		{"asks first", "d disconnect, x kick, F4 restart server, h stop hosting: they have their own amber key line"},
 		{"p", "host only: promote the selected player to admin / demote them"},
 		{"F4", "host + admins: restart the server (warns everyone, drops them cleanly, they reconnect); asks first"},
 		{"J", "hand a cross-player stack to the guest (refused if they aren't in the session); from the guest seat, take the stick back when the pilot has gone (map)"},

@@ -4,19 +4,21 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
-// Missions is the v0.7.4+ dedicated mission screen, rebuilt in v0.21
-// (ADR 0025 Slice 5) into a gated ladder/program view: the active mission
-// shows as a highlighted card on top (its name + live objective checklist
-// with the current step's hint), and the rest of the ladder lists below —
-// completed rungs checked, locked rungs shown-locked with a requirement
-// hint, failed rungs marked. Reachable from the orbit-screen title bar's
-// `[Missions]` button or the `M` keybinding (ADR 0025 Slice 5).
+// Missions is the mission screen (ADR 0025 Slice 5) on the open page (ADR
+// 0082): both ladders in one list, and the highlighted mission's steps beside
+// it. The cursor only reads; nothing here changes the Active Mission.
 type Missions struct {
 	theme Theme
+	Head  PageHead
+
+	pick    string // ID of the highlighted mission
+	paneTop int    // first steps line shown, when they don't all fit
 }
 
 func NewMissions(th Theme) *Missions { return &Missions{theme: th} }
@@ -106,67 +108,61 @@ func lockedHint(m missions.Mission, nameByID map[string]string, passed map[strin
 	return "needs: " + strings.Join(need, ", ")
 }
 
-// missionsLegend is the key legend on the frame's bottom edge.
-const missionsLegend = "[1] Flight School on/off · [2] Challenge ladder on/off · [esc] back"
-
-// Render returns the ladder/program screen inside the shared form frame
-// (B11 / G9 Q4). width x height is the whole framed block. Empty-catalog
-// worlds show a placeholder so the player isn't faced with a blank screen.
-//
-// #426 item F reshaped the body: the active mission (if any) still owns a
-// box on top, but the rest of the ladder is two headed lists, FLIGHT
-// SCHOOL and CHALLENGES, side by side, each with its own N/M complete
-// count. A program that's switched off shows one dim offer row under its
-// header (its one-key toggle) instead of its mission list; that offer row
-// is also what a player sees for BOTH programs at once, replacing the old
-// flat "missions off, enable … in Settings" placeholder.
-func (m *Missions) Render(w *sim.World, width, height int) string {
-	legend := m.theme.Footer.Render(missionsLegend)
-	inner := width - 2*frameInset
-	if len(w.Missions) == 0 {
-		box := formBox(m.theme, "MISSIONS", []string{m.theme.Dim.Render("  (no missions loaded)")}, clampI(inner, 20, 60))
-		return formFrame(m.theme, box, width, height, m.theme.Footer.Render("[esc] back"))
+// Reset opens the screen on the Active Mission.
+func (m *Missions) Reset(w *sim.World) {
+	m.pick, m.paneTop = "", 0
+	if a := w.ActiveMission(); a != nil {
+		m.pick = a.ID
 	}
+}
 
-	activeMission := w.ActiveMission()
-	var activeID string
-	if activeMission != nil {
-		activeID = activeMission.ID
+// Move steps the cursor through the missions of the ladders that are on.
+func (m *Missions) Move(w *sim.World, delta int) {
+	ids := m.selectable(w)
+	if i := m.cursorIn(w, ids); i >= 0 {
+		m.pick, m.paneTop = ids[clamp(i+delta, 0, len(ids)-1)], 0
 	}
+}
 
-	var body []string
-	// Active box on top (ADR 0025 Slice 5, Jason's "active card" layout):
-	// the current mission, expanded to its objective checklist with the
-	// current step's hint, so it reads as "what now". With nothing active,
-	// a completed Program's Sendoff takes the same slot (#426 item F,
-	// decision 9).
-	switch {
-	case activeMission != nil:
-		row := ladderRow{Name: activeMission.Name, Category: ladderActive, Objectives: activeMission.Objectives}
-		body = append(body, formBox(m.theme, "ACTIVE: "+row.Name, m.activeLines(row, inner-2), inner)...)
-	default:
-		if text, offer, ok := w.LadderSendoff(); ok {
-			body = append(body, formBox(m.theme, "SENDOFF", m.sendoffLines(text, offer, inner-2), inner)...)
+// ScrollPane moves the steps pane on a screen too short to show them all.
+func (m *Missions) ScrollPane(delta int) { m.paneTop = maxInt(0, m.paneTop+delta) }
+
+func (m *Missions) selectable(w *sim.World) []string {
+	var ids []string
+	for _, program := range []string{missions.ProgramTutorial, missions.ProgramChallenge} {
+		if !w.MissionProgramEnabled(program) {
+			continue
+		}
+		for _, mi := range programMissions(w.Missions, program) {
+			ids = append(ids, mi.ID)
 		}
 	}
+	return ids
+}
 
-	lw := (inner - 1) / 2
-	rw := inner - lw - 1
-	ft, fl := m.programLines("FLIGHT SCHOOL", "Flight School", "1",
-		programMissions(w.Missions, missions.ProgramTutorial),
-		w.MissionProgramEnabled(missions.ProgramTutorial), activeID, lw-2)
-	ct, cl := m.programLines("CHALLENGES", "the Challenge ladder", "2",
-		programMissions(w.Missions, missions.ProgramChallenge),
-		w.MissionProgramEnabled(missions.ProgramChallenge), activeID, rw-2)
-	body = append(body, joinBoxes(formBox(m.theme, ft, fl, lw), formBox(m.theme, ct, cl, rw), lw, 1)...)
-	return formFrame(m.theme, body, width, height, legend)
+// cursorIn is the highlighted mission's place in ids: the picked one, else the
+// Active Mission, else the first. -1 when no ladder is on.
+func (m *Missions) cursorIn(w *sim.World, ids []string) int {
+	active := ""
+	if a := w.ActiveMission(); a != nil {
+		active = a.ID
+	}
+	for _, want := range []string{m.pick, active} {
+		for i, id := range ids {
+			if id == want {
+				return i
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return -1
+	}
+	return 0
 }
 
 // programMissions filters ms to the ones tagged with the given Program, in
-// catalog order. An untagged mission (Program == "") never appears in
-// either headed list — the shipped catalog tags every mission, so this is a
-// documented simplification for a hypothetical modder catalog entry with no
-// Program tag, not a real-world gap.
+// catalog order. An untagged mission (Program == "") never appears in either
+// list; the shipped catalog tags every mission.
 func programMissions(ms []missions.Mission, program string) []missions.Mission {
 	var out []missions.Mission
 	for _, mi := range ms {
@@ -177,84 +173,188 @@ func programMissions(ms []missions.Mission, program string) []missions.Mission {
 	return out
 }
 
-// programSection renders one headed sub-list: the header line with its own
-// "N/M complete" count (computed regardless of whether the program is
-// currently enabled, so a player who switched it off can still see how far
-// they got), then either the classified rung list (the active rung, if any
-// of these missions owns it, is skipped — the card above already shows it)
-// or, when the program is off, one dim offer row naming its one-key toggle
-// (#426 item F, decision 5). When the program is on, the same key is
-// offered as "[N] turn off <label>" under its list, so a player who wants
-// to play unguided can opt out of Flight School in three presses (M, 1,
-// esc) instead of a trip through Settings (Jason, 2026-09-04). heading is
-// the section's all-caps label ("FLIGHT SCHOOL"); label is the lower-case
-// name used in the offer row's "[N] turn on/off <label>" text; key is that
-// digit ("1" or "2").
-func (m *Missions) programLines(heading, label, key string, ms []missions.Mission, enabled bool, activeID string, max int) (title string, lines []string) {
-	passed := 0
-	for i := range ms {
-		if ms[i].Status == missions.Passed {
-			passed++
+const (
+	missionNameW  = 32
+	missionListW  = 78 // mark, name and the longest "needs: …"
+	missionNarrow = 40 // the list without its "needs:"; the pane says it
+	missionPaneW  = 40 // narrowest pane that leaves the list its "needs:"
+)
+
+// Render draws the page. width x height is the whole screen.
+func (m *Missions) Render(w *sim.World, width, height int) string {
+	title := m.theme.Title.Render("Missions")
+	if len(w.Missions) == 0 {
+		return openPage(m.theme, width, height, m.Head, title, "",
+			[]string{m.theme.Dim.Render("(no missions loaded)")}, []keyHint{{"esc", m.Head.Back}})
+	}
+	bodyH := pageBodyHeight(height)
+
+	activeID, fact := "", "no active mission"
+	if a := w.ActiveMission(); a != nil {
+		activeID = a.ID
+		fact = "active: " + a.Name
+		if n := len(a.Objectives); n > 0 {
+			fact += fmt.Sprintf(" · step %d of %d", minInt(currentStep(a.Objectives)+1, n), n)
+		}
+	} else if text, _, ok := w.LadderSendoff(); ok {
+		fact = text
+	}
+
+	ids := m.selectable(w)
+	picked := ""
+	if i := m.cursorIn(w, ids); i >= 0 {
+		picked = ids[i]
+	}
+	notes := width-2*pageMargin-missionListW >= missionPaneW
+	listW := missionNarrow
+	if notes {
+		listW = missionListW
+	}
+
+	var rows []listRow
+	cursor := -1
+	var sel *missions.Mission
+	var selHint string
+	for _, p := range []struct{ program, heading, label, key string }{
+		{missions.ProgramTutorial, "Flight School", "Flight School", "1"},
+		{missions.ProgramChallenge, "Challenges", "the Challenge ladder", "2"},
+	} {
+		ms := programMissions(w.Missions, p.program)
+		passed := 0
+		for i := range ms {
+			if ms[i].Status == missions.Passed {
+				passed++
+			}
+		}
+		if len(rows) > 0 {
+			rows = append(rows, listRow{head: true})
+		}
+		rows = append(rows, listRow{head: true, text: fmt.Sprintf("  %s  %d/%d", p.heading, passed, len(ms))})
+		if !w.MissionProgramEnabled(p.program) {
+			rows = append(rows, listRow{head: true, text: fmt.Sprintf("  [%s] turn on %s", p.key, p.label)})
+			continue
+		}
+		// The whole catalog is classified, so a prerequisite in the other
+		// ladder is named, not shown as its ID.
+		byName := map[string]ladderRow{}
+		for i, r := range classifyLadder(w.Missions, activeID) {
+			byName[w.Missions[i].ID] = r
+		}
+		for i := range ms {
+			r := byName[ms[i].ID]
+			on := ms[i].ID == picked
+			if on {
+				cursor, sel, selHint = len(rows), &ms[i], r.Hint
+			}
+			rows = append(rows, m.ladderListRow(r, on, notes))
 		}
 	}
-	title = fmt.Sprintf("%s  %d/%d complete", heading, passed, len(ms))
-	if !enabled {
-		return title, []string{m.theme.Dim.Render(fmt.Sprintf("  [%s] turn on %s", key, label))}
-	}
-	for _, r := range classifyLadder(ms, activeID) {
-		if r.Category == ladderActive {
-			continue // owns the box above
+
+	list := renderList(m.theme, rows, cursor, bodyH)
+	var pane []string
+	if sel != nil {
+		if notes {
+			selHint = ""
 		}
-		lines = append(lines, clipLine(m.ladderRowLine(r), max))
+		pane = m.stepsPane(*sel, sel.ID == activeID, selHint, width-2*pageMargin-listW)
 	}
-	lines = append(lines, m.theme.Dim.Render(fmt.Sprintf("  [%s] turn off %s", key, label)))
-	return title, lines
+	scrolls := len(pane) > bodyH
+	if scrolls {
+		m.paneTop = minInt(m.paneTop, len(pane)-(bodyH-1))
+		pane = append(append([]string{}, pane[m.paneTop:m.paneTop+bodyH-1]...), m.theme.Dim.Render("pgup / pgdn: more steps"))
+	}
+	body := make([]string, maxInt(len(list), len(pane)))
+	for i := range body {
+		left := ""
+		if i < len(list) {
+			left = list[i]
+		}
+		if i < len(pane) {
+			left = padCells(left, listW) + pane[i]
+		}
+		body[i] = left
+	}
+
+	keys := []keyHint{{"↑/↓", "move"}}
+	if scrolls {
+		keys = append(keys, keyHint{"pgup/pgdn", "steps"})
+	}
+	keys = append(keys, keyHint{"1", "Flight School on/off"}, keyHint{"2", "Challenge ladder on/off"}, keyHint{"esc", m.Head.Back})
+	return openPage(m.theme, width, height, m.Head, title, fact, body, keys)
 }
 
-// sendoffLines is the whole-Program-complete state in the same box as the
-// active mission, so it reads as "what now" the same way (#426 item F,
-// decision 9).
-func (m *Missions) sendoffLines(text string, offerChallenges bool, max int) []string {
-	if max < 8 {
-		max = 8
+// ladderListRow is one mission in the list. The cursor's row is plain so the
+// list can light all of it, locked or not.
+func (m *Missions) ladderListRow(r ladderRow, on, notes bool) listRow {
+	mark, name := "○", r.Name
+	switch r.Category {
+	case ladderCompleted:
+		mark = "✓"
+	case ladderActive:
+		mark = "●"
+	case ladderFailed:
+		mark, name = "✗", r.Name+"  (failed)"
+	case ladderLocked:
+		mark = lockGlyph
 	}
-	lines := []string{clipLine(m.theme.Primary.Render(text), max)}
-	if offerChallenges {
-		lines = append(lines, clipLine(m.theme.Dim.Render("  [2] turn on the Challenge ladder"), max))
+	text := mark + " " + name
+	if notes && r.Hint != "" {
+		text = mark + " " + padCells(name, missionNameW) + "  " + r.Hint
 	}
-	return lines
+	if !on {
+		switch r.Category {
+		case ladderLocked:
+			return listRow{text: text, dim: true}
+		case ladderFailed:
+			return listRow{text: m.theme.Alert.Render(text)}
+		}
+	}
+	return listRow{text: text}
 }
 
-// activeLines renders the active-mission box body: each objective with a ✓ (passed) / ▸ (current) / · (upcoming)
-// marker, and the current objective's hint text indented beneath it (the
-// hint that, by Jason's Slice-5 call, lives on the screen rather than the
-// in-flight chip).
-func (m *Missions) activeLines(r ladderRow, max int) []string {
-	// Clamp each content line to the box so a long objective hint can't
-	// push the border off a narrow screen.
-	if max < 8 {
-		max = 8
+// currentStep is the index of the first step not yet passed or failed, or
+// len(objectives).
+func currentStep(objectives []missions.Objective) int {
+	for i, o := range objectives {
+		if o.Status != missions.Passed && o.Status != missions.Failed {
+			return i
+		}
 	}
-	var lines []string
-	currentSeen := false
-	for _, o := range r.Objectives {
-		marker, isCurrent := "  · ", false
+	return len(objectives)
+}
+
+// stepsPane is every step of mi with its text in full, wrapped to width. Only
+// the Active Mission has a current step (●).
+func (m *Missions) stepsPane(mi missions.Mission, active bool, needs string, width int) []string {
+	var out []string
+	add := func(st lipgloss.Style, mark, text string) {
+		for i, line := range wrapText(text, width-lipgloss.Width(mark)) {
+			if i > 0 {
+				mark = strings.Repeat(" ", lipgloss.Width(mark))
+			}
+			out = append(out, mark+st.Render(line))
+		}
+	}
+	add(m.theme.Title, "", mi.Name)
+	add(m.theme.Dim, "", needs)
+	out = append(out, "")
+	current := currentStep(mi.Objectives)
+	for i, o := range mi.Objectives {
+		mark := "· "
 		switch {
 		case o.Status == missions.Passed:
-			marker = "  ✓ "
+			mark = "✓ "
 		case o.Status == missions.Failed:
-			marker = "  ✗ "
-		case !currentSeen:
-			marker, isCurrent = "  ▸ ", true
-			currentSeen = true
+			mark = "✗ "
+		case active && i == current:
+			mark = "● "
 		}
-		lines = append(lines, clipLine(marker+o.Label(), max))
-		// The current step's hint surfaces here (no hint in the chip).
-		if isCurrent && o.Description != "" {
-			lines = append(lines, clipLine(m.theme.Dim.Render("      "+o.Description), max))
+		add(lipgloss.NewStyle(), mark, o.Label())
+		if o.Description != o.Label() {
+			add(m.theme.Dim, "  ", o.Description)
 		}
 	}
-	return lines
+	return out
 }
 
 // lockGlyph marks a locked rung — a single-width dingbat (U+26BF SQUARED
@@ -263,23 +363,3 @@ func (m *Missions) activeLines(r ladderRow, max int) []string {
 // double-width via lipgloss.Width, which would throw off column math
 // elsewhere the way none of the existing glyphs do). #426 item F.
 const lockGlyph = "⚿"
-
-// ladderRowLine renders one non-active rung in the list below the card:
-// completed rungs checked, available rungs bright with ▸, locked rungs
-// dimmed with a lock glyph and their requirement hint, failed rungs marked.
-func (m *Missions) ladderRowLine(r ladderRow) string {
-	switch r.Category {
-	case ladderCompleted:
-		return m.theme.Primary.Render("  ✓ " + r.Name)
-	case ladderFailed:
-		return m.theme.Alert.Render("  ✗ " + r.Name + "  (failed)")
-	case ladderLocked:
-		line := "  " + lockGlyph + " " + r.Name
-		if r.Hint != "" {
-			line += "   " + r.Hint
-		}
-		return m.theme.Dim.Render(line)
-	default: // ladderAvailable
-		return "  ▸ " + r.Name
-	}
-}
