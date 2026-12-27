@@ -74,7 +74,7 @@ var helpSections = []helpSection{
 		{"s l n M O b t h", "beside each row: save, load, new vessel, missions, multiplayer, build (VAB), settings, help"},
 		{"Main menu", "autosaves the flight, then the start menu; Continue returns to it; not there for an SSH guest or while hosting"},
 		{"q", "quit: the same two cards as ctrl+c (menu only; in flight q is radial+); esc on either returns here"},
-		{"in Settings", "sections Display, Chips, Gameplay, Saves, Keyboard: tab / shift+tab change section, ↑ / ↓ (j / k) pick a row"},
+		{"in Settings", "sections Display, Chips, Gameplay, Saves, Keyboard: tab / shift+tab change section, ↑ / ↓ (j / k) pick a row; ↑ from the first row reaches the section names, then ← / → change section"},
 		{"Settings: change", "← / → step the value both ways; space or enter step it forward or tick the box; the wheel scrolls; esc back"},
 		{"Keyboard section", "QWERTY / QWERTZ (moves letters only)"},
 		{"start menu", "what a solo game opens on: ↑ / ↓ and enter choose, q quits; nothing autosaves until a flight begins"},

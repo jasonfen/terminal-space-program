@@ -22,6 +22,7 @@ type SettingsScreen struct {
 	theme   Theme
 	section int
 	cursor  [settingsSections]int // each section keeps its own
+	onBar   bool                  // the cursor is on the section names, above the rows
 
 	// Head is set by the App before each Render.
 	Head PageHead
@@ -30,7 +31,7 @@ type SettingsScreen struct {
 func NewSettingsScreen(th Theme) *SettingsScreen { return &SettingsScreen{theme: th} }
 
 // Reset opens on Display with every cursor at the top.
-func (s *SettingsScreen) Reset() { s.section, s.cursor = 0, [settingsSections]int{} }
+func (s *SettingsScreen) Reset() { s.section, s.cursor, s.onBar = 0, [settingsSections]int{}, false }
 
 // SettingsAction enumerates the screen's outcomes.
 type SettingsAction int
@@ -85,9 +86,27 @@ func sectionActions(section int) []SettingsAction {
 func (s *SettingsScreen) HandleKey(key string) (action SettingsAction, chip settings.Chip, back bool) {
 	rows := sectionActions(s.section)
 	cur := &s.cursor[s.section]
+	if s.onBar {
+		switch key {
+		case "left":
+			key = "shift+tab"
+		case "right":
+			key = "tab"
+		case "down", "j", "enter", KeySpace:
+			s.onBar, *cur = false, 0
+			return SettingsActionNone, "", false
+		case "up", "k":
+			s.onBar, *cur = false, len(rows)-1
+			return SettingsActionNone, "", false
+		}
+	}
 	switch key {
 	case "up", "k":
-		*cur = (*cur - 1 + len(rows)) % len(rows)
+		if *cur == 0 {
+			s.onBar = true
+		} else {
+			*cur--
+		}
 	case "down", "j":
 		*cur = (*cur + 1) % len(rows)
 	case "tab":
@@ -107,6 +126,12 @@ func (s *SettingsScreen) HandleKey(key string) (action SettingsAction, chip sett
 
 // Wheel moves the section's cursor, stopping at the ends.
 func (s *SettingsScreen) Wheel(delta int) {
+	if s.onBar {
+		if delta > 0 {
+			s.onBar, s.cursor[s.section] = false, 0
+		}
+		return
+	}
 	s.cursor[s.section] = maxInt(0, minInt(s.cursor[s.section]+delta, len(sectionActions(s.section))-1))
 }
 
@@ -121,6 +146,9 @@ const (
 // Render draws the open page at width x height.
 func (s *SettingsScreen) Render(prefs settings.Settings, layout keylayout.Layout, width, height int) string {
 	cur := s.cursor[s.section]
+	if s.onBar {
+		cur = -1
+	}
 	var note []string
 	var rows []listRow
 	value := func(label, v, desc string) {
@@ -171,12 +199,13 @@ func (s *SettingsScreen) Render(prefs settings.Settings, layout keylayout.Layout
 
 	var tabs, under strings.Builder
 	for i, name := range sectionNames {
-		gap := "     "
-		if i == 0 {
-			gap = ""
+		// The gap holds the bar's own ‹ ›, so no name shifts as the cursor passes.
+		left, right := "  ", "   "
+		if i == s.section && s.onBar {
+			left, right = s.theme.Primary.Render("‹ "), s.theme.Primary.Render(" › ")
 		}
-		tabs.WriteString(gap)
-		under.WriteString(gap)
+		under.WriteString("  ")
+		tabs.WriteString(left)
 		if i == s.section {
 			tabs.WriteString(s.theme.Primary.Render(name))
 			under.WriteString(s.theme.Primary.Render(strings.Repeat("─", lipgloss.Width(name))))
@@ -184,6 +213,8 @@ func (s *SettingsScreen) Render(prefs settings.Settings, layout keylayout.Layout
 			tabs.WriteString(name)
 			under.WriteString(strings.Repeat(" ", lipgloss.Width(name)))
 		}
+		tabs.WriteString(right)
+		under.WriteString("   ")
 	}
 	body := []string{tabs.String(), under.String(), ""}
 	dim := func(lines ...string) {
@@ -201,8 +232,11 @@ func (s *SettingsScreen) Render(prefs settings.Settings, layout keylayout.Layout
 		dim("QWERTZ swaps Y and Z. Letter keys stay under the same finger and F1 relabels itself.",
 			"Punctuation keys are matched by the character they type.")
 	}
-	return openPage(s.theme, width, height, s.Head, s.theme.Title.Render("Settings"), "", body, []keyHint{
-		{"tab", "next section"}, {"↑/↓", "move"}, {"←/→", "change"}, {"space", "toggle"}, {"esc", s.Head.Back}})
+	keys := []keyHint{{"tab", "next section"}, {"↑/↓", "move"}, {"←/→", "change"}, {"space", "toggle"}, {"esc", s.Head.Back}}
+	if s.onBar {
+		keys = []keyHint{{"←/→", "section"}, {"↓", "settings"}, {"esc", s.Head.Back}}
+	}
+	return openPage(s.theme, width, height, s.Head, s.theme.Title.Render("Settings"), "", body, keys)
 }
 
 // autosaveIntervalLabel renders an interval-in-minutes as the Settings

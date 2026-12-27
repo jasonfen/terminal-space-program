@@ -170,7 +170,7 @@ Display.
 | Key | Action |
 |---|---|
 | `Tab` / `Shift+Tab` | Next / previous section |
-| `↑` / `↓`, `j` / `k` | Pick a row (the wheel does too) |
+| `↑` / `↓`, `j` / `k` | Pick a row (the wheel does too). `↑` from the first row reaches the section names: `←` / `→` change section there, `↓` goes back to the rows |
 | `←` / `→` | Step the value back / forward |
 | `Space`, `Enter` | Step it forward, or tick the box |
 | `Esc` | Back |

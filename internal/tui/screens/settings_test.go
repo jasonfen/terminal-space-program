@@ -124,13 +124,64 @@ func TestSettingsKeys(t *testing.T) {
 	}
 }
 
+// TestSettingsSectionBar: ↑ from the first row reaches the section names, where
+// ←/→ change section and never a value, and ↓ goes back to the rows.
+func TestSettingsSectionBar(t *testing.T) {
+	s := NewSettingsScreen(chipTestTheme())
+	view := func() string {
+		return stripANSI(s.Render(settings.Default(), keylayout.QWERTY, DesignWidth, DesignHeight))
+	}
+	column := func(out string) int {
+		for _, ln := range strings.Split(out, "\n") {
+			if i := strings.Index(ln, "Gameplay"); i >= 0 {
+				return len([]rune(ln[:i]))
+			}
+		}
+		return -1
+	}
+	before := column(view())
+	s.HandleKey("up")
+	if out := view(); !strings.Contains(out, "‹ Display ›") || strings.Contains(out, "▸") || column(out) != before {
+		t.Errorf("up from the first row is not on the section names, or they shifted:\n%s", out)
+	}
+	for _, step := range []struct{ key, want string }{
+		{"right", "‹ Chips ›"}, {"left", "‹ Display ›"}, {"left", "‹ Keyboard ›"}, {"right", "‹ Display ›"}, {"tab", "‹ Chips ›"},
+	} {
+		if a, _, _ := s.HandleKey(step.key); a != SettingsActionNone {
+			t.Errorf("%s on the section names changed a setting: %v", step.key, a)
+		}
+		if out := view(); !strings.Contains(out, step.want) {
+			t.Errorf("%s: want %s:\n%s", step.key, step.want, out)
+		}
+	}
+	for _, key := range []string{"down", "enter", KeySpace} {
+		if a, _, _ := s.HandleKey(key); a != SettingsActionNone {
+			t.Errorf("%s on the section names = %v, want none", key, a)
+		}
+		if a, chip, _ := s.HandleKey(KeySpace); a != SettingsActionToggle || chip != settings.AllChips[0] {
+			t.Errorf("%s did not go to the first row: %v %q", key, a, chip)
+		}
+		s.HandleKey("up")
+	}
+	s.Wheel(1)
+	if out := view(); !strings.Contains(out, "▸") {
+		t.Errorf("the wheel did not go down to the rows:\n%s", out)
+	}
+	s.HandleKey("up")
+	s.Reset()
+	if out := view(); !strings.Contains(out, "▸ Look") {
+		t.Errorf("Reset stayed on the section names:\n%s", out)
+	}
+}
+
 // TestSettingsChipsScrollBelowTheDesignSize (#373, review #555 L3): short of
 // room the chip list windows around the cursor with "more" markers.
 func TestSettingsChipsScrollBelowTheDesignSize(t *testing.T) {
 	s := NewSettingsScreen(Theme{})
 	s.HandleKey("tab")
 	last := settings.AllChips[len(settings.AllChips)-1]
-	s.HandleKey("up")
+	s.HandleKey("up") // the section names
+	s.HandleKey("up") // round to the last row
 	out := s.Render(settings.Default(), keylayout.QWERTY, 104, 24)
 	if n := len(strings.Split(out, "\n")); n != 24 {
 		t.Errorf("rendered %d rows, want 24", n)
