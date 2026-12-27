@@ -150,15 +150,14 @@ func (a *App) newFlight() error {
 	return nil
 }
 
-// mainMenu autosaves as Quit does, then shows the start menu. A failed write
-// stays on the pause menu and says so.
+// mainMenu autosaves, a paused flight too (New flight comes next and would lose
+// it), then shows the start menu. A failed write stays on the pause menu and
+// says so.
 func (a *App) mainMenu() {
 	if a.menu.NoMainMenu {
 		return
 	}
-	var err error
-	a.withFlightClock(func() { err = a.autosave() })
-	if err != nil {
+	if err := a.persistNow(); err != nil {
 		a.flashAutosaveFailed(err)
 		return
 	}

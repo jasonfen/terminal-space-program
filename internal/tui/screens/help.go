@@ -71,7 +71,7 @@ var helpSections = []helpSection{
 	{"PAUSE MENU (esc from the map)", [][2]string{
 		{"esc", "fly again: the menu stops the clock while it is open (the flight bar reads PAUSED) and closing it gives the clock back as it was; esc again from a screen the menu opened returns here"},
 		{"↑ / ↓", "pick a row (it is highlighted); [enter] opens it"},
-		{"s l n m o b t h", "beside each row: save, load, new vessel (n), missions (M), multiplayer (O), build (VAB), settings, help"},
+		{"s l n M O b t h", "beside each row: save, load, new vessel, missions, multiplayer, build (VAB), settings, help"},
 		{"Main menu", "autosaves the flight, then the start menu; Continue returns to it; not there for an SSH guest or while hosting"},
 		{"q", "quit: the same two cards as ctrl+c (menu only; in flight q is radial+); esc on either returns here"},
 		{"in Settings", "sections Display, Chips, Gameplay, Saves, Keyboard: tab / shift+tab change section, ↑ / ↓ (j / k) pick a row"},

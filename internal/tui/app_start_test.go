@@ -10,10 +10,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
+	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
 
@@ -135,10 +135,11 @@ func TestStartMenuNeverWritesAnAutosave(t *testing.T) {
 		t.Errorf("autosaves changed: %d slots before, %d after", len(before), len(after))
 	}
 
-	// The Quit row and q quit at once, asking and writing nothing.
+	// The Quit row, q and ctrl+c quit at once, asking and writing nothing.
 	for _, quit := range []func(*App) tea.Cmd{
 		func(a *App) tea.Cmd { return startRow(t, a, "Quit") },
 		func(a *App) tea.Cmd { _, cmd := a.Update(keyRunes("q")); return cmd },
+		func(a *App) tea.Cmd { _, cmd := a.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}); return cmd },
 	} {
 		a := startApp(t)
 		if cmd := quit(a); cmd == nil || a.card != nil {
@@ -307,6 +308,26 @@ func TestMainMenuThenContinueThenNewFlight(t *testing.T) {
 	// The flight log is the Flight Recording: a new game gets its own folder.
 	if flown.GameFolder == "" || a.world.GameFolder == "" || a.world.GameFolder == flown.GameFolder {
 		t.Errorf("flight log folder carried over: %q then %q", flown.GameFolder, a.world.GameFolder)
+	}
+}
+
+// A flight paused with 0 is saved too, still paused: New flight comes next and
+// would lose it.
+func TestMainMenuSavesAPausedFlight(t *testing.T) {
+	testStateDirs(t)
+	a := startApp(t)
+	startRow(t, a, "New flight")
+	a.world.Clock.Paused = true
+	a.world.Clock.SimTime = a.world.Clock.SimTime.Add(48 * time.Hour)
+	at := a.world.Clock.SimTime
+	a.Update(keytest.Code(tea.KeyEsc))
+	a.applyMenuAction(screens.MenuActionMainMenu)
+	infos, err := save.List()
+	if err != nil || len(infos) != 1 {
+		t.Fatalf("Main menu wrote %d saves (%v), want 1", len(infos), err)
+	}
+	if w, err := save.LoadID(infos[0].ID); err != nil || !w.Clock.SimTime.Equal(at) || !w.Clock.Paused {
+		t.Fatalf("the autosave is not the paused flight: %v", err)
 	}
 }
 

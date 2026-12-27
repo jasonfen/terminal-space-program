@@ -1118,6 +1118,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// This is the deliberate trade Jason chose: ctrl+c stops being
 		// an instant panic key so there's always a chance to say no.
 		if key.Matches(m, a.keys.Quit) {
+			if a.active == screenStart {
+				return a.startChoose(screens.StartQuit) // no flight to ask about
+			}
 			a.armQuit()
 			return a, nil
 		}
@@ -3305,19 +3308,19 @@ func (a *App) askQuickload() {
 
 // autosave persists on quit into the rotating autosave ring (v0.26 /
 // ADR 0033 §E) — never the named lane, never the legacy single slot.
-// A quit ignores the error (there's no surface to flash it on); Main menu
-// stays put and says it.
+// Errors are swallowed: the user is leaving and there's no surface to flash
+// one on.
 //
 // Skips a paused world (#474 follow-up): maybeAutosave's periodic lane
 // already refuses to fire on a frozen sim (nothing has changed since
 // the last snapshot), but the on-quit write never got the same guard —
 // repeated quits from a frozen sim could fill all three ring slots
 // with near-identical snapshots and evict a state worth keeping.
-func (a *App) autosave() error {
+func (a *App) autosave() {
 	if a.world.Clock.Paused {
-		return nil
+		return
 	}
-	return a.persistNow()
+	a.persistNow()
 }
 
 // PersistNow writes the world through whichever persistence surface this
@@ -3332,7 +3335,7 @@ func (a *App) autosave() error {
 func (a *App) PersistNow() error { return a.persistNow() }
 
 // persistNow is the unconditional write shared by autosave (once past
-// its paused-world guard) and PersistNow (which has none). Never call
+// its paused-world guard), PersistNow and Main menu (no guard). Never call
 // this directly from a quit path — go through autosave so the guard
 // applies.
 func (a *App) persistNow() error {

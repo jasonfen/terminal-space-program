@@ -82,13 +82,14 @@ type menuRow struct {
 
 // menuRows is the row order, top to bottom. The letters are shortcuts that
 // sit beside each row; up/down + enter reach the same actions (ADR 0052
-// decision 6). Main menu has none.
+// decision 6), written as the flight key that opens the same screen. Main
+// menu has none.
 var menuRows = []menuRow{
 	{"s", "Save Game", MenuActionSave},
 	{"l", "Load Game", MenuActionLoad},
 	{"n", "New vessel", MenuActionNewVessel},
-	{"m", "Missions", MenuActionMissions},
-	{"o", "Multiplayer", MenuActionMultiplayer},
+	{"M", "Missions", MenuActionMissions},
+	{"O", "Multiplayer", MenuActionMultiplayer},
 	{"b", "Build (VAB)", MenuActionVAB},
 	{"t", "Settings", MenuActionSettings},
 	// #425: a real pointer to the F1 overlay, the actual keybinding list.
@@ -132,7 +133,7 @@ func (m *Menu) HandleKey(s string) MenuAction {
 		return rows[minInt(m.cursor, len(rows)-1)].action
 	}
 	for _, r := range rows {
-		if r.key != "" && (s == r.key || s == strings.ToUpper(r.key)) {
+		if r.key != "" && strings.EqualFold(s, r.key) {
 			return r.action
 		}
 	}
