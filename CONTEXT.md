@@ -2777,6 +2777,7 @@ One shared world, per-player time: players disagree about "now", never
 about where a body is at a given time.
 
 **Session**:
+(The `O` page that shows and runs one is called **Multiplayer** to the player.)
 A hosted multiplayer world — one body catalog plus the roster of
 players and their vessels, stored by a server that runs no physics and
 holds no clock.
@@ -2884,7 +2885,7 @@ is the **Time Lock** line), warp vote.
 The **mutual-consent** trigger of Co-Warp: it couples two *same-Subspace*
 players *before* the proximity gate so they can fast-forward a whole
 rendezvous together instead of desyncing on independent warp. Each
-player **Engages** it toward the other — a Session-screen row action to
+player **Engages** it toward the other — a **Multiplayer** page row action to
 initiate, a main-screen key to join a pending one; there is no separate
 accept verb, the responder Engages the same Rendezvous Warp. Once both
 have Engaged, the arm is an **Agreement** — a standing mutual intent,
@@ -3608,23 +3609,24 @@ bindings are excluded.
 
 **Player surface**:
 The missions screen (`M`, or the `[Missions]` button) is a gated **ladder**
-— the active Mission as a checklist card on top, then the remaining rungs
-as **two headed lists**, FLIGHT SCHOOL and CHALLENGES, each with its own
-N/M count (grilled 2026-09-04, #426; one interleaved list before). An
-**available rung** (unlocked, not yet the active one) reads bright; a
-**locked rung** reads dim with what unlocks it; completed / failed rungs
-are marked. The active rung is always the first unlocked one; choosing or
+on an **Open Page**: one list with two headings, Flight School and Challenges,
+each with its own N/M count (grilled 2026-09-04, #426; ADR 0082), and the
+highlighted mission's steps beside it, every step's text in full. `●` is the
+active Mission, `○` an **available rung** (unlocked, not the active one), `⚿` a
+**locked rung** (with what unlocks it), `✓` / `✗` done and failed. The cursor
+only reads; it opens on the active Mission. The active rung is always the
+first unlocked one; choosing or
 abandoning a rung is deferred (needs persisted state). An in-flight
 **checklist chip** (ADR 0010) shows the active Mission's current Objective
 plus N/M progress, flashes a Failed Mission for ~4 s before advancing, and
 surfaces the step's instruction inline for tutorial Missions; a countable
 Objective (relay coverage) shows its live count there ("relays online
-1/3"). Each Program's list carries a one-key row that says what it does:
-"turn on" in place of the list while the Program is off, "turn off" under
-the list while it is on. That "turn off" row is the **Opt-out**: a player
-who would rather fly unguided switches Flight School off in three presses
-(M, 1, esc), and it persists exactly as the Settings toggle does; the
-first rung's text points at it. Nothing on the screen points at Settings.
+1/3"). `1` and `2` switch Flight School and the Challenge ladder on and off;
+a Program that is off shows "turn on" under its heading. Switching Flight
+School off is the **Opt-out**: a player who would rather fly unguided does it
+in three presses (M, 1, esc), and it persists exactly as the Settings toggle
+does; the first rung's text points at it. Nothing on the screen points at
+Settings.
 _Avoid_: Dismiss (the chip has no dismiss key of its own), Skip tutorial
 (there is no skip; off is off until switched back on).
 _Avoid_: Quest, Achievement; and don't swap the two core terms — the
@@ -4057,8 +4059,9 @@ _Avoid_: Ruler, zoom readout.
 title top left, date, warp and `PAUSED` top right, one dim fact line, the
 content at a four-cell margin, one status line (where an **Event Flash**
 lands) and one dim key line on the last row naming only the keys that work on
-the highlighted row. No **Title Row**, no `[Back]`, no row clicks. Saves and
-F1 help so far (`screens/openpage.go`).
+the highlighted row. No **Title Row**, no `[Back]`, no row clicks. The start
+menu, Saves, Settings, New vessel, Missions, Multiplayer and F1 help
+(`screens/openpage.go`).
 
 **Title Row** (grilled 2026-10-04, G9, B11 / #508):
 Row 0 of every screen but an **Open Page**, one template: the **Wordmark** with the version,

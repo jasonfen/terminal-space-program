@@ -143,7 +143,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "enter SPAWN", section: "SPAWN FORM (n)", exists: []string{"enter", "enter (box open)", "esc (box open)"}},
 		{name: "enter VAB", section: "VEHICLE ASSEMBLY (VAB)", exists: []string{"enter", "enter (name box)", "enter (Δv box)", "enter (design list)", "x (design list)"}},
 		{name: "enter SAVES", section: "SAVES (menu → Save / Load Game)", exists: []string{"enter", "enter (name box)"}},
-		{name: "enter MULTIPLAYER", section: "MULTIPLAYER (session screen, open with O)", exists: []string{"enter (invite box)"}},
+		{name: "enter MULTIPLAYER", section: "MULTIPLAYER (open with O)", exists: []string{"enter", "enter (invite box)"}},
 		{name: "enter PAUSE MENU", section: "PAUSE MENU (esc from the map)", exists: []string{"in Settings", "Keyboard section"}},
 		{name: "enter PLAN BURNS", section: "PLAN BURNS", exists: []string{"enter"}},
 		{name: "enter NAVIGATION", section: "NAVIGATION", exists: []string{"enter"}},
@@ -297,7 +297,7 @@ func TestHelpSectionOrder(t *testing.T) {
 		"VEHICLE ASSEMBLY (VAB)",
 		"MISSIONS (ladder screen, open with M)", // #426, screen-scoped, after VAB
 		"SAVES (menu → Save / Load Game)",
-		"MULTIPLAYER (session screen, open with O)",
+		"MULTIPLAYER (open with O)",
 		"MOUSE",
 		"READOUT GLOSSARY",
 		"MAP MARKERS",

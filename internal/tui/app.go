@@ -930,7 +930,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return a, nil
 				}
 				if a.launchView.HitMissionsButton(m.X, m.Y) {
-					a.active = screenMissions
+					a.openMissions()
 					return a, nil
 				}
 				if apo, ok := a.orbitView.HitApsisButton(m.X, m.Y); ok {
@@ -954,7 +954,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 			if a.orbitView.HitMissionsButton(m.X, m.Y) {
-				a.active = screenMissions
+				a.openMissions()
 				return a, nil
 			}
 			// v0.16 / ADR 0016: the [»Burn] button toggles Auto-Warp
@@ -1084,8 +1084,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if action != screens.MenuActionNone {
 				return a.applyMenuAction(action)
 			}
-		case screenMissions:
-			// Missions has no clickable body rows; [Back] is the Title Row's.
 		}
 		return a, nil
 
@@ -1426,6 +1424,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// unguided; it persists like the Settings toggle.
 		if a.active == screenMissions {
 			switch m.String() {
+			case "up", "k":
+				a.missions.Move(a.world, -1)
+				return a, nil
+			case "down", "j":
+				a.missions.Move(a.world, 1)
+				return a, nil
+			case "pgup":
+				a.missions.ScrollPane(-5)
+				return a, nil
+			case "pgdown":
+				a.missions.ScrollPane(5)
+				return a, nil
 			case "1":
 				a.toggleMissionProgram(true)
 				return a, nil
@@ -1511,7 +1521,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// screen as the title-bar [Missions] button. No RecordAction: the
 			// curated event vocabulary excludes pure-navigation bindings.
 			if a.active == screenOrbit {
-				a.active = screenMissions
+				a.openMissions()
 			}
 			return a, nil
 		case key.Matches(m, a.keys.Session):
@@ -3653,7 +3663,7 @@ func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 		a.openSpawn()
 		return a, nil
 	case screens.MenuActionMissions:
-		a.active = screenMissions
+		a.openMissions()
 		return a, nil
 	case screens.MenuActionMultiplayer:
 		a.openSession()
@@ -4894,7 +4904,10 @@ func (a *App) viewString() string {
 			return a.spawn.Render(a.width, a.height)
 		})
 	case screenMissions:
-		base = a.formScreen("Missions", "", a.missions.Render(a.world, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.missions.Head = h
+			return a.missions.Render(a.world, a.width, a.height)
+		})
 	case screenSettings:
 		base = a.openPage(func(h screens.PageHead) string {
 			a.settingsScreen.Head = h
@@ -4915,7 +4928,10 @@ func (a *App) viewString() string {
 	case screenBoss:
 		base = a.boss.Render(a.width, a.height)
 	case screenSession:
-		base = a.formScreen("Session", "", a.session.Render(a.world, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.session.Head = h
+			return a.session.Render(a.world, a.width, a.height)
+		})
 	default:
 		if a.world.ViewMode == sim.ViewLaunch {
 			base = a.launchView.Render(a.world, a.width, a.height)
@@ -4976,7 +4992,7 @@ func (a *App) viewString() string {
 // openPageUp reports a screen drawn as an open page (ADR 0082).
 func (a *App) openPageUp() bool {
 	switch a.active {
-	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn:
+	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession:
 		return true
 	}
 	return false
@@ -4996,7 +5012,9 @@ func (a *App) openPage(render func(screens.PageHead) string) string {
 		h.Status = a.theme.Warning.Render(a.statusMsg)
 	}
 	key := openPageKey{a.active, a.width, a.height, h}
-	if a.pageOut == "" || key != a.pageKey {
+	// Missions and Multiplayer show live state, which a tick can change.
+	live := a.active == screenMissions || a.active == screenSession
+	if a.pageOut == "" || key != a.pageKey || live {
 		a.pageKey, a.pageOut = key, render(h)
 	}
 	return a.pageOut
@@ -5031,6 +5049,10 @@ func (a *App) wheel(b tea.MouseButton) {
 		a.start.Wheel(delta)
 	case screenSpawn:
 		a.spawn.Wheel(delta)
+	case screenMissions:
+		a.missions.Move(a.world, delta)
+	case screenSession:
+		a.session.Wheel(a.world, delta)
 	}
 }
 
@@ -5768,6 +5790,15 @@ func (a *App) openSpawn() {
 	})
 	a.active = screenSpawn
 	a.world.RecordAction(missions.ActionSpawnCraft) // ADR 0025 §7
+}
+
+// SetHostPort tells the Multiplayer page the port [h] will host on.
+func (a *App) SetHostPort(port int) { a.session.Port = port }
+
+// openMissions opens the mission screen on the Active Mission.
+func (a *App) openMissions() {
+	a.missions.Reset(a.world)
+	a.active = screenMissions
 }
 
 // openSession opens the multiplayer roster, from `O` or a menu.

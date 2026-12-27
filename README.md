@@ -254,7 +254,7 @@ ssh -p 23234 your-host                         # guests join from any terminal
 
 Guests enroll once with an invite code and get their own persistent space
 program on your machine. Everyone warps time independently; other players show
-as ghost orbits on your map, and the `O` session roster lets you target, sync
+as ghost orbits on your map, and the `O` Multiplayer page lets you target, sync
 to, spectate, or rendezvous-warp with them. Get close enough and your clocks
 couple, so you can dock across players, hand over control of a shared stack,
 and coordinate it all in the in-game chat (`~`).

@@ -78,9 +78,7 @@ func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
 		screen screenID
 		want   string
 	}{
-		{"missions", screenMissions, "Missions"},
 		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
-		{"session", screenSession, "Session"},
 		{"bodyinfo", screenBodyInfo, "Body info"},
 		{"maneuver", screenManeuver, "Maneuver planner"},
 	}
@@ -130,9 +128,9 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 		return a.width - len([]rune(string(row)[:loc[0]]))
 	}
 	mapDist := fromRight()
-	a.active = screenMissions
+	a.active = screenBodyInfo
 	if d := fromRight(); d != mapDist {
-		t.Errorf("missions clock is %d cells from the right edge, map's is %d", d, mapDist)
+		t.Errorf("body info clock is %d cells from the right edge, map's is %d", d, mapDist)
 	}
 	a.active = screenOrbit
 	a.world.ViewMode = sim.ViewLaunch
@@ -145,7 +143,7 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 	a.world.Clock.WarpIdx = 2
 	runningDist := fromRight()
 	a.world.Clock.Paused = true
-	for name, screen := range map[string]screenID{"map": screenOrbit, "missions": screenMissions} {
+	for name, screen := range map[string]screenID{"map": screenOrbit, "body info": screenBodyInfo} {
 		a.active = screen
 		if d := fromRight(); d != runningDist {
 			t.Errorf("paused %s clock is %d cells from the right edge, running map's is %d", name, d, runningDist)
@@ -243,9 +241,7 @@ var formFrameScreens = []struct {
 	screen screenID
 	setup  func(a *App) // optional: load what the screen renders
 }{
-	{"missions", screenMissions, nil},
 	{"vab", screenVAB, nil},
-	{"session", screenSession, nil},
 	{"bodyinfo", screenBodyInfo, nil},
 	// Review #614 M2 S9w: porkchop is routed through formScreen at flashH too.
 	{"porkchop", screenPorkchop, func(a *App) { a.porkchop.Load(a.world, 1) }},
@@ -707,12 +703,13 @@ func TestClosingTheMenuRestoresThePreMenuPauseWithNoArm(t *testing.T) {
 	}
 }
 
-// TestOpenPagesHaveNoTitleRowBackOrRowClicks (ADR 0082): Saves and F1 are
+// TestOpenPagesHaveNoTitleRowBackOrRowClicks (ADR 0082): Saves, F1,
+// Missions and Multiplayer are
 // open pages: no frame, no [Back], a click does nothing, the wheel moves, the
 // flash takes the status line above the key line, and the clock reads PAUSED.
 func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		for _, key := range []string{"s", "h"} {
+		for _, key := range []string{"s", "h", "m", "o"} {
 			a := newChromeApp(t, sz[0], sz[1])
 			press(a, "esc")
 			press(a, key)
@@ -748,8 +745,9 @@ func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 				t.Errorf("%q: a click changed the page (active=%v)", key, a.active)
 			}
 			a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
-			// Save mode on a fresh app has the one New save row: nowhere to go.
-			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h") {
+			// Save mode on a fresh app has the one New save row, and solo
+			// Multiplayer the one hosting row: nowhere to go.
+			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h" || key == "m") {
 				t.Errorf("%q: wheel moved=%v", key, moved)
 			}
 		}

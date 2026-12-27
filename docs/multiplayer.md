@@ -4,7 +4,7 @@ Terminal Space Program hosts a shared session straight from your own game.
 Guests join over ssh from any terminal; there is no separate server binary.
 This page is the long version. The [README](../README.md#multiplayer-ssh)
 has the three-command summary, and [controls.md](controls.md#global) lists
-every key on the session roster.
+every key on the Multiplayer page.
 
 ## Hosting
 
@@ -17,7 +17,7 @@ ssh -p 23234 your-host                         # guests join from any terminal
 ```
 
 You can also start hosting from inside a running game, with no restart and no
-`--serve`: open the `O` session roster and press `h`. Press it again to stop,
+`--serve`: open `O` Multiplayer and press `enter` (or `h`). Press it again to stop,
 which drops guests but keeps everyone's progress.
 
 Running the session lives on that roster too. The host mints (`i`) and revokes
@@ -40,7 +40,7 @@ save lives on the host, so you can come back from any terminal.
 
 Everyone warps time **independently**. Other players appear as dim "ghost"
 vessels, with their orbits drawn on your map, evaluated at *your* clock, and
-the `O` session roster shows who's ahead or behind.
+the `O` Multiplayer page shows who's ahead or behind.
 
 From that roster:
 
@@ -96,7 +96,7 @@ to set up a better approach won't drop it.
 Proximity does the rest for players with no agreement. Come within 35 km of a
 player you're synced with, closing slower than 100 m/s, and your time-warp
 **couples** to theirs, so neither can skip ahead during the approach. A
-`TIME LOCK` line says who and at what rate. The session roster's `RANGE`
+`TIME LOCK` line says who and at what rate. The Multiplayer page's `RANGE`
 column shows how close you already are.
 
 ## Docking to a friend

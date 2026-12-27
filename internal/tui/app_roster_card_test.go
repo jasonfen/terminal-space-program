@@ -3,10 +3,12 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
@@ -103,13 +105,8 @@ func TestRosterCardRowsAreClickTargets(t *testing.T) {
 func TestRosterCardClickElsewhereIsSwallowed(t *testing.T) {
 	a := rosterApp(t)
 	a.Update(keyRunes("x"))
-	// The Title Row's [Back] button is a live click target on this screen:
-	// with a card up it must not fire (it would answer the card with esc).
 	a.View()
-	if a.backEnd <= a.backStart {
-		t.Fatalf("setup: no [Back] button recorded (%d..%d)", a.backStart, a.backEnd)
-	}
-	for _, p := range [][2]int{{a.backStart, 0}, {0, 0}, {2, 5}, {138, 20}, {70, 38}} {
+	for _, p := range [][2]int{{0, 0}, {2, 5}, {138, 20}, {70, 38}} {
 		mouseClick(a, p[0], p[1])
 		if a.active != screenSession {
 			t.Fatalf("click at %v left the roster", p)
@@ -144,4 +141,36 @@ func TestRosterAnswersMapOntoTheServerSeam(t *testing.T) {
 	want("x,y,y", run(keyRunes("x"), keyRunes("y"), keyRunes("y")), screens.SessionCmdKick, false)
 	want("kick and delete", run(keyRunes("x"), keytest.Code(tea.KeyDown), enterKey(), keytest.Code(tea.KeyUp), enterKey()), screens.SessionCmdKick, true)
 	want("d,y,y", run(keyRunes("d"), keyRunes("y"), keyRunes("y")), screens.SessionCmdDisconnect, false)
+}
+
+// The wheel moves the Multiplayer cursor (not under a card), and a paused page
+// still redraws when the slate changes on a tick.
+func TestRosterWheelAndLiveRedraw(t *testing.T) {
+	a := rosterApp(t) // cursor on pilot2
+	marked := func(name string) bool {
+		for _, ln := range strings.Split(ansi.Strip(a.View().Content), "\n") {
+			if strings.Contains(ln, "▸") && strings.Contains(ln, name) {
+				return true
+			}
+		}
+		return false
+	}
+	a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	if !marked("jason") {
+		t.Error("wheel up did not move the cursor")
+	}
+	a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	a.Update(keyRunes("x"))
+	a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	a.Update(keytest.Code(tea.KeyEsc))
+	if !marked("pilot2") {
+		t.Error("wheel moved the cursor under a card")
+	}
+	a.world.Clock.Paused = true
+	a.View()
+	a.world.Session.Players[1].Handle = "renamed"
+	a.Update(sim.TickMsg(time.Now()))
+	if !marked("renamed") {
+		t.Error("a changed slate was not redrawn on a paused page")
+	}
 }

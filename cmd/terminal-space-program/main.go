@@ -248,6 +248,7 @@ func main() {
 	// nil srv leaves the wrapper inert until [h] on the Session screen
 	// starts hosting from inside the running TUI. --serve hands srv in
 	// live for headless/scripted parity.
+	app.SetHostPort(servePort)
 	model := serve.WrapHost(app, srv, servePort)
 
 	p := tea.NewProgram(model)

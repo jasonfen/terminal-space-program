@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -120,8 +122,8 @@ func TestMissionsRenderSmoke(t *testing.T) {
 		{ID: "c", Name: "Luna Flyby", Program: missions.ProgramTutorial, Requires: []string{"b"}},
 	}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
-	out := scr.Render(w, 140, 0)
-	for _, want := range []string{"ACTIVE", "Circularize", "circular orbit", "Luna Flyby", "needs:"} {
+	out := scr.Render(w, 140, 40)
+	for _, want := range []string{"active: Circularize · step 2 of 2", "Circularize", "circular orbit", "Luna Flyby", "needs:"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("rendered screen missing %q:\n%s", want, out)
 		}
@@ -143,12 +145,12 @@ func TestMissionsRenderTwoHeadedLists(t *testing.T) {
 		{ID: "c1", Name: "High Orbit", Program: missions.ProgramChallenge},
 	}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true, missions.ProgramChallenge: true})
-	out := scr.Render(w, 140, 0)
-	if !strings.Contains(out, "FLIGHT SCHOOL  1/2 complete") {
-		t.Errorf("missing FLIGHT SCHOOL header with its own count:\n%s", out)
+	out := scr.Render(w, 140, 40)
+	if !strings.Contains(out, "Flight School  1/2") {
+		t.Errorf("missing Flight School heading with its own count:\n%s", out)
 	}
-	if !strings.Contains(out, "CHALLENGES  0/1 complete") {
-		t.Errorf("missing CHALLENGES header with its own count:\n%s", out)
+	if !strings.Contains(out, "Challenges  0/1") {
+		t.Errorf("missing Challenges heading with its own count:\n%s", out)
 	}
 	if !strings.Contains(out, "High Orbit") {
 		t.Errorf("challenge rung missing from the CHALLENGES list:\n%s", out)
@@ -175,7 +177,7 @@ func TestMissionsRenderOffProgramShowsToggleOffer(t *testing.T) {
 	// Both off: both headers show, each with its own offer row — no
 	// generic "enable in Settings" placeholder anymore.
 	w.SetEnabledMissionPrograms(map[string]bool{})
-	out := scr.Render(w, 140, 0)
+	out := scr.Render(w, 140, 40)
 	if !strings.Contains(out, "[1] turn on Flight School") {
 		t.Errorf("missing Flight School toggle offer with both off:\n%s", out)
 	}
@@ -189,7 +191,7 @@ func TestMissionsRenderOffProgramShowsToggleOffer(t *testing.T) {
 	// Enabling just the tutorial surfaces its list and keeps the challenge
 	// section as an offer row.
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
-	out = scr.Render(w, 140, 0)
+	out = scr.Render(w, 140, 40)
 	if !strings.Contains(out, "TutMission") {
 		t.Errorf("tutorial-on should show the tutorial mission:\n%s", out)
 	}
@@ -199,37 +201,128 @@ func TestMissionsRenderOffProgramShowsToggleOffer(t *testing.T) {
 	if !strings.Contains(out, "[2] turn on the Challenge ladder") {
 		t.Errorf("challenges-off should still show its toggle offer:\n%s", out)
 	}
-	// The on program carries the opposite row under its list, so the key
-	// always does what the row says (the fast opt-out from Flight School).
-	if !strings.Contains(out, "[1] turn off Flight School") {
-		t.Errorf("tutorial-on should offer the turn-off row under its list:\n%s", out)
+	// The on program's key is on the key line, not a row under its list.
+	if !strings.Contains(out, "[1] Flight School on/off") {
+		t.Errorf("tutorial-on should keep its toggle on the key line:\n%s", out)
 	}
 	if strings.Contains(out, "[1] turn on Flight School") {
-		t.Errorf("tutorial-on must not also show the turn-on row:\n%s", out)
+		t.Errorf("tutorial-on must not show the turn-on row:\n%s", out)
 	}
 }
 
-// TestMissionsRenderLockedRungHasLockGlyphAndAvailableIsBright — #426 item
-// F: a locked rung carries a lock glyph (dim, with its "needs:" hint); an
-// available (unlocked, not-yet-active) rung reads with the ▸ marker.
-func TestMissionsRenderLockedRungHasLockGlyphAndAvailableIsBright(t *testing.T) {
+// TestMissionsMarksAndCursor: ● active, ○ open, ⚿ locked with what it needs
+// (across ladders too), ✓ done; ▸ only on the cursor, which opens on the
+// Active Mission, clamps, shows that mission's steps in full and leaves the
+// Active Mission alone. A ladder switched off has no rows for the cursor.
+func TestMissionsMarksAndCursor(t *testing.T) {
 	scr := NewMissions(chipTestTheme())
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
+	long := strings.Repeat("burn long and steady ", 8) + "END"
 	w.Missions = []missions.Mission{
-		{ID: "c1", Name: "Active One", Program: missions.ProgramChallenge},
-		{ID: "c2", Name: "Available Two", Program: missions.ProgramChallenge},
-		{ID: "c3", Name: "Locked Three", Program: missions.ProgramChallenge, Requires: []string{"c2"}},
+		{ID: "t1", Name: "Done Zero", Program: missions.ProgramTutorial, Status: missions.Passed},
+		{ID: "c1", Name: "Active One", Program: missions.ProgramChallenge,
+			Objectives: []missions.Objective{{Name: "first step", Description: long}, {Name: "second step", Description: "after it"}}},
+		{ID: "c2", Name: "Available Two", Program: missions.ProgramChallenge,
+			Objectives: []missions.Objective{{Name: "other step", Description: "other text"}}},
+		{ID: "c3", Name: "Locked Three", Program: missions.ProgramChallenge, Requires: []string{"c2"},
+			Objectives: []missions.Objective{{Name: "far step"}}},
 	}
-	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramChallenge: true})
-	out := scr.Render(w, 140, 0)
-	if !strings.Contains(out, lockGlyph+" Locked Three") {
-		t.Errorf("locked rung missing the lock glyph:\n%s", out)
+	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true, missions.ProgramChallenge: true})
+	scr.Reset(w)
+	render := func() string { return scr.Render(w, 140, 40) }
+	wants := func(out string, want ...string) {
+		t.Helper()
+		for _, s := range want {
+			if !strings.Contains(out, s) {
+				t.Errorf("missing %q:\n%s", s, out)
+			}
+		}
 	}
-	if !strings.Contains(out, "▸ Available Two") {
-		t.Errorf("available rung missing the ▸ marker:\n%s", out)
+	out := render()
+	wants(out, "✓ Done Zero", "▸ ● Active One", "○ Available Two", lockGlyph+" Locked Three", "needs: Available Two",
+		"● first step", "· second step", "END", "after it", "active: Active One · step 1 of 2")
+	if n := strings.Count(out, "▸"); n != 1 {
+		t.Errorf("%d ▸ marks, want 1", n)
+	}
+
+	scr.Move(w, 1)
+	out = render()
+	wants(out, "▸ ○ Available Two", "· other step", "other text")
+	if strings.Contains(out, "first step") {
+		t.Errorf("steps did not follow the cursor:\n%s", out)
+	}
+	scr.Move(w, 9) // clamps on the last
+	out = render()
+	wants(out, "▸ "+lockGlyph+" Locked Three", "· far step")
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "▸") && !strings.Contains(line, "needs: Available Two") {
+			t.Errorf("the cursor's locked row dropped what it needs: %q", line)
+		}
+	}
+	scr.Move(w, -9)
+	wants(render(), "▸ ✓ Done Zero")
+	if a := w.ActiveMission(); a == nil || a.ID != "c1" {
+		t.Errorf("the cursor changed the Active Mission: %+v", a)
+	}
+	scr.Reset(w)
+	wants(render(), "▸ ● Active One")
+
+	w.SetEnabledMissionPrograms(map[string]bool{})
+	out = render()
+	if strings.Contains(out, "▸") || strings.Contains(out, "step") && !strings.Contains(out, "no active mission") {
+		t.Errorf("both ladders off should have no cursor and no steps:\n%s", out)
+	}
+}
+
+// TestMissionsNarrowKeepsStepText: at the smallest screen the list drops its
+// "needs:" (the pane says it) and no step is cut; steps that don't fit scroll.
+func TestMissionsNarrowKeepsStepText(t *testing.T) {
+	scr := NewMissions(chipTestTheme())
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatalf("NewWorld: %v", err)
+	}
+	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true, missions.ProgramChallenge: true})
+	// The list keeps its "needs:" only while the pane keeps missionPaneW.
+	edge := 2*pageMargin + missionListW + missionPaneW
+	listNeeds := func(width int) bool {
+		scr.Reset(w)
+		for _, line := range strings.Split(scr.Render(w, width, 40), "\n") {
+			if r := []rune(line); strings.Contains(string(r[:minInt(len(r), pageMargin+missionNarrow+10)]), "needs:") {
+				return true
+			}
+		}
+		return false
+	}
+	if !listNeeds(edge) || listNeeds(edge-1) {
+		t.Errorf("list \"needs:\" at %d = %v, at %d = %v; want true, false", edge, listNeeds(edge), edge-1, listNeeds(edge-1))
+	}
+	for _, mi := range w.Missions {
+		scr.pick, scr.paneTop = mi.ID, 0
+		var seen strings.Builder
+		for i := 0; i < 8; i++ {
+			out := scr.Render(w, MinTerminalWidth, MinTerminalHeight)
+			for _, line := range strings.Split(out, "\n") {
+				if n := lipgloss.Width(line); n > MinTerminalWidth {
+					t.Fatalf("%s: line %d wide", mi.Name, n)
+				}
+				if r := []rune(line); len(r) > pageMargin+missionNarrow {
+					seen.WriteString(string(r[pageMargin+missionNarrow:]) + " ")
+				}
+			}
+			scr.ScrollPane(5)
+		}
+		got := strings.Join(strings.Fields(seen.String()), " ")
+		for _, o := range mi.Objectives {
+			for _, w := range strings.Fields(o.Label() + " " + o.Description) {
+				if !strings.Contains(got, w) {
+					t.Errorf("%s: step word %q never shown", mi.Name, w)
+				}
+			}
+		}
 	}
 }
 
@@ -247,7 +340,7 @@ func TestMissionsRenderSendoffWhenFlightSchoolComplete(t *testing.T) {
 		{ID: "t1", Name: "Orientation", Program: missions.ProgramTutorial, Status: missions.Passed},
 	}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
-	out := scr.Render(w, 140, 0)
+	out := scr.Render(w, 140, 40)
 	if !strings.Contains(out, "FLIGHT SCHOOL COMPLETE") {
 		t.Errorf("missing Sendoff text:\n%s", out)
 	}
@@ -263,7 +356,7 @@ func TestMissionsRenderEmpty(t *testing.T) {
 		t.Fatalf("NewWorld: %v", err)
 	}
 	w.Missions = nil
-	out := scr.Render(w, 140, 0)
+	out := scr.Render(w, 140, 40)
 	if !strings.Contains(out, "no missions") {
 		t.Errorf("empty catalog should show a placeholder, got:\n%s", out)
 	}

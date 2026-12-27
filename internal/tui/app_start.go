@@ -145,6 +145,7 @@ func (a *App) newFlight() error {
 	*a = *fresh
 	a.recDir, a.recFolders = old.recDir, old.recFolders
 	a.recWorld = old.recWorld // the next tick closes its recording
+	a.session.Port = old.session.Port
 	a.SetLookDefault(old.orbitView.Settings().LookDefault)
 	a.Update(tea.WindowSizeMsg{Width: old.width, Height: old.height})
 	return nil
