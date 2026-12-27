@@ -92,15 +92,20 @@ func renderList(th Theme, rows []listRow, cursor, height int) []string {
 			out = append(out, th.Dim.Render(fmt.Sprintf("  %s %d more", mark, n)))
 		}
 	}
-	shown := rows[start:end]
-	if start > 0 {
-		more("▲", rows[:start])
-		for i := start - 1; i >= 0 && !rows[start].head && len(shown) > 1 && start != cursor; i-- {
+	shown, hidden := rows[start:end], start
+	// The first shown row's heading takes its place, unless it is the cursor's
+	// row or the last of its group.
+	if start > 0 && len(shown) > 1 && start != cursor && !shown[0].head && !shown[1].head {
+		for i := start - 1; i >= 0; i-- {
 			if rows[i].head {
 				shown = append([]listRow{rows[i]}, rows[start+1:end]...)
+				hidden++
 				break
 			}
 		}
+	}
+	if start > 0 {
+		more("▲", rows[:hidden])
 	}
 	for j, r := range shown {
 		i := start + j

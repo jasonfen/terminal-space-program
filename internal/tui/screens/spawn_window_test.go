@@ -159,3 +159,47 @@ func TestSpawnCatalogListFillsThePage(t *testing.T) {
 		}
 	}
 }
+
+// A scrolled list never shows a heading with none of its rows under it, and
+// its "▲ N more" counts every vessel above the first one shown.
+func TestSpawnScrolledHeadingsKeepTheirRows(t *testing.T) {
+	s := spawnFormMidCatalog(t)
+	for i := range s.loadoutChoiceCount() {
+		s.loadoutIdx = i
+		rows, cursor := s.vesselRows(80)
+		out := renderList(Theme{}, rows, cursor, 16)
+		heads := map[string]bool{}
+		for _, r := range rows {
+			if r.head {
+				heads[r.text] = true
+			}
+		}
+		var shown, above int
+		for j, ln := range out {
+			ln = stripANSI(ln)
+			if heads[ln] && (j+1 >= len(out) || heads[stripANSI(out[j+1])]) {
+				t.Errorf("vessel %d: heading %q has no row under it:\n%s", i, ln, strings.Join(out, "\n"))
+			}
+			if n, err := fmt.Sscanf(ln, "  ▲ %d more", &above); n == 1 && err == nil {
+				continue
+			}
+			if strings.Contains(ln, "crewed") {
+				if shown == 0 {
+					shown = 1
+					at := 0
+					for _, r := range rows {
+						if !r.head && strings.HasPrefix(strings.TrimLeft(ln, "▸ "), r.text) {
+							break
+						}
+						if !r.head {
+							at++
+						}
+					}
+					if at != above {
+						t.Errorf("vessel %d: ▲ %d more but %d vessels are above %q", i, above, at, ln)
+					}
+				}
+			}
+		}
+	}
+}

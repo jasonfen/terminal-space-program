@@ -1145,7 +1145,13 @@ func (s *SpawnCraft) vesselKey() string {
 // room a row's text has.
 func (s *SpawnCraft) vesselRows(width int) (out []listRow, cursor int) {
 	idx := 0
-	grid := layoutCatalog(s.catalogRows(), catalogLevel(s.catalogRows(), width))
+	// The trailing role shows only where the one-screen form had room for it
+	// beside its field column (spawnRoleRoom), so not at the Design Size.
+	level := catalogLevel(s.catalogRows(), width)
+	if level == 0 && catalogLevel(s.catalogRows(), width-spawnRoleRoom) > 0 {
+		level = 1
+	}
+	grid := layoutCatalog(s.catalogRows(), level)
 	n := 0
 	add := func(text, note string) {
 		if idx == s.loadoutIdx {

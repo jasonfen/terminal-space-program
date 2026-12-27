@@ -21,6 +21,8 @@ import (
 const (
 	spawnLabelW = 19
 	spawnValueW = 32
+	// spawnRoleRoom is what a list row leaves spare before it shows its role.
+	spawnRoleRoom = 38
 )
 
 // Render draws the current step at width x height.
@@ -71,7 +73,7 @@ func (s *SpawnCraft) vesselName() string {
 }
 
 // whereFact is step 2's fact line: which step, and the vessel.
-func (s *SpawnCraft) whereFact() string {
+func (s *SpawnCraft) whereFact(width int) string {
 	step := "step 2 of 2"
 	if s.IsCustomSelected() {
 		step = "step 3 of 3"
@@ -91,7 +93,12 @@ func (s *SpawnCraft) whereFact() string {
 			parts = append(parts, "fuel "+readout.Mass(fuel))
 		}
 	}
-	return strings.Join(parts, " · ")
+	// Below the Design Size a long name would cut the fact line: the page's
+	// own name goes first.
+	if fact := strings.Join(parts, " · "); lipgloss.Width(fact) <= width-2*pageMargin {
+		return fact
+	}
+	return strings.Join(parts[1:], " · ")
 }
 
 // spawnNote is one note beside a row; a nil style is a plain note.
@@ -180,7 +187,7 @@ func (s *SpawnCraft) renderWhere(width, height int) string {
 	for _, r := range rows {
 		s.whereRow(l, r, r == cur)
 	}
-	return openPage(s.theme, width, height, s.Head, s.theme.Title.Render("Where does it start?"), s.whereFact(),
+	return openPage(s.theme, width, height, s.Head, s.theme.Title.Render("Where does it start?"), s.whereFact(width),
 		windowLines(s.theme, l.lines, l.cursor, pageBodyHeight(height)), s.whereKeys(cur))
 }
 
