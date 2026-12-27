@@ -866,16 +866,18 @@ func (m *Maneuver) Render(w *sim.World, cols, rows, selectedBody int) string {
 		title += strings.Repeat(" ", maxInt(1, pad)) + m.Head.Clock
 	}
 	out[1] = clipLine(title, cols)
-	boxW := lipgloss.Width(canvasPanel[0])
+	// The map's rows are all one width and the panel is wrapped to what is left,
+	// so these rows are joined unmeasured: measuring braille every tick is dear.
+	gap := strings.Repeat(" ", lipgloss.Width(canvasPanel[0]))
 	for i := 0; i < avail; i++ {
-		line := ""
+		line := gap
 		if i < len(canvasPanel) {
 			line = canvasPanel[i]
 		}
 		if i < len(panel) {
-			line = padCells(line, boxW) + "  " + panel[i]
+			line += "  " + panel[i]
 		}
-		out[2+i] = clipLine(line, cols)
+		out[2+i] = line
 	}
 	if m.Head.Status != "" {
 		out[rows-1-len(keys)] = clipLine(indent+m.Head.Status, cols)
