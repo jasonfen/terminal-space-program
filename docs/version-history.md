@@ -2,6 +2,13 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v0.77.2
+
+`b` in RCS mode now says why nothing lights (PR `#1222`; tag `v0.77.2`). No save change.
+
+- **`b` in RCS mode** shows `engine: rcs (press r for main)`, and `mode: rcs` in the ENGINE box blinks for 3 seconds. `r` ends the blink.
+- **Flight recording**: a `b` press that does nothing is logged as `ignored (rcs)` or `ignored`, instead of `cut`.
+
 ### v0.77.1
 
 A drone ship goes where the flight needs it, and a multiplayer guest who drops can get back in within a minute (PRs `#1216` to `#1219`; tag `v0.77.1`). No save change.
