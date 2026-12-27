@@ -1124,7 +1124,7 @@ _Avoid_: Predictor (that's the internal package name, not the player-facing
 artifact), Preview Orbit, Predicted Orbit.
 
 **Plan Cursor** (grilled 2026-09-04, #428):
-The highlighted row of the planner's PLANNED NODES list, moved with
+The highlighted row of the planner's Planned nodes list, moved with
 ↑/↓. The Projected Orbit is always the orbit after the Node under the
 Plan Cursor; Enter loads that Node for editing (the header says which),
 ctrl+d deletes it. The list ends with a blank **new-node row**: with the
@@ -1151,7 +1151,7 @@ does not refuse).
 The block in the planner listing the one-key planners (`H` transfer,
 `I` plane match, `C` circularize, `K` rendezvous, `P` porkchop, `R`
 refine) that are legal right now, each dimmed with its reason when its
-precondition isn't met ("[K] rendezvous — needs a vessel target").
+precondition isn't met ("[K] close on target vessel", "needs a vessel target" on the line below).
 Pressing the key inside the planner does exactly what it does on the
 map. The planner is the one screen that knows every way to plan a Burn.
 _Avoid_: Auto-planners (bare), Shortcuts, Macros.

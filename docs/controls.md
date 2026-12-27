@@ -639,7 +639,8 @@ Only the rows that apply are shown. `F1` here opens the SPAWN FORM help page and
 |---|---|
 | `Tab` / `Shift+Tab` | Move between fields (direction → when → Δv → throttle → refine) |
 | `←` / `→` | Change the field you're on (direction / when / refine) |
-| `↑` / `↓` | Move the **Plan Cursor** through PLANNED NODES (independent of `Tab`) |
+| `↑` / `↓` | Move the **Plan Cursor** through the planned nodes (independent of `Tab`) |
+| `PgUp` / `PgDn` | Scroll the planner's column when the screen is too short to show all of it |
 | `Space` | Toggle the refine option when you're on that field |
 | digits / backspace | Type a Δv or throttle value |
 | `Enter` | Cursor on a node you haven't loaded yet: load it for editing. Otherwise: lock in the burn |
@@ -649,20 +650,21 @@ Only the rows that apply are shown. `F1` here opens the SPAWN FORM help page and
 | `c` | Refuses: clear-all is `Ctrl+K` now, not this key |
 | `H` `I` `C` `K` `P` `R` | Run that one-key planner (see [Planning burns](#planning-burns)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
 
-The **Plan Cursor** is the highlighted row in PLANNED NODES: `↑`/`↓` move it,
-the header names which node it's on ("BURN PLAN — node 2 of 3"), and
-PROJECTED ORBIT always shows the orbit *after that node*, never a leftover
+The **Plan Cursor** is the highlighted row under **Planned nodes**: `↑`/`↓` move it,
+the header names which node it's on ("Burn plan, node 2 of 3"), and
+**Projected orbit** always shows the orbit *after that node*, never a leftover
 draft from an earlier edit. The list ends in a blank **+ new node** row; with
-the cursor there, PROJECTED ORBIT shows the form's own draft instead, labelled
+the cursor there, **Projected orbit** shows the form's own draft instead, labelled
 as such. A node whose Δv is more than the vessel can currently afford still
 plants (you may be about to refuel, stage, or dock a tug), but its row
 carries a `⚠ exceeds budget by …` marker so it never comes as a surprise
 (the map's ENGINE box shows the same thing as a bare `⚠` on its title row, beside the `+N [m]` queued count,
 with the words in the F1 readout glossary).
 
-Below PLANNED NODES, **QUICK PLANS** lists the same six one-key planners as
+Below the planned nodes, **Quick plans** lists the same six one-key planners as
 the map; whichever ones aren't legal right now (no target, no vessel target,
-no planted transfer, …) are dimmed with the reason instead of hidden.
+no planted transfer, …) are dimmed, with the reason in full on the line below,
+instead of hidden.
 
 - The Δv you enter sets the burn's length automatically; vessels with no
   engine fall back to an instant nudge.
@@ -676,7 +678,7 @@ no planted transfer, …) are dimmed with the reason instead of hidden.
   on for low-thrust vessels or big burns.
 - The preview updates the resulting orbit as you edit.
 - The Δv budget line shows what the whole plan leaves you, not just what the
-  vessel has: `Δv budget: 6129 m/s (2217 after plan)`.
+  vessel has: `Δv 6129 / 7064 m/s (2217 m/s after plan)`, with thrust and Isp after it.
 
 ### Porkchop plot (`P`)
 
@@ -732,23 +734,23 @@ point (a prograde burn) or its low point (a retrograde burn, which also captures
 you on a flyby). The orbit round the body you are in now is the one it reads.
 
 ```
-CIRCULARIZE  150 x 400 km
-> high point  400 km  +72 m/s   in 32m
+Circularize  150 x 400 km
+▸ high point  400 km  +72 m/s   in 32m
   low point   150 km  -73 m/s   in 1h17m
 ```
 
 On a flyby the high point is dimmed and the card opens on the low point:
 
 ```
-CIRCULARIZE  flyby, low point 100 km
+Circularize  flyby, low point 100 km
   high point  none (escape path)
-> low point   100 km  -811 m/s  in 2h06m
+▸ low point   100 km  -811 m/s  in 2h06m
 ```
 
 `↑` `↓` pick a row, `Enter` plants it, `Esc` closes without planting. A row that
 cannot be planted is dimmed with its reason in place of the numbers: `inside the
 air`, `below the ground`, `none (escape path)` or `already round`; `Enter` on it
-does nothing. The burn is centred on its point and ends when the orbit is round
+does nothing (with both refused the card offers only `Esc`). The burn is centred on its point and ends when the orbit is round
 at that altitude, so a long capture burn still ends round. `C` again replaces
 the planted burn; it never stacks. A low point exactly at the atmosphere cutoff
 can be planted; one below it is refused.
@@ -760,12 +762,12 @@ one slot round its own orbit, so a comsat carrier can release the next one there
 with `Y`. The orbit you are in is the ring; there is no altitude to type.
 
 ```
-COMSAT SPACING  period 1h35m30s
+Comsat spacing  period 1h35m30s
   ← 3 satellites, 120.0° apart →
   laps  phasing period        Δv     time
      1  2h07m20s         1271 m/s  2h07m
      2  1h51m25s          724 m/s  3h42m
->    3  1h46m06s          506 m/s  5h18m
+▸    3  1h46m06s          506 m/s  5h18m
      5  1h41m52s          316 m/s  8h29m
     10  1h38m41s          163 m/s  16h26m
   1013 m/s in all

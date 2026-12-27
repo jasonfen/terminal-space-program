@@ -159,7 +159,8 @@ var helpSections = []helpSection{
 	}},
 	{"PLAN BURNS", [][2]string{
 		{"m", "open the maneuver planner"},
-		{"↑ / ↓", "planner: move the Plan Cursor through PLANNED NODES"},
+		{"↑ / ↓", "planner: move the Plan Cursor through the planned nodes"},
+		{"pgup / pgdn", "planner: scroll the column when the screen is too short for it"},
 		{"enter", "planner: cursor on an unloaded node loads it for editing; otherwise commits the form"},
 		{"ctrl+d", "planner: delete the node under the Plan Cursor"},
 		{"ctrl+k", "planner: clear ALL planned nodes for the active vessel"},
