@@ -74,10 +74,6 @@ type titleLayout struct {
 	starts, end []int
 }
 
-// renderTitleRow lays out a Title Row across cols cells. Widths are
-// measured with lipgloss.Width, never rune counts (» and ■ are
-// ambiguous-width). Below the Design Size the row clips from the right
-// (ADR 0046 decision 3): the pad never goes under one cell.
 // titleClock is the date, warp and PAUSED field, plain and styled.
 func titleClock(th Theme, w *sim.World) (clockPlain, clockRendered string) {
 	if w == nil {
@@ -115,6 +111,10 @@ func ClockText(th Theme, w *sim.World) string {
 // metFieldWidth holds T+ up to 9d23:59:59.
 const metFieldWidth = len("T+9d23:59:59")
 
+// renderTitleRow lays out a Title Row across cols cells. Widths are
+// measured with lipgloss.Width, never rune counts (» and ■ are
+// ambiguous-width). Below the Design Size the row clips from the right
+// (ADR 0046 decision 3): the pad never goes under one cell.
 func renderTitleRow(th Theme, sp titleSpec, cols int) titleLayout {
 	const gap = "  "
 	const clockGap = "    "
