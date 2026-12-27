@@ -13,7 +13,7 @@ func TestSpawnFormDragonRows(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	s.showAll = true
-	out := stripANSI(s.Render(140, 0))
+	out := stripANSI(s.Render(140, 200))
 	if strings.Contains(out, "Crewed Mission Stacks") {
 		t.Error("the old group label `Crewed Mission Stacks` is still drawn")
 	}
@@ -23,7 +23,7 @@ func TestSpawnFormDragonRows(t *testing.T) {
 	groupOf := map[string]string{} // name -> group
 	for _, ln := range lines {
 		if r := []rune(ln); len(r) > 98 {
-			ln = string(r[:98]) // the VESSEL TYPE box only, not the field column beside it
+			ln = string(r) // a vessel row
 		}
 		txt := strings.TrimSpace(strings.Trim(ln, "│ "))
 		if txt == "Mission Stacks" || txt == "Landers & Capsules" {

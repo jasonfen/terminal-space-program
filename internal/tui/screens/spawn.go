@@ -5,7 +5,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 
@@ -13,25 +12,22 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
-	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
 )
 
-// SpawnCraft is the modal form opened by `n` on the orbit screen.
-// v0.8.2+: four fields — craft type, parent body, altitude, and
-// direction (prograde / retrograde). v0.8.3+ added a POSITION
-// toggle (orbit / alongside). v0.9.2+ extended POSITION with a
-// third option (launchpad) and the ALTITUDE field doubles as a
-// LATITUDE picker when launchpad is selected. Tab cycles field
-// focus; ←/→ edit the focused field; Enter spawns; Esc cancels.
+// SpawnCraft is the new vessel form opened by `n` (ADR 0082): step 1 picks
+// the vessel, step 2 where it starts; the Custom stack builder is its own
+// step between them. Enter goes on or spawns, esc goes back a step and keeps
+// every pick.
 type SpawnCraft struct {
-	theme    Theme
-	fieldIdx int // 0=loadout, 1=position, 2=parent, 3=alt/lat, 4=direction, 5=stack(custom only)
+	// Head is what the open page shows above the content, set by the App.
+	Head PageHead
 
-	loadoutIdx int
-	// finding is true while VESSEL TYPE's `/` find line is up; find is its
-	// text (the t card's find line, Jason 2026-12-14).
-	finding      bool
-	find         []rune
+	theme    Theme
+	step     spawnStep
+	fieldIdx int // the step 2 row under the cursor (rowStart … rowRecover)
+
+	loadoutIdx   int
+	find         findLine               // step 1's `/` find
 	systemName   string                 // set by Reset; names the default launch pad
 	posMode      spawnPosMode           // v0.9.2+: tri-state — orbit / alongside / launchpad
 	parentBodies []bodies.CelestialBody // populated by Reset
@@ -45,17 +41,11 @@ type SpawnCraft struct {
 	// sim.ClampToOrbitBand. altNote / altBandEmpty are that call's last
 	// result, kept in lockstep with altM so Render never has to re-derive
 	// them.
-	altM       float64 // metres above the parent's mean radius
-	altEditing bool    // the typed-edit box is open (§1 state machine)
-	altInput   string  // in-progress digits while altEditing
-	// altLeftBox arms the ADR's third mockup frame: the player has just
-	// stepped back out of the edit box, so the next Enter LAUNCHES rather
-	// than reopening it. Any other key clears it, so the arming can never
-	// outlive the moment — a player who tabs away and back gets "Enter to
-	// edit" again, and can never launch by an Enter they meant for the box.
-	altLeftBox   bool
-	altNote      string // sim.ClampToOrbitBand's note, verbatim (raised/lowered/no-orbit)
-	altBandEmpty bool   // true when the current parent has NO legal orbit altitude (Phobos/Deimos)
+	altM         float64 // metres above the parent's mean radius
+	altEditing   bool    // the typed-edit box is open (§1 state machine)
+	altInput     string  // in-progress digits while altEditing
+	altNote      string  // sim.ClampToOrbitBand's note, verbatim (raised/lowered/no-orbit)
+	altBandEmpty bool    // true when the current parent has NO legal orbit altitude (Phobos/Deimos)
 	// preset (ADR 0065): the authored ellipse stop past the ceiling. While
 	// set, altM holds its apolune altitude (so the band sampler reads a
 	// number) and INCLINATION/DIRECTION are set by the ellipse. setAltitude
@@ -70,7 +60,6 @@ type SpawnCraft struct {
 	inclDeg     float64
 	inclEditing bool
 	inclInput   string
-	inclLeftBox bool
 	inclNote    string
 
 	latIdx     int // v0.9.2+: latitude preset cursor when posMode=launchpad
@@ -139,16 +128,15 @@ type SpawnCraft struct {
 	bandCoverage func(bodyID string, altM, antennaRangeM float64) (float64, bool)
 	bandCache    map[bandCacheKey]float64
 
-	// The `recover:` row (ADR 0069 decision 12, spawn_recover.go). recoverSet holds
-	// the player's choices by stage index (absent = the default); recCur is the
-	// focused stage group; recEditing / recInput / recLeftBox are the ship-distance
-	// box, as ALTITUDE's.
+	// The Recover rows (ADR 0069 decision 12, spawn_recover.go). recoverSet holds
+	// the player's choices per vessel (vesselKey), by stage index (absent = the
+	// default); recCur is the focused stage group; recEditing / recInput are the
+	// ship-distance box.
 	recoverLZ  func(parentID string, latDeg, lonDeg float64, need int) (string, bool)
-	recoverSet map[int]spacecraft.RecoverPick
+	recoverSet map[string]map[int]spacecraft.RecoverPick
 	recCur     int
 	recEditing bool
 	recInput   string
-	recLeftBox bool
 }
 
 type bandCacheKey struct {
@@ -157,14 +145,25 @@ type bandCacheKey struct {
 	antennaRangeM float64
 }
 
-// stackFieldIdx is the form-field index of the STACK editor — only
-// reachable (Tab includes it) when the Custom loadout is selected.
-const stackFieldIdx = 5
+// spawnStep is which of the form's screens is up.
+type spawnStep int
 
-// inclFieldIdx is the form-field index of INCLINATION (#566): a typed
-// number of degrees shown as a second row inside the POSITION box, only
-// reachable in orbit mode.
-const inclFieldIdx = 6
+const (
+	stepVessel spawnStep = iota
+	stepStack            // Custom only
+	stepWhere
+)
+
+// The step 2 rows. rowRecover repeats once per stage group (recCur).
+const (
+	rowStart = 1 + iota
+	rowBody
+	rowAlt // altitude in orbit, the launch site on the pad
+	rowDir
+	_
+	rowIncl
+	rowRecover
+)
 
 // maxInclInputChars caps the typed INCLINATION buffer: "180.00" is the
 // longest meaningful entry. Digits and one decimal point only.
@@ -200,9 +199,9 @@ func NewSpawnCraft(th Theme) *SpawnCraft { return &SpawnCraft{theme: th} }
 func (s *SpawnCraft) Reset(systemBodies []bodies.CelestialBody, defaultParentID string, designs []spacecraft.Design, systemScale bodies.ScaleClass, systemName string, bandCoverage func(bodyID string, altM, antennaRangeM float64) (float64, bool)) {
 	s.bandCoverage = bandCoverage
 	s.bandCache = map[bandCacheKey]float64{}
-	s.fieldIdx = 0
+	s.step, s.fieldIdx = stepVessel, rowBody
 	s.loadoutIdx = 0
-	s.finding, s.find = false, nil
+	s.find = findLine{}
 	s.customStages = nil
 	s.partIdx = 0
 	s.nosePayloadCount = 0
@@ -215,7 +214,7 @@ func (s *SpawnCraft) Reset(systemBodies []bodies.CelestialBody, defaultParentID 
 		s.designStages[i] = l.Stages
 	}
 	s.groupsValid = false // invalidate the grouping memo for the new system/scale
-	s.recoverSet, s.recCur, s.recEditing, s.recInput, s.recLeftBox = nil, 0, false, "", false
+	s.recoverSet, s.recCur, s.recEditing, s.recInput = nil, 0, false, ""
 	s.systemScale = systemScale
 	s.showAll = false
 	s.posMode = posOrbit
@@ -232,11 +231,9 @@ func (s *SpawnCraft) Reset(systemBodies []bodies.CelestialBody, defaultParentID 
 	}
 	s.altEditing = false
 	s.altInput = ""
-	s.altLeftBox = false
 	s.inclDeg = spacecraft.SeedInclinationDeg
 	s.inclEditing = false
 	s.inclInput = ""
-	s.inclLeftBox = false
 	s.inclNote = ""
 	// setAltitude must run AFTER parentBodies/parentIdx are set (it clamps
 	// against the current parent) — 500km matches the v0.8.1 sister-spawn
@@ -248,9 +245,10 @@ func (s *SpawnCraft) Reset(systemBodies []bodies.CelestialBody, defaultParentID 
 type SpawnAction int
 
 const (
-	SpawnActionNone    SpawnAction = iota
-	SpawnActionCancel              // esc
-	SpawnActionConfirm             // enter — caller reads accessors
+	SpawnActionNone       SpawnAction = iota
+	SpawnActionCancel                 // esc
+	SpawnActionConfirm                // enter on step 2: caller reads accessors
+	SpawnActionEmptyStack             // enter on an empty Custom stack
 )
 
 // visibleCatalogCount is the number of catalog loadout rows currently shown —
@@ -409,6 +407,16 @@ func (s *SpawnCraft) launchpadAllowed() bool {
 	return craftLiftsOff(spacecraft.LitSetStage(stages).Thrust, wet, s.currentParent())
 }
 
+// mode is the Start the form will use: the player's pick, except that a vessel
+// that cannot lift off this body reads orbit. The pick itself is kept, so
+// coming back to a vessel that can brings the pad back.
+func (s *SpawnCraft) mode() spawnPosMode {
+	if s.posMode == posLaunchpad && !s.launchpadAllowed() {
+		return posOrbit
+	}
+	return s.posMode
+}
+
 // IsCustomSelected reports whether the cursor is on the synthetic
 // "Custom…" CRAFT TYPE entry — the row right after the visible catalog
 // loadouts (the index shifts with the system filter; ADR 0031 / S10). v0.10.1+.
@@ -492,7 +500,7 @@ func (s *SpawnCraft) SelectedAltitudeM() float64 {
 // SelectedPreset is the frozen-ellipse stop when ALTITUDE sits on it in
 // orbit mode, else nil (ADR 0065).
 func (s *SpawnCraft) SelectedPreset() *sim.OrbitPreset {
-	if s.posMode != posOrbit {
+	if s.mode() != posOrbit {
 		return nil
 	}
 	return s.preset
@@ -503,11 +511,11 @@ func (s *SpawnCraft) SelectedRetrograde() bool { return s.retrograde }
 
 // SelectedAlongside reports whether the player picked the
 // "alongside active craft" position. v0.8.3+.
-func (s *SpawnCraft) SelectedAlongside() bool { return s.posMode == posAlongside }
+func (s *SpawnCraft) SelectedAlongside() bool { return s.mode() == posAlongside }
 
 // SelectedLaunchpad reports whether the player picked the
 // surface-launchpad position. v0.9.2+.
-func (s *SpawnCraft) SelectedLaunchpad() bool { return s.posMode == posLaunchpad }
+func (s *SpawnCraft) SelectedLaunchpad() bool { return s.mode() == posLaunchpad }
 
 // SelectedLatitudeDeg returns the chosen surface latitude (degrees
 // north) when SelectedLaunchpad is true. Defaults to KSC LC-39A
@@ -529,206 +537,215 @@ func (s *SpawnCraft) SelectedLongitudeEastDeg() float64 {
 	return sim.LaunchSites[s.latIdx].LongitudeEastDeg
 }
 
-// fieldOrder returns the field indices in visual (top-to-bottom) order,
-// which is also the Tab order. The STACK editor (stackFieldIdx) renders
-// directly below CRAFT TYPE (idx 0) and only exists while Custom is
-// selected, so it slots in right after 0 — not at the end where its
-// numeric index would otherwise put it. (Tabbing by numeric index made
-// Tab from Custom jump past the visually-adjacent STACK picker to
-// POSITION, only reaching STACK on the 5th tab — the reported bug.)
-func (s *SpawnCraft) fieldOrder() []int {
-	order := []int{0}
-	if s.IsCustomSelected() {
-		order = append(order, stackFieldIdx)
+// spawnRow is one step 2 row: a field, and the stage group on a Recover row.
+type spawnRow struct{ field, group int }
+
+// rows are step 2's rows top to bottom, only the ones that apply.
+func (s *SpawnCraft) rows() []spawnRow {
+	switch s.mode() {
+	case posAlongside:
+		return []spawnRow{{field: rowStart}}
+	case posLaunchpad:
+		out := []spawnRow{{field: rowBody}, {field: rowStart}, {field: rowAlt}}
+		for k := range s.recoverGroups() {
+			out = append(out, spawnRow{rowRecover, k})
+		}
+		return out
 	}
-	order = append(order, 1)
-	if s.posMode == posOrbit {
-		order = append(order, inclFieldIdx) // #566: the row under POSITION
-	}
-	order = append(order, 2, 3, 4)
-	if s.recoverOffered() {
-		order = append(order, recoverFieldIdx) // ADR 0069: the row under DIRECTION on the pad
-	}
-	return order
+	return []spawnRow{{field: rowBody}, {field: rowStart}, {field: rowAlt}, {field: rowIncl}, {field: rowDir}}
 }
+
+// cursorRow is the index in rows of the focused row; a row that no longer
+// applies puts the cursor on the first.
+func (s *SpawnCraft) cursorRow(rows []spawnRow) int {
+	for i, r := range rows {
+		if r.field == s.fieldIdx && (r.field != rowRecover || r.group == s.recCur) {
+			return i
+		}
+	}
+	return 0
+}
+
+func (s *SpawnCraft) focus(r spawnRow) { s.fieldIdx, s.recCur = r.field, r.group }
 
 // SelectedInclinationDeg is the typed orbit inclination (degrees, parent
 // equatorial frame). Only meaningful in orbit mode.
 func (s *SpawnCraft) SelectedInclinationDeg() float64 { return s.inclDeg }
 
-// CapturingText reports whether the ALTITUDE typed-edit box is currently
-// open — the free-text surface App.capturingText() (app.go) must query
-// (review finding #5) so the global boss-key intercept and keyboard-layout
-// normalization are bypassed while a digit is being typed here, the same
-// way they already are for the boss shell and the Saves browser's
-// name-entry field. Named/shaped to match SavesScreen.CapturingText and
-// SessionScreen.CapturingText.
+// CapturingText reports whether a number box or the find line is open: the
+// App then bypasses the boss key and keyboard-layout normalization.
 func (s *SpawnCraft) CapturingText() bool {
-	return s.altEditing || s.inclEditing || s.recEditing || s.finding
+	return s.altEditing || s.inclEditing || s.recEditing || s.find.on
 }
 
-// HandleKey maps a raw key string to a SpawnAction. Tab cycles
-// fields; ←/→ edit the focused field (↑/↓ too on VESSEL TYPE); Enter commits; Esc cancels.
-//
-// ADR 0044 / S4: while the ALTITUDE typed-edit box is open, this function
-// hands off entirely to handleAltInputKey — a dedicated routine that can
-// only ever return SpawnActionNone, so a half-typed number can never launch
-// and Esc can never cancel the whole form out from under a box the player
-// meant to keep (see handleAltInputKey's doc comment for both invariants).
+// HandleKey maps a raw key string to a SpawnAction. An open number box takes
+// every key and can neither spawn nor leave the form.
 func (s *SpawnCraft) HandleKey(key string) SpawnAction {
-	if s.altEditing {
+	switch {
+	case s.altEditing:
 		return s.handleAltInputKey(key)
-	}
-	if s.inclEditing {
+	case s.inclEditing:
 		return s.handleInclInputKey(key)
-	}
-	if s.recEditing {
+	case s.recEditing:
 		return s.handleRecoverInputKey(key)
+	case s.step == stepVessel:
+		return s.handleVesselKey(key)
+	case s.step == stepStack:
+		return s.handleStackKey(key)
 	}
-	if s.finding {
-		return s.handleFindKey(key)
-	}
-	// Navigation follows fieldOrder (visual order). Locate the current
-	// field in it; if the focus is no longer reachable — e.g. the player
-	// cycled off Custom while parked on STACK — snap back to CRAFT TYPE so
-	// a stale idx can't strand the cursor.
-	order := s.fieldOrder()
-	cur := 0
-	found := false
-	for i, f := range order {
-		if f == s.fieldIdx {
-			cur, found = i, true
-			break
+	return s.handleWhereKey(key)
+}
+
+func (s *SpawnCraft) handleVesselKey(key string) SpawnAction {
+	if s.find.on {
+		switch key {
+		case "esc":
+			s.find = findLine{}
+		case "enter":
+			if s.vesselMatches(s.loadoutIdx) {
+				s.next()
+			}
+		case "up", "left":
+			s.stepVessel(-1)
+		case "down", "right":
+			s.stepVessel(+1)
+		default:
+			if s.find.key(key) && !s.vesselMatches(s.loadoutIdx) {
+				for i := range s.loadoutChoiceCount() {
+					if s.vesselMatches(i) {
+						s.pickVessel(i)
+						break
+					}
+				}
+			}
 		}
-	}
-	if !found {
-		s.fieldIdx, cur = order[0], 0
-	}
-	// Any key other than Enter disarms the just-left-the-box state, so the
-	// "Enter now launches" frame lasts exactly as long as the player's
-	// attention stayed on it — tab away, step an arrow, change the parent,
-	// and Enter goes back to opening the box.
-	if key != "enter" {
-		s.altLeftBox = false
-		s.inclLeftBox = false
-		s.recLeftBox = false
+		return SpawnActionNone
 	}
 	switch key {
 	case "esc":
 		return SpawnActionCancel
 	case "enter":
-		// ADR 0044 §6: over an Empty Orbit Band (Phobos/Deimos) with
-		// POSITION on orbit, Enter is dead everywhere in the form — the sim
-		// would refuse the spawn, so the form must never confirm it. This
-		// guard is field-independent on purpose: the player could be
-		// focused on VESSEL TYPE or DIRECTION and still be parked on a
-		// no-orbit body.
-		if s.posMode == posOrbit && s.altBandEmpty {
-			return SpawnActionNone
-		}
-		// ADR 0044 §1: focused on ALTITUDE in orbit mode, Enter is the edit
-		// box's own key rather than the form's launch key — you step into
-		// the box on purpose. Once you have stepped back out of it, the
-		// very next Enter launches (the ADR's third mockup frame), so the
-		// natural type-number-then-go gesture is Enter, digits, Enter,
-		// Enter. altLeftBox is cleared by literally any other key below, so
-		// this armed state cannot survive a change of mind.
-		if s.fieldIdx == 3 && s.posMode == posOrbit && !s.altLeftBox {
-			s.beginAltEdit()
-			return SpawnActionNone
-		}
-		// #566: same gesture on INCLINATION.
-		if s.fieldIdx == inclFieldIdx && s.posMode == posOrbit && !s.inclLeftBox && s.preset == nil {
-			s.inclEditing = true
-			s.inclInput = ""
-			return SpawnActionNone
-		}
-		// ADR 0069 decision 13: on a `ship` choice Enter opens the distance box,
-		// as ALTITUDE's; stepped back out, the next Enter launches.
-		if s.fieldIdx == recoverFieldIdx && s.recoverOffered() && !s.recLeftBox && s.recoverPick(min(s.recCur, len(s.recoverGroups())-1)).Mode == spacecraft.RecoverShip {
-			s.recEditing, s.recInput = true, ""
-			return SpawnActionNone
-		}
-		return SpawnActionConfirm
-	case KeySpace:
-		if s.fieldIdx == recoverFieldIdx && s.recoverOffered() {
-			s.recCur = (s.recCur + 1) % len(s.recoverGroups())
-		}
-	case "down", "up":
-		// The vessel list reads top to bottom, so on VESSEL TYPE ↑/↓ walk it;
-		// the other fields are stacked, so there ↑/↓ step field to field.
-		step := 1
-		if key == "up" {
-			step = -1
-		}
-		if s.fieldIdx == 0 {
-			s.cycleField(step)
-		} else {
-			s.fieldIdx = order[(cur+step+len(order))%len(order)]
-		}
+		s.next()
+	case "up", "k", "left", "h":
+		s.stepVessel(-1)
+	case "down", "j", "right", "l":
+		s.stepVessel(+1)
 	case "/":
-		if s.fieldIdx == 0 {
-			s.finding = true
+		s.find.on = true
+	case "f":
+		// ADR 0031 / S10: the scale-class system filter. The old index may now
+		// be hidden, so the pick goes back to the top.
+		s.showAll = !s.showAll
+		s.pickVessel(0)
+	}
+	return SpawnActionNone
+}
+
+// next leaves step 1.
+func (s *SpawnCraft) next() {
+	s.find = findLine{}
+	s.step = stepWhere
+	if s.IsCustomSelected() {
+		s.step = stepStack
+	}
+}
+
+func (s *SpawnCraft) handleStackKey(key string) SpawnAction {
+	switch key {
+	case "esc":
+		s.step = stepVessel
+	case "enter":
+		if s.CustomStackEmpty() {
+			return SpawnActionEmptyStack
 		}
-	case "tab":
-		s.fieldIdx = order[(cur+1)%len(order)]
-	case "shift+tab":
-		s.fieldIdx = order[(cur-1+len(order))%len(order)]
+		s.step = stepWhere
 	case "left", "h":
-		s.cycleField(-1)
+		s.partIdx = wrapIdx(s.partIdx-1, len(spacecraft.StageCatalogOrder))
 	case "right", "l":
-		s.cycleField(+1)
+		s.partIdx = wrapIdx(s.partIdx+1, len(spacecraft.StageCatalogOrder))
 	case "a":
-		// Add the picked catalog module on top of the working stack.
-		// Form-local: only meaningful on the STACK field. A module is
-		// usually one stage; the "lander" pick expands to the 2-stage LM
-		// (Descent + Ascent) so it lands as one vessel.
-		if s.fieldIdx == stackFieldIdx && s.IsCustomSelected() {
-			if id := s.pickedPartID(); id != "" {
-				if stages, ok := spacecraft.BuildModule(id); ok {
-					s.customStages = append(s.customStages, stages...)
-					// v0.14 / ADR 0011: a composite pick (CSM+LM) marks its
-					// own top stages as the docked nose payload, so the
-					// player gets the assembled composite without setting
-					// the seam by hand. Clamped below.
-					if top := spacecraft.ModuleNosePayloadTop(id); top > 0 {
-						s.nosePayloadCount = top
-					}
-					s.clampNosePayload()
-				}
+		// A module is usually one stage; the "lander" pick expands to the
+		// 2-stage LM (Descent + Ascent) so it lands as one vessel.
+		if stages, ok := spacecraft.BuildModule(s.pickedPartID()); ok {
+			s.customStages = append(s.customStages, stages...)
+			// v0.14 / ADR 0011: a composite pick (CSM+LM) marks its own top
+			// stages as the docked nose payload. Clamped below.
+			if top := spacecraft.ModuleNosePayloadTop(s.pickedPartID()); top > 0 {
+				s.nosePayloadCount = top
 			}
+			s.clampNosePayload()
 		}
 	case "x":
-		// Remove the top (last-added) stage.
-		if s.fieldIdx == stackFieldIdx && s.IsCustomSelected() && len(s.customStages) > 0 {
+		if len(s.customStages) > 0 {
 			s.customStages = s.customStages[:len(s.customStages)-1]
 			s.clampNosePayload()
 		}
 	case "d":
-		// v0.14 / ADR 0011: cycle the Dock Seam — how many TOP stages form
-		// the docked nose payload. Walks 0 (linear) → 1 → … → len-1 → 0,
-		// keeping the core at ≥1 stage.
-		if s.fieldIdx == stackFieldIdx && s.IsCustomSelected() && len(s.customStages) > 1 {
+		// v0.14 / ADR 0011: cycle the Dock Seam, 0 (linear) to len-1, keeping
+		// the core at ≥1 stage.
+		if len(s.customStages) > 1 {
 			s.nosePayloadCount = (s.nosePayloadCount + 1) % len(s.customStages)
-		}
-	case "f":
-		// ADR 0031 / S10: toggle the scale-class system filter (filter to the
-		// current system ↔ show all systems' craft). No-op in the Custom STACK
-		// editor so it can't yank the player mid-build — the sibling stack keys
-		// [a]/[x]/[d] are likewise field-guarded (S11 review fix). Re-point to
-		// the top of the freshly-filtered list (the old index may now be hidden
-		// / out of range) and keep the current field focus. Re-validate the
-		// launch gate so a launchpad selection can't survive onto a craft that
-		// can't lift off the parent — the same snap-back cycleField applies.
-		if s.fieldIdx != stackFieldIdx {
-			s.showAll = !s.showAll
-			s.loadoutIdx = 0
-			if s.posMode == posLaunchpad && !s.launchpadAllowed() {
-				s.posMode = posOrbit
-			}
 		}
 	}
 	return SpawnActionNone
+}
+
+func (s *SpawnCraft) handleWhereKey(key string) SpawnAction {
+	rows := s.rows()
+	cur := s.cursorRow(rows)
+	s.focus(rows[cur])
+	switch key {
+	case "esc":
+		s.step = stepVessel
+		if s.IsCustomSelected() {
+			s.step = stepStack
+		}
+	case "enter":
+		// ADR 0044 §6: over an Empty Orbit Band the sim would refuse the spawn.
+		if s.mode() == posOrbit && s.altBandEmpty {
+			return SpawnActionNone
+		}
+		return SpawnActionConfirm
+	case "up", "k", "shift+tab":
+		s.focus(rows[wrapIdx(cur-1, len(rows))])
+	case "down", "j", "tab":
+		s.focus(rows[wrapIdx(cur+1, len(rows))])
+	case "left", "h":
+		s.cycleField(-1)
+	case "right", "l":
+		s.cycleField(+1)
+	default:
+		if len(key) == 1 && key[0] >= '0' && key[0] <= '9' {
+			s.openBox(key)
+		}
+	}
+	return SpawnActionNone
+}
+
+// openBox opens the number box of the focused row with its first digit: only
+// Altitude, Inclination and a drone ship's distance take one.
+func (s *SpawnCraft) openBox(digit string) {
+	switch {
+	case s.fieldIdx == rowAlt && s.mode() == posOrbit && !s.altBandEmpty:
+		s.altEditing, s.altInput = true, digit
+	case s.fieldIdx == rowIncl && s.mode() == posOrbit && s.preset == nil:
+		s.inclEditing, s.inclInput = true, digit
+	case s.fieldIdx == rowRecover && s.recoverPick(s.recCur).Mode == spacecraft.RecoverShip:
+		s.recEditing, s.recInput = true, digit
+	}
+}
+
+// Wheel moves the step 1 cursor, stopping at the ends.
+func (s *SpawnCraft) Wheel(delta int) {
+	if s.step != stepVessel {
+		return
+	}
+	for i := s.loadoutIdx + delta; i >= 0 && i < s.loadoutChoiceCount(); i += delta {
+		if s.vesselMatches(i) {
+			s.pickVessel(i)
+			return
+		}
+	}
 }
 
 // clampNosePayload keeps the Dock Seam in range after the stack changes:
@@ -769,60 +786,40 @@ func (s *SpawnCraft) pickedPartID() string {
 	return spacecraft.StageCatalogOrder[s.partIdx]
 }
 
-// cycleField nudges the focused field's value by step (typically
-// ±1). Each field has its own wrap-around behaviour. v0.8.3+:
-// added the position toggle (orbit / alongside). v0.9.2+: position
-// is now a tri-state cycle (orbit / alongside / launchpad), and
-// field 3 doubles as latitude when posMode=launchpad.
+// cycleField nudges the focused step 2 row's value by step (±1).
 func (s *SpawnCraft) cycleField(step int) {
 	switch s.fieldIdx {
-	case 0:
-		// +1 row for "Custom…", + the saved designs (v0.24). v0.10.1+.
-		s.stepVessel(step) // the stages change: the recover choices go with them
-	case stackFieldIdx:
-		// STACK field: ←/→ moves the catalog part-picker cursor.
-		s.partIdx = wrapIdx(s.partIdx+step, len(spacecraft.StageCatalogOrder))
-	case 1:
-		s.posMode = spawnPosMode(wrapIdx(int(s.posMode)+step, 3))
-		// ADR 0031 / S9: skip launchpad in the cycle when the selected craft
-		// can't lift off the selected parent (one extra step in the same
-		// direction — only launchpad is gated, so one suffices).
-		if s.posMode == posLaunchpad && !s.launchpadAllowed() {
-			s.posMode = spawnPosMode(wrapIdx(int(s.posMode)+step, 3))
+	case rowStart:
+		m := spawnPosMode(wrapIdx(int(s.mode())+step, 3))
+		// ADR 0031 / S9: skip the pad when the vessel can't lift off this body.
+		if m == posLaunchpad && !s.launchpadAllowed() {
+			m = spawnPosMode(wrapIdx(int(m)+step, 3))
 		}
-	case 2:
+		s.posMode = m
+	case rowBody:
 		if len(s.parentBodies) > 0 {
 			s.parentIdx = wrapIdx(s.parentIdx+step, len(s.parentBodies))
-			// ADR 0044 §4: the typed altitude follows the player across a
-			// parent change, re-clamped only when the new body can't hold
-			// it. setAltitude is idempotent when the value is already
-			// in-band, so this is a no-op (empty note) in the common case.
+			// ADR 0044 §4: the typed altitude follows the player across a body
+			// change, re-clamped only when the new body can't hold it.
 			s.setAltitude(s.altM)
 		}
-	case 3:
-		if s.posMode == posLaunchpad {
+	case rowAlt:
+		if s.mode() == posLaunchpad {
 			s.latIdx = wrapIdx(s.latIdx+step, len(sim.LaunchSites))
 		} else {
-			// ADR 0044 §2: arrows walk the body's derived Orbit Stops
-			// rather than a hardcoded ladder.
+			// ADR 0044 §2: arrows walk the body's derived Orbit Stops.
 			s.stepAltitude(step)
 		}
-	case 4:
+	case rowDir:
 		if s.preset == nil {
 			s.retrograde = !s.retrograde
 		}
-	case inclFieldIdx:
+	case rowIncl:
 		if s.preset == nil {
 			s.setInclination(s.inclDeg + float64(step)*inclStepDeg)
 		}
-	case recoverFieldIdx:
+	case rowRecover:
 		s.stepRecover(step)
-	}
-	// ADR 0031 / S9: a launchpad selection the new craft/parent can't support
-	// (after cycling CRAFT TYPE or PARENT) snaps back to orbit, so the form
-	// never confirms a pad spawn for a craft that can't lift off.
-	if s.posMode == posLaunchpad && !s.launchpadAllowed() {
-		s.posMode = posOrbit
 	}
 }
 
@@ -894,7 +891,6 @@ func (s *SpawnCraft) handleInclInputKey(key string) SpawnAction {
 	case "esc":
 		s.inclEditing = false
 		s.inclInput = ""
-		s.inclLeftBox = true
 	case "enter":
 		if s.inclInput != "" {
 			if v, err := strconv.ParseFloat(s.inclInput, 64); err == nil {
@@ -903,7 +899,6 @@ func (s *SpawnCraft) handleInclInputKey(key string) SpawnAction {
 		}
 		s.inclEditing = false
 		s.inclInput = ""
-		s.inclLeftBox = true
 	case "backspace":
 		if n := len(s.inclInput); n > 0 {
 			s.inclInput = s.inclInput[:n-1]
@@ -920,33 +915,6 @@ func (s *SpawnCraft) handleInclInputKey(key string) SpawnAction {
 // inclLabel formats the inclination without trailing zeros: 51.6°, 28.61°, 0°.
 func inclLabel(deg float64) string {
 	return strconv.FormatFloat(deg, 'f', -1, 64) + "°"
-}
-
-// inclinationLines is the INCLINATION row (plus its feedback) inside the
-// POSITION box, orbit mode only.
-func (s *SpawnCraft) inclinationLines() []string {
-	var line string
-	switch {
-	case s.inclEditing:
-		line = s.theme.Warning.Render(fmt.Sprintf("incl: [%s_]°", s.inclInput))
-	default:
-		line = "incl: " + s.fieldValue(inclFieldIdx, inclLabel(s.inclDeg))
-		if s.preset != nil {
-			// No "incl: " prefix: it would not fit the 38-cell POSITION box (ADR 0065 guard 6 text).
-			line = s.theme.Dim.Render(strconv.FormatFloat(s.preset.InclDeg, 'f', 1, 64) + "°  set by the " + s.preset.Label)
-		}
-		if s.fieldIdx == inclFieldIdx && s.inclLeftBox {
-			line += "  " + s.theme.Footer.Render("Enter now launches")
-		}
-	}
-	out := []string{"  " + line}
-	if s.preset != nil {
-		return out
-	}
-	if s.inclNote != "" && !s.inclEditing {
-		out = append(out, "    "+s.theme.Warning.Render("↳ "+s.inclNote))
-	}
-	return append(out, "  "+s.theme.Dim.Render("0° to 180°, above 90° is retrograde"))
 }
 
 // altitudeEpsilonM is the float slack used when comparing the current
@@ -1036,17 +1004,6 @@ func (s *SpawnCraft) stepAltitude(dir int) {
 	s.setAltitude(stops[idx])
 }
 
-// beginAltEdit opens the ALTITUDE typed-edit box (ADR 0044 §1) with an
-// empty buffer — the mockup's box always starts fresh ("[4400_] km" typed
-// from nothing, not "500" backspaced away first), and it keeps
-// commitAltInput's empty-buffer case unambiguous: an Enter with nothing
-// typed always means "leave it alone," never "I meant to keep editing the
-// old digits."
-func (s *SpawnCraft) beginAltEdit() {
-	s.altEditing = true
-	s.altInput = ""
-}
-
 // maxAltInputDigits caps the typed ALTITUDE buffer (review finding #6).
 // Neptune's Orbit Ceiling — ⅔ of the way to its SOI (ADR 0044 §3) — is the
 // largest legal altitude anywhere in the shipped catalog (Sol, Lumen,
@@ -1080,12 +1037,10 @@ func (s *SpawnCraft) handleAltInputKey(key string) SpawnAction {
 	case "esc":
 		s.altEditing = false
 		s.altInput = ""
-		s.altLeftBox = true
 	case "enter":
 		s.commitAltInput()
 		s.altEditing = false
 		s.altInput = ""
-		s.altLeftBox = true
 	case "backspace":
 		if n := len(s.altInput); n > 0 {
 			s.altInput = s.altInput[:n-1]
@@ -1135,53 +1090,10 @@ func altKmLabel(altM float64) string {
 	return sim.CommaKm(altM) + " km"
 }
 
-// handleFindKey is VESSEL TYPE's find line: typed text narrows the list to the
-// names that contain it and picks the first, arrows walk the matches, enter
-// keeps the pick and esc clears the text (both close the line). Never spawns.
-func (s *SpawnCraft) handleFindKey(key string) SpawnAction {
-	switch key {
-	case "esc", "enter":
-		s.finding, s.find = false, nil
-	case "backspace":
-		if len(s.find) > 0 {
-			s.find = s.find[:len(s.find)-1]
-		}
-	case "up", "left":
-		s.cycleField(-1)
-	case "down", "right":
-		s.cycleField(+1)
-	case KeySpace:
-		s.typeFind(' ')
-	default:
-		if utf8.RuneCountInString(key) == 1 {
-			r, _ := utf8.DecodeRuneInString(key)
-			s.typeFind(r)
-		}
-	}
-	return SpawnActionNone
-}
-
-// typeFind adds a character to the find text and, if the pick no longer
-// matches, moves it to the first vessel that does.
-func (s *SpawnCraft) typeFind(r rune) {
-	if len(s.find) >= targetMenuNameRunes || r < ' ' {
-		return
-	}
-	s.find = append(s.find, r)
-	if !s.vesselMatches(s.loadoutIdx) {
-		for i := range s.loadoutChoiceCount() {
-			if s.vesselMatches(i) {
-				s.pickVessel(i)
-				return
-			}
-		}
-	}
-}
-
 // vesselMatches reports whether list row idx (a catalog loadout, Custom or a
 // saved design) holds the find text in its name; everything matches no text.
 func (s *SpawnCraft) vesselMatches(idx int) bool {
-	if len(s.find) == 0 {
+	if len(s.find.text) == 0 {
 		return true
 	}
 	ids := s.orderedLoadoutIDs()
@@ -1192,7 +1104,7 @@ func (s *SpawnCraft) vesselMatches(idx int) bool {
 	case idx > len(ids) && idx-len(ids)-1 < len(s.designs):
 		name = s.designs[idx-len(ids)-1].Name()
 	}
-	return strings.Contains(strings.ToLower(name), strings.ToLower(string(s.find)))
+	return s.find.matches(name)
 }
 
 // stepVessel moves the VESSEL TYPE pick step rows, skipping rows the find
@@ -1208,93 +1120,98 @@ func (s *SpawnCraft) stepVessel(step int) {
 	}
 }
 
-// pickVessel puts the pick on list row idx; the recover choices go with the
-// old stages.
+// pickVessel puts the pick on list row idx. Nothing on step 2 changes.
 func (s *SpawnCraft) pickVessel(idx int) {
-	s.loadoutIdx = idx
-	s.recoverSet, s.recCur = nil, 0
+	s.loadoutIdx, s.recCur = idx, 0
 }
 
-// craftTypeLines flattens the CRAFT TYPE catalog — category headers (ADR
-// 0031 / S8), the "Custom & Designs" group, the synthetic Custom entry,
-// and any saved designs — into widgets.WindowLines suitable for
-// widgets.Window, plus the line index the cursor (loadoutIdx) sits on.
-// This is exactly the content the pre-#373 Render loop emitted inline;
-// factoring it out is what lets Render window it instead of emitting
-// every line.
-func (s *SpawnCraft) craftTypeLines(avail int) (lines []widgets.WindowLine, cursorLine int) {
+// vesselKey names the picked vessel, so its Recover choices stay its own.
+func (s *SpawnCraft) vesselKey() string {
+	switch {
+	case s.IsCustomSelected():
+		key := "custom"
+		for _, st := range s.customStages {
+			key += "|" + st.Name
+		}
+		return key
+	case s.IsDesignSelected():
+		return "design|" + s.SelectedDesignID()
+	}
+	return s.SelectedLoadoutID()
+}
+
+// vesselRows is step 1's list: category headings (ADR 0031 / S8), the catalog,
+// Custom and the saved designs, plus the row the cursor is on. width is the
+// room a row's text has.
+func (s *SpawnCraft) vesselRows(width int) (out []listRow, cursor int) {
 	idx := 0
-	rows := s.catalogRows()
-	level := catalogLevel(rows, avail-3) // 3 = craftRow's bullet cells
-	grid := layoutCatalog(rows, level)
+	// The trailing role shows only where the one-screen form had room for it
+	// beside its field column (spawnRoleRoom), so not at the Design Size.
+	level := catalogLevel(s.catalogRows(), width)
+	if level == 0 && catalogLevel(s.catalogRows(), width-spawnRoleRoom) > 0 {
+		level = 1
+	}
+	grid := layoutCatalog(s.catalogRows(), level)
 	n := 0
+	add := func(text, note string) {
+		if idx == s.loadoutIdx {
+			cursor = len(out)
+		}
+		out = append(out, listRow{text: text, note: note})
+	}
+	gridRow := func() {
+		g := grid[n]
+		note := ""
+		if g.tail != "" {
+			note = g.tail
+		}
+		add(g.head+"  ", note)
+	}
 	for _, g := range s.groupedLoadouts() {
 		header := true
 		for range g.ids {
-			if !s.vesselMatches(idx) { // the find line hides it
-				idx++
-				n++
-				continue
+			if s.vesselMatches(idx) {
+				if header {
+					out = append(out, listRow{text: g.label, head: true})
+					header = false
+				}
+				gridRow()
 			}
-			if header {
-				lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Primary.Render(g.label), IsHeader: true})
-				header = false
-			}
-			// No row bullet: the ➤ glyph is the vessel's mark on the map,
-			// not a list bullet (B11 / G9 Q5).
-			if idx == s.loadoutIdx {
-				cursorLine = len(lines)
-			}
-			lines = append(lines, widgets.WindowLine{Text: s.craftRowSplit(idx, grid[n].head, grid[n].tail)})
 			idx++
 			n++
 		}
 	}
-	// Trailing "Custom & Designs" group — never filtered (ADR 0031). idx is now
-	// visibleCatalogCount(), so the Custom row lands on the Custom index.
-	tail := false
+	// Trailing "Custom & Designs" group, never filtered by system (ADR 0031).
 	for i := idx; i < s.loadoutChoiceCount(); i++ {
-		tail = tail || s.vesselMatches(i)
-	}
-	if tail {
-		lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Primary.Render("Custom & Designs"), IsHeader: true})
+		if s.vesselMatches(i) {
+			out = append(out, listRow{text: "Custom & Designs", head: true})
+			break
+		}
 	}
 	if s.vesselMatches(idx) {
-		if idx == s.loadoutIdx {
-			cursorLine = len(lines)
-		}
-		lines = append(lines, widgets.WindowLine{Text: s.craftRow(idx, "✎ Custom…  build-your-own  · assemble a stage stack")})
+		add("✎ Custom…  build-your-own  · assemble a stage stack", "")
 	}
 	idx++
 	for i, d := range s.designs {
-		if !s.vesselMatches(idx) {
-			if len(s.designStagesAt(i)) > 0 {
-				n++
-			}
-			idx++
-			continue
-		}
-		if idx == s.loadoutIdx {
-			cursorLine = len(lines)
-		}
-		if len(s.designStagesAt(i)) > 0 {
-			lines = append(lines, widgets.WindowLine{Text: s.craftRowSplit(idx, grid[n].head, grid[n].tail)})
-			n++
-		} else {
+		resolved := len(s.designStagesAt(i)) > 0
+		switch {
+		case !s.vesselMatches(idx):
+		case resolved:
+			gridRow()
+		default:
 			// R4 #8: an unresolvable design has no stats to show; say why.
 			noun := "parts"
 			if len(d.Loadout.Parts) == 1 {
 				noun = "part"
 			}
-			row := fmt.Sprintf("✎ %s  saved design  · %d %s, missing from catalog", d.Name(), len(d.Loadout.Parts), noun)
-			lines = append(lines, widgets.WindowLine{Text: s.craftRow(idx, row)})
+			add(fmt.Sprintf("✎ %s  saved design  · %d %s, missing from catalog", d.Name(), len(d.Loadout.Parts), noun), "")
+		}
+		if resolved {
+			n++
 		}
 		idx++
 	}
-	if len(lines) == 0 {
-		lines = append(lines, widgets.WindowLine{Text: "  " + s.theme.Dim.Render(fmt.Sprintf("(no vessel matches %q)", string(s.find)))})
-	}
-	return lines, cursorLine
+	return out, cursor
 }
 
 // catalogRow is one catalog row's facts before layout: the columned figures
@@ -1432,325 +1349,9 @@ func catalogLevel(rows []catalogRow, width int) int {
 	return 2
 }
 
-// craftTypeRowsFor picks the CRAFT TYPE window's row budget for a given
-// terminal height: whatever is left after fixedLines (every other line Render emits — the
-// title, VESSEL TYPE header, POSITION/PARENT BODY/ALTITUDE/DIRECTION, the
-// footer, and the STACK editor when Custom is selected) so the rest of the
-// form is never pushed off screen by the catalog window itself. height<=0
-// means "no budget" (tests, and any caller with nothing to fit into) —
-// the catalog renders unwindowed, matching the pre-#373 behavior. Never
-// drops below 1 so the cursor's own row always renders.
-func craftTypeRowsFor(height, fixedLines int) int {
-	if height <= 0 {
-		return 0 // widgets.Window treats <=0 as "show everything"
-	}
-	avail := height - fixedLines
-	if avail < 1 {
-		avail = 1
-	}
-	return avail
-}
-
-// spawnLegend is the key legend on the frame's bottom edge.
-const spawnLegend = "[tab] field · [←/→] cycle · [f] system filter · [enter] spawn · [esc] cancel"
-
-// The other two moments of the number fields (GK Q5, #589): the bottom edge
-// follows what Enter and Esc do right now.
-const (
-	spawnLegendVessel      = "[tab] field · [↑/↓] vessel · [/] find · [f] system filter · [enter] spawn · [esc] cancel"
-	spawnLegendFind        = "[type] a name · [↑/↓] pick · [enter] keep it · [esc] clear"
-	spawnLegendNumberField = "[tab] field · [←/→] step · [enter] type a number · [f] system filter · [esc] cancel"
-	spawnLegendRecover     = "[tab] field · [←/→] LZ · drone ship · none · [space] next stage · [f] system filter · [enter] spawn · [esc] cancel"
-	spawnLegendRecoverShip = "[tab] field · [←/→] LZ · drone ship · none · [space] next stage · [enter] type km · [esc] cancel"
-	spawnLegendNumberBox   = "[0-9] type · [backspace] erase · [enter] keep this number · [esc] put the old one back"
-)
-
-// legend picks the bottom edge for the form's current moment: a typing box is
-// open (Enter keeps, Esc puts the old number back); focused on ALTITUDE or
-// INCLINATION with Enter about to open a box; otherwise Enter spawns.
-func (s *SpawnCraft) legend() string {
-	switch {
-	case s.finding:
-		return spawnLegendFind
-	case s.altEditing || s.inclEditing || s.recEditing:
-		return spawnLegendNumberBox
-	case s.fieldIdx == recoverFieldIdx && s.recoverOffered() && !s.recLeftBox && s.recoverPick(min(s.recCur, len(s.recoverGroups())-1)).Mode == spacecraft.RecoverShip:
-		return spawnLegendRecoverShip
-	case s.fieldIdx == recoverFieldIdx:
-		return spawnLegendRecover
-	case s.fieldIdx == 0:
-		return spawnLegendVessel
-	case s.posMode == posOrbit && !s.altBandEmpty &&
-		((s.fieldIdx == 3 && !s.altLeftBox) || (s.fieldIdx == inclFieldIdx && !s.inclLeftBox)):
-		return spawnLegendNumberField
-	}
-	return spawnLegend
-}
-
-// Render returns the form inside the shared frame (B11 / G9 Q4): the
-// VESSEL TYPE catalog in a box on the left (windowed to the box), the
-// POSITION / PARENT BODY / ALTITUDE (or LAUNCH SITE) / DIRECTION fields as
-// titled boxes on the right, the STACK editor under the catalog when
-// Custom is selected, and the legend on the bottom edge. width x height
-// is the whole framed block (the App's Title Row sits above it); height<=0
-// disables the windowing clamp (shows the whole catalog), handy for tests
-// and any caller with no height budget.
-func (s *SpawnCraft) Render(width, height int) string {
-	lw, rw := spawnWidths(width)
-
-	right := s.positionBoxes(rw)
-
-	// Field 0: "/ to search" over the windowed catalog (category headers,
-	// loadouts, Custom & Designs), see craftTypeLines/widgets.Window. The
-	// system lines (scale, hidden vessels) went, Jason 2026-12-14; [f] still
-	// filters and the legend says so.
-	head := []string{"  " + s.theme.Dim.Render("/ to search"), ""}
-
-	var stack []string
-	if s.IsCustomSelected() {
-		stack = formBox(s.theme, s.boxTitle(stackFieldIdx, "STACK (bottom → top)"), s.stackLines(), lw)
-	}
-
-	catalogLines, cursorLine := s.craftTypeLines(lw - 2)
-	// box overhead: top edge + title + bottom edge; the frame adds two rows.
-	budget := craftTypeRowsFor(height, 5+len(head)+len(stack))
-	rendered := widgets.Window(catalogLines, cursorLine, budget)
-	// Safety net: widgets.Window's pinned header + "N more" markers add up
-	// to 3 lines on top of budget (documented on Window), which
-	// craftTypeRowsFor's estimate doesn't account for. Drop marker/pin
-	// lines first (cheapest to lose) before ever touching a content row,
-	// so the cursor's own row is the last thing trimmed.
-	if height > 0 {
-		if over := 5 + len(head) + len(stack) + len(rendered) - height; over > 0 {
-			trimmed := rendered[:0]
-			dropped := 0
-			for _, r := range rendered {
-				if dropped < over && r.Kind != widgets.LineContent {
-					dropped++
-					continue
-				}
-				trimmed = append(trimmed, r)
-			}
-			rendered = trimmed
-		}
-	}
-	ls := append([]string{}, head...)
-	for _, r := range rendered {
-		ls = append(ls, r.Text)
-	}
-	title := s.boxTitle(0, "VESSEL TYPE")
-	if s.finding {
-		title += "  find: " + string(s.find) + "▏"
-	}
-	left := formBox(s.theme, title, ls, lw)
-	left = append(left, stack...)
-
-	return formFrame(s.theme, joinBoxes(left, right, lw, 1), width, height, s.theme.Footer.Render(s.legend()))
-}
-
-// spawnWidths splits a framed block of the given width into the catalog
-// column and the field-box column (a one-cell gutter between).
-func spawnWidths(width int) (lw, rw int) {
-	inner := width - 2*frameInset
-	rw = clampI(inner*29/100, 40, 48)
-	return inner - rw - 1, rw
-}
-
-// boxTitle is a field box's title: bold cyan (the Title style) while the
-// field has focus, plain cyan otherwise, so focus needs no triangle of its
-// own (B11 / G9 Q5). formBox renders titles in Primary; the focused one
-// carries its own bold on top.
-func (s *SpawnCraft) boxTitle(idx int, label string) string {
-	if s.fieldIdx == idx {
-		return s.theme.Title.Render(label)
-	}
-	return label
-}
-
-// stackLines is the STACK editor's body, shown only when Custom is
-// selected (v0.10.1+): the working stack bottom to top, the catalog
-// part-picker, and the add/remove key hints. Field idx 5 (stackFieldIdx).
-func (s *SpawnCraft) stackLines() []string {
-	var lines []string
-	if len(s.customStages) == 0 {
-		lines = append(lines, "  "+s.theme.Dim.Render("(empty: pick a part below and press [a] to add)"))
-	} else {
-		// v0.14 / ADR 0011: the Dock Seam splits the stack into the
-		// linear firing core (bottom) and the docked nose payload (top
-		// nosePayloadCount stages). seam == len means no seam (linear).
-		seam := len(s.customStages) - s.nosePayloadCount
-		for i := len(s.customStages) - 1; i >= 0; i-- {
-			if s.nosePayloadCount > 0 && i == seam-1 {
-				lines = append(lines, "  "+s.theme.Warning.Render(
-					"── dock seam ──  (above = nose payload, [U]ndock to release)"))
-			}
-			st := s.customStages[i]
-			var tag string
-			switch {
-			case s.nosePayloadCount > 0 && i >= seam:
-				tag = "nose payload"
-			case i == 0:
-				tag = "bottom/fires first"
-			case s.nosePayloadCount > 0 && i == seam-1:
-				tag = "core survivor"
-			case i == len(s.customStages)-1:
-				tag = "top/core"
-			default:
-				tag = "mid"
-			}
-			eng := fmt.Sprintf("%s @ %.0fs", readout.ThrustCell(st.Thrust), st.Isp)
-			if st.Thrust == 0 {
-				eng = "RCS-only"
-			}
-			lines = append(lines, "  "+s.theme.Primary.Render(
-				fmt.Sprintf("%s  dry %s fuel %s  %s  (%s)",
-					padCells(st.Name, 7), readout.Mass(st.DryMass), readout.Mass(st.FuelMass), eng, tag)))
-		}
-	}
-	// Catalog part-picker line.
-	lines = append(lines, "")
-	pid := s.pickedPartID()
-	if m, ok := spacecraft.StageCatalog[pid]; ok {
-		// Show combined mass/engine for the module the pick contributes —
-		// a multi-stage module (the 2-stage lander) reads as one unit
-		// with its bottom stage's engine firing first.
-		stages, _ := spacecraft.BuildModule(pid)
-		name := m.Name
-		eng := "RCS-only"
-		if lit := spacecraft.LitSetStage(stages); lit.Thrust > 0 {
-			eng = fmt.Sprintf("%s @ %.0fs", readout.ThrustCell(lit.Thrust), lit.Isp)
-		}
-		if len(stages) > 1 {
-			name = fmt.Sprintf("%s (%d-stage)", m.Name, len(stages))
-		}
-		pickLabel := fmt.Sprintf("%s  [%s]  dry %s fuel %s  %s",
-			name, m.Tier,
-			readout.Mass(spacecraft.SumDryMass(stages)), readout.Mass(spacecraft.SumFuelMass(stages)), eng)
-		lines = append(lines, "  "+s.fieldValue(stackFieldIdx, "part: "+pickLabel))
-	}
-	lines = append(lines, "  "+s.theme.Footer.Render(
-		"[←/→] pick part  [a] add on top  [x] remove top  [d] dock seam"))
-	return lines
-}
-
-// parentStatsLine is the PARENT BODY box's second line: surface gravity and
-// mean radius through the readout helpers, `g 9.807 m/s²  R 6371 km`.
+// parentStatsLine is the Body row's note: surface gravity and mean radius.
 func parentStatsLine(pb bodies.CelestialBody) string {
 	return fmt.Sprintf("g %s  R %s", bodyGravity(pb), readout.Distance(pb.RadiusMeters()))
-}
-
-// positionBoxes is the right-hand column: one titled box per field.
-func (s *SpawnCraft) positionBoxes(rw int) []string {
-	var out []string
-	box := func(idx int, title string, lines []string) {
-		out = append(out, formBox(s.theme, s.boxTitle(idx, title), lines, rw)...)
-	}
-	width := rw
-	// Field 1: position mode, a tri-state cycle. orbit (uses PARENT
-	// + ALTITUDE + DIRECTION below); alongside (25 m port to port ahead
-	// of the active nose, outside the gate; all three ignored);
-	// launchpad (surface, parent + LATITUDE only, direction ignored).
-	var posLabel string
-	switch s.posMode {
-	case posAlongside:
-		posLabel = "alongside (25 m port to port)"
-	case posLaunchpad:
-		posLabel = "launchpad (surface, co-rotating)"
-	default:
-		posLabel = "circular orbit"
-	}
-	posLines := []string{"  " + s.fieldValue(1, posLabel)}
-	if s.posMode == posOrbit {
-		posLines = append(posLines, s.inclinationLines()...)
-	}
-	// ADR 0031 / S9: when the selected craft can't lift off the selected
-	// parent, the cycle skips launchpad: note why, so the missing option
-	// doesn't read as a bug.
-	if !s.launchpadAllowed() {
-		note := "launchpad unavailable, TWR < 1 on this body"
-		if pb := s.currentParent(); pb != nil {
-			note = fmt.Sprintf("launchpad unavailable, can't lift off %s (TWR < 1)", pb.EnglishName)
-		}
-		for _, ln := range wrapText(note, rw-6) {
-			posLines = append(posLines, "  "+s.theme.Dim.Render(ln))
-		}
-	}
-	box(1, "POSITION", posLines)
-
-	// Field-3 + field-4 dim/disable masks vary by mode:
-	// - orbit:     all three orbit-defining fields enabled
-	// - alongside: parent + alt + direction all dimmed
-	// - launchpad: parent + latitude (replaces alt) enabled,
-	//              direction dimmed
-	dimParent := s.posMode == posAlongside
-	dimAlt := s.posMode != posOrbit
-	dimDir := s.posMode != posOrbit
-
-	// Field 2: parent body, a single-line cycle.
-	// The name rides the cycle row; gravity and radius sit on their own
-	// line, because the longest names (18 cells) leave no room for both
-	// readouts inside the 32-cell label budget at the 140x40 Design Size.
-	parentLabel := "(none)"
-	var parentLines []string
-	if pb := s.currentParent(); pb != nil {
-		parentLabel = pb.EnglishName
-	}
-	parentLines = append(parentLines, "  "+s.fieldValueDimmed(2, parentLabel, dimParent))
-	if pb := s.currentParent(); pb != nil {
-		parentLines = append(parentLines, "  "+s.theme.Dim.Render(parentStatsLine(*pb)))
-	}
-	box(2, "PARENT BODY", parentLines)
-
-	// Field 3: altitude (orbit) or launch site (launchpad), a preset cycle.
-	if s.posMode == posLaunchpad {
-		site := sim.LaunchSites[s.latIdx]
-		siteName := sim.LaunchSiteLabel(s.systemName, site)
-		hemi := "N"
-		latAbs := site.LatitudeDeg
-		if latAbs < 0 {
-			hemi = "S"
-			latAbs = -latAbs
-		}
-		lonHemi := "E"
-		lonAbs := site.LongitudeEastDeg
-		if lonAbs < 0 {
-			lonHemi = "W"
-			lonAbs = -lonAbs
-		}
-		// Special case: Equator + North Pole have no meaningful
-		// longitude (great circle / pole): show coords without
-		// the longitude when the offset is 0 to keep the label
-		// readable.
-		var siteLabel string
-		if site.LongitudeEastDeg == 0 && (site.LatitudeDeg == 0 || site.LatitudeDeg == 90) {
-			siteLabel = fmt.Sprintf("%s  (%.2f° %s)", siteName, latAbs, hemi)
-		} else {
-			siteLabel = fmt.Sprintf("%s  (%.2f° %s, %.2f° %s)",
-				siteName, latAbs, hemi, lonAbs, lonHemi)
-		}
-		box(3, "LAUNCH SITE", []string{"  " + s.fieldValueDimmed(3, siteLabel, false)})
-	} else {
-		altLines := []string{"  " + s.altitudeValueLine(dimAlt)}
-		if !dimAlt {
-			altLines = append(altLines, s.altitudeNoteLines(width)...)
-		}
-		box(3, "ALTITUDE", altLines)
-	}
-
-	// Field 4: direction, a toggle. Ignored in launchpad mode.
-	dirLabel := "prograde"
-	if s.retrograde {
-		dirLabel = "retrograde"
-	}
-	dirLine := s.fieldValueDimmed(4, dirLabel, dimDir)
-	if s.preset != nil && !dimDir {
-		dirLine = s.theme.Dim.Render("prograde  set by the " + s.preset.Label)
-	}
-	box(4, "DIRECTION", []string{"  " + dirLine})
-	if s.recoverOffered() {
-		box(recoverFieldIdx, "RECOVER", s.recoverLines())
-	}
-	return out
 }
 
 // bandWarning classifies the focused (parent, altitude) against the
@@ -1778,7 +1379,7 @@ func (s *SpawnCraft) positionBoxes(rw int) []string {
 // Returns the line text plus whether it should render with warning
 // styling (⚠ lines) or neutral styling (the relay-class reframe).
 func (s *SpawnCraft) bandWarning() (text string, isWarning bool) {
-	if s.bandCoverage == nil || s.posMode != posOrbit || s.altBandEmpty {
+	if s.bandCoverage == nil || s.mode() != posOrbit || s.altBandEmpty {
 		return "", false
 	}
 	if s.parentIdx < 0 || s.parentIdx >= len(s.parentBodies) {
@@ -1811,100 +1412,6 @@ func (s *SpawnCraft) bandWarning() (text string, isWarning bool) {
 	return "", false
 }
 
-// altitudeValueLine renders field 3's value in orbit/alongside mode (ADR
-// 0044 §1/§6): the dimmed (ignored) label in alongside mode, the typed-edit
-// box while it's open, a "no orbit here" placeholder over an Empty Orbit
-// Band, or the normal focused/unfocused cycle-field display otherwise.
-func (s *SpawnCraft) altitudeValueLine(dimmed bool) string {
-	label := altKmLabel(s.altM)
-	if dimmed {
-		return s.fieldValueDimmed(3, label, true)
-	}
-	if s.altEditing {
-		return s.theme.Warning.Render(fmt.Sprintf("[%s_] km", s.altInput))
-	}
-	if s.altBandEmpty {
-		return s.theme.Dim.Render("——  no orbit here")
-	}
-	if s.preset != nil {
-		label = s.preset.Label
-	}
-	val := s.fieldValue(3, label)
-	if s.fieldIdx == 3 && s.altLeftBox {
-		val += "  " + s.theme.Footer.Render("Enter now launches")
-	}
-	return val
-}
-
-// altitudeNoteLines renders the feedback line(s) under ALTITUDE (ADR 0044
-// §4/§6). An Empty Orbit Band's ✕ explanation (from sim.ClampToOrbitBand's
-// note, verbatim, word-wrapped to width) wins outright since Enter is dead
-// there and nothing else applies. Otherwise the clamp move (↳, also
-// verbatim) and the comms band warning (⚠) are independent facts about the
-// SAME number and both render when both are live, clamp first.
-//
-// Review finding #2: this used to let the clamp note win outright, on the
-// premise (the ADR's own scope-exclusion note) that "the ↳ line replaces
-// the vertical space the ⚠ line already occupies." That reasoning holds
-// for a TRANSIENT clamp — the player just typed or arrowed past an edge,
-// the note explains the bounce, and it will go quiet again once they move
-// off it. It does not hold for a body whose Orbit Band ceiling sits below
-// the 500km Reset default (Enceladus at 157km, Lumen's Mote at 75km): the
-// form opens ALREADY clamped, so altNote is non-empty from the very first
-// frame, and the comms warning — a standing property of the spawn, not
-// feedback about a keypress — never rendered at all unless the player
-// happened to nudge an arrow first. Showing both (one extra line, in the
-// already-tracked #373 form-height budget) means a comms-relevant spawn at
-// a low-ceiling body is never silently hidden behind a number.
-func (s *SpawnCraft) altitudeNoteLines(width int) []string {
-	if s.altEditing {
-		return nil
-	}
-	if s.altBandEmpty {
-		innerWidth := width - 6
-		wrapped := wrapText(s.altNote, innerWidth)
-		out := make([]string, 0, len(wrapped))
-		for i, ln := range wrapped {
-			text := "✕ " + ln
-			if i > 0 {
-				text = "  " + ln
-			}
-			out = append(out, "    "+s.theme.Alert.Render(text))
-		}
-		return out
-	}
-	var out []string
-	if s.preset != nil {
-		if body := s.currentParent(); body != nil {
-			p := s.preset
-			out = append(out,
-				"    "+fmt.Sprintf("%s x %s km · %s° · %d h", sim.CommaKm(p.PeriAltM(*body)), sim.CommaKm(p.ApoAltM(*body)), strconv.FormatFloat(p.InclDeg, 'f', -1, 64), int(p.PeriodS(*body)/3600+0.5)),
-				"    "+s.theme.Dim.Render(p.Note))
-		}
-	}
-	if s.altNote != "" {
-		for i, ln := range wrapText("↳ "+s.altNote, width-6) {
-			if i > 0 {
-				ln = "  " + ln
-			}
-			out = append(out, "    "+s.theme.Warning.Render(ln))
-		}
-	}
-	if warn, isWarning := s.bandWarning(); warn != "" {
-		style := s.theme.Warning
-		if !isWarning {
-			style = s.theme.Dim
-		}
-		for i, ln := range wrapText(warn, width-6) {
-			if i > 0 {
-				ln = "  " + ln
-			}
-			out = append(out, "  "+style.Render(ln))
-		}
-	}
-	return out
-}
-
 // spawnCommsProfile derives the comms-relevant shape of a stage list the
 // way vessel construction does: crewed if any stage carries a crewed
 // command source, the best stage antenna's rated range (zero → the caller
@@ -1930,66 +1437,6 @@ func spawnCommsProfile(stages []spacecraft.Stage) (crewed bool, antennaRangeM fl
 	craft := spacecraft.Spacecraft{Stages: stages}
 	craft.SyncFields()
 	return craft.Crewed, craft.AntennaRangeM, craft.AntennaKind == spacecraft.AntennaRelay && craft.Controllable
-}
-
-// craftRow renders one selectable CRAFT TYPE row (a catalog loadout, the
-// Custom entry, or a saved design) at selectable index `idx`: the cursor
-// marker plus the row's selection styling — warning when the cursor is on it
-// and CRAFT TYPE is focused, primary when selected-but-unfocused, dim
-// otherwise. Factored from the three formerly-duplicated row blocks (ADR 0031
-// / S8). Group headers are rendered inline by Render and are not rows.
-func (s *SpawnCraft) craftRow(idx int, label string) string {
-	marker := "  "
-	row := s.theme.Dim.Render(label)
-	if s.loadoutIdx == idx {
-		marker = s.theme.Primary.Render("▸") + " "
-		if s.fieldIdx == 0 {
-			row = s.theme.Warning.Render(label)
-		} else {
-			row = s.theme.Primary.Render(label)
-		}
-	}
-	return " " + marker + row
-}
-
-// craftRowSplit is craftRow for a columned catalog row: head in the row's
-// state style (plain unselected, Primary / Warning when selected), tail in
-// Dim always, so the description recedes behind the figures (#595).
-func (s *SpawnCraft) craftRowSplit(idx int, head, tail string) string {
-	marker := "  "
-	row := head
-	if s.loadoutIdx == idx {
-		marker = s.theme.Primary.Render("▸") + " "
-		if s.fieldIdx == 0 {
-			row = s.theme.Warning.Render(head)
-		} else {
-			row = s.theme.Primary.Render(head)
-		}
-	}
-	if tail != "" {
-		row += "  " + s.theme.Dim.Render(tail)
-	}
-	return " " + marker + row
-}
-
-// fieldValue returns the rendered value, with cycle hints when the
-// field is focused.
-func (s *SpawnCraft) fieldValue(idx int, label string) string {
-	// ‹ value › is the one "left/right changes this" mark (B11 / G9 Q5).
-	if s.fieldIdx == idx {
-		return s.theme.Warning.Render("‹ " + label + " ›")
-	}
-	return "‹ " + label + " ›"
-}
-
-// fieldValueDimmed is fieldValue with an "inactive" state — used
-// for orbit-defining fields when POSITION = alongside makes them
-// irrelevant. v0.8.3+.
-func (s *SpawnCraft) fieldValueDimmed(idx int, label string, dimmed bool) string {
-	if dimmed {
-		return s.theme.Dim.Render(label + "  (ignored)")
-	}
-	return s.fieldValue(idx, label)
 }
 
 // currentParent returns the body the cursor is on, or nil.
@@ -2018,4 +1465,3 @@ func (s *SpawnCraft) designStagesAt(i int) []spacecraft.Stage {
 	}
 	return s.designStages[i]
 }
-

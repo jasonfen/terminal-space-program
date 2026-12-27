@@ -79,7 +79,6 @@ func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
 		want   string
 	}{
 		{"missions", screenMissions, "Missions"},
-		{"spawn", screenSpawn, "Spawn vessel"},
 		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
 		{"session", screenSession, "Session"},
 		{"bodyinfo", screenBodyInfo, "Body info"},
@@ -245,7 +244,6 @@ var formFrameScreens = []struct {
 	setup  func(a *App) // optional: load what the screen renders
 }{
 	{"missions", screenMissions, nil},
-	{"spawn", screenSpawn, nil},
 	{"vab", screenVAB, nil},
 	{"session", screenSession, nil},
 	{"bodyinfo", screenBodyInfo, nil},
@@ -330,7 +328,7 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 		screen screenID
 		open   screens.MenuAction
 	}{
-		{"settings", screenSettings, screens.MenuActionNone}, {"spawn", screenSpawn, screens.MenuActionNone},
+		{"settings", screenSettings, screens.MenuActionNone}, {"spawn", screenSpawn, screens.MenuActionNewVessel},
 		{"vab", screenVAB, screens.MenuActionVAB}, {"saves", screenSaves, screens.MenuActionSave},
 		{"help", screenHelp, screens.MenuActionNone},
 	} {
@@ -350,6 +348,10 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 	}{{"settings", screenSettings}, {"spawn", screenSpawn}} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
+		if tc.screen == screenSpawn { // the values are on step 2
+			a.openSpawn()
+			a.Update(keytest.Code(tea.KeyEnter))
+		}
 		if !strings.Contains(stripANSIForTest(a.View().Content), "‹ ") {
 			t.Errorf("%s: no ‹ value › cycling mark on screen", tc.name)
 		}

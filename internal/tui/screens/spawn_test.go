@@ -8,29 +8,20 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
-// The vessel list opens with VESSEL TYPE and "/ to search" under it, and no
-// system lines (Jason, 2026-12-14: the scale and hidden-vessel notes went),
-// whether the list is filtered to the system or showing all.
-func TestSpawnListOpensWithTheSearchHint(t *testing.T) {
+// The vessel list offers [/] find on its key line, and no system lines (Jason,
+// 2026-12-14), whether filtered to the system or showing all.
+func TestSpawnListOffersFind(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	for _, all := range []bool{false, true} {
 		if all {
 			s.HandleKey("f")
 		}
-		lines := strings.Split(s.Render(DesignWidth, DesignHeight), "\n")
-		at := -1
-		for i, l := range lines {
-			if strings.Contains(l, "VESSEL TYPE") {
-				at = i
-				break
-			}
+		out := stripANSI(s.Render(DesignWidth, DesignHeight))
+		if !strings.Contains(out, "[/] find") {
+			t.Errorf("show all %v: no [/] find on the key line:\n%s", all, out)
 		}
-		if at < 0 || at+1 >= len(lines) || !strings.Contains(lines[at+1], "/ to search") {
-			t.Errorf("show all %v: the line under VESSEL TYPE is not \"/ to search\":\n%s", all, strings.Join(lines[:min(len(lines), 8)], "\n"))
-		}
-		out := strings.Join(lines, "\n")
-		for _, gone := range []string{"this system", "km/s to orbit", "hidden", "showing all systems"} {
+		for _, gone := range []string{"this system ", "km/s to orbit", "hidden", "showing all systems"} {
 			if strings.Contains(out, gone) {
 				t.Errorf("show all %v: the list still says %q", all, gone)
 			}
@@ -38,10 +29,9 @@ func TestSpawnListOpensWithTheSearchHint(t *testing.T) {
 	}
 }
 
-// selectCustom cycles the CRAFT TYPE field to the synthetic
-// "Custom…" row (one past the last catalog loadout).
+// selectCustom walks step 1 to the "Custom…" row.
 func selectCustom(s *SpawnCraft) {
-	s.fieldIdx = 0
+	s.step = stepVessel
 	for !s.IsCustomSelected() {
 		s.HandleKey("right")
 	}
@@ -82,69 +72,50 @@ func TestSpawnCustomEntryReachableAndEmpty(t *testing.T) {
 	}
 }
 
-// TestSpawnStackFieldReachableOnlyInCustom — the STACK field (Tab
-// stop 5) must be unreachable for catalog loadouts and reachable
-// only once Custom is selected.
-func TestSpawnStackFieldReachableOnlyInCustom(t *testing.T) {
+// The stack builder is Custom's own step: a catalog vessel never shows it.
+func TestSpawnStackStepOnlyForCustom(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
-
-	// Non-custom: Tab through a full cycle never lands on stackFieldIdx.
-	for i := 0; i < 12; i++ {
-		s.HandleKey("tab")
-		if s.fieldIdx == stackFieldIdx {
-			t.Fatalf("STACK field reached on a non-custom loadout (fieldIdx=%d)", s.fieldIdx)
-		}
+	s.HandleKey("enter")
+	if s.step != stepWhere {
+		t.Fatalf("enter on a catalog vessel: step %v, want where", s.step)
 	}
-
+	s.HandleKey("esc")
 	selectCustom(s)
-	seen := false
-	for i := 0; i < 12; i++ {
-		s.HandleKey("tab")
-		if s.fieldIdx == stackFieldIdx {
-			seen = true
-			break
-		}
-	}
-	if !seen {
-		t.Error("STACK field never reached while Custom selected")
-	}
-
-	// Leaving Custom while parked on STACK must not strand the cursor.
-	s.fieldIdx = stackFieldIdx
-	s.loadoutIdx = 0 // off Custom
-	s.HandleKey("tab")
-	if s.fieldIdx == stackFieldIdx {
-		t.Error("cursor stranded on STACK after leaving Custom")
+	s.HandleKey("enter")
+	if s.step != stepStack {
+		t.Fatalf("enter on Custom: step %v, want the stack", s.step)
 	}
 }
 
-// TestSpawnTabFromCustomReachesStackFirst — the STACK editor renders
-// directly below CRAFT TYPE, so Tab from the Custom craft-type must land
-// on STACK next (not skip past it to POSITION). Shift+Tab back returns to
-// CRAFT TYPE, and Tab onward from STACK continues to POSITION (field 1).
-func TestSpawnTabFromCustomReachesStackFirst(t *testing.T) {
+// An empty stack cannot go on; a built one goes to step 3, and esc walks back
+// with the stack kept.
+func TestSpawnCustomStepsForwardAndBack(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	selectCustom(s)
-
-	if s.fieldIdx != 0 {
-		t.Fatalf("after selecting Custom, focus should be on CRAFT TYPE (0), got %d", s.fieldIdx)
+	s.HandleKey("enter")
+	if a := s.HandleKey("enter"); a != SpawnActionEmptyStack || s.step != stepStack {
+		t.Fatalf("enter on an empty stack: %v step %v", a, s.step)
 	}
-	s.HandleKey("tab")
-	if s.fieldIdx != stackFieldIdx {
-		t.Errorf("Tab from Custom CRAFT TYPE = field %d, want STACK (%d)", s.fieldIdx, stackFieldIdx)
+	s.HandleKey("a")
+	s.HandleKey("enter")
+	if s.step != stepWhere || !strings.Contains(stripANSI(s.Render(DesignWidth, DesignHeight)), "step 3 of 3") {
+		t.Fatalf("a built stack did not reach step 3 (step %v)", s.step)
 	}
-	// Shift+Tab returns to CRAFT TYPE.
-	s.HandleKey("shift+tab")
-	if s.fieldIdx != 0 {
-		t.Errorf("shift+Tab from STACK = field %d, want CRAFT TYPE (0)", s.fieldIdx)
+	if out := stripANSI(s.Render(DesignWidth, DesignHeight)); !strings.Contains(out, "[esc] back to the stack") {
+		t.Errorf("step 3's key line does not say esc goes to the stack:\n%s", out)
 	}
-	// Tab past STACK continues to POSITION (field 1).
-	s.HandleKey("tab") // → STACK
-	s.HandleKey("tab") // → POSITION
-	if s.fieldIdx != 1 {
-		t.Errorf("Tab from STACK = field %d, want POSITION (1)", s.fieldIdx)
+	s.HandleKey("esc")
+	if s.step != stepStack || len(s.customStages) != 1 {
+		t.Fatalf("esc from step 3: step %v stages %d", s.step, len(s.customStages))
+	}
+	s.HandleKey("esc")
+	if s.step != stepVessel || !s.IsCustomSelected() {
+		t.Fatalf("esc from the stack: step %v", s.step)
+	}
+	if a := s.HandleKey("esc"); a != SpawnActionCancel {
+		t.Fatalf("esc on step 1: %v", a)
 	}
 }
 
@@ -154,7 +125,7 @@ func TestSpawnStackAddRemove(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	selectCustom(s)
-	s.fieldIdx = stackFieldIdx
+	s.step = stepStack
 
 	first := s.pickedPartID()
 	s.HandleKey("a") // add first catalog part
@@ -182,11 +153,11 @@ func TestSpawnStackAddRemove(t *testing.T) {
 	if got := s.SelectedCustomStages(); len(got) != 1 || got[0].Name != wantBottom.Name {
 		t.Errorf("after remove-top: %v, want single %q", got, wantBottom.Name)
 	}
-	// Add/remove are inert off the STACK field (no global collision).
-	s.fieldIdx = 0
+	// Add/remove are inert off the stack step (no global collision).
+	s.step = stepVessel
 	s.HandleKey("x")
 	if len(s.SelectedCustomStages()) != 1 {
-		t.Error("[x] mutated the stack while off the STACK field")
+		t.Error("[x] mutated the stack while off the stack step")
 	}
 }
 
@@ -214,7 +185,7 @@ func TestSpawnListsSavedDesigns(t *testing.T) {
 	if s.SelectedLoadoutID() != "" {
 		t.Errorf("a design row must blank SelectedLoadoutID, got %q", s.SelectedLoadoutID())
 	}
-	if !strings.Contains(s.Render(80, 0), "Mun Hopper") {
+	if !strings.Contains(s.Render(80, 200), "Mun Hopper") {
 		t.Error("rendered CRAFT TYPE list does not show the saved design")
 	}
 }
@@ -238,7 +209,7 @@ func TestSpawnDockSeamFromCSMLMModule(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	selectCustom(s)
-	s.fieldIdx = stackFieldIdx
+	s.step = stepStack
 
 	pickPart(s, spacecraft.StageModuleApolloCSMLMID)
 	s.HandleKey("a")
@@ -250,7 +221,7 @@ func TestSpawnDockSeamFromCSMLMModule(t *testing.T) {
 	if len(plan) != 1 || plan[0] != 2 {
 		t.Errorf("SelectedNosePayloadPlan = %v, want [2] (the LM as nose payload)", plan)
 	}
-	if !strings.Contains(s.Render(80, 0), "dock seam") {
+	if !strings.Contains(s.Render(80, 200), "dock seam") {
 		t.Error("rendered stack does not show the dock seam divider")
 	}
 }
@@ -262,7 +233,7 @@ func TestSpawnDockSeamCycleAndClamp(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	selectCustom(s)
-	s.fieldIdx = stackFieldIdx
+	s.step = stepStack
 
 	// Two single-stage parts → no seam yet.
 	first := s.pickedPartID()
@@ -301,21 +272,23 @@ func TestSpawnRenderShowsStackEditor(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 
-	if strings.Contains(s.Render(80, 0), "STACK (bottom → top)") {
+	if strings.Contains(s.Render(80, 200), "Build the stack") {
 		t.Error("STACK editor rendered for a non-custom loadout")
 	}
 	selectCustom(s)
-	out := s.Render(80, 0)
+	out := s.Render(80, 200)
 	if !strings.Contains(out, "Custom…") {
 		t.Error("Custom row missing from CRAFT TYPE list")
 	}
-	if !strings.Contains(out, "STACK (bottom → top)") {
+	s.HandleKey("enter")
+	out = s.Render(80, 200)
+	if !strings.Contains(out, "Build the stack") {
 		t.Error("STACK editor not rendered when Custom selected")
 	}
-	s.fieldIdx = stackFieldIdx
+	s.step = stepStack
 	s.HandleKey("a")
 	picked := s.SelectedCustomStages()[0].Name
-	if !strings.Contains(s.Render(80, 0), picked) {
+	if !strings.Contains(s.Render(80, 200), picked) {
 		t.Errorf("rendered stack does not list the added part %q", picked)
 	}
 }
@@ -355,7 +328,7 @@ func TestSpawnUnresolvableDesignSaysWhy(t *testing.T) {
 	}
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", designs, "", "", nil)
-	out := s.Render(120, 0)
+	out := s.Render(120, 200)
 	for _, want := range []string{"2 parts, missing from catalog", "1 part, missing from catalog"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("render lacks %q", want)
@@ -363,54 +336,42 @@ func TestSpawnUnresolvableDesignSaysWhy(t *testing.T) {
 	}
 }
 
-// On VESSEL TYPE ↑/↓ walk the vessel list, as it reads top to bottom, and
-// the legend says so; tab still moves to the next field. On the stacked
-// fields to the right ↑/↓ still step field to field (Jason, 2026-12-14).
+// ↑/↓ and k/j walk the vessel list on step 1 and the rows on step 2, where the
+// vessel no longer moves.
 func TestSpawnUpDownWalkTheVesselList(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
-	if s.fieldIdx != 0 || s.loadoutIdx != 0 {
-		t.Fatalf("form opens on field %d, vessel %d; want VESSEL TYPE, the first vessel", s.fieldIdx, s.loadoutIdx)
+	for _, k := range [][2]string{{"down", "up"}, {"j", "k"}} {
+		s.HandleKey(k[0])
+		if s.loadoutIdx != 1 {
+			t.Errorf("%s: vessel %d, want 1", k[0], s.loadoutIdx)
+		}
+		s.HandleKey(k[1])
+		if s.loadoutIdx != 0 {
+			t.Errorf("%s: vessel %d, want 0", k[1], s.loadoutIdx)
+		}
 	}
-	s.HandleKey("down")
-	if s.fieldIdx != 0 || s.loadoutIdx != 1 {
-		t.Errorf("down on VESSEL TYPE: field %d, vessel %d; want field 0, vessel 1", s.fieldIdx, s.loadoutIdx)
-	}
-	s.HandleKey("up")
-	if s.fieldIdx != 0 || s.loadoutIdx != 0 {
-		t.Errorf("up on VESSEL TYPE: field %d, vessel %d; want field 0, vessel 0", s.fieldIdx, s.loadoutIdx)
-	}
-	if !strings.Contains(s.legend(), "[↑/↓] vessel") {
-		t.Errorf("legend on VESSEL TYPE = %q, want it to name [↑/↓] vessel", s.legend())
-	}
-	s.HandleKey("tab")
-	next := s.fieldIdx
-	if next == 0 {
-		t.Fatal("tab stayed on VESSEL TYPE")
-	}
-	if strings.Contains(s.legend(), "[↑/↓] vessel") {
-		t.Errorf("legend off VESSEL TYPE = %q still offers [↑/↓] vessel", s.legend())
-	}
-	s.HandleKey("down")
-	if s.fieldIdx == next || s.loadoutIdx != 0 {
-		t.Errorf("down off VESSEL TYPE: field %d (was %d), vessel %d; want the next field, vessel unchanged", s.fieldIdx, next, s.loadoutIdx)
-	}
-	s.HandleKey("up")
-	if s.fieldIdx != next {
-		t.Errorf("up: field %d, want back on %d", s.fieldIdx, next)
+	s.HandleKey("enter")
+	first := s.cursorRow(s.rows())
+	for _, k := range [][2]string{{"down", "up"}, {"j", "k"}, {"tab", "shift+tab"}} {
+		s.HandleKey(k[0])
+		if got := s.cursorRow(s.rows()); got != first+1 || s.loadoutIdx != 0 {
+			t.Errorf("%s on step 2: row %d vessel %d", k[0], got, s.loadoutIdx)
+		}
+		s.HandleKey(k[1])
+		if got := s.cursorRow(s.rows()); got != first {
+			t.Errorf("%s on step 2: row %d, want %d", k[1], got, first)
+		}
 	}
 }
 
 // The vessel list has the t card's find line (Jason, 2026-12-14): on VESSEL
 // TYPE `/` opens it, typing narrows the list to names that contain the text
 // and picks the first, ↑/↓ walk the matches only, enter keeps the pick and
-// closes the line, esc clears it with the pick kept. The legend says [/] find.
+// goes on, esc clears it with the pick kept.
 func TestSpawnSlashFindsAVessel(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
-	if !strings.Contains(s.legend(), "[/] find") {
-		t.Errorf("legend on VESSEL TYPE = %q, want [/] find", s.legend())
-	}
 	s.HandleKey("/")
 	if !s.CapturingText() {
 		t.Fatal("/ on VESSEL TYPE did not open the find line")
@@ -431,21 +392,21 @@ func TestSpawnSlashFindsAVessel(t *testing.T) {
 		t.Errorf("down in find: picked %q, want the next heavy match", spacecraft.Loadouts[got].Name)
 	}
 	picked := s.SelectedLoadoutID()
-	if a := s.HandleKey("enter"); a != SpawnActionNone || s.CapturingText() || s.SelectedLoadoutID() != picked {
-		t.Errorf("enter in find: action %v, capturing %v, pick %q; want no spawn, line closed, pick kept", a, s.CapturingText(), s.SelectedLoadoutID())
+	if a := s.HandleKey("enter"); a != SpawnActionNone || s.CapturingText() || s.step != stepWhere || s.SelectedLoadoutID() != picked {
+		t.Errorf("enter in find: action %v, capturing %v, step %v; want step 2 with the pick, no spawn", a, s.CapturingText(), s.step)
 	}
-	if out := s.Render(DesignWidth, DesignHeight); !strings.Contains(out, "Saturn V") {
-		t.Error("after enter the full list did not come back")
+	s.HandleKey("esc")
+	if out := s.Render(DesignWidth, DesignHeight); !strings.Contains(out, "Saturn V") || strings.Contains(out, "find:") {
+		t.Error("back on step 1 the full list did not come back")
 	}
 	s.HandleKey("/")
 	s.HandleKey("z")
+	s.HandleKey("z")
+	if a := s.HandleKey("enter"); a != SpawnActionNone || s.step != stepVessel {
+		t.Errorf("enter with no match went on (step %v)", s.step)
+	}
 	s.HandleKey("esc")
 	if s.CapturingText() || s.SelectedLoadoutID() != picked {
 		t.Errorf("esc in find: capturing %v, pick %q; want the line closed and the pick kept", s.CapturingText(), s.SelectedLoadoutID())
-	}
-	s.HandleKey("tab")
-	s.HandleKey("/")
-	if s.CapturingText() {
-		t.Error("/ off VESSEL TYPE opened a find line")
 	}
 }

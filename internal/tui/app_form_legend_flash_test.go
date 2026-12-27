@@ -19,7 +19,6 @@ func TestFormLegendSurvivesFlash(t *testing.T) {
 		screen screenID
 		legend string
 	}{
-		{"spawn", screenSpawn, "[tab] field"},
 		{"vab", screenVAB, "[esc] back to the menu"},
 		{"settings", screenSettings, "[space] toggle"},
 	}

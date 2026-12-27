@@ -72,18 +72,17 @@ func helpScreenCases() []helpScreenCase {
 		{"spawn form on ALTITUDE", screenSpawn, "    SPAWN FORM ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
-			for i := 0; i < 4; i++ {
-				a.Update(keytest.Code(tea.KeyTab))
-			}
+			press(a, "enter")
+			press(a, "down")
+			press(a, "down")
 			return a
 		}, ""},
 		{"spawn ALTITUDE box with a half-typed number", screenSpawn, "    SPAWN FORM ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
-			for i := 0; i < 4; i++ {
-				a.Update(keytest.Code(tea.KeyTab))
-			}
 			press(a, "enter")
+			press(a, "down")
+			press(a, "down")
 			press(a, "7")
 			press(a, "7")
 			press(a, "7")
@@ -223,10 +222,9 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 func TestF1KeepsTheSpawnBoxLive(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "n")
-	for i := 0; i < 4; i++ {
-		a.Update(keytest.Code(tea.KeyTab))
-	}
 	press(a, "enter")
+	press(a, "down")
+	press(a, "down")
 	press(a, "6")
 	press(a, "6")
 	press(a, "6")

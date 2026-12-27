@@ -112,7 +112,7 @@ func TestSelectedLoadoutIDWalksGroupedOrder(t *testing.T) {
 // v0.24 design rows). With the filter off, Custom sits at len(LoadoutOrder).
 func TestCustomCyclingStillReachesCustomAndDesigns(t *testing.T) {
 	s := formShowAll()
-	s.fieldIdx = 0
+	s.step = stepVessel
 	for !s.IsCustomSelected() {
 		s.HandleKey("right")
 	}
@@ -126,7 +126,7 @@ func TestCustomCyclingStillReachesCustomAndDesigns(t *testing.T) {
 // ADR 0031 / S8).
 func TestRenderShowsCategoryHeaders(t *testing.T) {
 	s := formShowAll()
-	out := s.Render(100, 0)
+	out := s.Render(100, 200)
 	for _, g := range s.groupedLoadouts() {
 		if !strings.Contains(out, g.label) {
 			t.Errorf("render missing category header %q", g.label)

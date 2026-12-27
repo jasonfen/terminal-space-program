@@ -13,13 +13,13 @@ func TestSpawnFormOrionRows(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	s.showAll = true
-	out := stripANSI(s.Render(140, 0))
+	out := stripANSI(s.Render(140, 200))
 	group := ""
 	rows := map[string]string{}
 	groupOf := map[string]string{}
 	for _, ln := range strings.Split(out, "\n") {
 		if r := []rune(ln); len(r) > 98 {
-			ln = string(r[:98]) // the VESSEL TYPE box only
+			ln = string(r) // a vessel row
 		}
 		txt := strings.TrimSpace(strings.Trim(ln, "│ "))
 		switch txt {

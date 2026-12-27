@@ -8,24 +8,21 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// catalogPlainRows renders the real CRAFT TYPE catalog (craftTypeLines, the
+// catalogPlainRows renders the real CRAFT TYPE catalog (vesselRows, the
 // seam Render uses) at the given width and returns the colourless text of
 // every catalog row, headers and the Custom entry excluded.
 func catalogPlainRows(t *testing.T, th Theme, width int) (plain, raw []string) {
 	t.Helper()
 	s := NewSpawnCraft(th)
 	s.showAll = true
-	lines, _ := s.craftTypeLines(width)
-	for _, l := range lines {
-		if l.IsHeader {
-			continue
-		}
-		p := ansiRE.ReplaceAllString(l.Text, "")
-		if strings.Contains(p, "Custom…") {
+	rows, _ := s.vesselRows(width)
+	for _, l := range renderList(th, rows, -1, len(rows)) {
+		p := ansiRE.ReplaceAllString(l, "")
+		if strings.Contains(p, "Custom…") || !strings.Contains(p, "dry ") {
 			continue
 		}
 		plain = append(plain, p)
-		raw = append(raw, l.Text)
+		raw = append(raw, l)
 	}
 	if len(plain) < 10 {
 		t.Fatalf("catalog rendered only %d rows; instrument is not seeing the catalog", len(plain))
@@ -122,9 +119,9 @@ func TestSpawnFormLunarRelayCarrierRow(t *testing.T) {
 	s.Reset(nil, "", nil, "", "", nil)
 	s.showAll = true
 	group, row, groupOfRow := "", "", ""
-	for _, ln := range strings.Split(stripANSI(s.Render(140, 0)), "\n") {
+	for _, ln := range strings.Split(stripANSI(s.Render(140, 200)), "\n") {
 		if r := []rune(ln); len(r) > 98 {
-			ln = string(r[:98])
+			ln = string(r)
 		}
 		txt := strings.TrimSpace(strings.Trim(ln, "│ "))
 		if txt == "Satellites & Payloads" || txt == "Mission Stacks" || txt == "Landers & Capsules" || txt == "Launch Vehicles" {
@@ -154,9 +151,9 @@ func TestSpawnFormStarlinkRow(t *testing.T) {
 	s.showAll = true
 	group, row := "", ""
 	var groupOfRow string
-	for _, ln := range strings.Split(stripANSI(s.Render(140, 0)), "\n") {
+	for _, ln := range strings.Split(stripANSI(s.Render(140, 200)), "\n") {
 		if r := []rune(ln); len(r) > 98 {
-			ln = string(r[:98])
+			ln = string(r)
 		}
 		txt := strings.TrimSpace(strings.Trim(ln, "│ "))
 		if txt == "Satellites & Payloads" || txt == "Mission Stacks" || txt == "Landers & Capsules" || txt == "Launch Vehicles" {
