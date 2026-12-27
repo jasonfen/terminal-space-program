@@ -74,40 +74,52 @@ type titleLayout struct {
 	starts, end []int
 }
 
+// titleClock is the date, warp and PAUSED field, plain and styled.
+func titleClock(th Theme, w *sim.World) (clockPlain, clockRendered string) {
+	if w == nil {
+		return "", ""
+	}
+	datePlain := w.Clock.SimTime.Format("2006-01-02") + "  "
+	if met, ok := w.MissionElapsed(); ok { // mission elapsed time since the active vessel's liftoff
+		f := "T+" + recorder.TPlus(met)
+		datePlain += f + strings.Repeat(" ", max(0, metFieldWidth-len(f))) + "  " // fixed width: warp and buttons hold still as it counts (#499)
+	}
+	if w.Clock.Paused {
+		// Paused: the warp you will resume at, then PAUSED, inside the
+		// same fixed-width field so the clock never changes column.
+		// Clock.Warp() reads 0 while paused, so ask for the request.
+		warp := fmt.Sprintf("warp %.0fx  ", sim.WarpFactors[w.Clock.WarpIdx])
+		gap := ""
+		if g := warpFieldWidth - lipgloss.Width(warp) - len("PAUSED"); g > 0 {
+			gap = strings.Repeat(" ", g)
+		}
+		clockPlain = datePlain + warp + "PAUSED" + gap
+		clockRendered = th.Primary.Render(datePlain+warp) + th.Warning.Render("PAUSED") + th.Primary.Render(gap)
+	} else {
+		clockPlain = datePlain + warpField(w)
+		clockRendered = th.Primary.Render(clockPlain)
+	}
+	return clockPlain, clockRendered
+}
+
+// ClockText is that field for an open page, without its trailing padding.
+func ClockText(th Theme, w *sim.World) string {
+	plain, rendered := titleClock(th, w)
+	return ansi.Truncate(rendered, lipgloss.Width(strings.TrimRight(plain, " ")), "")
+}
+
+// metFieldWidth holds T+ up to 9d23:59:59.
+const metFieldWidth = len("T+9d23:59:59")
+
 // renderTitleRow lays out a Title Row across cols cells. Widths are
 // measured with lipgloss.Width, never rune counts (» and ■ are
 // ambiguous-width). Below the Design Size the row clips from the right
 // (ADR 0046 decision 3): the pad never goes under one cell.
-// metFieldWidth holds T+ up to 9d23:59:59.
-const metFieldWidth = len("T+9d23:59:59")
-
 func renderTitleRow(th Theme, sp titleSpec, cols int) titleLayout {
 	const gap = "  "
 	const clockGap = "    "
 
-	clockPlain, clockRendered := "", ""
-	if sp.w != nil {
-		datePlain := sp.w.Clock.SimTime.Format("2006-01-02") + "  "
-		if met, ok := sp.w.MissionElapsed(); ok { // mission elapsed time since the active vessel's liftoff
-			f := "T+" + recorder.TPlus(met)
-			datePlain += f + strings.Repeat(" ", max(0, metFieldWidth-len(f))) + "  " // fixed width: warp and buttons hold still as it counts (#499)
-		}
-		if sp.w.Clock.Paused {
-			// Paused: the warp you will resume at, then PAUSED, inside the
-			// same fixed-width field so the clock never changes column.
-			// Clock.Warp() reads 0 while paused, so ask for the request.
-			warp := fmt.Sprintf("warp %.0fx  ", sim.WarpFactors[sp.w.Clock.WarpIdx])
-			gap := ""
-			if g := warpFieldWidth - lipgloss.Width(warp) - len("PAUSED"); g > 0 {
-				gap = strings.Repeat(" ", g)
-			}
-			clockPlain = datePlain + warp + "PAUSED" + gap
-			clockRendered = th.Primary.Render(datePlain+warp) + th.Warning.Render("PAUSED") + th.Primary.Render(gap)
-		} else {
-			clockPlain = datePlain + warpField(sp.w)
-			clockRendered = th.Primary.Render(clockPlain)
-		}
-	}
+	clockPlain, clockRendered := titleClock(th, sp.w)
 
 	var plainBtns, renderedBtns []string
 	for _, b := range sp.buttons {

@@ -1,9 +1,11 @@
 package screens
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
+	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -12,23 +14,19 @@ import (
 )
 
 // Help is the keybinding reference overlay. Invoked via F1 from any
-// screen; F1 or esc returns. The content is taller than most terminals,
-// so the body scrolls between a sticky title and a sticky footer
-// (↑/↓ PgUp/PgDn Home/End); Render windows the body to the terminal
-// height and ANSI-truncates each row to width so one entry stays one row.
+// screen; F1 or esc returns. A page taller than the screen scrolls between
+// its title and key line (↑/↓ PgUp/PgDn Home/End); long rows wrap.
 type Help struct {
-	theme  Theme
-	scroll int
+	theme Theme
+	// vp is the page body: the Bubbles viewport holds the scroll position.
+	vp viewport.Model
 	// page is -1 on the index (what F1 opens on), 0 on "Your first
 	// flight", and n (1-based) on helpSections[n-1]. cursor is the index
 	// row (0-based) the up/down + enter path acts on. Grill G1 Q1, #494.
 	page   int
 	cursor int
-	// viewH / maxScroll are cached from the last Render so HandleKey can
-	// page and clamp without re-deriving the layout. Zero until first
-	// Render (Render runs every frame, so this self-corrects immediately).
-	viewH     int
-	maxScroll int
+	// Head is the clock and status line the App sets per frame.
+	Head PageHead
 	// direct: opened by F1 from a form onto that form's own page (GK Q3).
 	// esc on such a page leaves help for the form at once instead of
 	// stepping to the index first, so "F1 or esc puts you back" is true.
@@ -36,7 +34,7 @@ type Help struct {
 	direct bool
 }
 
-func NewHelp(th Theme) *Help { return &Help{theme: th, page: helpIndexPage} }
+func NewHelp(th Theme) *Help { return &Help{theme: th, page: helpIndexPage, vp: viewport.New()} }
 
 // helpIndexPage is the page value of the index itself.
 const helpIndexPage = -1
@@ -47,8 +45,7 @@ type helpSection struct {
 }
 
 // helpSections groups every binding into logical sections (player-facing,
-// so no internal version tags). Keep each description short enough to read
-// at ~80 columns; longer rows are ANSI-truncated with an ellipsis.
+// so no internal version tags). Long descriptions wrap under their own text.
 //
 // Section ORDER (grilled 2026-09-04, #425): GENERAL, PAUSE MENU,
 // CAMERA & VIEW, TIME & WARP, MANUAL FLIGHT, NAVIGATION, PLAN BURNS,
@@ -280,13 +277,14 @@ var helpSections = []helpSection{
 		{"2", "turn the Challenge ladder on / off"},
 	}},
 	{"SAVES (menu → Save / Load Game)", [][2]string{
-		{"↑ / ↓", "move the save cursor"},
+		{"↑ / ↓", "move the save cursor (the wheel does too)"},
+		{"/", "find by name or vessel as you type, capitals ignored; ↑ / ↓ and enter work on the matches, esc clears"},
 		{"enter", "load-mode: load (a card asks first) · save-mode: new save / overwrite (a card asks first)"},
-		{"enter (name box)", "keep the typed name and save; esc cancels"},
+		{"enter (name box)", "keep the typed name and save; a taken name asks to overwrite; esc cancels"},
 		{"d", "delete the highlighted save (a card asks first)"},
 		{"a card", "opens on the way out: ↑ / ↓ + enter pick a row, y the first, n or esc the way out; an action row asks once more"},
-		{"r", "rename a named save (quicksave / autosaves can't be renamed)"},
-		{"esc", "back to the map"},
+		{"r", "rename a named save, to a name no other save has (quicksave / autosaves can't be renamed)"},
+		{"esc", "clears a find, else back to the menu"},
 	}},
 	{"MULTIPLAYER (session screen, open with O)", [][2]string{
 		{"~", "chat (flight view): type + enter broadcasts; @handle DMs, tab completes; esc bails"},
@@ -312,6 +310,7 @@ var helpSections = []helpSection{
 		{"click line", "inspect: name whose orbit that is (same highlight as [j])"},
 		{"click empty", "open the planner at the projected orbit point"},
 		{"click HUD", "open body info"},
+		{"wheel", "saves and help: move the list or scroll the page"},
 		{"[»Burn]", "toggle auto-warp to the next burn (same as G, inert during a rendezvous coast); [■Burn] while running, dimmed when none planned"},
 		{"» after Ap / Pe", "NAVIGATION: warp to 30 s before that apsis, then 1× (the countdown clicks too); ■ while running, click to cancel (key: alt+g)"},
 	}},
@@ -479,151 +478,131 @@ func pageTitle(n int) string {
 	return helpIndexTitle(helpSections[n-1].header)
 }
 
-func (h *Help) renderRows(layout keylayout.Layout, rows [][2]string) []string {
+// helpKeyColumn is the key token's column; descriptions wrap beside it.
+const helpKeyColumn = 22
+
+// renderRows lays rows out textW cells wide: a long description wraps under
+// its own text, so nothing is cut.
+func (h *Help) renderRows(layout keylayout.Layout, rows [][2]string, textW int) []string {
 	var lines []string
 	for _, r := range rows {
 		token := keylayout.DisplayToken(layout, r[0])
-		pad := strings.Repeat(" ", maxInt(0, 20-len([]rune(token))))
-		lines = append(lines, "  "+h.theme.Primary.Render(token)+pad+r[1])
+		lead := h.theme.Primary.Render(token) + strings.Repeat(" ", maxInt(1, helpKeyColumn-lipgloss.Width(token)))
+		for i, part := range strings.Split(ansi.Wrap(r[1], maxInt(1, textW-helpKeyColumn), ""), "\n") {
+			if i > 0 {
+				lead = strings.Repeat(" ", helpKeyColumn)
+			}
+			lines = append(lines, lead+part)
+		}
 	}
 	return lines
 }
 
-func (h *Help) sectionLines(layout keylayout.Layout, s helpSection) []string {
+func (h *Help) sectionLines(layout keylayout.Layout, s helpSection, textW int) []string {
 	lines := []string{h.theme.Primary.Render(s.header)}
-	return append(lines, h.renderRows(layout, s.rows)...)
+	return append(lines, h.renderRows(layout, s.rows, textW)...)
 }
 
-// bodyLines builds the scrollable content (everything between the sticky
-// title and footer), one terminal row per slice element: the index, or the
-// current page. Key tokens (the left column) are Display-translated to the
-// active layout so a QWERTZ player's keycaps match the overlay (ADR 0022);
-// descriptions are left untouched so prose like "zoom in" keeps its letters.
-func (h *Help) bodyLines(layout keylayout.Layout) []string {
-	if h.page == helpIndexPage {
-		return h.indexLines()
-	}
+// bodyLines is the current page's content, one terminal row per element. Key
+// tokens (the left column) are Display-translated to the active layout so a
+// QWERTZ player's keycaps match the overlay (ADR 0022); descriptions are left
+// untouched so prose like "zoom in" keeps its letters.
+func (h *Help) bodyLines(layout keylayout.Layout, textW int) []string {
 	if h.page == 0 {
 		var lines []string
 		for i, s := range firstFlight {
 			if i > 0 {
 				lines = append(lines, "")
 			}
-			lines = append(lines, h.sectionLines(layout, s)...)
+			lines = append(lines, h.sectionLines(layout, s, textW)...)
 		}
-		return append(lines, "", "  "+h.theme.Footer.Render(firstFlightEnd))
+		lines = append(lines, "")
+		for _, l := range strings.Split(ansi.Wrap(firstFlightEnd, maxInt(1, textW), ""), "\n") {
+			lines = append(lines, h.theme.Footer.Render(l))
+		}
+		return lines
 	}
 	sec := helpSections[h.page-1]
 	if sec.header == helpIndexTitle(sec.header) {
-		// The box title already says it (review #555 L4); a header with a
+		// The title already says it (review #555 L4); a header with a
 		// parenthetical keeps its row because it adds the when-clause.
-		return h.renderRows(layout, sec.rows)
+		return h.renderRows(layout, sec.rows, textW)
 	}
-	// The box title already names the page; the row keeps only the scope
-	// note in parentheses, so "SPAWN FORM" is not followed by "SPAWN FORM (n)".
+	// The title already names the page; the row keeps only the scope note
+	// in parentheses, so "SPAWN FORM" is not followed by "SPAWN FORM (n)".
 	note := sec.header[len(helpIndexTitle(sec.header))+1:]
 	lines := []string{h.theme.Dim.Render(note)}
-	return append(lines, h.renderRows(layout, sec.rows)...)
+	return append(lines, h.renderRows(layout, sec.rows, textW)...)
 }
 
-// indexLines is the index: a numbered row per page with its when-clause.
+// indexRows is the index: a numbered row per page with its when-clause.
 // Digits 1-9 jump straight to a page; every row is also reachable with
 // up/down + enter (there are more pages than digit keys).
-func (h *Help) indexLines() []string {
-	lines := []string{h.theme.Primary.Render("WHERE TO START"), ""}
+func (h *Help) indexRows() []listRow {
+	var rows []listRow
 	for n := 0; n < helpPageCount(); n++ {
 		when := firstFlightWhen
 		if n > 0 {
 			when = helpWhenFor(helpSections[n-1].header)
 		}
 		title := pageTitle(n)
-		pad := strings.Repeat(" ", maxInt(1, 22-lipgloss.Width(title)))
-		mark := "  "
-		if n == h.cursor {
-			mark = h.theme.Primary.Render("▸") + " "
-		}
 		num := strconv.Itoa(n + 1)
-		numPad := strings.Repeat(" ", 3-len(num))
-		lines = append(lines, mark+h.theme.Primary.Render(num)+numPad+title+pad+when)
+		rows = append(rows, listRow{text: num + strings.Repeat(" ", 3-len(num)) + title +
+			strings.Repeat(" ", maxInt(1, 22-lipgloss.Width(title))) + when})
 	}
-	return lines
+	return rows
 }
 
-// Render windows the body to the terminal height inside the shared form
-// frame (B11 / G9 Q4): one box titled with the page, the position line and
-// controls on the frame's bottom edge. Truncates each row to the box.
-// Clamps + caches the scroll geometry so HandleKey paging stays in range.
-// width x height is the whole framed block (the App's Title Row sits above).
+// Render draws the index or the current page as an open page (ADR 0082),
+// width x height being the whole screen.
 func (h *Help) Render(width, height int, layout keylayout.Layout) string {
-	body := h.bodyLines(layout)
-	boxW := width - 2*frameInset
-
-	// frame (2) + box top edge, title and bottom edge (3).
-	viewH := height - 5
-	if viewH < 1 {
-		viewH = 1
-	}
-	maxScroll := len(body) - viewH
-	if maxScroll < 0 {
-		maxScroll = 0
-	}
-	h.viewH, h.maxScroll = viewH, maxScroll
-	h.clamp()
-
-	end := h.scroll + viewH
-	if end > len(body) {
-		end = len(body)
-	}
-	window := body[h.scroll:end]
-
-	lines := make([]string, 0, viewH)
-	for _, ln := range window {
-		lines = append(lines, clipLine(ln, boxW-2))
-	}
-	// Pad so the box keeps its height even when the content is shorter than
-	// the viewport (short terminals, last page).
-	for len(lines) < viewH {
-		lines = append(lines, "")
-	}
-	title := "KEYBINDINGS"
-	if h.page != helpIndexPage {
-		title = pageTitle(h.page)
-	}
-	return formFrame(h.theme, formBox(h.theme, title, lines, boxW), width, height, h.footer())
-}
-
-// PositionLine is the footer's "where am I" text: the page name and its
-// place among the pages (grill G1 Q1: replaces the bare ▼ cue).
-func (h *Help) PositionLine() string {
+	bodyH := pageBodyHeight(height)
+	count := strconv.Itoa(helpPageCount())
 	if h.page == helpIndexPage {
-		return "INDEX · " + strconv.Itoa(helpPageCount()) + " pages"
+		return openPage(h.theme, width, height, h.Head, h.theme.Title.Render("Help"), count+" pages",
+			renderList(h.theme, h.indexRows(), h.cursor, bodyH),
+			[]keyHint{{"↑/↓", "move"}, {"enter", "open"}, {"1-9", "jump"}, {"esc", "close"}})
 	}
-	return pageTitle(h.page) + " · " + strconv.Itoa(h.page+1) + " of " + strconv.Itoa(helpPageCount())
+	textW := width - 2*pageMargin
+	lines := h.bodyLines(layout, textW)
+	scrolls := len(lines) > bodyH
+	viewH := bodyH
+	if scrolls {
+		viewH = maxInt(1, bodyH-1) // the last row says there is more
+	}
+	h.vp.SetWidth(textW)
+	h.vp.SetHeight(viewH)
+	h.vp.SetContentLines(lines)
+
+	var body []string
+	for _, l := range strings.Split(h.vp.View(), "\n") {
+		body = append(body, strings.TrimRight(l, " "))
+	}
+	if scrolls {
+		marker := "▲▼ more"
+		switch {
+		case h.vp.AtTop():
+			marker = "▼ more"
+		case h.vp.AtBottom():
+			marker = "▲ more"
+		}
+		body = append(body, h.theme.Primary.Render(marker))
+	}
+	fact := fmt.Sprintf("Help · page %d of %s · rows %d to %d of %d",
+		h.page+1, count, h.vp.YOffset()+1, minInt(h.vp.YOffset()+viewH, len(lines)), len(lines))
+	return openPage(h.theme, width, height, h.Head, h.theme.Title.Render(pageTitle(h.page)), fact, body, h.pageKeys(scrolls))
 }
 
-// footer is the sticky bottom row: the position line, ▲/▼ when a long page
-// has rows above / below, plus the controls for where you are.
-func (h *Help) footer() string {
-	marker := "   "
-	switch {
-	case h.scroll > 0 && h.scroll < h.maxScroll:
-		marker = "▲▼ "
-	case h.scroll > 0:
-		marker = "▲  "
-	case h.scroll < h.maxScroll:
-		marker = "▼  "
+// pageKeys is a page's key line.
+func (h *Help) pageKeys(scrolls bool) []keyHint {
+	var keys []keyHint
+	if scrolls {
+		keys = []keyHint{{"↑/↓", "scroll"}, {"PgUp/PgDn", "page"}}
 	}
-	// Digits reach pages 1-9 only; the rest are reached by cursor.
-	keys := "[1-9] jump   [↑/↓ enter] pages 10-" + strconv.Itoa(helpPageCount()) + "   [F1/esc] close"
-	if h.page != helpIndexPage {
-		keys = "[↑/↓ PgUp/PgDn] scroll  [esc] index  [F1] close"
-		if h.direct {
-			keys = "[↑/↓ PgUp/PgDn] scroll  [esc / F1] back to where you were"
-		}
+	if h.direct {
+		return append(keys, keyHint{"esc / F1", "back to where you were"})
 	}
-	// #498: the position line and cue are the only signs of where you are,
-	// so they get Primary rather than the dim Footer gray.
-	return h.theme.Primary.Render(marker) + h.theme.Primary.Render(h.PositionLine()) + "   " + h.theme.Footer.Render(keys)
+	return append(keys, keyHint{"esc", "index"}, keyHint{"F1", "close"})
 }
 
 // OpenPage jumps to page n (0 = first flight, k = helpSections[k-1]); out
@@ -632,7 +611,8 @@ func (h *Help) OpenPage(n int) {
 	if n < 0 || n >= helpPageCount() {
 		return
 	}
-	h.page, h.cursor, h.scroll = n, n, 0
+	h.page, h.cursor = n, n
+	h.vp.GotoTop()
 }
 
 // OpenFor opens the page titled title (as pageTitle spells it) in direct
@@ -654,7 +634,8 @@ func (h *Help) Back() bool {
 	if h.page == helpIndexPage || h.direct {
 		return false
 	}
-	h.page, h.scroll = helpIndexPage, 0
+	h.page = helpIndexPage
+	h.vp.GotoTop()
 	return true
 }
 
@@ -695,31 +676,38 @@ func (h *Help) HandleKey(msg tea.KeyPressMsg) {
 	case "pgdown", KeySpace:
 		h.Page(1)
 	case "home", "g":
-		h.scroll = 0
+		h.vp.GotoTop()
 	case "end", "G":
-		h.scroll = h.maxScroll
+		h.vp.GotoBottom()
 	}
-	h.clamp()
+}
+
+// Wheel moves the index cursor one row, or scrolls a page three.
+func (h *Help) Wheel(delta int) {
+	if h.page == helpIndexPage {
+		h.cursor = maxInt(0, minInt(h.cursor+delta, helpPageCount()-1))
+		return
+	}
+	h.ScrollBy(3 * delta)
 }
 
 // ScrollBy moves the window by n rows (clamped). ResetScroll returns to
 // the index, called when the overlay opens.
-func (h *Help) ScrollBy(n int) { h.scroll += n; h.clamp() }
+func (h *Help) ScrollBy(n int) {
+	if n < 0 {
+		h.vp.ScrollUp(-n)
+	} else {
+		h.vp.ScrollDown(n)
+	}
+}
+
 func (h *Help) ResetScroll() {
-	h.scroll, h.page, h.cursor, h.direct = 0, helpIndexPage, 0, false
+	h.page, h.cursor, h.direct = helpIndexPage, 0, false
+	h.vp.GotoTop()
 }
 
 // Page moves a near-full viewport in dir (±1), overlapping one row.
-func (h *Help) Page(dir int) { h.ScrollBy(dir * maxInt(1, h.viewH-1)) }
-
-func (h *Help) clamp() {
-	if h.scroll > h.maxScroll {
-		h.scroll = h.maxScroll
-	}
-	if h.scroll < 0 {
-		h.scroll = 0
-	}
-}
+func (h *Help) Page(dir int) { h.ScrollBy(dir * maxInt(1, h.vp.Height()-1)) }
 
 // clipLine truncates a (possibly ANSI-styled) line to width display
 // cells, appending an ellipsis only when it actually cuts.

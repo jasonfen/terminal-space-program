@@ -37,6 +37,9 @@ type SavesScreen struct {
 	// about; the display name is echoed in the prompt.
 	pendingID   string
 	pendingName string
+	// fromNaming: the overwrite card came from typing a taken name, so its
+	// way out goes back to the name box.
+	fromNaming bool
 
 	// input is the shared name-entry field (Save-As + rename), the
 	// same bubbles/textinput the maneuver form uses.
@@ -47,9 +50,11 @@ type SavesScreen struct {
 	// routes a click on one of its rows to HandleKey as enter.
 	card *Card
 
-	// Click-target ranges, recomputed each Render (menu buttonRange
-	// pattern). rowBtns aligns 1:1 with the visible rows.
-	rowBtns []buttonRange
+	// find is the `/` line; while it is on, the list holds only its matches.
+	find findLine
+
+	// Head is the clock, status line and esc target the App sets per frame.
+	Head PageHead
 }
 
 // SavesMode is the entry-point flag: which pause-menu item opened the
@@ -82,7 +87,7 @@ type SavesActionKind int
 
 const (
 	SavesActionNone      SavesActionKind = iota
-	SavesActionCancel                    // esc / [Back] — leave the screen
+	SavesActionCancel                    // esc: leave the screen
 	SavesActionLoad                      // load ID (post-confirm)
 	SavesActionDelete                    // delete ID (post-confirm)
 	SavesActionRename                    // rename ID → Name (no gate — benign Meta edit)
@@ -102,6 +107,7 @@ type SavesCommand struct {
 func NewSavesScreen(th Theme) *SavesScreen {
 	in := newInput()
 	in.CharLimit = 48
+	in.Prompt = ""
 	in.SetWidth(40)
 	// bubbles deleteWordForward indexes out of range on the last rune and
 	// crashes the game; nothing here needs it.
@@ -121,6 +127,7 @@ func (sc *SavesScreen) Open(mode SavesMode, entries []save.SaveInfo, defaultName
 	sc.state = savesStateBrowse
 	sc.pendingID, sc.pendingName = "", ""
 	sc.card = nil
+	sc.find = findLine{}
 }
 
 // SetEntries refreshes the listing in place (after a delete / rename /
@@ -139,43 +146,66 @@ func (sc *SavesScreen) SetEntries(entries []save.SaveInfo) {
 func (sc *SavesScreen) Mode() SavesMode { return sc.mode }
 
 // CapturingText reports whether the screen is in a free-text sub-state
-// (Save-As / rename name entry) — every keystroke is literal input for
+// (Save-As / rename name entry, or the find line) — every keystroke is literal input for
 // the name field, so the App must not keyboard-layout-normalize it or
 // let global hotkeys (the backtick boss key) intercept it (findings 3 +
 // 9). Browse and confirm states are NOT capturing: their keys are
 // commands and route normally.
 func (sc *SavesScreen) CapturingText() bool {
-	return sc.state == savesStateNameNew || sc.state == savesStateRename
+	return sc.state == savesStateNameNew || sc.state == savesStateRename ||
+		sc.find.on && sc.state == savesStateBrowse
 }
 
 // EntryCount reports the number of listed saves (excluding the
 // save-mode New-save row).
 func (sc *SavesScreen) EntryCount() int { return len(sc.entries) }
 
-// hasNewRow: save-mode prepends the persistent "＋ New save…" row.
-func (sc *SavesScreen) hasNewRow() bool { return sc.mode == SavesModeSave }
+// newRow stands for the "New save" row in rows.
+const newRow = -1
 
-// rowCount is the number of selectable rows (entries + the New-save
-// row in save-mode).
-func (sc *SavesScreen) rowCount() int {
-	n := len(sc.entries)
-	if sc.hasNewRow() {
-		n++
+// rows is what the list shows: an index into entries per row, or newRow.
+// Save mode leads with New save, except while finding.
+func (sc *SavesScreen) rows() []int {
+	var out []int
+	if sc.mode == SavesModeSave && !sc.find.on {
+		out = append(out, newRow)
 	}
-	return n
+	for i, info := range sc.entries {
+		if sc.find.matches(sc.displayName(info), info.Meta.ActiveVesselName) {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
-// entryAt maps a row index to its SaveInfo, accounting for the
-// save-mode New-save row at index 0. ok=false on the New-save row or
-// an empty list.
+func (sc *SavesScreen) rowCount() int { return len(sc.rows()) }
+
+// entryAt maps a row to its SaveInfo. ok=false on the New-save row or
+// past the list.
 func (sc *SavesScreen) entryAt(row int) (save.SaveInfo, bool) {
-	if sc.hasNewRow() {
-		row--
-	}
-	if row < 0 || row >= len(sc.entries) {
+	rows := sc.rows()
+	if row < 0 || row >= len(rows) || rows[row] == newRow {
 		return save.SaveInfo{}, false
 	}
-	return sc.entries[row], true
+	return sc.entries[rows[row]], true
+}
+
+// endFind closes the find line, keeping the cursor on the save it was on.
+func (sc *SavesScreen) endFind() {
+	info, had := sc.entryAt(sc.cursor)
+	sc.find, sc.cursor = findLine{}, 0
+	for row := range sc.rows() {
+		if e, ok := sc.entryAt(row); had && ok && e.ID == info.ID {
+			sc.cursor = row
+		}
+	}
+}
+
+// Wheel moves the cursor, unless a name is being typed or a card is up.
+func (sc *SavesScreen) Wheel(delta int) {
+	if sc.state == savesStateBrowse {
+		sc.cursor = maxInt(0, minInt(sc.cursor+delta, sc.rowCount()-1))
+	}
 }
 
 // HandleKey maps a keypress to a SavesCommand. Most keys only mutate
@@ -193,12 +223,21 @@ func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 		case "enter":
 			name := strings.TrimSpace(sc.input.Value())
 			naming := sc.state
+			if sc.renameTaken() {
+				return SavesCommand{} // the prompt says so
+			}
 			sc.state = savesStateBrowse
 			if naming == savesStateNameNew {
 				// Empty / whitespace falls back to the default rather
 				// than minting a nameless save (§B default name).
 				if name == "" {
 					name = sc.defaultName
+				}
+				if info, ok := sc.named(name, ""); ok { // a taken name asks first
+					sc.pendingID, sc.pendingName = info.ID, name
+					sc.raise(savesStateConfirmOverwrite)
+					sc.fromNaming = true
+					return SavesCommand{}
 				}
 				return SavesCommand{Kind: SavesActionSaveNew, Name: name}
 			}
@@ -218,17 +257,40 @@ func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 	}
 
 	// Browse state.
+	if sc.find.on {
+		switch key {
+		case "esc":
+			sc.endFind()
+		case "up":
+			sc.Wheel(-1)
+		case "down":
+			sc.Wheel(1)
+		case "enter":
+			return sc.activateCursor()
+		default:
+			if sc.find.key(key) {
+				sc.cursor = 0
+			}
+		}
+		return SavesCommand{}
+	}
 	switch key {
 	case "esc":
 		return SavesCommand{Kind: SavesActionCancel}
+	case "/":
+		if len(sc.entries) > 0 {
+			info, had := sc.entryAt(sc.cursor)
+			sc.find.on, sc.cursor = true, 0
+			for row := range sc.rows() {
+				if e, ok := sc.entryAt(row); had && ok && e.ID == info.ID {
+					sc.cursor = row
+				}
+			}
+		}
 	case "up":
-		if sc.cursor > 0 {
-			sc.cursor--
-		}
+		sc.Wheel(-1)
 	case "down":
-		if sc.cursor < sc.rowCount()-1 {
-			sc.cursor++
-		}
+		sc.Wheel(1)
 	case "enter":
 		return sc.activateCursor()
 	case "d", "D":
@@ -239,10 +301,7 @@ func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 			sc.raise(savesStateConfirmDelete)
 		}
 	case "r", "R":
-		// Rename is a benign Meta edit (no confirm, §H) but is
-		// disabled on the reserved lanes (§F) — they carry no player
-		// name by design.
-		if info, ok := sc.entryAt(sc.cursor); ok && info.Lane == save.LaneNamed && !info.Unreadable {
+		if info, ok := sc.entryAt(sc.cursor); ok && renamable(info) {
 			sc.pendingID, sc.pendingName = info.ID, sc.displayName(info)
 			sc.beginNaming(savesStateRename, info.Meta.Name)
 		}
@@ -250,55 +309,68 @@ func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 	return SavesCommand{}
 }
 
-// HandleClick maps a (col, row) click to the same intents as the
-// keyboard: a list-row click selects, and a click on
-// the already-selected row activates it (Enter-equivalent). A click on a
-// confirm card's row never reaches here: the App points the card at the row
-// and sends enter to HandleKey.
-func (sc *SavesScreen) HandleClick(col, row int) SavesCommand {
-	col, row = col-frameInset, row-frameInset // frame-relative -> body
-	switch sc.state {
-	case savesStateBrowse:
-		for i, btn := range sc.rowBtns {
-			if btn.Hit(col, row) {
-				if i == sc.cursor {
-					return sc.activateCursor()
-				}
-				sc.cursor = i
-				return SavesCommand{}
-			}
+// named finds the newest named save called name, other than the file except.
+func (sc *SavesScreen) named(name, except string) (save.SaveInfo, bool) {
+	for _, info := range sc.entries {
+		if renamable(info) && info.Meta.Name == name && info.ID != except {
+			return info, true
 		}
 	}
-	return SavesCommand{}
+	return save.SaveInfo{}, false
+}
+
+// renameTaken: the rename box holds another save's name.
+func (sc *SavesScreen) renameTaken() bool {
+	_, taken := sc.named(strings.TrimSpace(sc.input.Value()), sc.pendingID)
+	return sc.state == savesStateRename && taken
+}
+
+// renamable: a benign Meta edit (no confirm, §H), disabled on the reserved
+// lanes (§F), which carry no player name by design.
+func renamable(info save.SaveInfo) bool {
+	return info.Lane == save.LaneNamed && !info.Unreadable
+}
+
+// enterVerb is what enter does on the cursor row, "" for nothing.
+func (sc *SavesScreen) enterVerb() string {
+	rows := sc.rows()
+	if sc.cursor >= len(rows) {
+		return ""
+	}
+	if rows[sc.cursor] == newRow {
+		return "new save"
+	}
+	info := sc.entries[rows[sc.cursor]]
+	switch {
+	case info.Unreadable:
+		// Listed only so it is visible and deletable (§C).
+		return ""
+	case sc.mode == SavesModeLoad:
+		return "load"
+	case info.Lane != save.LaneNamed:
+		return "" // reserved lanes: loadable + deletable only (§F)
+	}
+	return "overwrite"
 }
 
 // activateCursor is the Enter action on the current row: New-save row
-// → open naming prefilled with the default; load-mode row → load
-// confirm (§H); save-mode named row → overwrite confirm; save-mode
-// reserved row → no-op (§F: never manually overwritable).
+// opens naming prefilled with the default; load and overwrite ask first (§H).
 func (sc *SavesScreen) activateCursor() SavesCommand {
-	if sc.hasNewRow() && sc.cursor == 0 {
+	verb := sc.enterVerb()
+	if verb == "new save" {
 		sc.beginNaming(savesStateNameNew, sc.defaultName)
 		return SavesCommand{}
 	}
 	info, ok := sc.entryAt(sc.cursor)
-	if !ok {
-		return SavesCommand{}
-	}
-	if info.Unreadable {
-		// A corrupt / newer-version file can't be loaded or overwritten
-		// in place; it's listed only so it's visible and deletable (§C).
+	if !ok || verb == "" {
 		return SavesCommand{}
 	}
 	sc.pendingID, sc.pendingName = info.ID, sc.displayName(info)
-	if sc.mode == SavesModeSave {
-		if info.Lane != save.LaneNamed {
-			return SavesCommand{} // reserved lanes: loadable + deletable only (§F)
-		}
+	if verb == "overwrite" {
 		sc.raise(savesStateConfirmOverwrite)
-		return SavesCommand{}
+	} else {
+		sc.raise(savesStateConfirmLoad)
 	}
-	sc.raise(savesStateConfirmLoad)
 	return SavesCommand{}
 }
 
@@ -314,7 +386,7 @@ const (
 // (ADR 0054 inventory rows 6-8). Every verb here destroys or discards data, so
 // each card opens on its way-out row: enter on a fresh card never destroys.
 func (sc *SavesScreen) raise(st savesState) {
-	sc.state = st
+	sc.state, sc.fromNaming = st, false
 	yes := func(id, label string) CardRow {
 		return CardRow{ID: id, Label: label, Key: "y", Letters: []string{"y", "Y"}}
 	}
@@ -382,6 +454,10 @@ func (sc *SavesScreen) cardPicked(row int, done bool) SavesCommand {
 		return SavesCommand{Kind: SavesActionDelete, ID: sc.pendingID, Name: sc.pendingName}
 	case rowSaveOverwrite:
 		return SavesCommand{Kind: SavesActionOverwrite, ID: sc.pendingID, Name: sc.pendingName}
+	case rowSaveOut:
+		if sc.fromNaming {
+			sc.state = savesStateNameNew
+		}
 	}
 	return SavesCommand{}
 }
@@ -390,6 +466,12 @@ func (sc *SavesScreen) cardPicked(row int, done bool) SavesCommand {
 // focused, cursor at the end so typing appends.
 func (sc *SavesScreen) beginNaming(state savesState, prefill string) {
 	sc.state = state
+	st := sc.input.Styles()
+	st.Focused.Text = lipgloss.NewStyle()
+	if state == savesStateNameNew {
+		st.Focused.Text = actionStyle // as the New save row it replaces
+	}
+	sc.input.SetStyles(st)
 	sc.input.SetValue(prefill)
 	sc.input.CursorEnd()
 	sc.input.Focus()
@@ -458,10 +540,10 @@ func formatSavedAt(t time.Time) string {
 	return t.Local().Format("2006-01-02 15:04")
 }
 
-// Column layout: marker(2) + name(26) + savedat(18) + ingame(18) + vessel,
+// Column layout: marker(2) + name(28) + savedat(18) + ingame(18) + vessel,
 // each column followed by savesColGap so adjacent cells never fuse.
 const (
-	savesColName    = 26
+	savesColName    = 28
 	savesColSavedAt = 18
 	savesColInGame  = 18
 	savesColGap     = "  " // explicit inter-column gap (finding 8)
@@ -482,133 +564,105 @@ func padCell(s string, width int) string {
 	return s + savesColGap
 }
 
-// listWindow returns the [start,end) slice of the n rows to render so
-// the list plus the screen's fixed chrome fits within height, always
-// keeping the cursor row inside the window. A non-positive height (no
-// budget) or a list that already fits returns the full range. chrome
-// budgets the non-list lines: title + blank + header above, and the
-// blank + the tallest state tail (a §H confirm block) plus the two
-// "N more" indicators below — so the window never overflows even mid
-// confirm.
-func (sc *SavesScreen) listWindow(n, height int) (start, end int) {
-	if height <= 0 {
-		return 0, n
-	}
-	const chrome = 12
-	capRows := height - chrome
-	if capRows < 1 {
-		capRows = 1
-	}
-	if capRows >= n {
-		return 0, n
-	}
-	start = sc.cursor - capRows/2
-	if start < 0 {
-		start = 0
-	}
-	end = start + capRows
-	if end > n {
-		end = n
-		start = end - capRows
-	}
-	if start < 0 {
-		start = 0
-	}
-	return start, end
-}
-
-// Render composes the screen inside the shared form frame (B11 / G9 Q4):
-// one SAVES box holding the column header, a cursor-windowed slice of the
-// rows and the state-specific tail (confirm prompt / name input); the key
-// legend rides the frame's bottom edge. width x height is the whole framed
-// block (the App's Title Row sits above it); the list is windowed around
-// the cursor to fit, and a non-positive height disables the clamp (shows
-// everything), handy for tests and any caller with no height budget.
-// Click-target ranges are recorded in body coordinates (inside the frame).
+// Render draws the open page: column header, the list, and under it the
+// rename prompt while one is up.
 func (sc *SavesScreen) Render(width, height int) string {
-	var lines []string
-	boxW := width - 2*frameInset
-	inner := boxW - 2 // cells inside the box borders
-
-	// Column header.
-	header := "  " + padCell("NAME", savesColName) + padCell("SAVED", savesColSavedAt) +
-		padCell("IN-GAME", savesColInGame) + "VESSEL"
-	lines = append(lines, sc.theme.Dim.Render(header))
-
-	// Rows. Assemble every selectable row first (New-save row + entries),
-	// then render only a cursor-centred window that fits the height so the
-	// whole screen stays within the alt-screen (finding 7). rowBtns for
-	// off-window rows stay unset, so a click can never land on a row that
-	// isn't drawn.
-	type savesRow struct {
-		body   string
-		dimmed bool
+	naming := sc.state == savesStateNameNew || sc.state == savesStateRename
+	listH := pageBodyHeight(height) - 1
+	if sc.state == savesStateRename {
+		listH -= 2
 	}
-	var rows []savesRow
-	if sc.hasNewRow() {
-		rows = append(rows, savesRow{body: "＋ New save…"})
-	}
-	for _, info := range sc.entries {
-		body := padCell(sc.displayName(info), savesColName) +
+
+	var rows []listRow
+	for _, i := range sc.rows() {
+		if i == newRow {
+			rows = append(rows, listRow{text: "New save", action: true})
+			continue
+		}
+		info := sc.entries[i]
+		rows = append(rows, listRow{dim: info.Unreadable, text: padCell(sc.displayName(info), savesColName) +
 			padCell(formatSavedAt(info.Meta.SavedAt), savesColSavedAt) +
 			padCell(formatInGameDate(info.Meta.InGameEpoch), savesColInGame) +
-			info.Meta.ActiveVesselName
-		rows = append(rows, savesRow{body: body, dimmed: info.Unreadable})
+			info.Meta.ActiveVesselName})
 	}
 
-	// Body rows 0 (top edge) and 1 (title) precede the box's first line.
-	const boxTop = 2
-	sc.rowBtns = make([]buttonRange, len(rows))
-	start, end := sc.listWindow(len(rows), height)
-	if start > 0 {
-		lines = append(lines, sc.theme.Dim.Render(fmt.Sprintf("  ↑ %d more", start)))
+	body := []string{sc.theme.Dim.Render("  " + padCell("NAME", savesColName) + padCell("SAVED", savesColSavedAt) +
+		padCell("IN-GAME", savesColInGame) + "VESSEL")}
+	list := renderList(sc.theme, rows, sc.cursor, listH)
+	if sc.state == savesStateNameNew && len(list) > 0 {
+		// New save is row 0, the cursor's: the name is typed in its place.
+		list[0] = sc.theme.Primary.Render("▸") + " " + sc.input.View()
 	}
-	for i := start; i < end; i++ {
-		marker := "  "
-		style := sc.theme.Primary
-		if rows[i].dimmed {
-			style = sc.theme.Dim
-		}
-		if i == sc.cursor {
-			marker = sc.theme.Primary.Render("▸") + " "
-			if !rows[i].dimmed {
-				style = sc.theme.Warning
-			}
-		}
-		sc.rowBtns[i] = buttonRange{row: boxTop + len(lines), colStart: 0, colEnd: width, set: true}
-		lines = append(lines, clipLine(marker+style.Render(rows[i].body), inner))
-	}
-	if end < len(rows) {
-		lines = append(lines, sc.theme.Dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-end)))
-	}
+	body = append(body, list...)
 	if len(rows) == 0 {
-		lines = append(lines, sc.theme.Dim.Render("  (no saves yet, F5 quicksaves, or save from the menu)"))
+		none := "  (no saves yet, F5 quicksaves, or save from the menu)"
+		if sc.find.on && len(sc.find.text) > 0 {
+			none = fmt.Sprintf("  (no save matches %q)", string(sc.find.text))
+		}
+		body = append(body, sc.theme.Dim.Render(none))
 	}
-	lines = append(lines, "")
-
-	// State-specific tail: confirm prompt / name input. The key legend is
-	// the frame's bottom edge.
-	var legend string
-	switch sc.state {
-	case savesStateNameNew, savesStateRename:
-		prompt := "name the new save:"
-		if sc.state == savesStateRename {
-			prompt = "rename to:"
+	if sc.state == savesStateRename {
+		prompt := "  rename to: " + sc.input.View()
+		if sc.renameTaken() {
+			prompt += "  " + sc.theme.Warning.Render("name taken")
 		}
-		lines = append(lines, "  "+prompt+" "+sc.input.View())
-		legend = "[enter] confirm · [esc] cancel"
-	default: // browse, and under a confirm card (the App draws it over this)
-		legend = "[enter] load · [d] delete · [r] rename · [↑/↓] move · [esc] back"
-		if sc.mode == SavesModeSave {
-			legend = "[enter] new save / overwrite · [d] delete · [r] rename · [↑/↓] move · [esc] back"
-		}
+		body = append(body, "", prompt)
 	}
 
-	title := "LOAD A GAME"
+	title := "Load a game"
 	if sc.mode == SavesModeSave {
-		title = "SAVE YOUR GAME"
+		title = "Save your game"
 	}
-	return formFrame(sc.theme, formBox(sc.theme, title, lines, boxW), width, height, sc.theme.Footer.Render(legend))
+	title = sc.theme.Title.Render(title)
+	if sc.find.on {
+		title += "   " + sc.theme.Primary.Render("find:") + " " + string(sc.find.text) + "▏"
+	}
+	fact := fmt.Sprintf("%d saves", len(sc.entries))
+	if len(sc.entries) == 1 {
+		fact = "1 save"
+	}
+	if sc.find.on {
+		fact = fmt.Sprintf("%d of %s", len(rows), fact)
+	}
+	return openPage(sc.theme, width, height, sc.Head, title, fact, body, sc.keyHints(naming))
+}
+
+// keyHints is the key line: only what works on the highlighted row.
+func (sc *SavesScreen) keyHints(naming bool) []keyHint {
+	if naming {
+		act := "save"
+		if sc.state == savesStateRename {
+			act = "confirm"
+		}
+		return []keyHint{{"type", "a name"}, {"enter", act}, {"esc", "cancel"}}
+	}
+	var hints []keyHint
+	if sc.find.on {
+		hints = append(hints, keyHint{"type", "a name or vessel"})
+	}
+	if sc.rowCount() > 1 {
+		hints = append(hints, keyHint{"↑/↓", "move"})
+	}
+	if verb := sc.enterVerb(); verb != "" {
+		hints = append(hints, keyHint{"enter", verb})
+	}
+	if sc.find.on {
+		return append(hints, keyHint{"esc", "clear"})
+	}
+	if len(sc.entries) > 0 {
+		hints = append(hints, keyHint{"/", "find"})
+	}
+	if info, ok := sc.entryAt(sc.cursor); ok {
+		if renamable(info) {
+			hints = append(hints, keyHint{"r", "rename"})
+		}
+		hints = append(hints, keyHint{"d", "delete"})
+	}
+	back := sc.Head.Back
+	if back == "" {
+		back = "menu"
+	}
+	return append(hints, keyHint{"esc", back})
 }
 
 // displayName is displaySaveName with the autosave badge numbered by the
@@ -627,12 +681,4 @@ func (sc *SavesScreen) displayName(info save.SaveInfo) string {
 		}
 	}
 	return displaySaveName(info, rank)
-}
-
-// TitleContext is the Title Row's context for the current mode (B11).
-func (sc *SavesScreen) TitleContext() string {
-	if sc.mode == SavesModeSave {
-		return "save your game"
-	}
-	return "load a game"
 }

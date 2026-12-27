@@ -17,8 +17,8 @@ import (
 func TestHelpIndexNumbersMatchDigitJump(t *testing.T) {
 	h := NewHelp(chipTestTheme())
 	rows := map[string]string{} // printed number -> the rest of the row
-	for _, ln := range h.indexLines() {
-		plain := strings.TrimSpace(strings.TrimPrefix(strings.TrimLeft(ansi.Strip(ln), " "), "▸"))
+	for _, r := range h.indexRows() {
+		plain := r.text
 		f := strings.Fields(plain)
 		if len(f) < 2 {
 			continue
@@ -34,7 +34,7 @@ func TestHelpIndexNumbersMatchDigitJump(t *testing.T) {
 		g := NewHelp(chipTestTheme())
 		g.HandleKey(helpKey(strconv.Itoa(d)))
 		title := pageTitle(d - 1)
-		if got := g.PositionLine(); !strings.HasPrefix(got, title+" ·") {
+		if got := pageTitle(g.page); got != title {
 			t.Fatalf("digit %d opened %q, want page %q", d, got, title)
 		}
 		if row := rows[strconv.Itoa(d)]; !strings.HasPrefix(row, title) {
@@ -43,24 +43,17 @@ func TestHelpIndexNumbersMatchDigitJump(t *testing.T) {
 	}
 }
 
-// TestHelpIndexFooterReachesPagesBeyondNine (review LOW 36): pages 10 and up
-// have no digit key, so the index footer must say how to reach them, and
-// up/down + enter must actually open each one.
-func TestHelpIndexFooterReachesPagesBeyondNine(t *testing.T) {
-	h := NewHelp(chipTestTheme())
-	out := ansi.Strip(h.Render(140, 40, keylayout.QWERTY))
-	want := "pages 10-" + strconv.Itoa(helpPageCount())
-	if !strings.Contains(out, want) {
-		t.Errorf("index footer does not say how to reach pages 10+ (want %q):\n%s", want, out)
-	}
+// TestHelpIndexReachesPagesBeyondNine (review LOW 36): pages 10 and up have
+// no digit key, so up/down + enter must actually open each one.
+func TestHelpIndexReachesPagesBeyondNine(t *testing.T) {
 	for n := 9; n < helpPageCount(); n++ {
 		g := NewHelp(chipTestTheme())
 		for i := 0; i < n; i++ {
 			g.HandleKey(helpKey("down"))
 		}
 		g.HandleKey(helpKey("enter"))
-		if got := g.PositionLine(); !strings.HasPrefix(got, pageTitle(n)+" ·") {
-			t.Errorf("down x%d + enter opened %q, want %q", n, got, pageTitle(n))
+		if g.page != n {
+			t.Errorf("down x%d + enter opened %q, want %q", n, pageTitle(g.page), pageTitle(n))
 		}
 	}
 }
@@ -69,7 +62,7 @@ func TestHelpIndexFooterReachesPagesBeyondNine(t *testing.T) {
 // sticky title and the pan rows carry no em dash.
 func TestHelpPlayerTextHasNoEmDashInTouchedStrings(t *testing.T) {
 	h := NewHelp(chipTestTheme())
-	first := strings.SplitN(ansi.Strip(h.Render(140, 40, keylayout.QWERTY)), "\n", 2)[0]
+	first := strings.Split(ansi.Strip(h.Render(140, 40, keylayout.QWERTY)), "\n")[1]
 	if strings.Contains(first, "—") {
 		t.Errorf("help title has an em dash: %q", first)
 	}
@@ -115,9 +108,9 @@ func TestHelpPageNamesItselfOnce(t *testing.T) {
 			h := NewHelp(chipTestTheme())
 			h.OpenPage(n)
 			rows := strings.Split(ansi.Strip(h.Render(sz[0], sz[1], keylayout.QWERTY)), "\n")
-			// rows: frame top, box top, title, first body row
-			title := strings.Trim(rows[3-1], "│ ")
-			body := strings.Trim(rows[3], "│ ")
+			// rows: blank, title, page facts, blank, first body row
+			title := strings.TrimSpace(rows[1])
+			body := strings.TrimSpace(rows[4])
 			if title == "" {
 				t.Fatalf("page %d: title row not found:\n%s", n, strings.Join(rows[:5], "\n"))
 			}

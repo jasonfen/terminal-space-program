@@ -6,9 +6,13 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
+
+// indexPage is the F1 index's fact line.
+const indexPage = "    20 pages"
 
 // GK Q3 (#589): F1 opens help from every screen, on that screen's own page,
 // and F1 or esc puts the player back exactly where they were: same screen,
@@ -40,7 +44,7 @@ func helpTestApp(t *testing.T) *App {
 type helpScreenCase struct {
 	name   string
 	screen screenID
-	// page is the position-line prefix of the help page F1 must open on.
+	// page is the fact or title line of the help page F1 must open on.
 	page  string
 	setup func(t *testing.T) *App
 	// typed, when set, must be on screen before F1 and after the return.
@@ -49,23 +53,23 @@ type helpScreenCase struct {
 
 func helpScreenCases() []helpScreenCase {
 	return []helpScreenCase{
-		{"map", screenOrbit, "INDEX · ", helpTestApp, ""},
-		{"body info", screenBodyInfo, "INDEX · ", func(t *testing.T) *App {
+		{"map", screenOrbit, indexPage, helpTestApp, ""},
+		{"body info", screenBodyInfo, indexPage, func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "i")
 			return a
 		}, ""},
-		{"missions", screenMissions, "MISSIONS · ", func(t *testing.T) *App {
+		{"missions", screenMissions, "    MISSIONS ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "M")
 			return a
 		}, ""},
-		{"pause menu", screenMenu, "PAUSE MENU · ", func(t *testing.T) *App {
+		{"pause menu", screenMenu, "    PAUSE MENU ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			return a
 		}, ""},
-		{"spawn form on ALTITUDE", screenSpawn, "SPAWN FORM · ", func(t *testing.T) *App {
+		{"spawn form on ALTITUDE", screenSpawn, "    SPAWN FORM ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
 			for i := 0; i < 4; i++ {
@@ -73,7 +77,7 @@ func helpScreenCases() []helpScreenCase {
 			}
 			return a
 		}, ""},
-		{"spawn ALTITUDE box with a half-typed number", screenSpawn, "SPAWN FORM · ", func(t *testing.T) *App {
+		{"spawn ALTITUDE box with a half-typed number", screenSpawn, "    SPAWN FORM ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
 			for i := 0; i < 4; i++ {
@@ -88,13 +92,13 @@ func helpScreenCases() []helpScreenCase {
 			}
 			return a
 		}, "777"},
-		{"VAB", screenVAB, "VEHICLE ASSEMBLY · ", func(t *testing.T) *App {
+		{"VAB", screenVAB, "    VEHICLE ASSEMBLY ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			press(a, "b")
 			return a
 		}, ""},
-		{"VAB name box with a half-typed name", screenVAB, "VEHICLE ASSEMBLY · ", func(t *testing.T) *App {
+		{"VAB name box with a half-typed name", screenVAB, "    VEHICLE ASSEMBLY ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			press(a, "b")
@@ -103,8 +107,8 @@ func helpScreenCases() []helpScreenCase {
 			typeText(a, "zq")
 			return a
 		}, "zq"},
-		{"roster", screenSession, "MULTIPLAYER · ", func(t *testing.T) *App { return rosterApp(t) }, ""},
-		{"roster invite box with a half-typed handle", screenSession, "MULTIPLAYER · ", func(t *testing.T) *App {
+		{"roster", screenSession, "    MULTIPLAYER ", func(t *testing.T) *App { return rosterApp(t) }, ""},
+		{"roster invite box with a half-typed handle", screenSession, "    MULTIPLAYER ", func(t *testing.T) *App {
 			a := rosterApp(t)
 			press(a, "i")
 			typeText(a, "zq")
@@ -113,12 +117,12 @@ func helpScreenCases() []helpScreenCase {
 			}
 			return a
 		}, "zq"},
-		{"maneuver planner", screenManeuver, "PLAN BURNS · ", func(t *testing.T) *App {
+		{"maneuver planner", screenManeuver, "    PLAN BURNS ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "m")
 			return a
 		}, ""},
-		{"maneuver planner dv box with a half-typed number", screenManeuver, "PLAN BURNS · ", func(t *testing.T) *App {
+		{"maneuver planner dv box with a half-typed number", screenManeuver, "    PLAN BURNS ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "m")
 			for i := 0; i < 2 && !a.maneuver.TextFieldFocused(); i++ {
@@ -132,7 +136,7 @@ func helpScreenCases() []helpScreenCase {
 			press(a, "9")
 			return a
 		}, "429"},
-		{"porkchop", screenPorkchop, "PLAN BURNS · ", func(t *testing.T) *App {
+		{"porkchop", screenPorkchop, "    PLAN BURNS ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			a.world.SetTargetBody(bodyIdx(t, a, "venus"))
 			press(a, "P")
@@ -141,12 +145,12 @@ func helpScreenCases() []helpScreenCase {
 			}
 			return a
 		}, ""},
-		{"saves list", screenSaves, "SAVES · ", func(t *testing.T) *App {
+		{"saves list", screenSaves, "    SAVES ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			openSavesVia(t, a, "l")
 			return a
 		}, ""},
-		{"saves name box with a half-typed name", screenSaves, "SAVES · ", func(t *testing.T) *App {
+		{"saves name box with a half-typed name", screenSaves, "    SAVES ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			openSavesVia(t, a, "s")
 			press(a, "enter") // New save... row opens the name box
@@ -156,13 +160,13 @@ func helpScreenCases() []helpScreenCase {
 			typeText(a, "zq")
 			return a
 		}, "zq"},
-		{"settings", screenSettings, "PAUSE MENU · ", func(t *testing.T) *App {
+		{"settings", screenSettings, "    PAUSE MENU ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			press(a, "t")
 			return a
 		}, ""},
-		{"keyboard layout", screenControls, "PAUSE MENU · ", func(t *testing.T) *App {
+		{"keyboard layout", screenControls, "    PAUSE MENU ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			press(a, "k")
@@ -189,7 +193,7 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if a.active != screenHelp {
 					t.Fatalf("F1 left the player on screen %v, want help", a.active)
 				}
-				if v := a.View().Content; !strings.Contains(v, c.page) {
+				if v := ansi.Strip(a.View().Content); !strings.Contains(v, c.page) {
 					t.Fatalf("help did not open on %q:\n%s", c.page, v)
 				}
 
@@ -299,7 +303,7 @@ func TestQuestionMarkOpensHelpOnTheFormsPage(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "n")
 	press(a, "?")
-	if a.active != screenHelp || !strings.Contains(a.View().Content, "SPAWN FORM · ") {
+	if a.active != screenHelp || !strings.Contains(ansi.Strip(a.View().Content), "    SPAWN FORM ") {
 		t.Fatalf("? on the spawn form: active=%v", a.active)
 	}
 }

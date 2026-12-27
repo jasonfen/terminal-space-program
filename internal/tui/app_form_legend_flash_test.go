@@ -6,7 +6,7 @@ import (
 )
 
 // TestFormLegendSurvivesFlash pins #599: the key legend of spawn, VAB,
-// settings and saves rides the form frame's bottom edge, the band a status
+// and settings (saves is an open page now, ADR 0082) rides the form frame's bottom edge, the band a status
 // flash used to overwrite, so for the flash's lifetime the legend was gone.
 // Every form now gets the planner's mechanism (review #555 L1): the flash
 // has a row of its own under the frame. Through the production seam
@@ -22,7 +22,6 @@ func TestFormLegendSurvivesFlash(t *testing.T) {
 		{"spawn", screenSpawn, "[tab] field"},
 		{"vab", screenVAB, "[esc] back to the menu"},
 		{"settings", screenSettings, "[space] toggle"},
-		{"saves", screenSaves, "[esc] back"},
 	}
 	for _, f := range forms {
 		for _, sz := range [][2]int{{140, 40}, {181, 49}} {

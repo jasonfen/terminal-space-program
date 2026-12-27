@@ -154,7 +154,7 @@ On the Keyboard layout screen `←` / `→`, `Space` or `Enter` cycle the layout
 | `Esc` | Back to the screen that opened you: a screen opened from the pause menu (saves, settings, keyboard layout, help, build) returns to the menu, one opened by a key (missions, spawn, body info, session) returns to the map. On the main view, open the pause menu: a card over the dimmed map with save / load / build / settings / keyboard layout / help / quit. While the card is open the clock is stopped (the flight bar reads `PAUSED`); closing it hands the clock back as it was. `↑`/`↓` pick a row (it is highlighted) and `Enter` opens it; the letter beside each row (`s` `l` `b` `t` `k` `h` `q`) is a shortcut. A second `Esc` from the menu flies |
 | `Ctrl+C` | Quit: Save before quitting? `y` saves and quits, `n` asks Are you sure? (`y` quits without saving, `n` goes back to the first card), `esc` goes back to where you were. The pause menu's Quit row asks the same two cards |
 | A card | A question over the dimmed map (the quit prompt, the launch resume, `E`, `D`, `Y`, `F9`). `↑`/`↓` move the `▸`, `Enter` picks that row, `y` picks the first row, `n` or `Esc` is the way out. An action row asks once more on the same card before it acts, and there `y` says yes and `n` or `Esc` says no; the way out acts at once; the two quit cards act at once on every row. A click on a row picks it; a click anywhere else does nothing. The clock keeps running under the card |
-| `F1` or `?` | Toggle the help overlay. It opens on an index: "Your first flight" first, then every section with a note on when you would want it. `1`-`9` jump to a page (from a form's own page a jump also drops the way back, so `Esc` then goes to the index), `↑`/`↓` + `Enter` reach the rest, `Esc` goes back to the index (and closes from the index), `F1` closes from anywhere. Long pages scroll with `↑`/`↓`, `PgUp`/`PgDn`, `Home`/`End`. `?` opens the same overlay as `F1` everywhere `F1` does. From a form (spawn, VAB, roster, planner, porkchop, missions, saves, settings, keyboard layout, the pause menu) it opens on that screen's own page; from body info and the map it opens the index, and `F1` or `Esc` puts you back exactly where you were: same field, any half-typed number or name kept. Inside a name or number box only `F1` opens it (`?` is a typed character there) |
+| `F1` or `?` | Toggle the help overlay. It opens on an index: "Your first flight" first, then every section with a note on when you would want it. `1`-`9` jump to a page (from a form's own page a jump also drops the way back, so `Esc` then goes to the index), `↑`/`↓` + `Enter` reach the rest, `Esc` goes back to the index (and closes from the index), `F1` closes from anywhere. Long pages scroll with `↑`/`↓`, `PgUp`/`PgDn`, `Home`/`End` or the wheel, and long rows wrap under their own text. `?` opens the same overlay as `F1` everywhere `F1` does. From a form (spawn, VAB, roster, planner, porkchop, missions, saves, settings, keyboard layout, the pause menu) it opens on that screen's own page; from body info and the map it opens the index, and `F1` or `Esc` puts you back exactly where you were: same field, any half-typed number or name kept. Inside a name or number box only `F1` opens it (`?` is a typed character there) |
 | `Enter` | Does the highlighted or typed thing; each screen's table says what. On the map it does nothing, except while `j` inspects |
 | `F2` | Declutter: hide all eight instrument boxes, the navball, the Centerline scope and the OVERHEAD inset together for a clean look at the orbit. Press again to restore. ENGINE and PROPELLANT stay up while an engine is lit, so fuel and a live burn are never hidden mid-burn |
 | `F6` | Ground: steps the solid looks' ground pictures through clouds and relief (the default), relief only, clouds only and neither, on every body; relief is the shading from real heights on the Moon, Mars and Earth, clouds are Earth's drifting invented clouds. Earth's close-up light and dark pattern is not part of it and always shows. Dots draws none of them. Your own choice, saved in settings like the look; a flash names it |
@@ -462,7 +462,7 @@ Flight controls are inactive on the roster; only the keys listed apply.
 
 ### Mouse
 
-Click only; no dragging, no scroll-to-zoom.
+Click, and the wheel on Saves and F1 help (it moves the list or scrolls the page); no dragging, no scroll-to-zoom. Saves and F1 help have no clickable rows and no `[Back]`.
 
 | Click | Action |
 |---|---|
@@ -856,7 +856,7 @@ if you'd rather fly unguided, `M`, `1`, `Esc` switches it off for good
 One browser for every save: your named saves plus the managed quicksave
 (`F5`) and the three rotating autosaves, newest first, with when it was
 saved, the in-game date, and the vessel you were flying. `[Save Game]` opens
-it in save mode (with a `＋ New save…` row), `[Load Game]` in load mode.
+it in save mode (with a `New save` row), `[Load Game]` in load mode.
 
 On launch, if an autosave exists (quitting with save writes one), a card asks
 `Resume your last flight?` with the vessel and when it was saved: `y` resumes
@@ -865,10 +865,11 @@ without asking; a start with flags such as `--orbit` never asks.
 
 | Key | Action |
 |---|---|
-| `↑` / `↓` | Move the save cursor (click a row to select it; click again to activate) |
-| `Enter` | Load mode: load the save (a card asks first). Save mode: `＋ New save…` prompts for a name (prefilled with vessel + in-game day); an existing named save asks to overwrite (a card) |
-| `Enter` in the name box | Keep the typed name and save; `Esc` cancels |
+| `↑` / `↓` | Move the save cursor (the wheel does too) |
+| `/` | Find by name or vessel as you type, capitals ignored. `↑` / `↓` and `Enter` work on the matches, `Esc` clears |
+| `Enter` | Load mode: load the save (a card asks first). Save mode: `New save` prompts for a name (prefilled with vessel + in-game day); an existing named save asks to overwrite (a card) |
+| `Enter` in the name box | Keep the typed name and save; a taken name asks to overwrite; `Esc` cancels |
 | A card | Opens on the way out (`cancel` / `keep it`): `↑`/`↓` + `Enter` pick a row, `y` the first, `n` or `Esc` the way out; an action row asks once more. A click on a row picks it |
 | `d` | Delete the highlighted save (a card asks first; works on quicksave and autosaves too) |
-| `r` | Rename a named save. Quicksave and autosave slots are managed and can't be renamed or overwritten by hand |
-| `Esc` | Back |
+| `r` | Rename a named save, to a name no other save has. Quicksave and autosave slots are managed and can't be renamed or overwritten by hand |
+| `Esc` | Clears a find, else back to the menu |
