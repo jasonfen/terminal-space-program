@@ -161,8 +161,11 @@ func TestVABOnlyTheFocusedCursorIsBright(t *testing.T) {
 	v.Reset(testVABComps())
 	v.addComponentToCurrent("eng")
 	v.focusStageInStack(0)
-	bright, dim := th.Primary.Render("x"), th.Dim.Render("▸")
-	bright = bright[:strings.Index(bright, "x")] + "▸"
+	mark := func(st lipgloss.Style) string { // st's escape, then the ▸
+		on, _, _ := strings.Cut(st.Render("x"), "x")
+		return on + "▸"
+	}
+	bright, dim := mark(th.Primary), mark(th.Dim)
 	cursors := func() (string, string) {
 		return strings.Join(v.renderPalette(46, 20), "\n"), strings.Join(v.renderVehicleColumn(60, 0), "\n")
 	}
