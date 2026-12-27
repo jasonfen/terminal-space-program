@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/jasonfen/terminal-space-program/internal/render"
 )
 
 // The open page (ADR 0082): no border; title and clock, one dim fact line, the
@@ -58,9 +60,13 @@ func openPage(th Theme, width, height int, head PageHead, title, fact string, bo
 
 // listRow is one row of the shared list, plain text.
 type listRow struct {
-	text string
-	dim  bool
+	text   string
+	dim    bool
+	action bool // makes something new, unlike the rows it leads
 }
+
+// actionStyle sets an action row apart, cursor on it or not.
+var actionStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(string(render.ColorTarget)))
 
 // renderList draws rows with ▸ on the cursor's, at most height of them: a
 // longer list scrolls around the cursor under "▲ N more" / "▼ N more".
@@ -78,6 +84,10 @@ func renderList(th Theme, rows []listRow, cursor, height int) []string {
 	for i := start; i < end; i++ {
 		r := rows[i]
 		switch {
+		case i == cursor && r.action:
+			out = append(out, th.Primary.Render("▸")+" "+actionStyle.Render(r.text))
+		case r.action:
+			out = append(out, "  "+actionStyle.Render(r.text))
 		case i == cursor && r.dim:
 			out = append(out, th.Primary.Render("▸")+" "+th.Dim.Render(r.text))
 		case i == cursor:

@@ -868,8 +868,8 @@ without asking; a start with flags such as `--orbit` never asks.
 | `↑` / `↓` | Move the save cursor (the wheel does too) |
 | `/` | Find by name or vessel as you type, capitals ignored. `↑` / `↓` and `Enter` work on the matches, `Esc` clears |
 | `Enter` | Load mode: load the save (a card asks first). Save mode: `New save` prompts for a name (prefilled with vessel + in-game day); an existing named save asks to overwrite (a card) |
-| `Enter` in the name box | Keep the typed name and save; `Esc` cancels |
+| `Enter` in the name box | Keep the typed name and save; a taken name asks to overwrite; `Esc` cancels |
 | A card | Opens on the way out (`cancel` / `keep it`): `↑`/`↓` + `Enter` pick a row, `y` the first, `n` or `Esc` the way out; an action row asks once more. A click on a row picks it |
 | `d` | Delete the highlighted save (a card asks first; works on quicksave and autosaves too) |
-| `r` | Rename a named save. Quicksave and autosave slots are managed and can't be renamed or overwritten by hand |
+| `r` | Rename a named save, to a name no other save has. Quicksave and autosave slots are managed and can't be renamed or overwritten by hand |
 | `Esc` | Clears a find, else back to the menu |

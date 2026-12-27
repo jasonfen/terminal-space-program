@@ -597,3 +597,49 @@ func TestSavesFind(t *testing.T) {
 		t.Errorf("enter on a match raised no load card for it")
 	}
 }
+
+// TestSavesTakenName: a new save under a taken name asks to overwrite that
+// file, and the way out returns to the name box; a rename onto it stays put.
+func TestSavesTakenName(t *testing.T) {
+	sc := NewSavesScreen(savesTheme())
+	sc.Open(SavesModeSave, savesFixture(), "Apollo run")
+	sc.HandleKey(keyEnter)
+	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionNone || sc.ActiveCard() == nil {
+		t.Fatalf("taken name: got %+v, card %v; want the overwrite card", cmd, sc.ActiveCard())
+	}
+	sc.HandleKey(keyRunes("n"))
+	if sc.state != savesStateNameNew || sc.input.Value() != "Apollo run" {
+		t.Fatalf("way out: state %v, box %q; want the name box as typed", sc.state, sc.input.Value())
+	}
+	sc.HandleKey(keyEnter)
+	sc.HandleKey(keyRunes("y"))
+	if cmd := sc.HandleKey(keyRunes("y")); cmd.Kind != SavesActionOverwrite || cmd.ID != "save-100.json" {
+		t.Fatalf("yes twice = %+v, want Overwrite of save-100.json", cmd)
+	}
+
+	entries := savesFixture()
+	entries[2].Meta.Name = "Other"
+	sc.Open(SavesModeLoad, entries, "")
+	sc.HandleKey(keyRunes("r"))
+	sc.input.SetValue("Other")
+	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionNone || !strings.Contains(sc.Render(140, 40), "name taken") {
+		t.Fatalf("rename onto a taken name = %+v, want it refused and said", cmd)
+	}
+	sc.input.SetValue("Apollo run") // its own name is free
+	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionRename {
+		t.Fatalf("rename to its own name = %+v, want Rename", cmd)
+	}
+}
+
+// TestSavesNewRowStandsOut: New save is styled apart, cursor on it or not.
+func TestSavesNewRowStandsOut(t *testing.T) {
+	sc := NewSavesScreen(savesTheme())
+	sc.Open(SavesModeSave, savesFixture(), "x")
+	want := actionStyle.Render("New save")
+	for _, on := range []string{"on it", "off it"} {
+		if !strings.Contains(sc.Render(140, 40), want) || want == "New save" {
+			t.Errorf("cursor %s: New save is not in the action style", on)
+		}
+		sc.HandleKey(keyDown)
+	}
+}

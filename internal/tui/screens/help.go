@@ -280,10 +280,10 @@ var helpSections = []helpSection{
 		{"↑ / ↓", "move the save cursor (the wheel does too)"},
 		{"/", "find by name or vessel as you type, capitals ignored; ↑ / ↓ and enter work on the matches, esc clears"},
 		{"enter", "load-mode: load (a card asks first) · save-mode: new save / overwrite (a card asks first)"},
-		{"enter (name box)", "keep the typed name and save; esc cancels"},
+		{"enter (name box)", "keep the typed name and save; a taken name asks to overwrite; esc cancels"},
 		{"d", "delete the highlighted save (a card asks first)"},
 		{"a card", "opens on the way out: ↑ / ↓ + enter pick a row, y the first, n or esc the way out; an action row asks once more"},
-		{"r", "rename a named save (quicksave / autosaves can't be renamed)"},
+		{"r", "rename a named save, to a name no other save has (quicksave / autosaves can't be renamed)"},
 		{"esc", "clears a find, else back to the menu"},
 	}},
 	{"MULTIPLAYER (session screen, open with O)", [][2]string{

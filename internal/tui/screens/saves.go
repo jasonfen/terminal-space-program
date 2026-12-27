@@ -37,6 +37,9 @@ type SavesScreen struct {
 	// about; the display name is echoed in the prompt.
 	pendingID   string
 	pendingName string
+	// fromNaming: the overwrite card came from typing a taken name, so its
+	// way out goes back to the name box.
+	fromNaming bool
 
 	// input is the shared name-entry field (Save-As + rename), the
 	// same bubbles/textinput the maneuver form uses.
@@ -220,12 +223,21 @@ func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 		case "enter":
 			name := strings.TrimSpace(sc.input.Value())
 			naming := sc.state
+			if sc.renameTaken() {
+				return SavesCommand{} // the prompt says so
+			}
 			sc.state = savesStateBrowse
 			if naming == savesStateNameNew {
 				// Empty / whitespace falls back to the default rather
 				// than minting a nameless save (§B default name).
 				if name == "" {
 					name = sc.defaultName
+				}
+				if info, ok := sc.named(name, ""); ok { // a taken name asks first
+					sc.pendingID, sc.pendingName = info.ID, name
+					sc.raise(savesStateConfirmOverwrite)
+					sc.fromNaming = true
+					return SavesCommand{}
 				}
 				return SavesCommand{Kind: SavesActionSaveNew, Name: name}
 			}
@@ -297,6 +309,22 @@ func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 	return SavesCommand{}
 }
 
+// named finds the newest named save called name, other than the file except.
+func (sc *SavesScreen) named(name, except string) (save.SaveInfo, bool) {
+	for _, info := range sc.entries {
+		if renamable(info) && info.Meta.Name == name && info.ID != except {
+			return info, true
+		}
+	}
+	return save.SaveInfo{}, false
+}
+
+// renameTaken: the rename box holds another save's name.
+func (sc *SavesScreen) renameTaken() bool {
+	_, taken := sc.named(strings.TrimSpace(sc.input.Value()), sc.pendingID)
+	return sc.state == savesStateRename && taken
+}
+
 // renamable: a benign Meta edit (no confirm, §H), disabled on the reserved
 // lanes (§F), which carry no player name by design.
 func renamable(info save.SaveInfo) bool {
@@ -358,7 +386,7 @@ const (
 // (ADR 0054 inventory rows 6-8). Every verb here destroys or discards data, so
 // each card opens on its way-out row: enter on a fresh card never destroys.
 func (sc *SavesScreen) raise(st savesState) {
-	sc.state = st
+	sc.state, sc.fromNaming = st, false
 	yes := func(id, label string) CardRow {
 		return CardRow{ID: id, Label: label, Key: "y", Letters: []string{"y", "Y"}}
 	}
@@ -426,6 +454,10 @@ func (sc *SavesScreen) cardPicked(row int, done bool) SavesCommand {
 		return SavesCommand{Kind: SavesActionDelete, ID: sc.pendingID, Name: sc.pendingName}
 	case rowSaveOverwrite:
 		return SavesCommand{Kind: SavesActionOverwrite, ID: sc.pendingID, Name: sc.pendingName}
+	case rowSaveOut:
+		if sc.fromNaming {
+			sc.state = savesStateNameNew
+		}
 	}
 	return SavesCommand{}
 }
@@ -542,7 +574,7 @@ func (sc *SavesScreen) Render(width, height int) string {
 			if sc.state == savesStateNameNew {
 				text = padCell(text, savesColName)
 			}
-			rows = append(rows, listRow{text: text})
+			rows = append(rows, listRow{text: text, action: true})
 			continue
 		}
 		info := sc.entries[i]
@@ -567,7 +599,11 @@ func (sc *SavesScreen) Render(width, height int) string {
 		body = append(body, sc.theme.Dim.Render(none))
 	}
 	if sc.state == savesStateRename {
-		body = append(body, "", "  rename to: "+sc.input.View())
+		prompt := "  rename to: " + sc.input.View()
+		if sc.renameTaken() {
+			prompt += "  " + sc.theme.Warning.Render("name taken")
+		}
+		body = append(body, "", prompt)
 	}
 
 	title := "Load a game"
