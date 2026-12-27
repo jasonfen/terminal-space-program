@@ -57,30 +57,20 @@ func (v *OrbitView) buildCircularizePickerChip() []string {
 	if p.card.Flyby {
 		head = fmt.Sprintf("flyby, low point %.0f km", p.card.PeriAltM/1e3)
 	}
-	lines := []string{v.theme.Primary.Render("CIRCULARIZE") + "  " + head}
+	lines := []string{v.theme.Title.Render("Circularize") + "  " + head}
 	for i, r := range p.card.Rows {
 		name, sign := "high point", "+"
 		if r.Low {
 			name, sign = "low point ", "-"
 		}
-		marker := " "
-		if i == p.rowIdx {
-			marker = ">"
-		}
 		tail := r.Reason
 		if r.Reason == "" {
 			tail = fmt.Sprintf("%.0f km  %-9s in %s", r.AltM/1e3, sign+readout.DeltaV(r.DV), readout.Duration(r.In.Truncate(time.Second)))
 		}
-		body := fmt.Sprintf("%s %s  %s", marker, name, tail)
-		switch {
-		case r.Reason != "":
-			body = v.theme.Dim.Render(body)
-		case i == p.rowIdx:
-			body = v.theme.Primary.Render(body)
-		}
-		lines = append(lines, body)
+		// A refused row is never under the cursor, unless both are refused.
+		lines = append(lines, v.pickerRow(name+"  "+tail, i == p.rowIdx && r.Reason == "", r.Reason != ""))
 	}
-	return lines
+	return v.pickerKeys(lines, "[↑/↓] point  [enter] plant  [esc] close")
 }
 
 // OrbitReadyCue reports whether the "● ORBIT READY [C]" cue is lit for c: the

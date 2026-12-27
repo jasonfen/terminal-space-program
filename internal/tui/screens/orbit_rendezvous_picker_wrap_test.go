@@ -83,7 +83,8 @@ func TestRendezvousPickerChip_StructuralRefusalWrapsOnWords(t *testing.T) {
 	v.OpenRendezvousPicker(planner.RendezvousCrossing, planner.RendezvousLadder{},
 		errString(`these orbits have no single crossing point, try "their orbit" or "your orbit"`))
 	var words []string
-	for _, l := range v.buildRendezvousPickerChip()[2:] {
+	chip := v.buildRendezvousPickerChip()
+	for _, l := range chip[2 : len(chip)-2] { // the refusal, above the keys
 		if w := lipgloss.Width(l); w > 54 {
 			t.Errorf("refusal line %d cells wide: %q", w, l)
 		}

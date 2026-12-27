@@ -3120,7 +3120,6 @@ func (a *App) startOrbitAltitude() {
 		a.active = screenOrbit // the list is a chip on the map, as K's is
 		a.altStamp = a.currentAskContext()
 		a.orbitView.OpenSpacingPicker(list)
-		a.flash("comsat spacing: [←→] satellites, [↑↓] laps, Enter plan, Esc close")
 		return
 	}
 	// A member still waiting on its scheduled order is offered "raise this one"
@@ -4731,7 +4730,7 @@ func (a *App) handlePlanRendezvousKey() {
 // rendezvousPickerOpenFlash is the footer line K's picker opens with. Kept
 // under ~105 cells so it fits the 140-cell Design Size floor with room
 // (Wave B review LOW 147: the first wording was 118).
-const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out. [←→↑↓] walk, Enter plant, Esc cancel, then [G] warp to the burn"
+const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out, then [G] warp to the burn"
 
 // handleRendezvousPickerKey routes every keypress while the Rendezvous Planner
 // picker (ADR 0045 S6, #399) is open. Mirrors the chat/end-flight-confirm
@@ -5526,7 +5525,6 @@ func (a *App) doPlanCircularize() {
 	a.active = screenOrbit // the card is a chip on the map, as K's is
 	a.altStamp = a.currentAskContext()
 	a.orbitView.OpenCircularizePicker(card)
-	a.flash("circularize: [↑↓] point, Enter plant, Esc close")
 }
 
 // plantCircularize plants the high-point or low-point burn and flashes it.

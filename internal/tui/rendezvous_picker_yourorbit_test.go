@@ -66,8 +66,16 @@ func TestRendezvousPicker_OpenFlashFitsTheDesignFloorWithRoom(t *testing.T) {
 	if w := lipgloss.Width(a.statusMsg); w > 108 {
 		t.Errorf("open flash is %d cells, want <= 108 (%q)", w, a.statusMsg)
 	}
-	if !strings.Contains(a.statusMsg, "[G]") || !strings.Contains(a.statusMsg, "Enter") {
-		t.Errorf("shortened flash lost the keys: %q", a.statusMsg)
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	// ADR 0082: the picker's own keys are in its card; [G] is what comes next.
+	if !strings.Contains(a.statusMsg, "[G]") || strings.Contains(a.statusMsg, "Enter") {
+		t.Errorf("open flash should name [G] and leave the picker keys to the card: %q", a.statusMsg)
+	}
+	view := ansi.Strip(a.View().Content)
+	for _, want := range []string{"Rendezvous plan", "▸", "[←/→] orbit  [↑/↓] laps  [enter] plant  [esc] close"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("picker card lacks %q:\n%s", want, view)
+		}
 	}
 }
 

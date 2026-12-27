@@ -845,7 +845,7 @@ func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
 		t.Fatalf("L did not open the spacing list alone (flash %q)", a.statusMsg)
 	}
 	view := ansi.Strip(a.View().Content)
-	for _, want := range []string{"COMSAT SPACING  period 1h35m30s", "← 3 satellites, 120.0° apart →", "1h46m06s", "506 m/s  5h18m"} {
+	for _, want := range []string{"Comsat spacing  period 1h35m30s", "← 3 satellites, 120.0° apart →", "1h46m06s", "506 m/s  5h18m"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("list lacks %q:\n%s", want, view)
 		}
@@ -1095,7 +1095,7 @@ func TestArrowsWriteNoTrimUnderEngagedSite(t *testing.T) {
 func cardLines(view string) string {
 	var out []string
 	for _, l := range strings.Split(view, "\n") {
-		if strings.Contains(l, "CIRCULARIZE") || strings.Contains(l, "high point") || strings.Contains(l, "low point") {
+		if strings.Contains(l, "Circularize") || strings.Contains(l, "high point") || strings.Contains(l, "low point") {
 			out = append(out, l)
 		}
 	}
@@ -1136,7 +1136,7 @@ func TestCCardPicksHighOrLowPoint(t *testing.T) {
 		t.Fatalf("C did not open the card alone (flash %q, nodes %d)", a.statusMsg, len(c.Nodes))
 	}
 	view := ansi.Strip(a.View().Content)
-	for _, want := range []string{"CIRCULARIZE", "200 x 600 km", "> high point", "low point"} {
+	for _, want := range []string{"Circularize", "200 x 600 km", "▸ high point", "low point", "[enter] plant"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("card lacks %q:\n%s", want, view)
 		}
@@ -1185,7 +1185,7 @@ func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 	a, c := circApp(t, 300e3, 300e3, true)
 	a.Update(keyRunes("C"))
 	view := ansi.Strip(a.View().Content)
-	for _, want := range []string{"flyby, low point 300 km", "high point  none (escape path)", "> low point"} {
+	for _, want := range []string{"flyby, low point 300 km", "high point  none (escape path)", "▸ low point"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("flyby card lacks %q:\n%s", want, view)
 		}
