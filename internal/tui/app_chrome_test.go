@@ -78,7 +78,6 @@ func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
 		screen screenID
 		want   string
 	}{
-		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
 		{"bodyinfo", screenBodyInfo, "Body info"},
 		{"maneuver", screenManeuver, "Maneuver planner"},
 	}
@@ -197,15 +196,6 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 			t.Errorf("%s: second esc went to %v, want the map", tc.name, a.active)
 		}
 	}
-	// [Back] on the Title Row is the same rule.
-	a := newChromeApp(t, 140, 40)
-	a.active = screenMenu
-	a.applyMenuAction(screens.MenuActionVAB)
-	a.View()
-	a.Update(tea.MouseClickMsg{X: a.backStart, Y: 0, Button: tea.MouseLeft})
-	if a.active != screenMenu {
-		t.Errorf("[Back] from the VAB went to %v, want the pause menu", a.active)
-	}
 	// Key-opened screens go straight back to the map.
 	for _, scr := range []screenID{screenMissions, screenSpawn, screenBodyInfo, screenSession} {
 		a := newChromeApp(t, 140, 40)
@@ -220,7 +210,7 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	// the map, then a real key (F1) opens Help: the map-key line in Update
 	// (app.go, "A key on the map clears any stale menu-opener") must clear
 	// it, so esc goes to the map and not back to the menu.
-	a = newChromeApp(t, 140, 40)
+	a := newChromeApp(t, 140, 40)
 	a.active = screenOrbit
 	a.fromMenu = true
 	a.Update(keytest.Code(tea.KeyF1))
@@ -241,7 +231,6 @@ var formFrameScreens = []struct {
 	screen screenID
 	setup  func(a *App) // optional: load what the screen renders
 }{
-	{"vab", screenVAB, nil},
 	{"bodyinfo", screenBodyInfo, nil},
 	// Review #614 M2 S9w: porkchop is routed through formScreen at flashH too.
 	{"porkchop", screenPorkchop, func(a *App) { a.porkchop.Load(a.world, 1) }},
@@ -704,12 +693,12 @@ func TestClosingTheMenuRestoresThePreMenuPauseWithNoArm(t *testing.T) {
 }
 
 // TestOpenPagesHaveNoTitleRowBackOrRowClicks (ADR 0082): Saves, F1,
-// Missions and Multiplayer are
+// Missions, Multiplayer and the VAB are
 // open pages: no frame, no [Back], a click does nothing, the wheel moves, the
 // flash takes the status line above the key line, and the clock reads PAUSED.
 func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		for _, key := range []string{"s", "h", "m", "o"} {
+		for _, key := range []string{"s", "h", "m", "o", "b"} {
 			a := newChromeApp(t, sz[0], sz[1])
 			press(a, "esc")
 			press(a, key)
@@ -733,8 +722,13 @@ func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 			if !strings.HasSuffix(lines[1], "PAUSED") {
 				t.Errorf("%q: title row %q does not end with the paused clock", key, lines[1])
 			}
-			if !strings.Contains(lines[sz[1]-3], "hello flash") || !strings.Contains(lines[sz[1]-1], "[esc]") {
-				t.Errorf("%q: status %q / keys %q", key, lines[sz[1]-3], lines[sz[1]-1])
+			// The status, a blank row, then the key lines (the VAB has up to three).
+			keysAt := sz[1] - 1
+			for keysAt > 0 && strings.Contains(lines[keysAt-1], "[") {
+				keysAt--
+			}
+			if !strings.Contains(lines[keysAt-2], "hello flash") || !strings.Contains(strings.Join(lines[keysAt:], " "), "[esc]") {
+				t.Errorf("%q: status %q / keys %q", key, lines[keysAt-2], lines[keysAt:])
 			}
 			before := stripANSIForTest(a.View().Content)
 			for y := 0; y < sz[1]; y++ {
@@ -747,7 +741,7 @@ func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 			a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 			// Save mode on a fresh app has the one New save row, and solo
 			// Multiplayer the one hosting row: nowhere to go.
-			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h" || key == "m") {
+			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h" || key == "m" || key == "b") {
 				t.Errorf("%q: wheel moved=%v", key, moved)
 			}
 		}

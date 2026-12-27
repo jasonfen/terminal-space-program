@@ -68,6 +68,7 @@ type listRow struct {
 	note   string // dim, after text; bright with it on the cursor's row
 	dim    bool
 	action bool // makes something new, unlike the rows it leads
+	unlit  bool // the cursor's row in a column without focus: a dim ▸ only
 	head   bool // a group heading: the cursor never rests on it
 }
 
@@ -120,6 +121,8 @@ func renderList(th Theme, rows []listRow, cursor, height int) []string {
 		switch {
 		case r.head:
 			out = append(out, th.Dim.Render(r.text))
+		case i == cursor && r.unlit:
+			out = append(out, th.Dim.Render("▸")+" "+r.text+note)
 		case i == cursor && r.action:
 			out = append(out, th.Primary.Render("▸")+" "+actionStyle.Render(r.text))
 		case r.action:

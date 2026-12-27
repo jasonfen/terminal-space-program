@@ -49,7 +49,6 @@ func titleRowScreens(t *testing.T) []struct {
 			}
 			a.active = screenPorkchop
 		}},
-		{"vab", func(a *App) { a.active = screenVAB }},
 		{"bodyinfo", func(a *App) { a.active = screenBodyInfo }},
 		{"maneuver", func(a *App) { a.active = screenManeuver }},
 	}

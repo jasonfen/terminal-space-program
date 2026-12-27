@@ -4919,7 +4919,10 @@ func (a *App) viewString() string {
 			return a.start.Render(a.width, a.height)
 		})
 	case screenVAB:
-		base = a.formScreen(a.vab.TitleScreen(), "", a.vab.Render(a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.vab.Head = h
+			return a.vab.Render(a.width, a.height)
+		})
 	case screenSaves:
 		base = a.openPage(func(h screens.PageHead) string {
 			a.saves.Head = h
@@ -4992,7 +4995,7 @@ func (a *App) viewString() string {
 // openPageUp reports a screen drawn as an open page (ADR 0082).
 func (a *App) openPageUp() bool {
 	switch a.active {
-	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession:
+	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession, screenVAB:
 		return true
 	}
 	return false
@@ -5043,6 +5046,8 @@ func (a *App) wheel(b tea.MouseButton) {
 		a.help.Wheel(delta)
 	case screenSaves:
 		a.saves.Wheel(delta)
+	case screenVAB:
+		a.vab.Wheel(delta)
 	case screenSettings:
 		a.settingsScreen.Wheel(delta)
 	case screenStart:
