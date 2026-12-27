@@ -322,7 +322,7 @@ _Avoid_: Template, Preset, Stock design.
 
 **Craft Category** (v0.24 / ADR 0031):
 A display-only, hash-excluded grouping label on a **Loadout** that clusters
-the spawn-form CRAFT TYPE picker under ~6 non-selectable headers: **Launch
+the spawn form's vessel list (step 1) under ~6 non-selectable headers: **Launch
 Vehicles**, **Mission Stacks** (crewed and uncrewed; ADR 0057), **Upper
 Stages**, **Landers & Capsules**, **Tugs & Relays**, **Satellites & Payloads**. A trailing
 **Custom & Designs** group holds the inline stack builder and saved VAB
@@ -333,7 +333,7 @@ _Avoid_: Role (that is a behaviour-driving field, not a display group),
 Group (ambiguous — use Craft Category when referring to the picker grouping).
 
 **Surface-Launch Gate** (v0.24 / ADR 0031):
-The physics predicate that determines whether `POSITION = launchpad` is
+The physics predicate that determines whether `Start = launchpad` is
 offered in the spawn form: the selected craft's bottom stage must achieve
 **TWR ≥ 1** against the selected parent body's surface gravity. Derived
 dynamically — no stored flag — so the gate is body-aware ("Moon yes, Earth
@@ -363,7 +363,7 @@ it must be self-contained; an airless body reads `25 km is as close as any
 orbit gets` rather than the nonsensical "air reaches 0 km." Never refused,
 never moved silently. Where floor > ceiling the body has **no Orbit Band
 at all** and cannot be orbited — Phobos (SOI 7.2 km, inside its own 11.1 km
-surface) and Deimos; such a body stays in the PARENT BODY list so it can
+surface) and Deimos; such a body stays in the Body row's choices so it can
 still be landed on.
 _Avoid_: Altitude presets / the altitude ladder (deleted in ADR 0044 —
 `altitudePresets` was one Earth-shaped list applied to every body), Minimum
@@ -1641,7 +1641,7 @@ Body at altitude 0, co-rotating with the ground. Distinct from the
 default *orbital* spawn (drops the Vessel into a circular orbit at
 altitude) and the *alongside* spawn (clones the active Vessel's state
 with a small offset for docking practice). Selected from the spawn
-form's position-mode toggle (orbit / alongside / launchpad).
+form's Start row (circular orbit / alongside / launchpad).
 
 Side effects of a Launchpad spawn, all baked into the spawn path:
 
@@ -2070,7 +2070,7 @@ debris stages, not latched. Three terms, all required on the same tick:
 The **Docking Distance** (50 m) survives as the ring on the Proximity View,
 the Proximity fit floor, the warp-cap zone and every "clear of the pair"
 push; it is no longer a capture distance. The Alongside spawn (the third
-spawn-form position-mode after orbital and **Launchpad**) places a new
+spawn-form Start after orbital and **Launchpad**) places a new
 Vessel 25 m port to port ahead of the active Vessel's nose, pointing back
 at it: a straight, slow approach away from a dock, never inside the gate.
 Same-SOI is a hard prerequisite: two Vessels whose Primary IDs differ do

@@ -101,9 +101,9 @@ and the Δv still needed to circularise, so you can fly by watching the numbers.
 
 A good first attempt:
 
-1. Press `n` to open the spawn form. Set position to **launchpad**, pick a
-   latitude (28.6° N is Cape Canaveral), choose **Saturn V**, and press
-   `Enter`. The autopilot comes up pointing straight up and already set to
+1. Press `n` to open the spawn form. Choose **Saturn V**, press `Enter`,
+   set Start to **launchpad**, pick a launch site (28.6° N is Cape
+   Canaveral), and press `Enter`. The autopilot comes up pointing straight up and already set to
    follow your motion relative to the ground, so `w` does the right thing from
    the start.
 2. `z` for full throttle, `b` to light the engine. The first stage lifts off
@@ -446,7 +446,7 @@ slowly and straight, and the last half metre closes by itself.
   where its hull was drawn, port to port 0.6 m apart, opening
   at 0.05 m/s. The pair cannot re-dock until it clears 5 m or ten minutes pass;
   `alt+u` clears that hold now.
-- **Alongside spawn.** The spawn form's `alongside` position puts the new
+- **Alongside spawn.** The spawn form's `alongside` start puts the new
   vessel 25 m port to port ahead of your nose, pointing back at you, at your
   velocity: a straight, slow approach, outside the gate, with no bump.
 - **Cargo.** A vessel with a **Cargo Hold** (a structure component, 100 kg, built
@@ -588,43 +588,42 @@ Each marker on the map is one glyph; the colour says what kind it is. This is th
 
 ### Spawn form (`n`)
 
-Choose a vessel, where to start (orbit or launchpad), which body, altitude,
-inclination, and direction. `F1` here opens the SPAWN FORM help page and `F1` / `Esc` brings you back with the field and any typed number kept.
+Two steps: the vessel, then where it starts (body, start, launch site or
+altitude, inclination, direction). **Custom…** adds a stack step between them.
+Only the rows that apply are shown. `F1` here opens the SPAWN FORM help page and
+`F1` / `Esc` brings you back with the step, row and any typed number kept.
 
 | Key | Action |
 |---|---|
-| `Tab` / `Shift+Tab` | Next / previous field |
-| `↑` / `↓` | On VESSEL TYPE: the vessel above / below; on the other fields: previous / next field |
-| `/` | On VESSEL TYPE: type to find a vessel by name; `↑` / `↓` walk the matches, `Enter` keeps the pick, `Esc` clears |
-| `←` / `→` | Change the field; on ALTITUDE and INCLINATION step to the next stop |
+| `↑` / `↓` | Move (also `k` / `j`, the mouse wheel on the vessel step); `Tab` / `Shift+Tab` too on where it starts |
+| `/` | On the vessel step: type to find a vessel by name; `↑` / `↓` walk the matches, `Enter` goes on, `Esc` clears |
+| `←` / `→` | Where it starts: change the row; on Altitude and Inclination step to the next stop |
 | `←` / `→` at the Moon | One step past the ceiling is the frozen ellipse (1,748 x 17,409 km, 57°, 30 h); spawns slot a fifth of a lap apart |
-| `Enter` | Spawn the vessel; on ALTITUDE or INCLINATION the first `Enter` opens a box to type the number |
-| `Enter` (box open) | Keep the typed number; the next `Enter` spawns (the form says so beside the number) |
-| `RECOVER` | Pad spawn: where each droppable stage flies home from the drop; `←` / `→` LZ, drone ship or none, `Space` the next stage |
-| `RECOVER` drone ship | `Enter` types its km downrange, along the launch heading; a stage with a place set cuts off at its landing reserve |
-| `RECOVER` drone ship auto | Km by payload and heading: the ship stays under the fall until the cutoff; `Enter` types a km. Side boosters: 250 km |
+| `Enter` | Next step; on where it starts, spawn the vessel from any row |
+| `0-9` / `Backspace` | On Altitude, Inclination or a drone ship: a digit opens the number box; type / erase (Inclination also takes one decimal point) |
+| `Enter` (box open) | Keep the typed number |
+| `Esc` (box open) | Put the old number back |
+| `RECOVER` | Pad spawn: a row for each droppable stage, where it flies home from the drop; `←` / `→` LZ, drone ship or none |
+| `RECOVER` drone ship | Type its km downrange, along the launch heading; a stage with a place set cuts off at its landing reserve |
+| `RECOVER` drone ship auto | Km by payload and heading: the ship stays under the fall until the cutoff; type a km. Side boosters: 250 km |
 | `RECOVER` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |
-| `Esc` (box open) | Put the old number back; `Esc` again leaves the form |
-| `0-9` / `Backspace` | In the box: type / erase the number (INCLINATION also takes one decimal point) |
-| `Esc` | Leave the form without spawning anything |
-| `f` | Show every system's vessels / only this system's |
-| `a` / `x` / `d` | Custom stack: add the picked module / remove the top stage / cycle the dock seam |
+| `Esc` | Back one step, every pick kept; on the vessel step, leave without spawning |
+| `f` | Vessel step: show every system's vessels / only this system's |
+| `a` / `x` / `d` | Stack step: add the picked part / remove the top stage / cycle the dock seam (`←` / `→` pick the part) |
 
 - **Vessels** are grouped by category and filtered to the current system's
-  scale class by default; `f` inside the form toggles the filter to show every
+  scale class by default; `f` on the vessel step toggles the filter to show every
   system's vessels. Pick **Custom…** to build a quick stack from whole
   modules, or one of your **saved designs** (listed after Custom…) from the
   [VAB](#vehicle-assembly-building-esc--build-vab).
-- **Inclination** (orbit position only, a row under POSITION) is typed the
-  same way as altitude, with a decimal point allowed: `Enter` opens the box,
-  `Enter` keeps it, `Esc` discards. Outside the box `←` / `→` step 1°. It
-  runs 0° to 180°; above 90° is retrograde. It starts at 51.6°, the default
-  vessel's orbit and plane, so a default spawn is a partner you can rendezvous
-  with without a plane change. Tab order is vessel, position, inclination,
-  parent, altitude, direction.
-- **Altitude** is typed, not picked from a list. `Enter` opens the field for
-  digits, `Enter` again keeps the number, `Esc` discards what you typed
-  without closing the form, and only once you're back out does `Enter` launch.
+- **Inclination** (circular orbit only) is typed the same way as altitude,
+  with a decimal point allowed. Outside the box `←` / `→` step 1°. It runs 0°
+  to 180°; above 90° is retrograde. It starts at 51.6°, the default vessel's
+  orbit and plane, so a default spawn is a partner you can rendezvous with
+  without a plane change.
+- **Altitude** is typed, not picked from a list: a digit opens the box,
+  `Enter` keeps the number, `Esc` discards what you typed without closing the
+  form. `Enter` outside the box launches.
 - Outside the box, `←` / `→` step through altitudes derived from the body
   itself: a floor a safe margin above its atmosphere (or 25 km with none), a
   couple of round waypoints, geostationary where the body has one, and a
@@ -632,7 +631,7 @@ inclination, and direction. `F1` here opens the SPAWN FORM help page and `F1` / 
   instead of wrapping. Type past either end and the number is moved back in
   range with a line saying by how much and why.
 - A body too small to hold any orbit (Phobos, Deimos) still lists as a place
-  to land, not to orbit: `Enter` is dead there while POSITION is `orbit`.
+  to land, not to orbit: `Enter` is dead there while Start is `circular orbit`.
 
 ### Maneuver planner (`m`)
 

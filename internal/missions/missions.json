@@ -69,7 +69,7 @@
       "objectives": [
         {
           "name": "Spawn on the pad",
-          "description": "Press [n], pick Saturn V, and set position to launchpad.",
+          "description": "Press [n], pick Saturn V, and set Start to launchpad.",
           "kind": "event",
           "params": { "action": "spawn_craft", "require_spawn_location": "pad" }
         },
