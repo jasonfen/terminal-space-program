@@ -556,7 +556,7 @@ func (sc *SavesScreen) Render(width, height int) string {
 		padCell("IN-GAME", savesColInGame) + "VESSEL")}
 	list := renderList(sc.theme, rows, sc.cursor, listH)
 	if sc.state == savesStateNameNew && len(list) > 0 {
-		list[0] += "name: " + sc.input.View() // New save is row 0, the cursor's
+		list[0] += sc.input.View() // New save is row 0, the cursor's
 	}
 	body = append(body, list...)
 	if len(rows) == 0 {
