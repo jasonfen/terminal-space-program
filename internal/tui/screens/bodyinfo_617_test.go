@@ -38,11 +38,10 @@ func newBodyInfoWorld(t *testing.T) *sim.World {
 	return w
 }
 
-// rowValue returns what follows "label:" on its row, up to the next box
-// border, trimmed.
+// rowValue returns what follows label on its row, up to the next column.
 func rowValue(t *testing.T, frame, label string) string {
 	t.Helper()
-	m := regexp.MustCompile(regexp.QuoteMeta(label) + `:\s+([^│]*?)\s*│`).FindStringSubmatch(frame)
+	m := regexp.MustCompile(`(?m)  ` + regexp.QuoteMeta(label) + ` +(.*?)(?:  |$)`).FindStringSubmatch(stripANSI(frame))
 	if m == nil {
 		t.Fatalf("no %q row in:\n%s", label, frame)
 	}
@@ -92,8 +91,8 @@ func TestBodyInfoMoonsSayPeriapsisApoapsis(t *testing.T) {
 	}{{"Sol", "moon", true}, {"Sol", "phobos", true}, {"Sol", "earth", false}, {"Lumen", "cursor", true}, {"Lumen", "kern", false}}
 	for _, c := range cases {
 		f := bodyInfoFrame(t, w, c.system, c.id)
-		hasPeri := strings.Contains(f, "Periapsis:") && strings.Contains(f, "Apoapsis:")
-		hasHelion := strings.Contains(f, "Perihelion:") && strings.Contains(f, "Aphelion:")
+		hasPeri := strings.Contains(f, "  Periapsis ") && strings.Contains(f, "  Apoapsis ")
+		hasHelion := strings.Contains(f, "  Perihelion ") && strings.Contains(f, "  Aphelion ")
 		if c.moon && (!hasPeri || hasHelion) {
 			t.Errorf("%s/%s is a moon: want Periapsis/Apoapsis rows only:\n%s", c.system, c.id, f)
 		}
@@ -161,7 +160,7 @@ func TestBodyInfoSpellsSidereal(t *testing.T) {
 	if strings.Contains(f, "Sideral") {
 		t.Errorf("body info still spells it Sideral:\n%s", f)
 	}
-	if !strings.Contains(f, "Sidereal period:") || !strings.Contains(f, "Sidereal rot.:") {
+	if !strings.Contains(f, "Sidereal period ") || !strings.Contains(f, "Sidereal rot. ") {
 		t.Errorf("body info lacks Sidereal period / Sidereal rot. rows:\n%s", f)
 	}
 }

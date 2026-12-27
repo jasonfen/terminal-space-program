@@ -3,6 +3,7 @@ package screens
 import (
 	"fmt"
 	"math"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 
@@ -16,6 +17,7 @@ import (
 // Entered via `i` from OrbitView; `esc` (handled at App level) returns.
 type BodyInfo struct {
 	theme Theme
+	Head  PageHead
 	// Lap holds the whole-body coverage results by body id; the App owns and
 	// fills it (ADR 0078 decision 5).
 	Lap map[string]*sim.CoverageLap
@@ -23,103 +25,125 @@ type BodyInfo struct {
 
 func NewBodyInfo(th Theme) *BodyInfo { return &BodyInfo{theme: th} }
 
-// bodyInfoLegend is the key legend on the frame's bottom edge.
-// ←/→ step the body cursor here (h/l too, Keymap.PrevBody / NextBody); flight
-// keys do nothing on this screen (Jason, 2026-12-15). t/H/P act on
-// the body shown: t targets it directly, H and P plan to the Target (#495).
-// They sit in an ACTIONS box rather than on the bottom edge: a "target: Mars"
-// flash overlays that edge and must not hide the keys that caused it.
-const bodyInfoLegend = "[←/→] prev/next body · [esc] back"
+// bodyInfoColW is the left column's width on a wide screen.
+const bodyInfoColW = 50
 
-// Render displays the selected body's physical and orbital data inside the
-// shared form frame (B11 / G9 Q4): BODY, PHYSICAL (and STELLAR / MOONS when
-// they apply) on the left, ORBIT on the right. cols x rows is the whole
-// framed block (the App's Title Row sits above it).
-func (b *BodyInfo) Render(w *sim.World, selectedIdx, cols, rows int) string {
+// Render draws the body's facts on the open page (ADR 0082): PHYSICAL,
+// STELLAR, MOONS and COVERAGE on the left, ORBIT and DISCOVERY on the right.
+// width x height is the whole screen. ←/→ step the body (h/l too); t / H / P
+// act on the body shown (#495).
+func (b *BodyInfo) Render(w *sim.World, selectedIdx, width, height int) string {
 	sys := w.System()
 	if selectedIdx < 0 || selectedIdx >= len(sys.Bodies) {
-		return formFrame(b.theme, formBox(b.theme, "BODY", []string{b.theme.Dim.Render("  no body selected")}, cols-2*frameInset),
-			cols, rows, b.theme.Footer.Render("[esc] back"))
+		return openPage(b.theme, width, height, b.Head, b.theme.Title.Render("Body info"), "",
+			[]string{b.theme.Dim.Render("no body selected")}, []keyHint{{"esc", b.Head.Back}})
 	}
 	cb := sys.Bodies[selectedIdx]
-	inner := cols - 2*frameInset
-	lw := (inner - 1) / 2
-	rw := inner - lw - 1
+	lw := minInt(bodyInfoColW, (width-2*pageMargin)/2)
+	rw := width - 2*pageMargin - lw
 
-	titleStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorFor(cb)))).Bold(true)
 	source := sys.Source
 	if source == "" {
 		source = "embedded"
 	}
-	left := formBox(b.theme, "BODY", []string{
-		"  " + titleStyle.Render(cb.EnglishName),
-		"  " + b.theme.Dim.Render(fmt.Sprintf("%s in %s (source: %s)", cb.BodyType, sys.Name, source)),
-	}, lw)
-	left = append(left, formBox(b.theme, "PHYSICAL", []string{
-		"  Mean radius:     " + readout.Distance(cb.MeanRadius*1000),
-		"  Mass:            " + readout.MassSci(cb.MassKg()),
-		"  Gravity:         " + bodyGravity(cb),
-		"  Escape velocity: " + bodyEscape(cb),
-		"  Density:         " + bodyDensity(cb),
-	}, lw)...)
+	keys := []keyHint{{"←/→", "prev/next body"}, {"t", "target"}, {"H", "transfer"}, {"P", "porkchop"}, {"esc", b.Head.Back}}
 
-	var right []string
+	// A screen too short for the columns drops the blank lines and runs the
+	// moons together.
+	var left, right []string
+	for _, tight := range []bool{false, true} {
+		left, right = b.columns(w, sys, cb, lw, rw, tight)
+		if maxInt(len(left), len(right)) <= pageBodyHeight(height) {
+			break
+		}
+	}
+	body := make([]string, maxInt(len(left), len(right)))
+	for i := range body {
+		l, r := "", ""
+		if i < len(left) {
+			l = left[i]
+		}
+		if i < len(right) {
+			r = right[i]
+		}
+		body[i] = padCells(l, lw) + r
+	}
+
+	title := lipgloss.NewStyle().Foreground(lipgloss.Color(string(render.ColorFor(cb)))).Bold(true).Render(cb.EnglishName)
+	fact := fmt.Sprintf("%s in %s (source: %s)", cb.BodyType, sys.Name, source)
+	return openPage(b.theme, width, height, b.Head, title, fact, body, keys)
+}
+
+// columns is the two columns' lines, each wrapped to its width.
+func (b *BodyInfo) columns(w *sim.World, sys bodies.System, cb bodies.CelestialBody, lw, rw int, tight bool) (left, right []string) {
+	section := func(col *[]string, width int, head string, lines ...string) {
+		if len(*col) > 0 && !tight {
+			*col = append(*col, "")
+		}
+		*col = append(*col, b.theme.Dim.Render(head))
+		for _, l := range lines {
+			*col = append(*col, wrapBayLine(l, width-1)...)
+		}
+	}
+	row := func(label, value string) string { return "  " + padCells(label, 17) + value }
+
+	section(&left, lw, "Physical",
+		row("Mean radius", readout.Distance(cb.MeanRadius*1000)),
+		row("Mass", readout.MassSci(cb.MassKg())),
+		row("Gravity", bodyGravity(cb)),
+		row("Escape velocity", bodyEscape(cb)),
+		row("Density", bodyDensity(cb)))
+
+	if cb.StellarClass != "" {
+		ls := []string{row("Class", cb.StellarClass), row("Temperature", fmt.Sprintf("%.0f K", cb.Temperature))}
+		if cb.Age > 0 {
+			ls = append(ls, row("Age", readout.Years(cb.Age)))
+		}
+		section(&left, lw, "Stellar", ls...)
+	}
+
+	if len(cb.Moons) > 0 {
+		var ls, names []string
+		for _, m := range cb.Moons {
+			ls = append(ls, "  "+m.EnglishName)
+			names = append(names, m.EnglishName)
+		}
+		if tight {
+			ls = []string{"  " + strings.Join(names, ", ")}
+		}
+		section(&left, lw, "Moons", ls...)
+	}
+
+	if cb.BodyType != "Star" {
+		section(&left, lw, "Coverage", b.coverageRows(w, cb, lw)...)
+	}
+
 	if cb.SemimajorAxis > 0 {
 		peri := cb.SemimajorAxisMeters() * (1 - cb.Eccentricity)
 		apo := cb.SemimajorAxisMeters() * (1 + cb.Eccentricity)
 		// A moon's closest/farthest points are around its planet, so the
 		// Sun's words (perihelion/aphelion) become periapsis/apoapsis.
-		nearWord, farWord := "Perihelion:", "Aphelion:"
+		nearWord, farWord := "Perihelion", "Aphelion"
 		if par := sys.ParentOf(cb); par != nil && par.BodyType != "Star" {
-			nearWord, farWord = "Periapsis:", "Apoapsis:"
+			nearWord, farWord = "Periapsis", "Apoapsis"
 		}
-		right = append(right, formBox(b.theme, "ORBIT", []string{
-			"  Semimajor axis:  " + readout.Distance(cb.SemimajorAxisMeters()),
-			"  " + padCells(nearWord, 17) + readout.Distance(peri),
-			"  " + padCells(farWord, 17) + readout.Distance(apo),
-			fmt.Sprintf("  Eccentricity:    %.5f", cb.Eccentricity),
-			fmt.Sprintf("  Inclination:     %.3f°", cb.Inclination),
-			fmt.Sprintf("  Ω (LAN):         %.3f°", cb.LongitudeOfAscendingNode),
-			fmt.Sprintf("  ω (arg peri):    %.3f°", cb.ArgumentOfPeriapsis),
-			fmt.Sprintf("  Sidereal period: %.3f days", cb.SideralOrbit),
-			fmt.Sprintf("  Sidereal rot.:   %.3f h", cb.SideralRotation),
-		}, rw)...)
-	}
-
-	if cb.StellarClass != "" {
-		ls := []string{
-			fmt.Sprintf("  Class:       %s", cb.StellarClass),
-			fmt.Sprintf("  Temperature: %.0f K", cb.Temperature),
-		}
-		if cb.Age > 0 {
-			ls = append(ls, "  Age:         "+readout.Years(cb.Age))
-		}
-		left = append(left, formBox(b.theme, "STELLAR", ls, lw)...)
-	}
-
-	if len(cb.Moons) > 0 {
-		var ls []string
-		for _, m := range cb.Moons {
-			ls = append(ls, "  - "+m.EnglishName)
-		}
-		right = append(right, formBox(b.theme, "MOONS", ls, rw)...)
+		section(&right, rw, "Orbit",
+			row("Semimajor axis", readout.Distance(cb.SemimajorAxisMeters())),
+			row(nearWord, readout.Distance(peri)),
+			row(farWord, readout.Distance(apo)),
+			row("Eccentricity", fmt.Sprintf("%.5f", cb.Eccentricity)),
+			row("Inclination", fmt.Sprintf("%.3f°", cb.Inclination)),
+			row("Ω (LAN)", fmt.Sprintf("%.3f°", cb.LongitudeOfAscendingNode)),
+			row("ω (arg peri)", fmt.Sprintf("%.3f°", cb.ArgumentOfPeriapsis)),
+			row("Sidereal period", fmt.Sprintf("%.3f days", cb.SideralOrbit)),
+			row("Sidereal rot.", fmt.Sprintf("%.3f h", cb.SideralRotation)))
 	}
 
 	if cb.DiscoveredBy != "" {
-		right = append(right, formBox(b.theme, "DISCOVERY", []string{
-			"  " + b.theme.Dim.Render(fmt.Sprintf("Discovered by %s (%s)", cb.DiscoveredBy, cb.DiscoveryDate)),
-		}, rw)...)
+		section(&right, rw, "Discovery",
+			"  "+fmt.Sprintf("Discovered by %s (%s)", cb.DiscoveredBy, cb.DiscoveryDate))
 	}
-
-	right = append(right, formBox(b.theme, "ACTIONS", []string{
-		"  [t] target  [H] transfer  [P] porkchop",
-	}, rw)...)
-
-	if cb.BodyType != "Star" {
-		right = append(right, formBox(b.theme, "COVERAGE", b.coverageRows(w, cb, rw), rw)...)
-	}
-
-	return formFrame(b.theme, joinBoxes(left, right, lw, 1), cols, rows, b.theme.Footer.Render(bodyInfoLegend))
+	return left, right
 }
 
 // bodyGravity is the surface gravity row: the catalog value when it has one,
@@ -167,7 +191,7 @@ func bodyDensity(cb bodies.CelestialBody) string {
 	return "--"
 }
 
-// coverageRows is the COVERAGE box: the share of the surface always / partly /
+// coverageRows is the Coverage section: the share of the surface always / partly /
 // never linked over a lap, the worst gap and where, each point's hours.
 func (b *BodyInfo) coverageRows(w *sim.World, cb bodies.CelestialBody, rw int) []string {
 	if w.CoverageLapKey(cb.ID) == "" {
@@ -184,7 +208,7 @@ func (b *BodyInfo) coverageRows(w *sim.World, cb bodies.CelestialBody, rw int) [
 	line := ""
 	for _, p := range r.Points {
 		item := fmt.Sprintf("%s %.1f h", p.Name, p.Hours)
-		if line != "" && len([]rune(line+"  "+item)) > rw-4 { // box inner (rw-2) less the 2-cell indent
+		if line != "" && len([]rune(line+"  "+item)) > rw-4 { // the column less the 2-cell indent and a gap
 			rows, line = append(rows, "  "+line), ""
 		}
 		if line != "" {

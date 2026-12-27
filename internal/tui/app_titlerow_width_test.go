@@ -41,17 +41,7 @@ func titleRowScreens(t *testing.T) []struct {
 			pressO(a)
 		}},
 		{"launch", func(a *App) { a.world.ViewMode = sim.ViewLaunch }},
-		{"porkchop", func(a *App) {
-			for i, b := range a.world.System().Bodies {
-				if b.EnglishName == "Jupiter" {
-					a.porkchop.Load(a.world, i)
-				}
-			}
-			a.active = screenPorkchop
-		}},
 		{"vab", func(a *App) { a.active = screenVAB }},
-		{"bodyinfo", func(a *App) { a.active = screenBodyInfo }},
-		{"maneuver", func(a *App) { a.active = screenManeuver }},
 	}
 }
 

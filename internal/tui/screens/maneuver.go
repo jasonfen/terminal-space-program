@@ -9,7 +9,6 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/missions"
@@ -38,6 +37,9 @@ import (
 // truncated burn (planned Δv undelivered if duration was too short).
 // KSP-style: specify Δv, the engine takes as long as it takes.
 type Maneuver struct {
+	Head   PageHead
+	scroll *int // panel's first line after pgup/pgdn; nil follows the cursor
+
 	theme         Theme
 	canvas        *widgets.Canvas
 	dvInput       textinput.Model
@@ -252,6 +254,7 @@ func NewManeuver(th Theme) *Maneuver {
 	dv := newInput()
 	dv.Placeholder = "0"
 	dv.CharLimit = 8
+	dv.Prompt = "" // the value sits in the value column, like every other row
 	dv.SetWidth(10)
 	dv.SetValue("100")
 	// bubbles deleteWordForward indexes out of range on the last rune and
@@ -261,6 +264,7 @@ func NewManeuver(th Theme) *Maneuver {
 	throttle := newInput()
 	throttle.Placeholder = "100"
 	throttle.CharLimit = 3
+	throttle.Prompt = ""
 	throttle.SetWidth(5)
 	throttle.SetValue("100")
 	throttle.KeyMap.DeleteWordForward.SetEnabled(false)
@@ -436,17 +440,9 @@ func (m *Maneuver) Resize(cols, rows int) {
 	if canvasCols > 80 {
 		canvasCols = 80
 	}
-	// Reserve 4 rows: the key legend (1), the flash row under it (1, the
-	// App overlays a flash on the last row, which must not be the legend:
-	// review #555 L1) + the two border rows HUDBox adds around the canvas.
-	// rows is the body height below the App's Title Row. (The old reserve
-	// forgot the border rows, so the render was a row too tall and the
-	// alt-screen dropped the title row; B11 / G9 contradiction 3.)
-	canvasRows := rows - 4
-	if canvasRows < 6 {
-		canvasRows = 6
-	}
-	m.canvas.Resize(canvasCols, canvasRows)
+	// rows is one less than the screen. Render sizes the canvas again, for the
+	// rows its key line takes.
+	m.canvas.Resize(canvasCols, maxInt(6, rows-5))
 }
 
 // HandleKey routes planner-local keys. Returns (cmd, done) where done=true
@@ -470,6 +466,21 @@ func (m *Maneuver) Resize(cols, rows int) {
 func (m *Maneuver) HandleKey(msg tea.KeyPressMsg, nodes []sim.ManeuverNode) (tea.Cmd, bool) {
 	const focusFields = 5 // mode / fireAt / dv / throttle / iterate
 	n := len(nodes)
+	switch msg.String() {
+	case "pgup", "pgdown":
+		top := 0
+		if m.scroll != nil {
+			top = *m.scroll
+		}
+		if msg.String() == "pgup" {
+			top -= 5
+		} else {
+			top += 5
+		}
+		m.scroll = &top
+		return nil, false
+	}
+	m.scroll = nil
 	switch msg.String() {
 	case "up":
 		if cur := m.cursorRow(n); cur > 0 {
@@ -696,7 +707,16 @@ func (m *Maneuver) Render(w *sim.World, cols, rows, selectedBody int) string {
 	if w.ActiveCraft() == nil {
 		return "no vessel"
 	}
+	m.Head.Back = "fly" // esc always returns to flight from here
+	rows = maxInt(pageChromeRows, rows)
 
+	// The key line wraps on a narrow screen and the map and panel give it the
+	// rows; pgup/pgdn joins it when the panel is taller than its column.
+	panelWidth := formPanelWidth(cols)
+	keys := m.keyLines(w, cols, false)
+	dv := m.parsedDV()
+	canvasCols := m.canvas.Cols()
+	m.canvas.Resize(canvasCols, maxInt(6, rows-5-len(keys)))
 	m.canvas.Clear()
 	m.canvas.SetBasis(viewBasis(w))
 	m.canvas.Center(orbital.Vec3{})
@@ -760,7 +780,6 @@ func (m *Maneuver) Render(w *sim.World, cols, rows, selectedBody int) string {
 	// raises the *opposite* point (perigee), not the apoapsis the
 	// craft is nowhere near. Falls back to current-state preview if
 	// the event is unreachable (hyperbolic / equatorial AN/DN).
-	dv := m.parsedDV()
 	proj := m.projection(w, c, dv)
 	shadowState, shadowPrimary := proj.state, proj.primary
 	shadowMu := shadowPrimary.GravitationalParameter()
@@ -824,23 +843,86 @@ func (m *Maneuver) Render(w *sim.World, cols, rows, selectedBody int) string {
 		m.canvas.SetCellLabelColored(col, row, text, m.theme.Primary.GetForeground())
 	}
 
-	canvasPanel := m.theme.HUDBox.Render(m.canvas.String())
+	canvasPanel := splitLines(m.theme.HUDBox.Render(m.canvas.String()))
 
-	panelWidth := formPanelWidth(cols)
-	form := m.renderForm(w, dv, proj, selectedBody, panelWidth)
-	body := lipgloss.JoinHorizontal(lipgloss.Top, canvasPanel, "  ", form)
+	// Rows 2 to height-2-len(keys) hold the map and the panel side by side,
+	// then the status line and the key line.
+	avail := rows - 3 - len(keys)
+	panel, focusAt := m.panel(w, dv, proj, selectedBody, panelWidth, avail)
+	if len(panel) > avail {
+		keys = m.keyLines(w, cols, true)
+		avail = rows - 3 - len(keys)
+		panel = m.scrolled(panel, focusAt, avail)
+	}
 
-	// #428 mechanical fix: the footer is one full-width row (not part
-	// of the two-column canvas/form split renderForm ellipsizes), and
-	// it's long enough on its own to overflow a narrow terminal — the
-	// exact hard-clip symptom this issue exists to remove, just on a
-	// different line. Ellipsize it against `cols` directly.
-	footer := m.theme.Footer.Render(ansi.Truncate(
-		footerFor(m.focus),
-		cols, "…",
-	))
-	// The last row is left empty for the App's flash overlay.
-	return body + "\n" + footer + "\n"
+	out := make([]string, rows)
+	indent := strings.Repeat(" ", pageMargin)
+	title := indent + m.theme.Title.Render("Maneuver planner")
+	if at := m.TitleContext(w); at != "" {
+		title += "  " + m.theme.Dim.Render(at)
+	}
+	if m.Head.Clock != "" {
+		pad := cols - pageMargin - lipgloss.Width(title) - lipgloss.Width(m.Head.Clock)
+		title += strings.Repeat(" ", maxInt(1, pad)) + m.Head.Clock
+	}
+	out[1] = clipLine(title, cols)
+	boxW := lipgloss.Width(canvasPanel[0])
+	for i := 0; i < avail; i++ {
+		line := ""
+		if i < len(canvasPanel) {
+			line = canvasPanel[i]
+		}
+		if i < len(panel) {
+			line = padCells(line, boxW) + "  " + panel[i]
+		}
+		out[2+i] = clipLine(line, cols)
+	}
+	if m.Head.Status != "" {
+		out[rows-1-len(keys)] = clipLine(indent+m.Head.Status, cols)
+	}
+	for i, k := range keys {
+		out[rows-len(keys)+i] = clipLine(indent+k, cols)
+	}
+	return strings.Join(out, "\n")
+}
+
+// keyLines is the planner's key line: only the keys that act on the focused
+// row and the Plan Cursor's (#585), wrapped on a narrow screen.
+func (m *Maneuver) keyLines(w *sim.World, cols int, scrolls bool) []string {
+	n := len(w.ActiveCraft().Nodes)
+	cur := m.cursorRow(n)
+	hints := []keyHint{{"tab", "field"}}
+	switch m.focus {
+	case 0, 1:
+		hints = append(hints, keyHint{"←/→", "cycle"})
+	case 4:
+		hints = append(hints, keyHint{"←/→/space", "toggle"})
+	default:
+		hints = append(hints, keyHint{"0-9", "type"})
+	}
+	enter := "plant"
+	if cur < n && cur != m.editingIdx {
+		enter = "load"
+	}
+	hints = append(hints, keyHint{"↑/↓", "node"}, keyHint{"enter", enter})
+	if cur < n {
+		hints = append(hints, keyHint{"ctrl+d", "delete node"})
+	}
+	hints = append(hints, keyHint{"ctrl+k", "clear all"})
+	if scrolls {
+		hints = append(hints, keyHint{"pgup/pgdn", "scroll"})
+	}
+	hints = append(hints, keyHint{"esc", m.Head.Back})
+
+	var out []string
+	start := 0
+	for i := 1; i <= len(hints); i++ {
+		if i == len(hints) || lipgloss.Width(keyLine(m.theme, hints[start:i+1])) > cols-2*pageMargin {
+			out = append(out, keyLine(m.theme, hints[start:i]))
+			start = i
+		}
+	}
+	return out
 }
 
 // plannerProjection is the one burn both the PROJECTED ORBIT canvas and
@@ -908,39 +990,48 @@ func (m *Maneuver) TitleContext(w *sim.World) string {
 	return ""
 }
 
-// numberRowLabel renders a number row's label in Warning when that row has
-// focus, the same cue mode / fire-at / iterate give (#585).
-func (m *Maneuver) numberRowLabel(label string, focus int) string {
-	if m.focus != focus {
-		return label
+// panel is the form column, lines of at most width cells (a long one wraps),
+// with focusAt the line the player is on. The node list shortens to fit avail
+// lines; what still does not fit is scrolled.
+func (m *Maneuver) panel(w *sim.World, dv float64, proj plannerProjection, selectedBody, width, avail int) (lines []string, focusAt int) {
+	for maxList := 8; maxList > 0; maxList-- {
+		lines, focusAt = m.panelLines(w, dv, proj, selectedBody, width, maxList)
+		if len(lines) <= avail {
+			break
+		}
 	}
-	return m.theme.Warning.Render(label)
+	return lines, focusAt
 }
 
-func (m *Maneuver) numberRowHint(focus int) string {
-	if m.focus != focus {
-		return ""
+// scrolled is the avail lines of a taller column: round the focused field or
+// the Plan Cursor, or where pgup/pgdn left it, over a "more" line.
+func (m *Maneuver) scrolled(lines []string, focusAt, avail int) []string {
+	room := avail - 1 // the "more" line
+	top := 0
+	if m.scroll != nil {
+		top = clamp(*m.scroll, 0, len(lines)-room)
+		*m.scroll = top
+	} else if focusAt >= room {
+		top = clamp(focusAt-room/2, 0, len(lines)-room)
 	}
-	return "  (type digits)"
+	below := len(lines) - top - room
+	mark := fmt.Sprintf("▲ %d more", top)
+	if below > 0 {
+		mark = fmt.Sprintf("▼ %d more", below)
+		if top > 0 {
+			mark = fmt.Sprintf("▲ %d  ▼ %d more", top, below)
+		}
+	}
+	return append(append([]string{}, lines[top:top+room]...), m.theme.Dim.Render(mark))
 }
 
-// footerFor names only the keys that act while row `focus` has focus
-// (#585): ←/→ cycle mode and fire-at, toggle iterate, and just move the
-// text cursor on the number rows.
-func footerFor(focus int) string {
-	var row string
-	switch focus {
-	case 0, 1:
-		row = "[←/→] cycle  "
-	case 4:
-		row = "[←/→] or [space] toggle  "
-	default:
-		row = "[0-9] type  "
+// panelLines builds the whole column; focusAt is the line the player is on.
+func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, selectedBody, width, maxList int) (lines []string, focusAt int) {
+	add := func(ls ...string) {
+		for _, l := range ls {
+			lines = append(lines, wrapBayLine(l, width)...)
+		}
 	}
-	return "[tab] field  " + row + "[↑/↓] cursor  [enter] commit/load  [esc] cancel  [ctrl+d] del node  [ctrl+k] clear all"
-}
-
-func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, selectedBody, panelWidth int) string {
 	c := w.ActiveCraft()
 	mode := spacecraft.AllBurnModes[m.modeIdx]
 	budget := c.RemainingDeltaV()
@@ -951,14 +1042,6 @@ func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, 
 	warn := ""
 	if dv > budget {
 		warn = m.theme.Alert.Render(fmt.Sprintf(" [EXCEEDS BUDGET by %s]", readout.DeltaV(dv-budget)))
-	}
-
-	// Mode line — highlight if focused, otherwise dim.
-	modeLabel := mode.String()
-	if m.focus == 0 {
-		modeLabel = m.theme.Warning.Render(modeLabel) + "  (←/→ to cycle)"
-	} else {
-		modeLabel = m.theme.Dim.Render(modeLabel)
 	}
 
 	// Fire-at line — highlight if focused, otherwise dim. v0.6.4
@@ -990,12 +1073,6 @@ func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, 
 	if m.loadedTriggerTime.IsZero() && sim.ApsisEventUndefined(c, fireAt) {
 		fireAtLabel += " (undefined)"
 	}
-	if m.focus == 1 {
-		fireAtLabel = m.theme.Warning.Render(fireAtLabel) + "  (←/→ to cycle)"
-	} else {
-		fireAtLabel = m.theme.Dim.Render(fireAtLabel)
-	}
-
 	// v0.6.5: burn description shows the rocket-equation-derived
 	// duration. Zero-thrust craft fall back to "impulsive" since
 	// BurnTimeForDV returns 0 in that case; otherwise we surface
@@ -1007,168 +1084,131 @@ func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, 
 		// contract (which governs time-to/countdown/period readouts) does
 		// not reach it. Do not "fix" this to readout.Duration on a later
 		// sweep.
-		burnDescr = fmt.Sprintf("finite burn — %s at %s, Isp %.0f s",
+		burnDescr = fmt.Sprintf("finite burn: %s at %s, Isp %.0f s",
 			readout.Duration(dur), plannerThrust(c.Thrust), c.Isp)
 	}
 
-	// Plan Cursor (ADR 0047 / #428): the header names the node under the
-	// cursor, e.g. "BURN PLAN — node 2 of 3" — and, when that node is
-	// ALSO the one loaded in the form (cur == editingIdx), calls out
-	// that Enter replaces it in place rather than duplicating it. cur
-	// and editingIdx can diverge: ↑/↓ browsing a different node than
-	// whatever's still loaded in the form fields shows the plain
-	// "node N of M" form (no "editing"), same as never having loaded
-	// anything. Warning style is reserved for the actively-loaded case
-	// — visual distinction from a fresh-plan / just-browsing header.
+	// The header names the node under the Plan Cursor (ADR 0047 / #428);
+	// amber when that node is also the one loaded in the form, so Enter
+	// replaces it in place.
 	nNodes := len(c.Nodes)
 	cur := m.cursorRow(nNodes)
-	headerStyle := m.theme.Primary
-	header := "BURN PLAN"
+	headerStyle := m.theme.Dim
+	header := "Burn plan"
 	switch {
 	case cur < nNodes && cur == m.editingIdx:
 		headerStyle = m.theme.Warning
-		header = fmt.Sprintf("BURN PLAN — editing node %d of %d", cur+1, nNodes)
+		header = fmt.Sprintf("Burn plan, editing node %d of %d", cur+1, nNodes)
 	case cur < nNodes:
-		header = fmt.Sprintf("BURN PLAN — node %d of %d", cur+1, nNodes)
+		header = fmt.Sprintf("Burn plan, node %d of %d", cur+1, nNodes)
 	}
-	// Iterate-for-target line. Highlights when focused; toggle via
-	// space or ←/→. v0.8.6 (b).
-	iterateLabel := "off"
-	if m.iterateForTarget {
-		iterateLabel = "on"
-	}
-	if m.focus == 4 {
-		iterateLabel = m.theme.Warning.Render(iterateLabel) + "  (space toggles)"
-	} else {
-		iterateLabel = m.theme.Dim.Render(iterateLabel)
-	}
+	add(headerStyle.Render(header))
 
-	// Budget line (#428 mechanical fix): show what the plan LEAVES, not
-	// just what the vessel has — "6129 m/s (2217 after plan)" — so the
-	// player doesn't have to add the PLANNED NODES column by hand to
-	// see if the plan on the board is affordable.
+	// The focused field wears ▸ and the bright colour; ‹ › where ←/→ step the
+	// value. A typed value sits where the other values do.
+	field := func(focus int, label, value, tail string) {
+		mark, lead := "  ", padCells(label, plannerLabelW)
+		steps := focus != 2 && focus != 3
+		cell := "  " + value
+		if focus == m.focus {
+			focusAt = len(lines)
+			mark, lead = m.theme.Primary.Render("▸")+" ", m.theme.Primary.Render(lead)
+			if steps {
+				cell = m.theme.Primary.Render("‹ " + value + " ›")
+			}
+		}
+		add(mark + lead + cell + tail)
+	}
+	iterate := "off"
+	if m.iterateForTarget {
+		iterate = "on"
+	}
+	field(0, "Mode", mode.String(), "")
+	field(1, "Fire at", fireAtLabel, "")
+	field(2, "Δv", m.dvInput.View(), "m/s"+warn)
+	field(3, "Throttle", m.throttleInput.View(), "%")
+	field(4, "Iterate", iterate, "")
+	add("  " + burnDescr)
+
+	// What the plan leaves, not just what the vessel has (#428). Thrust goes
+	// through plannerThrust (kN from 999.5 N up); Isp is in seconds.
 	var planTotal float64
 	for _, n := range c.Nodes {
 		planTotal += n.DV
 	}
-	budgetLine := fmt.Sprintf("  %s        %s", readout.LabelDeltaV, deltaVReadout(c))
+	budgetLine := fmt.Sprintf("  %s %s", strings.TrimSuffix(readout.LabelDeltaV, ":"), deltaVReadout(c))
 	if len(c.Nodes) > 0 {
 		budgetLine += fmt.Sprintf(" (%s after plan)", readout.DeltaV(budget-planTotal))
 	}
+	add(budgetLine+fmt.Sprintf(" · thrust %s · Isp %.0f s", plannerThrust(c.Thrust), c.Isp), "")
 
-	lines := []string{
-		headerStyle.Render(header),
-		"  mode:     " + modeLabel,
-		"  fire at:  " + fireAtLabel,
-		m.numberRowLabel("  Δv:       ", 2) + m.dvInput.View() + " m/s" + m.numberRowHint(2) + warn,
-		m.numberRowLabel("  throttle: ", 3) + m.throttleInput.View() + " %" + m.numberRowHint(3),
-		"  iterate:  " + iterateLabel,
-		"  → " + burnDescr,
-		"",
-		budgetLine,
-		// Isp is deliberately left as a bare "%.0f s": specific impulse
-		// is measured in seconds as its unit, not a duration readout, so
-		// the contract does not reach it (same reasoning as burnDescr's
-		// Isp above). Thrust routes through plannerThrust (decision 3:
-		// "kN everywhere") — this row used to print raw Newtons
-		// ("1023000 N") a few lines below burnDescr's own correctly-
-		// converted "at 1023 kN", two dialects for the same c.Thrust
-		// value on one screen.
-		fmt.Sprintf("  thrust: %s  Isp: %.0f s", plannerThrust(c.Thrust), c.Isp),
-	}
-
-	// PLANNED NODES (v0.10.1+; Plan Cursor since ADR 0047 / #428): list
-	// every node currently planted on the active craft so the planner
-	// shows the full schedule, not just the one being created/edited.
-	// Resolved nodes show a T± countdown; event-relative nodes that
-	// haven't frozen a trigger yet show the event name instead. Rows
-	// render at normal (unstyled) foreground — Theme.Dim used to mark
-	// every row as if the whole list were disabled, which is why the
-	// actual subject of the screen read as inert chrome (#428 finding).
-	// The list always ends in a blank new-node row so the Plan Cursor
-	// has somewhere to land for "start a fresh plant."
-	lines = append(lines, "")
-	nodesHeader := "PLANNED NODES"
+	// Every planted node (ADR 0047 / #428), a countdown or the event name. A
+	// long list shows maxList rows round the Plan Cursor, then the blank
+	// new-node row.
+	nodesHeader := "Planned nodes"
 	if nNodes > 0 {
-		nodesHeader = fmt.Sprintf("PLANNED NODES (%d)", nNodes)
+		nodesHeader = fmt.Sprintf("Planned nodes (%d)", nNodes)
 	}
-	lines = append(lines, m.theme.Primary.Render(nodesHeader))
-	const maxList = 8
-	shown := nNodes
-	if shown > maxList {
-		shown = maxList
+	add(m.theme.Dim.Render(nodesHeader))
+	first := clamp(minInt(cur, nNodes-1)-maxList/2, 0, maxInt(0, nNodes-maxList))
+	last := minInt(nNodes, first+maxList)
+	if first > 0 {
+		add(m.theme.Dim.Render(fmt.Sprintf("  … +%d earlier", first)))
 	}
-	for i := 0; i < shown; i++ {
+	for i := first; i < last; i++ {
 		n := c.Nodes[i]
 		when := n.Event.String()
 		if !n.TriggerTime.IsZero() {
 			when = readout.Countdown(n.TriggerTime.Sub(w.Clock.SimTime))
 		}
 		// readout.DeltaV's whole "N m/s" string is right-aligned as one
-		// unit via a plain %Ns pad rather than split apart: both the
-		// digits and " m/s" are ASCII, so a byte-counted pad is safe here
-		// (unlike a column that can carry a styled/multibyte value, where
-		// lipgloss.Width would be required instead).
+		// unit via a plain %Ns pad: all ASCII, so a byte count is safe.
 		row := fmt.Sprintf("%d. %-10s %10s  %s", i+1, n.Mode.String(), readout.DeltaV(n.DV), when)
-		// Over-budget Node (ADR 0047 §2 / #428): a planted node whose Δv
-		// exceeds the vessel's current remaining budget plants anyway —
-		// warn and allow, never refuse — but every list carrying it
-		// shows the shortfall so the player isn't surprised later. Same
-		// wording as the on-map NODES chip (orbit_chips.go); the predicate
-		// itself lives on ManeuverNode.OverBudget (#426) so no list forks it.
+		// Over-budget Node (ADR 0047 §2 / #428): warn and allow; same
+		// wording as the on-map NODES chip, predicate on ManeuverNode (#426).
 		if shortfall, isOver := n.OverBudget(c); isOver {
 			row += "  " + m.theme.Alert.Render(fmt.Sprintf("⚠ exceeds budget by %s", readout.DeltaV(shortfall)))
 		}
+		mark := "  "
+		if i == cur {
+			focusAt, mark = len(lines), "▸ "
+		}
 		switch {
 		case i == m.editingIdx:
-			row = m.theme.Warning.Render("▸ " + row + "  ← editing")
+			add(m.theme.Warning.Render(mark + row + "  ← editing"))
 		case i == cur:
-			row = m.theme.Primary.Render("▸ " + row)
+			add(m.theme.Primary.Render(mark + row))
 		default:
-			row = "  " + row
+			add(mark + row)
 		}
-		lines = append(lines, row)
 	}
-	if nNodes > maxList {
-		lines = append(lines, m.theme.Dim.Render(fmt.Sprintf("  … +%d more", nNodes-maxList)))
+	if nNodes > last {
+		add(m.theme.Dim.Render(fmt.Sprintf("  … +%d more", nNodes-last)))
 	}
-	newRow := "+ new node"
 	if cur == nNodes {
-		newRow = m.theme.Primary.Render("▸ " + newRow)
+		add("▸ + new node")
 	} else {
-		newRow = m.theme.Dim.Render("  " + newRow)
+		add(m.theme.Dim.Render("  + new node"))
 	}
-	lines = append(lines, newRow)
 
-	// MISSION reminder (#426): the #426 issue's own evidence was that the
-	// instruction for the step the player is on lived on the screen they
-	// just left — the planner's footer never mentioned H/I/C/K/P/R at all.
-	// One dim line names the active Flight School step here too, without
-	// widening the panel (the ansi.Truncate pass below still clips it to
-	// panelWidth like every other row). Challenge rungs show nothing —
-	// this is Flight School's on-ramp, not a general reminder surface.
+	// The active Flight School step (#426); challenge rungs show nothing.
 	if am := w.ActiveMission(); am != nil && am.Program == missions.ProgramTutorial {
 		if obj, ok := am.CurrentObjective(); ok {
-			lines = append(lines, "", m.theme.Dim.Render("MISSION ▸ "+obj.Label()))
+			add(m.theme.Dim.Render("Mission: " + obj.Label()))
 		}
 	}
 
-	// QUICK PLANS (ADR 0047 §4 / #428): the one-key planners, legal
-	// right now or dimmed with the reason when a precondition isn't
-	// met. Pressing the key inside the planner does exactly what it
-	// does on the map (app.go intercepts H/I/C/K/P/R before this
-	// screen's own HandleKey sees them) — this block only renders the
-	// same guards those handlers already apply.
-	lines = append(lines, "", m.theme.Primary.Render("QUICK PLANS"))
+	// The one-key planners (ADR 0047 §4 / #428), legal now or dim with the
+	// whole reason under them. app.go runs the key; these are its guards.
+	add(m.theme.Dim.Render("Quick plans"))
 	for _, q := range quickPlanRows(w, selectedBody) {
 		row := fmt.Sprintf("  [%s] %s", q.key, q.label)
 		if q.ok {
-			lines = append(lines, row)
+			add(row)
 		} else {
-			lines = append(lines, m.theme.Dim.Render(row+" — "+q.reason))
+			add(m.theme.Dim.Render(row), m.theme.Dim.Render("      "+q.reason))
 		}
 	}
-
 	// PROJECTED ORBIT (Plan Cursor, ADR 0047 §1 / #428): always the
 	// orbit AFTER the node under the cursor, never a leftover draft
 	// masquerading as the plan — the #428 finding was a form's
@@ -1187,15 +1227,15 @@ func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, 
 	//     chains every prior node's burn instead of pretending the
 	//     current form values apply to it.
 	browsingUnloaded := proj.browsingUnloaded
-	poLabel := "PROJECTED ORBIT"
+	poLabel := "Projected orbit"
 	if !browsingUnloaded && m.editingIdx < 0 {
-		poLabel = "PROJECTED ORBIT (this draft)"
+		poLabel = "Projected orbit (this draft)"
 	}
 	poState, poPrimary, poMu, poResolved := proj.state, proj.primary, proj.primary.GravitationalParameter(), proj.resolved
 	switch {
 	case browsingUnloaded && !poResolved:
-		lines = append(lines, "", m.theme.Primary.Render(poLabel),
-			m.theme.Dim.Render("  pending — event not yet resolved"))
+		add("", m.theme.Dim.Render(poLabel),
+			m.theme.Dim.Render("  pending, event not yet resolved"))
 	case poResolved:
 		// v0.6.1: apo / peri / AN / DN of the projected orbit. Updates
 		// live as the player tweaks the form (draft case), or reflects
@@ -1203,53 +1243,47 @@ func (m *Maneuver) renderForm(w *sim.World, dv float64, proj plannerProjection, 
 		frame := orbital.ReferenceFrameForPrimary(poPrimary)
 		ro := orbital.OrbitReadoutInFrame(poState.R, poState.V, poMu, frame)
 		primaryR := poPrimary.RadiusMeters()
-		lines = append(lines, "", m.theme.Primary.Render(poLabel))
+		add("", m.theme.Dim.Render(poLabel))
 		if poPrimary.ID != c.Primary.ID {
-			lines = append(lines, fmt.Sprintf("  primary:       %s", poPrimary.EnglishName))
+			add("  " + padCells("primary", plannerProjW) + poPrimary.EnglishName)
 		}
 		if ro.Hyperbolic {
 			hypPeAlt := ro.PeriMeters - primaryR
-			hypPeLine := fmt.Sprintf("  new Pe:        %s", readout.Distance(hypPeAlt))
+			hypPeLine := "  " + padCells("new Pe", plannerProjW) + readout.Distance(hypPeAlt)
 			if hypPeAlt < 0 {
 				hypPeLine = m.theme.Warning.Render(hypPeLine)
 			}
-			lines = append(lines,
-				"  "+m.theme.Warning.Render("hyperbolic — escape trajectory"),
+			add("  "+m.theme.Warning.Render("hyperbolic, escape trajectory"),
 				hypPeLine,
-				fmt.Sprintf("  e:             %.3f", ro.Eccentricity),
-			)
+				"  "+padCells("e", plannerProjW)+fmt.Sprintf("%.3f", ro.Eccentricity))
 		} else {
 			newPeAlt := ro.PeriMeters - primaryR
-			newPeLine := fmt.Sprintf("  new Pe:        %s", readout.Distance(newPeAlt))
+			newPeLine := "  " + padCells("new Pe", plannerProjW) + readout.Distance(newPeAlt)
 			if newPeAlt < 0 {
 				newPeLine = m.theme.Warning.Render(newPeLine)
 			}
-			lines = append(lines,
-				fmt.Sprintf("  new Ap:        %s", readout.Distance(ro.ApoMeters-primaryR)),
+			add("  "+padCells("new Ap", plannerProjW)+readout.Distance(ro.ApoMeters-primaryR),
 				newPeLine,
-				fmt.Sprintf("  new %s      %s", readout.LabelIncl, readout.Angle(ro.Inclination*180/math.Pi)),
-			)
+				"  "+padCells("new "+strings.TrimSuffix(readout.LabelIncl, ":"), plannerProjW)+readout.Angle(ro.Inclination*180/math.Pi))
 			const equatorialTol = 1e-3
 			if ro.Inclination < equatorialTol || math.Abs(ro.Inclination-math.Pi) < equatorialTol {
-				lines = append(lines, m.theme.Dim.Render("  AN/DN:         equatorial (undefined)"))
+				add(m.theme.Dim.Render("  " + padCells("AN/DN", plannerProjW) + "equatorial (undefined)"))
 			} else {
-				lines = append(lines,
-					fmt.Sprintf("  new AN angle:  %s", readout.Angle(normalizeManeuverDeg(ro.AscNode*180/math.Pi))),
-					fmt.Sprintf("  new DN angle:  %s", readout.Angle(normalizeManeuverDeg(ro.DescNode*180/math.Pi))),
-				)
+				add("  "+padCells("new AN angle", plannerProjW)+readout.Angle(normalizeManeuverDeg(ro.AscNode*180/math.Pi)),
+					"  "+padCells("new DN angle", plannerProjW)+readout.Angle(normalizeManeuverDeg(ro.DescNode*180/math.Pi)))
 			}
 		}
 	}
 
-	// #428 mechanical fix: ellipsize rather than let the terminal
-	// hard-clip a line mid-word at narrow widths. ANSI-aware so styled
-	// rows (over-budget markers, the cursor highlight, …) keep their
-	// colour codes intact instead of getting cut mid-escape.
-	for i, l := range lines {
-		lines[i] = ansi.Truncate(l, panelWidth, "…")
-	}
-	return strings.Join(lines, "\n")
+	return lines, focusAt
 }
+
+// plannerLabelW / plannerProjW are the form's and the projected orbit's label
+// columns.
+const (
+	plannerLabelW = 11
+	plannerProjW  = 14
+)
 
 // quickPlanRow describes one row of the planner's QUICK PLANS block
 // (ADR 0047 §4 / #428).
@@ -1276,9 +1310,9 @@ func quickPlanRows(w *sim.World, selectedBody int) []quickPlanRow {
 	case !visible:
 		h.reason = "vessel not in this system"
 	case w.Target.Kind == sim.TargetNone:
-		h.reason = "no target — press t to aim at a body"
+		h.reason = "no target, press t to aim at a body"
 	case w.Target.Kind != sim.TargetBody:
-		h.reason = "targets bodies only — try [m] for a vessel"
+		h.reason = "targets bodies only, try [m] for a vessel"
 	default:
 		h.ok = true
 	}
@@ -1354,7 +1388,7 @@ func quickPlanRows(w *sim.World, selectedBody int) []quickPlanRow {
 }
 
 // formPanelWidth mirrors Resize's canvasCols split so the form panel's
-// own ellipsize width (#428 mechanical fix) matches what's actually
+// own wrap width (#428 mechanical fix) matches what's actually
 // left over once the canvas box and the gap between them are laid out.
 // The canvas box itself is wider on screen than canvasCols alone: the
 // HUDBox style (theme.go) wraps it in a rounded border (1 col each

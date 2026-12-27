@@ -4872,13 +4872,9 @@ func (a *App) viewString() string {
 		return screens.RenderSizeGate(a.width, a.height)
 	}
 	var base string
-	// B11 / G9 Q1: every non-flight screen wears the shared Title Row; its
-	// body is rendered one row shorter to make room for it.
-	// #599: every frame form also leaves the last row blank for the flash
-	// (flashH is the height a form renders at); the maneuver planner keeps
-	// its own reserve (it draws its legend and that blank row itself).
-	bodyH := a.height - 1
-	flashH := bodyH - 1
+	// The VAB still wears the Title Row: its frame renders one row shorter for
+	// it, and one more for the flash row (#599).
+	flashH := a.height - 2
 	switch a.active {
 	case screenHelp:
 		base = a.openPage(func(h screens.PageHead) string {
@@ -4886,15 +4882,23 @@ func (a *App) viewString() string {
 			return a.help.Render(a.width, a.height, a.layout)
 		})
 	case screenBodyInfo:
-		// The legend that advertises t/H/P rides the frame's bottom edge;
-		// a "target: Mars" flash lands on the Flash Row formScreen leaves
-		// under it (#599), so the legend stays.
-		base = a.formScreen("Body info", a.bodyInfoName(), a.bodyInfo.Render(a.world, a.selectedBody, a.width, flashH))
+		// A "target: Mars" flash takes the page's status line, so the key
+		// line that advertises t/H/P stays (#599).
+		base = a.openPage(func(h screens.PageHead) string {
+			a.bodyInfo.Head = h
+			return a.bodyInfo.Render(a.world, a.selectedBody, a.width, a.height)
+		})
 	case screenManeuver:
 		a.maneuver.SetSettings(a.orbitView.Settings())
-		base = a.formTitled("Maneuver planner", a.maneuver.TitleContext(a.world), a.maneuver.Render(a.world, a.width, bodyH, a.selectedBody))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.maneuver.Head = h
+			return a.maneuver.Render(a.world, a.width, a.height, a.selectedBody)
+		})
 	case screenPorkchop:
-		base = a.formScreen("Porkchop plot", a.porkchop.TitleContext(), a.porkchop.Render(a.world, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.porkchop.Head = h
+			return a.porkchop.Render(a.world, a.width, a.height)
+		})
 	case screenMenu:
 		base = a.menuOverMap()
 	case screenSpawn:
@@ -4991,7 +4995,8 @@ func (a *App) viewString() string {
 // openPageUp reports a screen drawn as an open page (ADR 0082).
 func (a *App) openPageUp() bool {
 	switch a.active {
-	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession:
+	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession,
+		screenBodyInfo, screenManeuver, screenPorkchop:
 		return true
 	}
 	return false
@@ -5011,8 +5016,8 @@ func (a *App) openPage(render func(screens.PageHead) string) string {
 		h.Status = a.theme.Warning.Render(a.statusMsg)
 	}
 	key := openPageKey{a.active, a.width, a.height, h}
-	// Missions and Multiplayer show live state, which a tick can change.
-	live := a.active == screenMissions || a.active == screenSession
+	// These show live state, which a tick can change.
+	live := a.active == screenMissions || a.active == screenSession || a.active == screenManeuver || a.active == screenBodyInfo
 	if a.pageOut == "" || key != a.pageKey || live {
 		a.pageKey, a.pageOut = key, render(h)
 	}
@@ -5161,15 +5166,6 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 		lines[i] = dim.Render(plain)
 	}
 	return strings.Join(lines, "\n")
-}
-
-// bodyInfoName is the selected body's name for the Body info Title Row.
-func (a *App) bodyInfoName() string {
-	sys := a.world.System()
-	if a.selectedBody >= 0 && a.selectedBody < len(sys.Bodies) {
-		return sys.Bodies[a.selectedBody].EnglishName
-	}
-	return ""
 }
 
 // overlayBottomBorder embeds overlay (already styled) into the final row

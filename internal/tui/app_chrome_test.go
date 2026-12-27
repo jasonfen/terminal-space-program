@@ -62,8 +62,8 @@ func TestManeuverScreenKeepsTitleRow(t *testing.T) {
 		if n := strings.Count(out, "\n") + 1; n > sz[1] {
 			t.Errorf("%dx%d: frame is %d rows, want <= %d", sz[0], sz[1], n, sz[1])
 		}
-		if r := firstRow(a); !strings.Contains(r, "Maneuver planner") {
-			t.Errorf("%dx%d: row 0 = %q, want the Maneuver planner title", sz[0], sz[1], r)
+		if r := strings.Split(stripANSIForTest(out), "\n")[1]; !strings.Contains(r, "Maneuver planner") {
+			t.Errorf("%dx%d: row 1 = %q, want the Maneuver planner title", sz[0], sz[1], r)
 		}
 	}
 }
@@ -79,8 +79,6 @@ func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
 		want   string
 	}{
 		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
-		{"bodyinfo", screenBodyInfo, "Body info"},
-		{"maneuver", screenManeuver, "Maneuver planner"},
 	}
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		for _, tc := range cases {
@@ -128,10 +126,6 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 		return a.width - len([]rune(string(row)[:loc[0]]))
 	}
 	mapDist := fromRight()
-	a.active = screenBodyInfo
-	if d := fromRight(); d != mapDist {
-		t.Errorf("body info clock is %d cells from the right edge, map's is %d", d, mapDist)
-	}
 	a.active = screenOrbit
 	a.world.ViewMode = sim.ViewLaunch
 	if d := fromRight(); d != mapDist {
@@ -143,7 +137,7 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 	a.world.Clock.WarpIdx = 2
 	runningDist := fromRight()
 	a.world.Clock.Paused = true
-	for name, screen := range map[string]screenID{"map": screenOrbit, "body info": screenBodyInfo} {
+	for name, screen := range map[string]screenID{"map": screenOrbit} {
 		a.active = screen
 		if d := fromRight(); d != runningDist {
 			t.Errorf("paused %s clock is %d cells from the right edge, running map's is %d", name, d, runningDist)
@@ -242,9 +236,6 @@ var formFrameScreens = []struct {
 	setup  func(a *App) // optional: load what the screen renders
 }{
 	{"vab", screenVAB, nil},
-	{"bodyinfo", screenBodyInfo, nil},
-	// Review #614 M2 S9w: porkchop is routed through formScreen at flashH too.
-	{"porkchop", screenPorkchop, func(a *App) { a.porkchop.Load(a.world, 1) }},
 }
 
 // TestFormsLiveInsideTheSharedFrame (B11 / G9 Q4): through App.View every
@@ -749,6 +740,56 @@ func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 			// Multiplayer the one hosting row: nowhere to go.
 			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h" || key == "m") {
 				t.Errorf("%q: wheel moved=%v", key, moved)
+			}
+		}
+	}
+}
+
+// TestPlannerPorkchopAndBodyInfoAreOpenPages (ADR 0082): no Title Row or
+// [Back], title and clock on row 1, a flash on its own line above the keys,
+// and the frame exactly the terminal's size, down to the Playable Floor.
+func TestPlannerPorkchopAndBodyInfoAreOpenPages(t *testing.T) {
+	for _, sz := range [][2]int{{140, 40}, {181, 49}, {104, 24}} {
+		for _, tc := range []struct {
+			title string
+			open  func(a *App)
+		}{
+			{"Maneuver planner", func(a *App) { press(a, "m") }},
+			{"Earth", func(a *App) { press(a, "i") }},
+			{"Porkchop plot", func(a *App) { a.porkchop.Load(a.world, 4); a.active = screenPorkchop }},
+		} {
+			a := newChromeApp(t, sz[0], sz[1])
+			tc.open(a)
+			a.flash("hello flash")
+			plain := stripANSIForTest(a.View().Content)
+			lines := strings.Split(plain, "\n")
+			if len(lines) != sz[1] {
+				t.Fatalf("%s %dx%d: %d rows", tc.title, sz[0], sz[1], len(lines))
+			}
+			for i, ln := range lines {
+				if w := lipgloss.Width(ln); w > sz[0] {
+					t.Errorf("%s: row %d is %d cells", tc.title, i, w)
+				}
+			}
+			for _, gone := range []string{"[Back]", "Terminal Space Program"} {
+				if strings.Contains(plain, gone) {
+					t.Errorf("%s: %q on an open page:\n%s", tc.title, gone, plain)
+				}
+			}
+			if !strings.HasPrefix(lines[1], "    "+tc.title) || !strings.Contains(lines[1], "warp") {
+				t.Errorf("%s: title row %q", tc.title, lines[1])
+			}
+			flashAt, keysAt := -1, -1
+			for i, ln := range lines {
+				if strings.Contains(ln, "hello flash") {
+					flashAt = i
+				}
+				if keysAt < 0 && i > 1 && strings.Contains(ln, "    [") && strings.Contains(ln, " · [") {
+					keysAt = i
+				}
+			}
+			if flashAt < 0 || keysAt <= flashAt || !strings.Contains(lines[sz[1]-1], "[esc] fly") {
+				t.Errorf("%s %dx%d: flash row %d, keys row %d, last %q\n%s", tc.title, sz[0], sz[1], flashAt, keysAt, lines[sz[1]-1], plain)
 			}
 		}
 	}

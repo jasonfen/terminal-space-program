@@ -74,7 +74,7 @@ func TestManeuverRendersPlannedNodes(t *testing.T) {
 	}
 	m := NewManeuver(Theme{})
 
-	if out := m.Render(w, 120, 40, 0); !strings.Contains(out, "PLANNED NODES") || !strings.Contains(out, "+ new node") {
+	if out := m.Render(w, 120, 40, 0); !strings.Contains(out, "Planned nodes") || !strings.Contains(out, "+ new node") {
 		t.Errorf("new-node row missing with no nodes planted:\n%s", out)
 	}
 
@@ -84,7 +84,7 @@ func TestManeuverRendersPlannedNodes(t *testing.T) {
 		spacecraft.ManeuverNode{DV: 45, TriggerTime: w.Clock.SimTime.Add(2 * time.Hour)},
 	)
 	out := m.Render(w, 120, 40, 0)
-	if !strings.Contains(out, "PLANNED NODES (2)") {
+	if !strings.Contains(out, "Planned nodes (2)") {
 		t.Error("node-count header missing / wrong with 2 nodes planted")
 	}
 	if !strings.Contains(out, "120 m/s") || !strings.Contains(out, "45.00 m/s") {
@@ -231,8 +231,8 @@ func TestManeuverOverBudgetNodeMarked(t *testing.T) {
 		Mode: spacecraft.BurnPrograde, DV: over, TriggerTime: w.Clock.SimTime.Add(time.Hour),
 	})
 	m := NewManeuver(Theme{})
-	// Wide enough (formPanelWidth) that the row's own text isn't itself
-	// ellipsized — that behavior is TestManeuverEllipsizesNarrowRows's job.
+	// Wide enough (formPanelWidth) that the row is not wrapped; wrapping is
+	// TestManeuverNarrowRowsWrap's job.
 	out := m.Render(w, 260, 40, 0)
 	if !strings.Contains(out, "exceeds budget by 1521 m/s") {
 		t.Errorf("over-budget marker missing / wrong for a %.0f m/s node on a %.0f m/s budget:\n%s", over, budget, out)
@@ -280,10 +280,10 @@ func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
 		t.Fatalf("NewWorld: %v", err)
 	}
 	m := NewManeuver(Theme{})
-	// Wide enough that the reason text isn't itself ellipsized.
+	// Wide enough that the reason text isn't wrapped.
 	out := m.Render(w, 260, 40, 0)
-	if !strings.Contains(out, "QUICK PLANS") {
-		t.Fatalf("QUICK PLANS header missing:\n%s", out)
+	if !strings.Contains(out, "Quick plans") {
+		t.Fatalf("Quick plans header missing:\n%s", out)
 	}
 	for _, key := range []string{"[H]", "[I]", "[C]", "[K]", "[N]", "[P]", "[R]"} {
 		if !strings.Contains(out, key) {
@@ -292,7 +292,7 @@ func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
 	}
 	// A fresh world has no target — H and P must
 	// show their reasons.
-	if !strings.Contains(out, "no target — press t to aim at a body") {
+	if !strings.Contains(out, "no target, press t to aim at a body") {
 		t.Errorf("H's no-target reason missing:\n%s", out)
 	}
 	if !strings.Contains(out, "no target, press t to aim at a planet") {
@@ -324,7 +324,7 @@ func TestManeuverShowsMissionReminderDuringTutorial(t *testing.T) {
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
 	m := NewManeuver(Theme{})
 	out := m.Render(w, 120, 40, 0)
-	if !strings.Contains(out, "MISSION ▸ Change your view") {
+	if !strings.Contains(out, "Mission: Change your view") {
 		t.Errorf("planner missing the MISSION reminder line during a tutorial rung:\n%s", out)
 	}
 }
@@ -347,22 +347,20 @@ func TestManeuverOmitsMissionReminderForChallenges(t *testing.T) {
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramChallenge: true})
 	m := NewManeuver(Theme{})
 	out := m.Render(w, 120, 40, 0)
-	if strings.Contains(out, "MISSION ▸") {
+	if strings.Contains(out, "Mission:") {
 		t.Errorf("planner should not show a MISSION reminder for a challenge rung:\n%s", out)
 	}
 }
 
-// TestManeuverMissionReminderEllipsizesLikeEveryOtherRow — the reminder is
-// truncated by the same ansi.Truncate pass every other panel row gets
-// (formPanelWidth), never left to widen the panel: a long objective label
-// gets cut with an ellipsis at a narrow render, same as the QUICK PLANS
-// reason text TestManeuverEllipsizesNarrowRows already pins.
-func TestManeuverMissionReminderEllipsizesLikeEveryOtherRow(t *testing.T) {
+// TestManeuverNarrowRowsWrap (#428, ADR 0082): a row too long for the panel
+// wraps; nothing is cut with "…". The quick plan's whole reason and a long
+// mission step are both there at the Playable Floor width.
+func TestManeuverNarrowRowsWrap(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	longLabel := "This is a deliberately very long objective label meant to test truncation behaviour"
+	longLabel := "This is a deliberately very long objective label meant to test wrapping behaviour"
 	w.Missions = []missions.Mission{{
 		ID:      "tut-launch",
 		Name:    "Flight School: Off the Pad",
@@ -373,53 +371,55 @@ func TestManeuverMissionReminderEllipsizesLikeEveryOtherRow(t *testing.T) {
 	}}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
 	m := NewManeuver(Theme{})
-
-	narrow := m.Render(w, 104, 24, 0)
-	if strings.Contains(narrow, longLabel) {
-		t.Errorf("MISSION reminder's full long label survived un-ellipsized at 104 cols (panel width %d):\n%s", formPanelWidth(104), narrow)
+	m.Resize(104, 60)
+	out := stripANSI(m.Render(w, 104, 60, 0))
+	// The panel's text, the map cut off each row, as one run of words.
+	var panel []string
+	for _, l := range strings.Split(out, "\n") {
+		// The zero Theme draws no box: the panel starts two cells past the map.
+		if r := []rune(l); len(r) > m.canvas.Cols()+2 {
+			panel = append(panel, strings.Fields(string(r[m.canvas.Cols()+2:]))...)
+		}
 	}
-
-	wide := m.Render(w, 260, 40, 0)
-	if !strings.Contains(wide, longLabel) {
-		t.Errorf("MISSION reminder missing at a wide (260-col) render, where it should fit unellipsized:\n%s", wide)
+	text := strings.Join(panel, " ")
+	for _, want := range []string{longLabel, "no target, press t to aim at a body"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("panel (width %d) lost %q:\n%s", formPanelWidth(104), want, out)
+		}
+	}
+	if strings.Contains(out, "…  ") || strings.Contains(out, "…\n") {
+		t.Errorf("a row is cut with an ellipsis:\n%s", out)
 	}
 }
 
-// TestManeuverEllipsizesNarrowRows — #428 mechanical fix: at a narrow
-// terminal width (104×24, the review's own repro) a row too long for
-// the form panel ellipsizes with "…" instead of the caller (or the
-// outer terminal) hard-clipping it mid-word. formPanelWidth's own
-// arithmetic is asserted directly — sane and independent of exactly
-// how wide the braille canvas box renders in characters — and then a
-// known-long QUICK PLANS reason is checked against it: present in full
-// at a width that fits it, cut with "…" at one that doesn't.
-func TestManeuverEllipsizesNarrowRows(t *testing.T) {
-	if got := formPanelWidth(104); got <= 0 || got > 104 {
-		t.Fatalf("formPanelWidth(104) = %d, want a small positive width", got)
-	}
+// TestManeuverShortScreenScrolls: at the Playable Floor the column does not
+// fit; it follows the Plan Cursor and pgup/pgdn reach the rest.
+func TestManeuverShortScreenScrolls(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	// The full row ("  [H] transfer to target body — " + this reason)
-	// is ~70 characters — comfortably wider than formPanelWidth(104)
-	// (40) — so ansi.Truncate must cut it, and since it truncates from
-	// the right, the reason text at the row's tail is exactly what
-	// goes missing.
-	longReason := "no target — press t to aim at a body"
 	m := NewManeuver(Theme{})
-
-	narrow := m.Render(w, 104, 24, 0)
-	if strings.Contains(narrow, longReason) {
-		t.Errorf("H's full no-target reason survived un-ellipsized at 104 cols (panel width %d):\n%s", formPanelWidth(104), narrow)
+	m.ResetEditing()
+	m.Resize(104, 23)
+	frame := func() string { return stripANSI(m.Render(w, 104, 24, 0)) }
+	out := frame()
+	if n := len(strings.Split(out, "\n")); n != 24 {
+		t.Fatalf("%d rows, want 24", n)
 	}
-	if !strings.Contains(narrow, "…") {
-		t.Errorf("expected an ellipsis on at least one row at 104 cols:\n%s", narrow)
+	if !strings.Contains(out, "Burn plan") || !strings.Contains(out, "more") || !strings.Contains(out, "[pgup/pgdn] scroll") {
+		t.Fatalf("a short screen should scroll and say so:\n%s", out)
 	}
-
-	wide := m.Render(w, 260, 40, 0)
-	if !strings.Contains(wide, longReason) {
-		t.Errorf("H's no-target reason missing at a wide (260-col) render, where it should fit unellipsized:\n%s", wide)
+	for i := 0; i < 20; i++ {
+		m.HandleKey(keyMsg("pgdown"), nil)
+		out = frame()
+	}
+	if !strings.Contains(out, "new DN angle") {
+		t.Errorf("pgdn never reaches the last projected value:\n%s", out)
+	}
+	m.HandleKey(keyMsg("tab"), nil)
+	if out = frame(); !strings.Contains(out, "▸ Fire at") {
+		t.Errorf("moving the cursor should bring its row back:\n%s", out)
 	}
 }
 
@@ -531,11 +531,11 @@ func TestFreshPlanFireAtReadsNow(t *testing.T) {
 	m := NewManeuver(Theme{})
 	m.ResetEditing()
 	out := m.Render(w, 120, 40, 0)
-	if !regexp.MustCompile(`fire at:\s+now`).MatchString(out) {
-		t.Errorf("fresh plan should read `fire at: now`:\n%s", out)
+	if !regexp.MustCompile(`Fire at\s+now`).MatchString(out) {
+		t.Errorf("fresh plan should read `Fire at now`:\n%s", out)
 	}
 	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "fire at:") && strings.HasSuffix(strings.TrimSpace(line), "T+") {
+		if strings.Contains(line, "Fire at ") && strings.HasSuffix(strings.TrimSpace(line), "T+") {
 			t.Errorf("bare T+ survives: %q", line)
 		}
 	}
@@ -580,24 +580,25 @@ func TestManeuverPlannerMirrorsTheOrientationCue(t *testing.T) {
 	}
 }
 
-// TestManeuverPlannerLeavesTheLastRowForTheFlash (review #555 L1): the
-// legend is the second-to-last row and the last row is empty, so the App's
-// flash overlay lands on the empty row. Body height stays exact.
-func TestManeuverPlannerLeavesTheLastRowForTheFlash(t *testing.T) {
+// TestManeuverPlannerLeavesARowForTheFlash (review #555 L1): the key line is
+// the last row and the status line above it takes the flash, so neither
+// covers the other. The frame's height stays exact.
+func TestManeuverPlannerLeavesARowForTheFlash(t *testing.T) {
 	w, _, _ := leoWorld(t)
 	for _, sz := range [][2]int{{140, 39}, {181, 48}} {
 		m := NewManeuver(Theme{HUDBox: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)})
 		m.Resize(sz[0], sz[1])
+		m.Head.Status = "hello flash"
 		lines := strings.Split(stripANSI(m.Render(w, sz[0], sz[1], 0)), "\n")
 		if len(lines) != sz[1] {
 			t.Errorf("%dx%d: %d rows, want exactly %d", sz[0], sz[1], len(lines), sz[1])
 			continue
 		}
-		if !strings.Contains(lines[len(lines)-2], "[tab] field") {
-			t.Errorf("%dx%d: legend is not the second-to-last row: %q", sz[0], sz[1], lines[len(lines)-2])
+		if !strings.Contains(lines[len(lines)-1], "[tab] field") {
+			t.Errorf("%dx%d: key line is not the last row: %q", sz[0], sz[1], lines[len(lines)-1])
 		}
-		if strings.TrimSpace(lines[len(lines)-1]) != "" {
-			t.Errorf("%dx%d: last row is not empty: %q", sz[0], sz[1], lines[len(lines)-1])
+		if strings.TrimSpace(lines[len(lines)-2]) != "hello flash" {
+			t.Errorf("%dx%d: status line = %q", sz[0], sz[1], lines[len(lines)-2])
 		}
 	}
 }
@@ -610,11 +611,11 @@ func TestManeuverThrustRowNewtonsBelowKilonewton(t *testing.T) {
 		thrust float64
 		want   string
 	}{
-		{"PPE", 2.33, "thrust: 2.33 N "},
-		{"Starlink", 0.2, "thrust: 0.2 N "},
-		{"below boundary", 999.4, "thrust: 999 N "},
-		{"boundary 999.5", 999.5, "thrust: 1.000 kN "},
-		{"kN engine", 934000, "thrust: 934.0 kN "},
+		{"PPE", 2.33, "thrust 2.33 N · Isp"},
+		{"Starlink", 0.2, "thrust 0.2 N · Isp"},
+		{"below boundary", 999.4, "thrust 999 N · Isp"},
+		{"boundary 999.5", 999.5, "thrust 1.000 kN · Isp"},
+		{"kN engine", 934000, "thrust 934.0 kN · Isp"},
 	}
 	for _, tc := range cases {
 		w, err := sim.NewWorld()

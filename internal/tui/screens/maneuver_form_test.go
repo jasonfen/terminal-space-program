@@ -42,9 +42,9 @@ func focusRow(t *testing.T, m *Maneuver, n int) {
 	}
 }
 
-// TestPlannerDvAndThrottleRowsShowFocus (#585): mode, fire-at and
-// iterate render in Warning when focused; the two number rows used to
-// give no cue at all.
+// TestPlannerDvAndThrottleRowsShowFocus (#585): the focused row, number rows
+// included, wears the one cursor; ‹ › only where ←/→ step the value, and a
+// typed value sits in the column the others do.
 func TestPlannerDvAndThrottleRowsShowFocus(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
@@ -52,26 +52,30 @@ func TestPlannerDvAndThrottleRowsShowFocus(t *testing.T) {
 	}
 	m := NewManeuver(warnMarkerTheme())
 	m.ResetEditing()
-
-	// Instrument check: a focused mode row does carry the Warning code.
-	focusRow(t, m, 0)
-	if r := rowContaining(m.Render(w, 140, 40, 0), "mode:"); !strings.Contains(r, warnEsc) {
-		t.Fatalf("instrument cannot see Warning on the focused mode row: %q", r)
-	}
-
-	for _, tc := range []struct {
-		focus int
-		label string
-		other string
-	}{{2, "Δv:", "throttle:"}, {3, "throttle:", "Δv:"}} {
-		focusRow(t, m, tc.focus)
+	labels := []string{"Mode ", "Fire at ", "Δv  ", "Throttle ", "Iterate "}
+	for focus := range labels {
+		focusRow(t, m, focus)
 		out := m.Render(w, 140, 40, 0)
-		if r := rowContaining(out, tc.label); !strings.Contains(r, warnEsc) {
-			t.Errorf("focused %s row shows no Warning cue: %q", tc.label, r)
+		for i, label := range labels {
+			r := stripANSI(rowContaining(out, "  "+label))
+			if r == "" {
+				r = stripANSI(rowContaining(out, "▸ "+label))
+			}
+			if got := strings.Contains(r, "▸ "+label); got != (i == focus) {
+				t.Errorf("focus %d: %s row cursor = %v: %q", focus, label, got, r)
+			}
+			if got, want := strings.Contains(r, "‹ "), i == focus && i != 2 && i != 3; got != want {
+				t.Errorf("focus %d: %s row ‹ › = %v, want %v: %q", focus, label, got, want, r)
+			}
 		}
-		if r := rowContaining(out, tc.other); strings.Contains(r, warnEsc) {
-			t.Errorf("unfocused %s row carries the Warning cue: %q", tc.other, r)
-		}
+	}
+	valueAt := func(label, value string) int {
+		r := stripANSI(rowContaining(m.Render(w, 140, 40, 0), label))
+		return lipgloss.Width(r[:strings.Index(r, value)])
+	}
+	focusRow(t, m, 0)
+	if a, b := valueAt("Δv  ", "100"), valueAt("Iterate ", "off"); a != b {
+		t.Errorf("typed Δv starts at cell %d, the other values at %d", a, b)
 	}
 }
 
@@ -105,7 +109,7 @@ func TestPlannerFooterNamesOnlyKeysThatAct(t *testing.T) {
 		}
 	}
 	got := footer(4)
-	if strings.Contains(got, "cycle") || !strings.Contains(got, "[space]") {
+	if strings.Contains(got, "cycle") || !strings.Contains(got, "[←/→/space] toggle") {
 		t.Errorf("iterate footer should name [space]/[←/→] toggle, not cycle: %q", got)
 	}
 }
@@ -160,17 +164,17 @@ func TestApsisTriggerUndefinedOnCircularOrbit(t *testing.T) {
 
 		// Positive control: a clearly eccentric orbit is defined.
 		setOrbit(w, 1.05)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); strings.Contains(r, "undefined") {
+		if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); strings.Contains(r, "undefined") {
 			t.Errorf("%v on an eccentric orbit reads undefined: %q", ev, r)
 		}
 		// Circular: undefined.
 		setOrbit(w, 1.0)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); !strings.Contains(r, "(undefined)") {
+		if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); !strings.Contains(r, "(undefined)") {
 			t.Errorf("%v on a circular orbit should read (undefined): %q", ev, r)
 		}
 		// Just above the threshold (e ~ 2e-5) is defined again.
 		setOrbit(w, 1.00001)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); strings.Contains(r, "undefined") {
+		if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); strings.Contains(r, "undefined") {
 			t.Errorf("%v just above the threshold reads undefined: %q", ev, r)
 		}
 	}
@@ -179,7 +183,7 @@ func TestApsisTriggerUndefinedOnCircularOrbit(t *testing.T) {
 	m.ResetEditing()
 	selectFireAt(t, m, sim.TriggerNextAN)
 	setOrbit(w, 1.0)
-	if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); strings.Contains(r, "undefined") {
+	if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); strings.Contains(r, "undefined") {
 		t.Errorf("AN row picked up the apsis rule: %q", r)
 	}
 }
