@@ -1196,6 +1196,13 @@ func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 	if len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextPeri {
 		t.Errorf("nodes = %+v, want the low-point burn", c.Nodes)
 	}
+	// Both rows refused: the card offers no key that would do nothing.
+	round, _ := circApp(t, 500e3, 500e3, false)
+	round.Update(keyRunes("C"))
+	view = ansi.Strip(round.View().Content)
+	if !strings.Contains(view, "already round") || !strings.Contains(view, "[esc] close") || strings.Contains(view, "[enter] plant") {
+		t.Errorf("round orbit card:\n%s", view)
+	}
 }
 
 // altL is the raise / comsat spacing key (ADR 0081 decision 4).

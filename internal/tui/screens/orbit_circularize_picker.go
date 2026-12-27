@@ -70,7 +70,11 @@ func (v *OrbitView) buildCircularizePickerChip() []string {
 		// A refused row is never under the cursor, unless both are refused.
 		lines = append(lines, v.pickerRow(name+"  "+tail, i == p.rowIdx && r.Reason == "", r.Reason != ""))
 	}
-	return v.pickerKeys(lines, "[↑/↓] point  [enter] plant  [esc] close")
+	keys := "[↑/↓] point  [enter] plant  [esc] close"
+	if _, ok := v.CircularizeSelection(); !ok {
+		keys = "[esc] close" // both rows refused
+	}
+	return v.pickerKeys(lines, keys)
 }
 
 // OrbitReadyCue reports whether the "● ORBIT READY [C]" cue is lit for c: the
