@@ -26,33 +26,19 @@ func spawnFormMidCatalog(t *testing.T) *SpawnCraft {
 	return s
 }
 
-// assertSpawnChromeVisible checks the invariants #373 / ADR 0046 require at
-// every terminal size at or above the Playable Floor: the title, the
-// "[f]" filter hint, the cursor marker on the selected CRAFT TYPE row, the
-// always-on fields below it, and the footer must all be present in the
-// rendered output — and the whole thing must fit within height lines, or
-// something upstream of the footer has scrolled off the top of a real
-// terminal (the exact #373 symptom).
+// assertSpawnChromeVisible checks #373 / ADR 0046 at every terminal size at or
+// above the Playable Floor: the title, the cursor row, the key line and the
+// "more" marker are on screen, and the page fits.
 func assertSpawnChromeVisible(t *testing.T, out string, height int) {
 	t.Helper()
 	lines := strings.Split(out, "\n")
 	if len(lines) > height {
-		t.Errorf("rendered %d lines, want <= %d (terminal height) — chrome will scroll off the top:\n%s",
-			len(lines), height, out)
+		t.Errorf("rendered %d lines, want <= %d:\n%s", len(lines), height, out)
 	}
-	if !strings.Contains(out, "[f]") {
-		t.Errorf("\"[f]\" system-filter hint missing from rendered output:\n%s", out)
-	}
-	if !strings.Contains(out, "▸ ") {
-		t.Errorf("CRAFT TYPE cursor marker (\"▸ \") missing from rendered output — the player can't tell which vessel Enter will spawn:\n%s", out)
-	}
-	for _, want := range []string{"POSITION", "PARENT BODY", "ALTITUDE", "DIRECTION"} {
+	for _, want := range []string{"Which vessel?", "▸ ", "[f]", "[esc]", " more"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("field header %q missing from rendered output:\n%s", want, out)
+			t.Errorf("%q missing:\n%s", want, out)
 		}
-	}
-	if !strings.Contains(out, "[esc] cancel") {
-		t.Errorf("footer missing from rendered output:\n%s", out)
 	}
 }
 
@@ -110,33 +96,13 @@ func TestSpawnFormRenderUnboundedHeightShowsWholeCatalog(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, "", "", nil)
 	s.showAll = true
-	out := s.Render(80, 0)
+	out := s.Render(80, 200)
 	for _, id := range spacecraft.LoadoutOrder {
 		l := spacecraft.Loadouts[id]
 		if !strings.Contains(out, l.Name) {
 			t.Errorf("loadout %q missing from unbounded-height render", l.Name)
 		}
 	}
-}
-
-// spawnRightText renders the form at the given width and returns only the
-// right-hand field-box column's text, ANSI stripped and re-flowed to one
-// line (wrapped notes read as the sentence they are). Tests that check a
-// note "verbatim" use it, since the notes now wrap inside a narrow box.
-func spawnRightText(s *SpawnCraft, width int) string {
-	_, rw := spawnWidths(width)
-	var parts []string
-	for _, ln := range strings.Split(stripANSI(s.Render(width, 0)), "\n") {
-		r := []rune(ln)
-		// the right column ends one cell before the frame's right border
-		end := len(r) - 1
-		start := end - rw
-		if start < 0 || end > len(r) {
-			continue
-		}
-		parts = append(parts, strings.Trim(string(r[start:end]), "│╭╮╰╯─ "))
-	}
-	return strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
 }
 
 // enginePat matches a catalog row's engine figure through its Isp value,
@@ -172,26 +138,24 @@ func TestSpawnCatalogRowsKeepEngineFigureAtDesignSizes(t *testing.T) {
 	}
 }
 
-// TestSpawnCatalogWindowSizedToTheBox pins review #555 L2: the catalog
-// windowed at a fixed 24 rows while the frame had room (140x40 left 6
-// blank rows under the box, 181x49 about 18). The box must now run down to
-// the legend edge with no blank rows between, at both Design Sizes, and
-// still fit the height.
-func TestSpawnCatalogWindowSizedToTheBox(t *testing.T) {
+// TestSpawnCatalogListFillsThePage pins review #555 L2: a scrolled list uses
+// every content row, down to its "▼ N more", at both Design Sizes.
+func TestSpawnCatalogListFillsThePage(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		s := spawnFormMidCatalog(t)
-		out := stripANSI(s.Render(sz[0], sz[1]))
-		rows := strings.Split(out, "\n")
-		if len(rows) > sz[1] {
+		s.loadoutIdx = 0
+		if sz[1] > 40 {
+			s.designs = make([]spacecraft.Design, 30)
+			s.designStages = make([][]spacecraft.Stage, 30)
+		}
+		rows := strings.Split(stripANSI(s.Render(sz[0], sz[1])), "\n")
+		if len(rows) != sz[1] {
 			t.Errorf("%dx%d: rendered %d rows", sz[0], sz[1], len(rows))
 		}
-		last := len(rows) - 1 // legend edge
-		if !strings.HasPrefix(rows[last], "╰") {
-			t.Fatalf("%dx%d: last row is not the frame's bottom edge: %q", sz[0], sz[1], rows[last])
-		}
-		if !strings.HasPrefix(rows[last-1], "│╰") {
-			t.Errorf("%dx%d: the catalog box stops short of the frame bottom (blank rows under it): %q\n%s",
-				sz[0], sz[1], rows[last-1], out)
+		// renderList keeps a row for "▲", so the top of the list leaves one over.
+		end := 4 + pageBodyHeight(sz[1])
+		if last := rows[end-2] + rows[end-1]; !strings.Contains(last, "▼") {
+			t.Errorf("%dx%d: the list stops short of the content's last row: %q", sz[0], sz[1], last)
 		}
 	}
 }

@@ -64,13 +64,15 @@ type listRow struct {
 	note   string // dim, after text; bright with it on the cursor's row
 	dim    bool
 	action bool // makes something new, unlike the rows it leads
+	head   bool // a group heading: the cursor never rests on it
 }
 
 // actionStyle sets an action row apart, cursor on it or not.
 var actionStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color(string(render.ColorTarget)))
 
 // renderList draws rows with ▸ on the cursor's, at most height of them: a
-// longer list scrolls around the cursor under "▲ N more" / "▼ N more".
+// longer list scrolls around the cursor under "▲ N more" / "▼ N more" (headings
+// not counted), with the first shown row's heading kept above it.
 func renderList(th Theme, rows []listRow, cursor, height int) []string {
 	start, end := 0, len(rows)
 	if len(rows) > height {
@@ -79,16 +81,36 @@ func renderList(th Theme, rows []listRow, cursor, height int) []string {
 		end = start + n
 	}
 	var out []string
-	if start > 0 {
-		out = append(out, th.Dim.Render(fmt.Sprintf("  ▲ %d more", start)))
+	more := func(mark string, hidden []listRow) {
+		n := 0
+		for _, r := range hidden {
+			if !r.head {
+				n++
+			}
+		}
+		if n > 0 {
+			out = append(out, th.Dim.Render(fmt.Sprintf("  %s %d more", mark, n)))
+		}
 	}
-	for i := start; i < end; i++ {
-		r := rows[i]
+	shown := rows[start:end]
+	if start > 0 {
+		more("▲", rows[:start])
+		for i := start - 1; i >= 0 && !rows[start].head && len(shown) > 1 && start != cursor; i-- {
+			if rows[i].head {
+				shown = append([]listRow{rows[i]}, rows[start+1:end]...)
+				break
+			}
+		}
+	}
+	for j, r := range shown {
+		i := start + j
 		note := ""
 		if r.note != "" {
 			note = th.Dim.Render(r.note)
 		}
 		switch {
+		case r.head:
+			out = append(out, th.Dim.Render(r.text))
 		case i == cursor && r.action:
 			out = append(out, th.Primary.Render("▸")+" "+actionStyle.Render(r.text))
 		case r.action:
@@ -103,9 +125,7 @@ func renderList(th Theme, rows []listRow, cursor, height int) []string {
 			out = append(out, "  "+r.text+note)
 		}
 	}
-	if end < len(rows) {
-		out = append(out, th.Dim.Render(fmt.Sprintf("  ▼ %d more", len(rows)-end)))
-	}
+	more("▼", rows[end:])
 	return out
 }
 

@@ -90,18 +90,18 @@ func TestFilterToggleIgnoredInStackEditor(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(nil, "", nil, bodies.ScaleReal, "", nil)
 	// Select Custom and focus the STACK editor.
-	s.fieldIdx = 0
+	s.step = stepVessel
 	for !s.IsCustomSelected() {
 		s.HandleKey("right")
 	}
-	s.fieldIdx = stackFieldIdx
+	s.step = stepStack
 	beforeShowAll := s.showAll
 	s.HandleKey("f")
 	if s.showAll != beforeShowAll {
 		t.Error("[f] toggled the filter while in the STACK editor (should be a no-op)")
 	}
-	if s.fieldIdx != stackFieldIdx || !s.IsCustomSelected() {
-		t.Errorf("[f] yanked focus out of the STACK editor (field=%d custom=%v)", s.fieldIdx, s.IsCustomSelected())
+	if s.step != stepStack || !s.IsCustomSelected() {
+		t.Errorf("[f] yanked focus out of the STACK editor (step=%d custom=%v)", s.step, s.IsCustomSelected())
 	}
 }
 
@@ -141,5 +141,5 @@ func TestEmptyFilterDegradesGracefully(t *testing.T) {
 	if s.SelectedLoadoutID() != "" {
 		t.Errorf("no catalog craft selected, SelectedLoadoutID = %q, want empty", s.SelectedLoadoutID())
 	}
-	_ = s.Render(80, 0) // must not panic
+	_ = s.Render(80, 200) // must not panic
 }

@@ -23,6 +23,7 @@ func TestFreshStartDefaultPartnerDockingLessonIsAffordable(t *testing.T) {
 	w := a.world
 	pressMsg(a, keytest.Runes([]rune{'n'}))
 	pressMsg(a, keytest.Code(tea.KeyEnter))
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	if len(w.Crafts) != 2 {
 		t.Fatalf("no partner spawned (crafts=%d)", len(w.Crafts))
 	}

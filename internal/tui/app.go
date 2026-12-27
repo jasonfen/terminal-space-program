@@ -1249,31 +1249,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.active == screenSpawn {
 			action := a.spawn.HandleKey(m.String())
 			switch action {
+			case screens.SpawnActionEmptyStack:
+				a.flash("custom stack is empty — add a part with [a]")
 			case screens.SpawnActionConfirm:
-				// v0.10.1+: Custom selected but no stages assembled is
-				// not a spawnable craft — flash and keep the form open
-				// so the player can add parts instead of silently
-				// getting a round-robin default.
-				if a.spawn.CustomStackEmpty() {
-					a.flash("custom stack is empty — add a part with [a]")
-					return a, nil
-				}
-				spec := sim.SpawnSpec{
-					LoadoutID:       a.spawn.SelectedLoadoutID(),
-					DesignID:        a.spawn.SelectedDesignID(),
-					CustomStages:    a.spawn.SelectedCustomStages(),
-					NosePayloadPlan: a.spawn.SelectedNosePayloadPlan(),
-					ParentBodyID:    a.spawn.SelectedParentID(),
-					AltitudeM:       a.spawn.SelectedAltitudeM(),
-					Preset:          a.spawn.SelectedPreset(),
-					Inclination:     a.spawn.SelectedInclinationDeg(),
-					Retrograde:      a.spawn.SelectedRetrograde(),
-					Alongside:       a.spawn.SelectedAlongside(),
-					Launchpad:       a.spawn.SelectedLaunchpad(),
-					Latitude:        a.spawn.SelectedLatitudeDeg(),
-					LongitudeOffset: a.spawn.SelectedLongitudeEastDeg(),
-					Recover:         a.spawn.SelectedRecover(),
-				}
+				spec := a.spawnSpec()
 				if c, err := a.world.SpawnCraft(spec); err == nil {
 					a.flash(fmt.Sprintf("spawned vessel %d (%s)", a.world.ActiveCraftIdx+1, c.Name))
 				} else {
@@ -4910,7 +4889,10 @@ func (a *App) viewString() string {
 	case screenMenu:
 		base = a.menuOverMap()
 	case screenSpawn:
-		base = a.formScreen("Spawn vessel", "", a.spawn.Render(a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.spawn.Head = h
+			return a.spawn.Render(a.width, a.height)
+		})
 	case screenMissions:
 		base = a.formScreen("Missions", "", a.missions.Render(a.world, a.width, flashH))
 	case screenSettings:
@@ -4994,7 +4976,7 @@ func (a *App) viewString() string {
 // openPageUp reports a screen drawn as an open page (ADR 0082).
 func (a *App) openPageUp() bool {
 	switch a.active {
-	case screenHelp, screenSaves, screenSettings, screenStart:
+	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn:
 		return true
 	}
 	return false
@@ -5047,6 +5029,8 @@ func (a *App) wheel(b tea.MouseButton) {
 		a.settingsScreen.Wheel(delta)
 	case screenStart:
 		a.start.Wheel(delta)
+	case screenSpawn:
+		a.spawn.Wheel(delta)
 	}
 }
 
@@ -5742,12 +5726,29 @@ func (a *App) askDeleteSite(r sim.TargetRow) {
 		})
 }
 
+// spawnSpec is the form's picks as the sim takes them.
+func (a *App) spawnSpec() sim.SpawnSpec {
+	return sim.SpawnSpec{
+		LoadoutID:       a.spawn.SelectedLoadoutID(),
+		DesignID:        a.spawn.SelectedDesignID(),
+		CustomStages:    a.spawn.SelectedCustomStages(),
+		NosePayloadPlan: a.spawn.SelectedNosePayloadPlan(),
+		ParentBodyID:    a.spawn.SelectedParentID(),
+		AltitudeM:       a.spawn.SelectedAltitudeM(),
+		Preset:          a.spawn.SelectedPreset(),
+		Inclination:     a.spawn.SelectedInclinationDeg(),
+		Retrograde:      a.spawn.SelectedRetrograde(),
+		Alongside:       a.spawn.SelectedAlongside(),
+		Launchpad:       a.spawn.SelectedLaunchpad(),
+		Latitude:        a.spawn.SelectedLatitudeDeg(),
+		LongitudeOffset: a.spawn.SelectedLongitudeEastDeg(),
+		Recover:         a.spawn.SelectedRecover(),
+	}
+}
+
 // openSpawn opens the spawn form, from `n` or the pause menu.
 func (a *App) openSpawn() {
-	// v0.8.2+: open the spawn form. Player picks craft
-	// type, parent body, altitude, and direction; Enter
-	// spawns; Esc cancels. Default parent is whatever the
-	// active craft currently orbits.
+	// Default body is whatever the active vessel currently orbits.
 	defaultParentID := ""
 	if c := a.world.ActiveCraft(); c != nil {
 		defaultParentID = c.Primary.ID

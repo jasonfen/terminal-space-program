@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -94,7 +95,7 @@ func TestLaunchpadGateSkipsOrbitOnlyCraft(t *testing.T) {
 	if s.launchpadAllowed() {
 		t.Fatal("Comsat Carrier should not allow launchpad on Earth")
 	}
-	s.fieldIdx = 1 // POSITION
+	onRow(s, rowStart)
 	for i := 0; i < 12; i++ {
 		s.HandleKey("right")
 		if s.SelectedLaunchpad() {
@@ -128,14 +129,14 @@ func TestLaunchpadNeverStickyOnOrbitOnlyCraft(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset([]bodies.CelestialBody{earthLike()}, "earth", nil, "", "", nil)
 	s.loadoutIdx = loadoutIndex(t, s, "Saturn-V")
-	s.fieldIdx = 1
+	onRow(s, rowStart)
 	for i := 0; i < 4 && !s.SelectedLaunchpad(); i++ {
 		s.HandleKey("right")
 	}
 	if !s.SelectedLaunchpad() {
 		t.Fatal("setup: could not select launchpad on Saturn V")
 	}
-	s.fieldIdx = 0 // CRAFT TYPE
+	s.step = stepVessel
 	for i := 0; i < s.loadoutChoiceCount()+2; i++ {
 		s.HandleKey("right")
 		if s.SelectedLaunchpad() && !s.launchpadAllowed() {
@@ -158,7 +159,7 @@ func TestFilterToggleResnapsLaunchpad(t *testing.T) {
 	if got := s.SelectedLoadoutID(); got != "Vector-V" {
 		t.Fatalf("setup: filtered top row = %q, want Vector-V", got)
 	}
-	s.fieldIdx = 1
+	onRow(s, rowStart)
 	for i := 0; i < 4 && !s.SelectedLaunchpad(); i++ {
 		s.HandleKey("right")
 	}
@@ -166,6 +167,7 @@ func TestFilterToggleResnapsLaunchpad(t *testing.T) {
 		t.Fatal("setup: could not select launchpad for Vector V on the heavy parent")
 	}
 	// Show-all top row becomes Saturn V (TWR < 1 here) → launchpad must drop.
+	s.step = stepVessel
 	s.HandleKey("f")
 	if s.SelectedLoadoutID() != "Saturn-V" {
 		t.Fatalf("after [f], top row = %q, want Saturn-V (show-all)", s.SelectedLoadoutID())
@@ -180,7 +182,7 @@ func TestFilterToggleResnapsLaunchpad(t *testing.T) {
 func TestRenderShowsCrewTags(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset([]bodies.CelestialBody{earthLike()}, "earth", nil, "", "", nil)
-	out := s.Render(120, 0)
+	out := s.Render(120, 60)
 	if !strings.Contains(out, "crewed") {
 		t.Error("render missing a 'crewed' tag (e.g. Apollo Stack)")
 	}
@@ -201,59 +203,67 @@ func padSpawn(t *testing.T, loadout string) *SpawnCraft {
 	return s
 }
 
-// ADR 0069 decision 12: the pad card's recover: row. Offered on a pad spawn of a
+// ADR 0069 decision 12: the pad's Recover rows. Offered on a pad spawn of a
 // craft with a recoverable stage only; defaults to the LZ for the first stage and a
-// ship for the next; ←/→ cycle LZ / ship / none, space moves between stages, enter on
-// a ship types its km, and the choices come out indexed by stage for the spawn.
+// ship for the next; ←/→ cycle LZ / ship / none, one row a stage, a digit on a ship
+// types its km, and the choices come out indexed by stage for the spawn.
 func TestPadCardRecoverRow(t *testing.T) {
 	// not offered: orbit, a craft with no recoverable stage
 	s := padSpawn(t, "Falcon-9")
 	s.posMode = posOrbit
-	if o := s.fieldOrder(); s.recoverOffered() || o[len(o)-1] == recoverFieldIdx {
+	if o := s.rows(); len(s.recoverGroups()) > 0 || o[len(o)-1].field == rowRecover {
 		t.Error("the row is offered off the pad")
 	}
-	if s2 := padSpawn(t, "Saturn-V"); s2.recoverOffered() || s2.SelectedRecover() != nil {
+	if s2 := padSpawn(t, "Saturn-V"); len(s2.recoverGroups()) > 0 || s2.SelectedRecover() != nil {
 		t.Error("Saturn V (nothing that can land) is offered a recovery")
 	}
 	// Falcon Heavy: boosters then core; defaults LZ and ship auto (the core's)
 	s = padSpawn(t, "Falcon-Heavy")
-	order := s.fieldOrder()
-	if order[len(order)-1] != recoverFieldIdx {
-		t.Fatalf("field order %v, want the recover row last on the pad", order)
+	order := s.rows()
+	if n := len(order); order[n-1] != (spawnRow{rowRecover, 1}) || order[n-2] != (spawnRow{rowRecover, 0}) {
+		t.Fatalf("rows %v, want one Recover row per stage group, last on the pad", order)
 	}
 	got := s.SelectedRecover()
 	if len(got) != 2 || got[0].Mode != spacecraft.RecoverLZ || got[1].Mode != spacecraft.RecoverShip || got[1].ShipKm != 0 {
 		t.Fatalf("defaults %+v, want boosters LZ and core ship auto (km 0)", got)
 	}
-	lines := s.recoverLines()
-	if len(lines) != 3 || !strings.Contains(lines[0], "boosters LZ") || !strings.Contains(lines[1], "core drone ship auto") || !strings.Contains(lines[2], "LZ: LC-13") {
-		t.Errorf("row = %q, want boosters LZ / core ship auto / the LZ's name", lines)
+	s.step = stepWhere
+	page := func() string { return strings.Join(strings.Fields(ansi.Strip(s.Render(140, 40))), " ") }
+	for _, want := range []string{"Recover boosters LZ LZ: LC-13", "Recover core drone ship auto"} {
+		if !strings.Contains(page(), want) {
+			t.Errorf("page lacks %q: %q", want, page())
+		}
 	}
-	// keys: focus the row, → on boosters goes LZ -> ship, space to the core, → ship -> none
-	s.fieldIdx = recoverFieldIdx
+	// keys: → on the boosters row goes LZ -> ship, ↓ to the core, → ship -> none
+	s.fieldIdx, s.recCur = rowRecover, 0
 	s.HandleKey("right")
-	s.HandleKey(KeySpace)
+	s.HandleKey("down")
 	s.HandleKey("right")
 	if got := s.SelectedRecover(); got[0].Mode != spacecraft.RecoverShip || got[0].ShipKm != 250 || got[1].Mode != spacecraft.RecoverNone {
-		t.Errorf("after right, space, right: %+v, want boosters ship 250 and core none", got)
+		t.Errorf("after right, down, right: %+v, want boosters ship 250 and core none", got)
 	}
-	// enter on a ship types its km; enter keeps; a digit past four is ignored; the next enter launches
-	s.HandleKey(KeySpace)
-	if a := s.HandleKey("enter"); a != SpawnActionNone || !s.recEditing || !s.CapturingText() {
-		t.Fatalf("enter on a ship: action %v editing %v, want the typing box open", a, s.recEditing)
+	// a digit on a row that is not a ship does nothing
+	s.HandleKey("7")
+	if s.recEditing {
+		t.Fatal("a digit opened the distance box on a `none` row")
 	}
+	// a digit on a ship opens its km box; a fifth digit is ignored; enter keeps; the next enter spawns
+	s.HandleKey("up")
 	for _, k := range []string{"4", "5", "0", "0", "9", "backspace"} {
 		s.HandleKey(k)
 	}
-	if s.recInput != "450" {
-		t.Errorf("typed %q, want 450 after four digits, a refused fifth and a backspace", s.recInput)
+	if !s.recEditing || !s.CapturingText() || s.recInput != "450" {
+		t.Errorf("typed %q editing %v, want 450 after four digits, a refused fifth and a backspace", s.recInput, s.recEditing)
+	}
+	if !strings.Contains(page(), "drone ship 450▏ km") {
+		t.Errorf("the typed text is not where the value goes: %q", page())
 	}
 	s.HandleKey("enter")
 	if got := s.SelectedRecover(); got[0].ShipKm != 450 || s.recEditing {
 		t.Errorf("committed %+v editing %v, want boosters ship 450", got, s.recEditing)
 	}
 	if a := s.HandleKey("enter"); a != SpawnActionConfirm {
-		t.Errorf("the enter after the box launches: action %v", a)
+		t.Errorf("the enter after the box spawns: action %v", a)
 	}
 	// the cap, and no LZ choice without a site near the pad
 	s.recEditing, s.recInput = true, "9999"
@@ -267,8 +277,9 @@ func TestPadCardRecoverRow(t *testing.T) {
 	}
 	// 140 x 40: the row is on the card and every line of the frame fits
 	s = padSpawn(t, "Falcon-Heavy")
+	s.step = stepWhere
 	out := ansi.Strip(s.Render(140, 40))
-	for _, want := range []string{"RECOVER", "boosters LZ", "core drone ship auto", "LZ: LC-13"} {
+	for _, want := range []string{"Recover boosters", "drone ship auto", "LZ: LC-13"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("140x40 card lacks %q:\n%s", want, out)
 		}
@@ -285,10 +296,58 @@ func TestPadCardRecoverRow(t *testing.T) {
 	if got := s.SelectedRecover(); got[0].Mode != spacecraft.RecoverNone || got[1].Mode != spacecraft.RecoverShip {
 		t.Errorf("one LZ free: %+v, want the pair none and the core ship", got)
 	}
-	if out := ansi.Strip(s.Render(140, 40)); !strings.Contains(out, "boosters none") || !strings.Contains(out, "LC-13: no free LZ") {
+	s.step = stepWhere
+	if out := strings.Join(strings.Fields(ansi.Strip(s.Render(140, 40))), " "); !strings.Contains(out, "Recover boosters none LC-13: no free LZ") {
 		t.Errorf("140x40 card with a full site lacks the reason:\n%s", out)
 	}
 	if s := padSpawn(t, "Falcon-9"); s.SelectedRecover()[0].Mode != spacecraft.RecoverLZ {
 		t.Error("a free site is not the default for a single stage")
+	}
+}
+
+// Browsing step 1 changes nothing on step 2: a vessel that cannot lift off
+// reads circular orbit with the reason once entered, and the pad and the
+// Recover choices are still there for the vessel they were made on.
+func TestBrowsingVesselsKeepsStartAndRecover(t *testing.T) {
+	s := padSpawn(t, "Falcon-Heavy")
+	onRow(s, rowRecover)
+	s.HandleKey("right") // boosters LZ -> drone ship
+	want := s.SelectedRecover()
+	s.HandleKey("esc")
+	walk := func(id string) {
+		for i := 0; s.SelectedLoadoutID() != id; i++ {
+			if i > s.loadoutChoiceCount() {
+				t.Fatalf("no vessel %q in the list", id)
+			}
+			s.HandleKey("down")
+		}
+	}
+	// past a vessel that cannot lift off, never entered
+	walk("Comsat-Carrier-3")
+	walk("Falcon-Heavy")
+	s.HandleKey("enter")
+	if !s.SelectedLaunchpad() || !reflect.DeepEqual(s.SelectedRecover(), want) {
+		t.Fatalf("after browsing: pad %v recover %+v, want the pad and %+v", s.SelectedLaunchpad(), s.SelectedRecover(), want)
+	}
+	// entered: it reads orbit, with the reason
+	s.HandleKey("esc")
+	walk("Comsat-Carrier-3")
+	s.HandleKey("enter")
+	out := strings.Join(strings.Fields(ansi.Strip(s.Render(140, 40))), " ")
+	if s.SelectedLaunchpad() || s.SelectedRecover() != nil || !strings.Contains(out, "Start circular orbit launchpad unavailable, can't lift off") {
+		t.Errorf("orbit-only vessel: pad %v recover %v page %q", s.SelectedLaunchpad(), s.SelectedRecover(), out)
+	}
+	s.HandleKey("esc")
+	walk("Falcon-Heavy")
+	s.HandleKey("enter")
+	if !s.SelectedLaunchpad() || !reflect.DeepEqual(s.SelectedRecover(), want) {
+		t.Errorf("back on the Heavy: pad %v recover %+v, want %+v", s.SelectedLaunchpad(), s.SelectedRecover(), want)
+	}
+	// another vessel gets its own defaults, not the Heavy's pick
+	s.HandleKey("esc")
+	walk("Falcon-9")
+	s.HandleKey("enter")
+	if got := s.SelectedRecover(); len(got) != 1 || got[0].Mode != spacecraft.RecoverLZ {
+		t.Errorf("Falcon 9 recover %+v, want its own default (LZ)", got)
 	}
 }

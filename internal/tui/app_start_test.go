@@ -400,6 +400,7 @@ func TestPauseMenuOpensVesselMissionsMultiplayer(t *testing.T) {
 	a.Update(keyRunes("n"))
 	n := len(a.world.Crafts)
 	a.Update(keytest.Code(tea.KeyEnter))
+	a.Update(keytest.Code(tea.KeyEnter))
 	if a.active != screenOrbit || len(a.world.Crafts) != n+1 || a.world.Clock.Paused || a.menuHeld {
 		t.Fatalf("spawn from the menu: screen %v vessels %d paused %v", a.active, len(a.world.Crafts), a.world.Clock.Paused)
 	}

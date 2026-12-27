@@ -22,11 +22,7 @@ func inclForm(t *testing.T) *SpawnCraft {
 
 func focusIncl(t *testing.T, s *SpawnCraft) {
 	t.Helper()
-	s.HandleKey("tab") // POSITION
-	s.HandleKey("tab") // INCLINATION is the next stop in orbit mode
-	if s.fieldIdx != inclFieldIdx {
-		t.Fatalf("two tabs from VESSEL TYPE landed on field %d, want INCLINATION (%d)", s.fieldIdx, inclFieldIdx)
-	}
+	onRow(s, rowIncl)
 }
 
 func typeKeys(s *SpawnCraft, keys ...string) {
@@ -40,6 +36,7 @@ func TestInclinationDefaultsToSeedInclination(t *testing.T) {
 	if got := s.SelectedInclinationDeg(); got != spacecraft.SeedInclinationDeg {
 		t.Errorf("default inclination %v, want %v", got, spacecraft.SeedInclinationDeg)
 	}
+	onRow(s, rowIncl)
 	out := s.Render(140, 40)
 	if !strings.Contains(out, "51.6°") {
 		t.Errorf("form does not show 51.6°:\n%s", out)
@@ -49,10 +46,10 @@ func TestInclinationDefaultsToSeedInclination(t *testing.T) {
 func TestInclinationTypedEntryKeepsAndEscReverts(t *testing.T) {
 	s := inclForm(t)
 	focusIncl(t, s)
-	if got := s.HandleKey("enter"); got != SpawnActionNone || !s.CapturingText() {
-		t.Fatalf("Enter on INCLINATION: action %v capturing %v, want the edit box open", got, s.CapturingText())
+	if got := s.HandleKey("2"); got != SpawnActionNone || !s.CapturingText() {
+		t.Fatalf("a digit on Inclination: action %v capturing %v, want the edit box open", got, s.CapturingText())
 	}
-	typeKeys(s, "2", "8", ".", "5")
+	typeKeys(s, "8", ".", "5")
 	if got := s.HandleKey("enter"); got != SpawnActionNone || s.CapturingText() {
 		t.Fatalf("committing returned %v capturing %v", got, s.CapturingText())
 	}
@@ -60,17 +57,13 @@ func TestInclinationTypedEntryKeepsAndEscReverts(t *testing.T) {
 		t.Errorf("typed 28.5, got %v", got)
 	}
 	// Esc discards and never cancels the form.
-	s.HandleKey("tab")
-	s.fieldIdx = inclFieldIdx
-	s.HandleKey("enter")
 	typeKeys(s, "9", "0")
-	if got := s.HandleKey("esc"); got != SpawnActionNone {
-		t.Fatalf("Esc in the box returned %v, want SpawnActionNone", got)
+	if got := s.HandleKey("esc"); got != SpawnActionNone || s.step != stepWhere {
+		t.Fatalf("Esc in the box returned %v step %v, want to stay on step 2", got, s.step)
 	}
 	if got := s.SelectedInclinationDeg(); got != 28.5 {
 		t.Errorf("Esc changed the value to %v", got)
 	}
-	// Back out: the next Enter launches.
 	if got := s.HandleKey("enter"); got != SpawnActionConfirm {
 		t.Errorf("Enter after leaving the box returned %v, want SpawnActionConfirm", got)
 	}
@@ -79,7 +72,6 @@ func TestInclinationTypedEntryKeepsAndEscReverts(t *testing.T) {
 func TestInclinationNeverLaunchesHalfTyped(t *testing.T) {
 	s := inclForm(t)
 	focusIncl(t, s)
-	s.HandleKey("enter")
 	for _, k := range []string{"5", "1", ".", "enter"} {
 		if got := s.HandleKey(k); got != SpawnActionNone {
 			t.Fatalf("key %q returned %v while typing", k, got)
@@ -90,7 +82,6 @@ func TestInclinationNeverLaunchesHalfTyped(t *testing.T) {
 func TestInclinationClampsToZeroAndOneEighty(t *testing.T) {
 	s := inclForm(t)
 	focusIncl(t, s)
-	s.HandleKey("enter")
 	typeKeys(s, "2", "5", "0", "enter")
 	if got := s.SelectedInclinationDeg(); got != 180 {
 		t.Errorf("typed 250, got %v want 180", got)
@@ -98,9 +89,6 @@ func TestInclinationClampsToZeroAndOneEighty(t *testing.T) {
 	if !strings.Contains(s.Render(140, 40), "180") {
 		t.Error("no clamp note after typing past 180")
 	}
-	s.HandleKey("tab")
-	s.fieldIdx = inclFieldIdx
-	s.HandleKey("enter")
 	typeKeys(s, "0", "enter")
 	if got := s.SelectedInclinationDeg(); got != 0 {
 		t.Errorf("typed 0, got %v", got)
@@ -110,8 +98,7 @@ func TestInclinationClampsToZeroAndOneEighty(t *testing.T) {
 func TestInclinationBufferOnlyDigitsAndOnePoint(t *testing.T) {
 	s := inclForm(t)
 	focusIncl(t, s)
-	s.HandleKey("enter")
-	typeKeys(s, "a", "-", "1", ".", ".", "2", "x", "3", "4", "5", "6", "7", "8")
+	typeKeys(s, "1", "a", "-", ".", ".", "2", "x", "3", "4", "5", "6", "7", "8")
 	if s.inclInput != "1.234" && len(s.inclInput) > maxInclInputChars {
 		t.Errorf("buffer %q breaks the rules", s.inclInput)
 	}
@@ -141,7 +128,8 @@ func TestInclinationArrowsStepOneDegreeAndHold(t *testing.T) {
 
 func TestInclinationRowOnlyInOrbitMode(t *testing.T) {
 	s := inclForm(t)
-	if !strings.Contains(s.Render(140, 40), "incl") {
+	s.step = stepWhere
+	if !strings.Contains(s.Render(140, 40), "Inclination") {
 		t.Error("orbit mode shows no inclination row")
 	}
 	for _, mode := range []spawnPosMode{posAlongside, posLaunchpad} {
@@ -149,12 +137,12 @@ func TestInclinationRowOnlyInOrbitMode(t *testing.T) {
 		if mode == posLaunchpad && !s.launchpadAllowed() {
 			continue
 		}
-		if strings.Contains(s.Render(140, 40), "incl") {
+		if strings.Contains(s.Render(140, 40), "Inclination") {
 			t.Errorf("mode %v still shows an inclination row", mode)
 		}
-		for _, f := range s.fieldOrder() {
-			if f == inclFieldIdx {
-				t.Errorf("mode %v: Tab order still reaches INCLINATION", mode)
+		for _, f := range s.rows() {
+			if f.field == rowIncl {
+				t.Errorf("mode %v: the rows still hold Inclination", mode)
 			}
 		}
 	}
@@ -162,6 +150,7 @@ func TestInclinationRowOnlyInOrbitMode(t *testing.T) {
 
 func TestInclinationRowSaysAboveNinetyIsRetrograde(t *testing.T) {
 	s := inclForm(t)
+	s.step = stepWhere
 	if out := s.Render(140, 40); !strings.Contains(out, "retrograde") || !strings.Contains(out, "90") {
 		t.Errorf("row hint does not say above 90° is retrograde:\n%s", out)
 	}
@@ -170,6 +159,7 @@ func TestInclinationRowSaysAboveNinetyIsRetrograde(t *testing.T) {
 func TestInclinationFormFitsAtDesignSizes(t *testing.T) {
 	for _, sz := range [][2]int{{104, 24}, {140, 40}, {181, 49}} {
 		s := inclForm(t)
+		onRow(s, rowIncl)
 		out := s.Render(sz[0], sz[1])
 		if n := len(strings.Split(out, "\n")); n > sz[1] {
 			t.Errorf("%dx%d: %d lines", sz[0], sz[1], n)
@@ -180,7 +170,7 @@ func TestInclinationFormFitsAtDesignSizes(t *testing.T) {
 				break
 			}
 		}
-		if !strings.Contains(out, "incl") {
+		if !strings.Contains(out, "Inclination") {
 			t.Errorf("%dx%d: inclination row missing", sz[0], sz[1])
 		}
 	}
@@ -190,7 +180,7 @@ func TestInclinationFormFitsAtDesignSizes(t *testing.T) {
 // gate. The row must not still promise "within docking gate".
 func TestSpawnAlongsideRowSaysPortToPort(t *testing.T) {
 	s := inclForm(t)
-	s.posMode = posAlongside
+	s.step, s.posMode = stepWhere, posAlongside
 	out := s.Render(140, 40)
 	if strings.Contains(out, "within docking") {
 		t.Errorf("alongside row still says it drops within docking range:\n%s", out)
