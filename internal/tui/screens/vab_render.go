@@ -798,7 +798,7 @@ func (v *VAB) columns(w, rows int) []string {
 	}
 	insp := v.renderInspector(partsW)
 	// Inspect keeps eight rows so the part list does not jump with it.
-	listH := maxInt(4, rows-2-maxInt(8, len(insp)))
+	listH := maxInt(6, rows-2-maxInt(8, len(insp))) // a short screen clips Inspect, not the list
 	list := v.renderPalette(partsW, listH)
 	left := append([]string{head(title)}, list...)
 	for len(left) < 1+listH {
