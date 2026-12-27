@@ -488,7 +488,7 @@ func (h *Help) renderRows(layout keylayout.Layout, rows [][2]string, textW int) 
 	for _, r := range rows {
 		token := keylayout.DisplayToken(layout, r[0])
 		lead := h.theme.Primary.Render(token) + strings.Repeat(" ", maxInt(1, helpKeyColumn-lipgloss.Width(token)))
-		for i, part := range strings.Split(ansi.Wrap(r[1], maxInt(1, textW-helpKeyColumn), ""), "\n") {
+		for i, part := range wrapText(r[1], textW-helpKeyColumn) {
 			if i > 0 {
 				lead = strings.Repeat(" ", helpKeyColumn)
 			}
@@ -517,7 +517,7 @@ func (h *Help) bodyLines(layout keylayout.Layout, textW int) []string {
 			lines = append(lines, h.sectionLines(layout, s, textW)...)
 		}
 		lines = append(lines, "")
-		for _, l := range strings.Split(ansi.Wrap(firstFlightEnd, maxInt(1, textW), ""), "\n") {
+		for _, l := range wrapText(firstFlightEnd, textW) {
 			lines = append(lines, h.theme.Footer.Render(l))
 		}
 		return lines
