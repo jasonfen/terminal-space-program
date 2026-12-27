@@ -4094,12 +4094,20 @@ it today: the confirm prompts (quickload, End Flight, transpose, deploy) are
 armed on the orbit screen, not on a form.
 
 **Back rule** (G9 Q3): `esc` and `[Back]` (where there is one) go to the screen that opened you.
-A screen opened from the pause menu (Saves, Settings, Keyboard layout,
-Help, VAB) returns to the menu; one opened by a key (Missions, Spawn, Body
-info, Session, the planner) returns to the map; a second `esc` from the menu
+A screen opened from the pause menu (Saves, Settings, New vessel, Missions,
+Multiplayer, Help, VAB) returns to the menu, and one opened from the **Start
+menu** returns there; one opened by a key (Missions, Spawn, Body info,
+Session, the planner) returns to the map; a second `esc` from the pause menu
 flies. Loading a save lands on the map.
 
-**Pause card** (G9 Q6): the pause menu, a 40x13 card centred over the
+**Start menu** (ADR 0082): the open page a solo game opens on when the command
+line asks for nothing. No flight has begun while it, or a screen opened from
+it, is up: the World does not tick and nothing autosaves, so Continue (the
+newest autosave that loads) can't be overwritten. The pause menu's **Main
+menu** row autosaves and returns here, and Continue then returns to that
+flight. SSH guests never see it.
+
+**Pause card** (G9 Q6): the pause menu, a 40x16 card centred over the
 dimmed map. Opening it stops the clock (`Clock.Paused`, per client) and the
 flight bar reads `PAUSED`; closing it hands the clock back as it was.
 
@@ -4195,9 +4203,9 @@ map's **Hint Strip**, which stays fixed and unrelated.
 _Avoid_: HUD strip, status line.
 
 **Settings screen**:
-The menu-reached screen where the player toggles each toggleable
-Notice's or **Instrument Box**'s default visibility (and future
-preferences such as units). A box switched off leaves its slot blank
+The menu-reached page of player preferences, in sections (ADR 0082):
+Display, Chips, Gameplay, Saves, Keyboard. Chips holds each toggleable
+Notice's or **Instrument Box**'s default visibility. A box switched off leaves its slot blank
 at its declared maximum height (**Slot**) rather than closing the
 stack up. Retired (ADR 0051): the per-chip ids for VESSEL, the old
 Launch/Descent/Attitude/Projected-Orbit chips are gone, replaced by one

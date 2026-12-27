@@ -27,15 +27,12 @@ type Menu struct {
 	// enter fires it. Indexes menuRows. Reset returns it to the first row.
 	cursor int
 
-	// Click-target ranges, recomputed each Render so terminal-resize
-	// doesn't stale the hit-tests. Each is (row, colStart, colEnd).
-	saveBtn     buttonRange
-	loadBtn     buttonRange
-	vabBtn      buttonRange
-	settingsBtn buttonRange
-	controlsBtn buttonRange
-	helpBtn     buttonRange // #425: "Help (F1)" row, opens the F1 overlay
-	quitBtn     buttonRange
+	// NoMainMenu drops the Main menu row (an SSH guest, or while hosting).
+	NoMainMenu bool
+
+	// btns are the rows' click targets, index-aligned with rows(), recomputed
+	// each Render so a terminal resize can't stale the hit-tests.
+	btns []buttonRange
 }
 
 // buttonRange records a clickable label's row + column span. set=false
@@ -52,19 +49,9 @@ func (br buttonRange) Hit(col, row int) bool {
 
 func NewMenu(th Theme) *Menu { return &Menu{theme: th} }
 
-// Reset clears every button's click-target visibility. Called by the
-// App when transitioning into screenMenu so a stale hit-test from the
-// previous time the menu was open can't linger.
-func (m *Menu) Reset() {
-	m.cursor = 0
-	m.saveBtn.set = false
-	m.loadBtn.set = false
-	m.vabBtn.set = false
-	m.settingsBtn.set = false
-	m.controlsBtn.set = false
-	m.helpBtn.set = false
-	m.quitBtn.set = false
-}
+// Reset returns to the first row and forgets the click targets, so a stale
+// hit-test from the previous time the menu was open can't linger.
+func (m *Menu) Reset() { m.cursor, m.btns = 0, nil }
 
 // MenuAction enumerates the menu's outcomes. Returned by HandleKey
 // and HandleClick so the caller (App.Update) can perform the actual
@@ -79,9 +66,12 @@ const (
 	MenuActionLoad
 	MenuActionVAB      // v0.24 / ADR 0029: open the Vehicle Assembly (VAB) screen
 	MenuActionSettings // v0.13: open the per-Chip visibility screen
-	MenuActionControls // ADR 0022: open the keyboard-layout screen (labelled "[Keyboard layout]" on the row, #425)
-	MenuActionHelp     // #425: open the F1 help overlay — a real pointer, not just the Controls row's parenthetical
+	MenuActionHelp     // #425: open the F1 help overlay
 	MenuActionQuit
+	MenuActionNewVessel   // the screen `n` opens
+	MenuActionMissions    // the screen `M` opens
+	MenuActionMultiplayer // the screen `O` opens
+	MenuActionMainMenu    // autosave, then the start menu (ADR 0082)
 )
 
 // menuRow is one pause-menu row: its shortcut letter, label and action.
@@ -92,19 +82,33 @@ type menuRow struct {
 
 // menuRows is the row order, top to bottom. The letters are shortcuts that
 // sit beside each row; up/down + enter reach the same actions (ADR 0052
-// decision 6). Keyboard layout moved from c to k so no letter is a
-// near-miss for the flight keys around it.
+// decision 6). Main menu has none.
 var menuRows = []menuRow{
 	{"s", "Save Game", MenuActionSave},
 	{"l", "Load Game", MenuActionLoad},
+	{"n", "New vessel", MenuActionNewVessel},
+	{"m", "Missions", MenuActionMissions},
+	{"o", "Multiplayer", MenuActionMultiplayer},
 	{"b", "Build (VAB)", MenuActionVAB},
 	{"t", "Settings", MenuActionSettings},
-	// #425: renamed from "[Controls]": that label read like the keybinding
-	// list, but it's only the QWERTY/QWERTZ picker.
-	{"k", "Keyboard layout", MenuActionControls},
 	// #425: a real pointer to the F1 overlay, the actual keybinding list.
 	{"h", "Help", MenuActionHelp},
+	{"", "Main menu", MenuActionMainMenu},
 	{"q", "Quit", MenuActionQuit},
+}
+
+// rows is menuRows less what this seat doesn't get.
+func (m *Menu) rows() []menuRow {
+	if !m.NoMainMenu {
+		return menuRows
+	}
+	out := make([]menuRow, 0, len(menuRows))
+	for _, r := range menuRows {
+		if r.action != MenuActionMainMenu {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // HandleKey maps a raw key string to a MenuAction. Lower- and
@@ -114,20 +118,21 @@ var menuRows = []menuRow{
 // via a.armQuit), the same card ctrl+c raises, so there's one
 // question and one wording wherever the player leaves from.
 func (m *Menu) HandleKey(s string) MenuAction {
+	rows := m.rows()
 	switch s {
 	case "esc":
 		return MenuActionCancel
 	case "up":
-		m.cursor = (m.cursor - 1 + len(menuRows)) % len(menuRows)
+		m.cursor = (m.cursor - 1 + len(rows)) % len(rows)
 		return MenuActionNone
 	case "down":
-		m.cursor = (m.cursor + 1) % len(menuRows)
+		m.cursor = (m.cursor + 1) % len(rows)
 		return MenuActionNone
 	case "enter":
-		return menuRows[m.cursor].action
+		return rows[minInt(m.cursor, len(rows)-1)].action
 	}
-	for _, r := range menuRows {
-		if s == r.key || s == strings.ToUpper(r.key) {
+	for _, r := range rows {
+		if r.key != "" && (s == r.key || s == strings.ToUpper(r.key)) {
 			return r.action
 		}
 	}
@@ -135,28 +140,13 @@ func (m *Menu) HandleKey(s string) MenuAction {
 }
 
 // HandleClick maps a (col, row) click to a MenuAction. Every row fires
-// its action directly on click — #474 removed Quit's mouse-only
-// [Yes]/[No] confirm sub-state along with the rest of the menu's own
-// confirm machinery; the click-confirm gate save/load/quit go through
-// now lives on the single app-level quit prompt instead.
+// its action directly on click; Quit's confirm is the app-level quit prompt.
 func (m *Menu) HandleClick(col, row int) MenuAction {
-	switch {
-	case m.vabBtn.Hit(col, row):
-		return MenuActionVAB
-	case m.settingsBtn.Hit(col, row):
-		return MenuActionSettings
-	case m.controlsBtn.Hit(col, row):
-		return MenuActionControls
-	case m.helpBtn.Hit(col, row):
-		return MenuActionHelp
-	case m.saveBtn.Hit(col, row):
-		// v0.26 (ADR 0033 §F): Save / Load open the Saves screen, which
-		// owns its own destructive confirms (§H).
-		return MenuActionSave
-	case m.loadBtn.Hit(col, row):
-		return MenuActionLoad
-	case m.quitBtn.Hit(col, row):
-		return MenuActionQuit
+	rows := m.rows()
+	for i, br := range m.btns {
+		if i < len(rows) && br.Hit(col, row) {
+			return rows[i].action
+		}
 	}
 	return MenuActionNone
 }
@@ -164,7 +154,7 @@ func (m *Menu) HandleClick(col, row int) MenuAction {
 // MenuCardW / MenuCardH are the pause card's size (B11 / G9 Q6).
 const (
 	MenuCardW = 40
-	MenuCardH = 13
+	MenuCardH = 16
 )
 
 // menuKeyHint is the letters column of a row: the shortcut, plus F1 beside
@@ -177,7 +167,7 @@ func menuKeyHint(r menuRow) string {
 }
 
 // Render returns the pause card (B11 / G9 Q6): a rounded MenuCardW x
-// MenuCardH box holding the wordmark and version, the seven items with
+// MenuCardH box holding the wordmark and version, the items with
 // their shortcut letters in a column, and the legend. The App composites
 // it over the dimmed map. Click ranges are recorded relative to the
 // card's top-left corner (row 0 is its top edge); the App subtracts the
@@ -187,19 +177,23 @@ func (m *Menu) Render() string {
 	const inner = MenuCardW - 2
 	title := "  " + m.theme.Title.Render(wordmark) + "  " + m.theme.Dim.Render(menuVersion())
 	lines := []string{""}
-	btns := []*buttonRange{&m.saveBtn, &m.loadBtn, &m.vabBtn, &m.settingsBtn,
-		&m.controlsBtn, &m.helpBtn, &m.quitBtn}
-	for i, r := range menuRows {
+	m.btns = m.btns[:0]
+	for i, r := range m.rows() {
 		cursor := "  "
-		label := r.label
+		label := padCells(r.label, 20)
+		if r.action == MenuActionNewVessel {
+			label = actionStyle.Render(label) // makes something new
+		}
 		if i == m.cursor {
 			cursor = m.theme.Primary.Render("▸") + " "
-			label = m.theme.Primary.Render(label)
+			if r.action != MenuActionNewVessel {
+				label = m.theme.Primary.Render(label)
+			}
 		}
 		// Rows are full-width click targets inside the card; rows 0 (top
 		// edge), 1 (title) and 2 (blank) precede the first item.
-		*btns[i] = buttonRange{row: 3 + i, colStart: 1, colEnd: 1 + inner, set: true}
-		lines = append(lines, "  "+cursor+padCells(label, 20)+m.theme.Dim.Render(menuKeyHint(r)))
+		m.btns = append(m.btns, buttonRange{row: 3 + i, colStart: 1, colEnd: 1 + inner, set: true})
+		lines = append(lines, "  "+cursor+label+m.theme.Dim.Render(menuKeyHint(r)))
 	}
 	lines = append(lines, "")
 	lines = append(lines, "  "+m.theme.Footer.Render("[↑/↓] pick  [enter] open  [esc] fly"))

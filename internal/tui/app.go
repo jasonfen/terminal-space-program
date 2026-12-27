@@ -75,11 +75,11 @@ const (
 	screenMissions
 	screenSpawn    // v0.8.2+: craft-type pick form on `n`.
 	screenSettings // v0.13 slice 3: per-Chip visibility toggles, reached from the menu.
-	screenControls // ADR 0022: keyboard-layout selector, reached from the menu.
 	screenVAB      // v0.24 / ADR 0029: Vehicle Assembly (VAB) builder, reached from the menu.
 	screenSaves    // v0.26 / ADR 0033 §F: unified Saves browser, reached from the menu's Save/Load items.
 	screenBoss     // boss key: full-screen fake developer shell (backtick from any screen).
 	screenSession  // v0.27 S6 / ADR 0034: multiplayer roster + invites, on `O`.
+	screenStart    // ADR 0082: the start menu.
 )
 
 // openBodyInfo opens body info on the body your vessel is in the SOI of
@@ -211,12 +211,16 @@ type App struct {
 	// settings.json immediately (see toggleChip).
 	settingsScreen *screens.SettingsScreen
 
-	// controls is the keyboard-layout selector screen (ADR 0022); cycling
-	// it updates `layout` and persists via cycleLayout. layout is the active
-	// keyboard layout, applied to every keypress by normalizeKey before
+	// start is the start menu (ADR 0082). atStart holds from the moment it
+	// opens until a flight begins, screens opened from it included: the World
+	// does not tick and nothing autosaves. flown says the World held behind
+	// it is a flight left by Main menu, which Continue returns to.
+	start          *screens.StartMenu
+	atStart, flown bool
+
+	// layout is the active keyboard layout (ADR 0022), applied to every keypress by normalizeKey before
 	// binding-matching and inverted for the F1 help labels.
-	controls *screens.ControlsScreen
-	layout   keylayout.Layout
+	layout keylayout.Layout
 
 	// vab is the Vehicle Assembly builder (v0.24 / ADR 0029), reached from
 	// the pause menu. It owns the designs-store interaction (save / load /
@@ -386,7 +390,7 @@ func New(scenario *sim.StartScenario) (*App, error) {
 		spawn:      screens.NewSpawnCraft(sth),
 
 		settingsScreen: screens.NewSettingsScreen(sth),
-		controls:       screens.NewControlsScreen(sth),
+		start:          screens.NewStartMenu(sth),
 		vab:            screens.NewVAB(sth),
 		saves:          screens.NewSavesScreen(sth),
 		boss:           screens.NewBossShell(sth),
@@ -505,36 +509,6 @@ func (a *App) ResumeNewestAutosave() (string, error) {
 	return "", errors.New("no readable autosave to resume")
 }
 
-// OfferResume is the solo launch's card (Jason, 2026-11-03): with a readable
-// autosave on disk, ask to resume it before flying the fresh default World.
-// y loads the newest one that loads (ResumeNewestAutosave); n keeps the new game.
-func (a *App) OfferResume() {
-	infos, err := save.List() // newest first
-	if err != nil {
-		return
-	}
-	for _, in := range infos {
-		if in.Lane != save.LaneAutosave || in.Unreadable {
-			continue
-		}
-		note := "saved " + in.Meta.SavedAt.Local().Format("Jan 2 15:04")
-		if v := in.Meta.ActiveVesselName; v != "" {
-			note = v + ", " + note
-		}
-		a.raiseCard(cardResume, screens.NewCard(a.screensTheme(), "Resume your last flight?", note,
-			[]screens.CardRow{yesRow("resume"), outRow("new game")}, 0),
-			func(a *App, id string) (tea.Model, tea.Cmd) {
-				if id == rowYes {
-					if _, err := a.ResumeNewestAutosave(); err != nil {
-						a.flashStatus("load", err)
-					}
-				}
-				return a, nil
-			})
-		return
-	}
-}
-
 // ResumedFromSave reports whether the World came from durable storage. A New
 // App's default World did not, so the ledger cannot match its Vessel IDs.
 func (a *App) ResumedFromSave() bool { return a.resumed }
@@ -576,6 +550,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	switch m := msg.(type) {
 	case sim.TickMsg:
+		if a.atStart {
+			// No flight has begun: the World holds still.
+			return a, sim.TickCmd(a.world.Clock.BaseStep)
+		}
 		// ADR 0058 decision 5: note which vessels burn lit solids going in, so
 		// a tank that empties inside this tick (or a warp batch) flashes once.
 		boostersLit := make(map[*spacecraft.Spacecraft]bool)
@@ -1108,35 +1086,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case screenMissions:
 			// Missions has no clickable body rows; [Back] is the Title Row's.
-		case screenSettings:
-			action, chip := a.settingsScreen.HandleClick(m.X, m.Y)
-			switch action {
-			case screens.SettingsActionToggle:
-				a.toggleChip(chip)
-			case screens.SettingsActionToggleTutorial:
-				a.toggleMissionProgram(true)
-			case screens.SettingsActionToggleChallenges:
-				a.toggleMissionProgram(false)
-			case screens.SettingsActionCycleAutosave:
-				a.cycleAutosaveInterval()
-			case screens.SettingsActionCycleEmptyReadings:
-				a.cycleEmptyReadings()
-			case screens.SettingsActionCycleLook:
-				a.cycleLook()
-			case screens.SettingsActionCycleGround:
-				a.cycleGround()
-			case screens.SettingsActionCycleRecordingWindow:
-				a.cycleRecordingWindow()
-			case screens.SettingsActionCancel:
-				a.backToOpener()
-			}
-		case screenControls:
-			switch a.controls.HandleClick(m.X, m.Y) {
-			case screens.ControlsActionCycleLayout:
-				a.cycleLayout()
-			case screens.ControlsActionCancel:
-				a.backToOpener()
-			}
 		}
 		return a, nil
 
@@ -1260,6 +1209,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.openHelpHere()
 			return a, nil
 		}
+		if a.active == screenStart {
+			return a.startChoose(a.start.HandleKey(m.String()))
+		}
 		// Rendezvous Planner picker (ADR 0045 S6, #399): a walkable chip on
 		// the orbit map, not a screen — a.active never changes while it's
 		// open, so this can't be handled by any of the a.active==screenXxx
@@ -1326,51 +1278,21 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					// orbit — a swallowed error reads as "nothing happens".
 					a.flash(fmt.Sprintf("spawn failed: %v", err))
 				}
-				a.active = screenOrbit
+				a.toMap()
 			case screens.SpawnActionCancel:
-				a.active = screenOrbit
+				a.backToOpener()
 			}
 			return a, nil
 		}
-		// v0.13 slice 3: Settings screen. Up/down move the cursor,
-		// space/enter toggles the highlighted Chip (write-through +
-		// persist via toggleChip), Esc backs out to orbit. Handled here
-		// (like screenSpawn) so its navigation keys don't fall through to
-		// the orbit keymap.
+		// Settings (ADR 0082): handled before the global switch so its keys
+		// don't fall through to the orbit keymap.
 		if a.active == screenSettings {
-			action, chip := a.settingsScreen.HandleKey(m.String())
-			switch action {
-			case screens.SettingsActionToggle:
-				a.toggleChip(chip)
-			case screens.SettingsActionToggleTutorial:
-				a.toggleMissionProgram(true)
-			case screens.SettingsActionToggleChallenges:
-				a.toggleMissionProgram(false)
-			case screens.SettingsActionCycleAutosave:
-				a.cycleAutosaveInterval()
-			case screens.SettingsActionCycleEmptyReadings:
-				a.cycleEmptyReadings()
-			case screens.SettingsActionCycleLook:
-				a.cycleLook()
-			case screens.SettingsActionCycleGround:
-				a.cycleGround()
-			case screens.SettingsActionCycleRecordingWindow:
-				a.cycleRecordingWindow()
-			case screens.SettingsActionCancel:
+			action, chip, back := a.settingsScreen.HandleKey(m.String())
+			if action == screens.SettingsActionCancel {
 				a.backToOpener()
+				return a, nil
 			}
-			return a, nil
-		}
-		// Controls screen (ADR 0022): the layout selector. Space/enter/←/→
-		// cycle the keyboard layout (persist via cycleLayout), esc backs out.
-		// Handled here so its keys don't fall through to the orbit keymap.
-		if a.active == screenControls {
-			switch a.controls.HandleKey(m.String()) {
-			case screens.ControlsActionCycleLayout:
-				a.cycleLayout()
-			case screens.ControlsActionCancel:
-				a.backToOpener()
-			}
+			a.stepSetting(action, chip, back)
 			return a, nil
 		}
 		// VAB (v0.24 / ADR 0029): the Vehicle Assembly builder owns its own
@@ -1576,7 +1498,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.openMenu()
 				return a, nil
 			}
-			a.active = screenOrbit
+			a.backToOpener()
 			return a, nil
 		case key.Matches(m, a.keys.BodyInfo):
 			if a.active == screenOrbit {
@@ -1615,8 +1537,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// 0034). Works in single-player too — the screen explains
 			// how to host.
 			if a.active == screenOrbit {
-				a.session.Reset()
-				a.active = screenSession
+				a.openSession()
 			}
 			return a, nil
 		case m.String() == "y" && a.active == screenOrbit && a.world.RendezvousInvite != nil:
@@ -1821,29 +1742,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.orbitView.ResetPan()
 			return a, nil
 		case key.Matches(m, a.keys.SpawnCraft):
-			// v0.8.2+: open the spawn form. Player picks craft
-			// type, parent body, altitude, and direction; Enter
-			// spawns; Esc cancels. Default parent is whatever the
-			// active craft currently orbits.
-			defaultParentID := ""
-			if c := a.world.ActiveCraft(); c != nil {
-				defaultParentID = c.Primary.ID
-			}
-			// v0.24 / ADR 0029: offer saved VAB designs alongside catalog
-			// loadouts. ListDesigns is read here (not in the form) so the
-			// form stays filesystem-free and testable.
-			designs, _ := spacecraft.ListDesigns()
-			// ADR 0031 / S10: pass the active System's Scale Class so the form
-			// filters the catalog to system-matching craft (sys is a local so
-			// the pointer-receiver Scale() is callable).
-			sys := a.world.System()
-			a.spawn.Reset(sys.Bodies, defaultParentID, designs, sys.Scale(), sys.Name, a.world.CommBandCoverage)
-			a.spawn.SetRecoverLZ(func(parentID string, lat, lon float64, need int) (string, bool) {
-				s, ok := a.world.RecoveryLZNear(parentID, lat, lon, need)
-				return s.Name, ok
-			})
-			a.active = screenSpawn
-			a.world.RecordAction(missions.ActionSpawnCraft) // ADR 0025 §7
+			a.openSpawn()
 			return a, nil
 		case key.Matches(m, a.keys.PlanTransfer):
 			// v0.9.0+: H consumes World.Target instead of the implicit
@@ -2721,7 +2620,10 @@ func (a *App) doSave() error {
 	if a.guestSave != nil {
 		return errGuestSaves
 	}
-	return save.WriteQuicksave(a.world)
+	// F5 on a page the pause menu holds (Missions) saves the flight as flown.
+	var err error
+	a.withFlightClock(func() { err = save.WriteQuicksave(a.world) })
+	return err
 }
 
 // errGuestSaves refuses the local Saves surface in a guest session —
@@ -2830,6 +2732,7 @@ func (a *App) adoptLoadedWorld(w *sim.World, id string) {
 	a.world.SetRecordingMarker("loaded save " + id)
 	a.attachRecording(w)
 	a.fromMenu = false // a load lands on the map, never back on the menu (Q3)
+	a.atStart = false  // a flight has begun
 	a.menuHeld = false // the new world's own pause state applies
 	a.active = screenOrbit
 }
@@ -2863,7 +2766,6 @@ const (
 	cardSpread
 	cardStopSpread
 	cardQuickload
-	cardResume
 	cardDeleteSite
 	cardAscent
 	cardStopAscent
@@ -3403,20 +3305,19 @@ func (a *App) askQuickload() {
 
 // autosave persists on quit into the rotating autosave ring (v0.26 /
 // ADR 0033 §E) — never the named lane, never the legacy single slot.
-// Errors are swallowed — the user is leaving and there's no surface to
-// flash a message on. Console-printable saves can be wired later if
-// needed.
+// A quit ignores the error (there's no surface to flash it on); Main menu
+// stays put and says it.
 //
 // Skips a paused world (#474 follow-up): maybeAutosave's periodic lane
 // already refuses to fire on a frozen sim (nothing has changed since
 // the last snapshot), but the on-quit write never got the same guard —
 // repeated quits from a frozen sim could fill all three ring slots
 // with near-identical snapshots and evict a state worth keeping.
-func (a *App) autosave() {
+func (a *App) autosave() error {
 	if a.world.Clock.Paused {
-		return
+		return nil
 	}
-	a.persistNow()
+	return a.persistNow()
 }
 
 // PersistNow writes the world through whichever persistence surface this
@@ -3435,6 +3336,11 @@ func (a *App) PersistNow() error { return a.persistNow() }
 // this directly from a quit path — go through autosave so the guard
 // applies.
 func (a *App) persistNow() error {
+	// The one door to every autosave: with no flight begun the World is not
+	// the player's, and writing it would replace their Continue (ADR 0082).
+	if a.atStart {
+		return nil
+	}
 	// The pause menu's hold is UI state, not a gameplay pause: persist the
 	// clock as the player left it, so a restart mid-menu does not come back
 	// frozen (B11 / G9 Q6).
@@ -3510,12 +3416,7 @@ func (a *App) maybeAutosave(now time.Time) {
 	// Tell the player once per failing streak, not every interval (#758).
 	err := a.persistNow()
 	if err != nil && !a.autosaveFailing {
-		reason := err.Error()
-		var pe *fs.PathError
-		if errors.As(err, &pe) {
-			reason = pe.Err.Error() // "no space left on device", not the path chain
-		}
-		a.flash("autosave failed: " + reason)
+		a.flashAutosaveFailed(err)
 	}
 	a.autosaveFailing = err != nil
 }
@@ -3702,7 +3603,8 @@ func (a *App) dispatchNavballControl(ctrl screens.NavballControlID) {
 func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 	switch action {
 	case screens.MenuActionSave, screens.MenuActionLoad, screens.MenuActionSettings,
-		screens.MenuActionControls, screens.MenuActionHelp, screens.MenuActionVAB:
+		screens.MenuActionHelp, screens.MenuActionVAB, screens.MenuActionNewVessel,
+		screens.MenuActionMissions, screens.MenuActionMultiplayer:
 		// Whatever opens next remembers the menu as its opener (Q3). The
 		// refusal paths below fall back to the map and clear it again.
 		a.fromMenu = true
@@ -3735,7 +3637,7 @@ func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 		a.openSaves(screens.SavesModeLoad)
 		return a, nil
 	case screens.MenuActionSettings:
-		// Guests share the host's process — Settings/Controls write the
+		// Guests share the host's process — Settings write the
 		// HOST machine's settings.json, so both are refused in a guest
 		// session (v0.27 review follow-up).
 		if a.guestSave != nil {
@@ -3749,16 +3651,6 @@ func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 		// screen always opens on the first Chip.
 		a.settingsScreen.Reset()
 		a.active = screenSettings
-		return a, nil
-	case screens.MenuActionControls:
-		if a.guestSave != nil {
-			a.flashStatus("controls", errGuestSettings)
-			a.fromMenu = false
-			a.closeMenu()
-			return a, nil
-		}
-		a.controls.Reset()
-		a.active = screenControls
 		return a, nil
 	case screens.MenuActionHelp:
 		// #425: the menu's own real pointer to the keybinding list.
@@ -3774,6 +3666,18 @@ func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 		// (embedded + user overlay). Reversible, so no confirm gate.
 		a.vab.Reset(spacecraft.Components)
 		a.active = screenVAB
+		return a, nil
+	case screens.MenuActionNewVessel:
+		a.openSpawn()
+		return a, nil
+	case screens.MenuActionMissions:
+		a.active = screenMissions
+		return a, nil
+	case screens.MenuActionMultiplayer:
+		a.openSession()
+		return a, nil
+	case screens.MenuActionMainMenu:
+		a.mainMenu()
 		return a, nil
 	case screens.MenuActionQuit:
 		// #474: the menu's Quit row arms the same app-level quit prompt
@@ -3829,6 +3733,8 @@ func (a *App) closeSavesToOrbit() {
 // the same as while the maneuver planner is open).
 func (a *App) openMenu() {
 	a.menu.Reset()
+	// No Main menu for a guest, or while hosting (onPersisted is the host's ack).
+	a.menu.NoMainMenu = a.guestSave != nil || a.onPersisted != nil
 	a.menuPrevPaused = a.world.Clock.Paused
 	a.menuHeld = true
 	a.world.SeatHold, a.world.SeatHoldUnpause = true, false
@@ -3873,7 +3779,7 @@ func helpPageFor(s screenID) string {
 		return "SAVES"
 	case screenMissions:
 		return "MISSIONS"
-	case screenMenu, screenSettings, screenControls:
+	case screenMenu, screenSettings, screenStart:
 		return "PAUSE MENU"
 	}
 	return ""
@@ -3904,6 +3810,11 @@ func (a *App) closeHelp() {
 }
 
 func (a *App) backToOpener() {
+	if a.atStart {
+		a.refreshStart()
+		a.active = screenStart
+		return
+	}
 	if a.fromMenu {
 		a.fromMenu = false
 		a.menu.Reset()
@@ -4147,11 +4058,11 @@ func defaultSaveName(w *sim.World) string {
 func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cmd) {
 	switch cmd.Kind {
 	case screens.SessionCmdClose:
-		a.active = screenOrbit
+		a.backToOpener()
 	case screens.SessionCmdTargetGhost:
 		a.world.SetTargetGhost(cmd.Owner, cmd.CraftID)
 		a.flash(fmt.Sprintf("target: %s's vessel", cmd.Handle))
-		a.active = screenOrbit
+		a.toMap()
 	case screens.SessionCmdSpectate:
 		// Spectate (v0.28 S6 / ADR 0034): camera-follow a remote player's
 		// ghost. Read-only — no guestSave gate, reachable by host and guest
@@ -4159,7 +4070,7 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		// then tracks it; [f]/[alt+g] refocus away from it.
 		a.world.SpectateGhost(cmd.Owner, cmd.CraftID)
 		a.flash(fmt.Sprintf("spectating %s — [f] to return", cmd.Handle))
-		a.active = screenOrbit
+		a.toMap()
 	case screens.SessionCmdSync:
 		// Sync-to (v0.27 S7 / ADR 0034): Auto-Warp to the player's
 		// subspace time. The screen already refused backward targets;
@@ -4169,7 +4080,7 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		} else {
 			a.flash(fmt.Sprintf("can't sync — %s is no longer ahead", cmd.Handle))
 		}
-		a.active = screenOrbit
+		a.toMap()
 	case screens.SessionCmdRendezvous:
 		// Rendezvous Warp initiate (v0.29 S2 / ADR 0034 v0.29 addendum;
 		// ADR 0045 S7, #400: Engage IS the agreement now). Target the
@@ -4222,7 +4133,7 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		default:
 			a.flash(fmt.Sprintf("can't arm rendezvous with %s — encounter is in the past", cmd.Handle))
 		}
-		a.active = screenOrbit
+		a.toMap()
 	case screens.SessionCmdToast:
 		a.flash(cmd.Message)
 	case screens.SessionCmdStartHost:
@@ -4233,6 +4144,9 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		if a.guestSave != nil {
 			a.toast("guests can't host — you're already in someone's session")
 			return a, nil
+		}
+		if a.atStart {
+			a.beginHostedFlight()
 		}
 		msg := screens.SessionHostMsg{Start: true}
 		return a, func() tea.Msg { return msg }
@@ -4997,9 +4911,15 @@ func (a *App) viewString() string {
 	case screenMissions:
 		base = a.formScreen("Missions", "", a.missions.Render(a.world, a.width, flashH))
 	case screenSettings:
-		base = a.formScreen("Settings", "", a.settingsScreen.Render(a.orbitView.Settings(), a.width, flashH))
-	case screenControls:
-		base = a.formScreen("Keyboard layout", "", a.controls.Render(a.layout, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.settingsScreen.Head = h
+			return a.settingsScreen.Render(a.orbitView.Settings(), a.layout, a.width, a.height)
+		})
+	case screenStart:
+		base = a.openPage(func(h screens.PageHead) string {
+			a.start.Head = h
+			return a.start.Render(a.width, a.height)
+		})
 	case screenVAB:
 		base = a.formScreen(a.vab.TitleScreen(), "", a.vab.Render(a.width, flashH))
 	case screenSaves:
@@ -5069,14 +4989,23 @@ func (a *App) viewString() string {
 }
 
 // openPageUp reports a screen drawn as an open page (ADR 0082).
-func (a *App) openPageUp() bool { return a.active == screenHelp || a.active == screenSaves }
+func (a *App) openPageUp() bool {
+	switch a.active {
+	case screenHelp, screenSaves, screenSettings, screenStart:
+		return true
+	}
+	return false
+}
 
 // openPage draws one: no Title Row, so no [Back] to hit.
 func (a *App) openPage(render func(screens.PageHead) string) string {
 	a.backStart, a.backEnd = 0, 0
 	h := screens.PageHead{Clock: screens.ClockText(a.screensTheme(), a.world), Back: "fly"}
-	if a.fromMenu {
+	if a.fromMenu || a.atStart {
 		h.Back = "menu"
+	}
+	if a.atStart {
+		h.Clock = "" // no flight, no date
 	}
 	if a.statusMsg != "" && time.Now().Before(a.statusExpires) {
 		h.Status = a.theme.Warning.Render(a.statusMsg)
@@ -5111,6 +5040,10 @@ func (a *App) wheel(b tea.MouseButton) {
 		a.help.Wheel(delta)
 	case screenSaves:
 		a.saves.Wheel(delta)
+	case screenSettings:
+		a.settingsScreen.Wheel(delta)
+	case screenStart:
+		a.start.Wheel(delta)
 	}
 }
 
@@ -5804,4 +5737,54 @@ func (a *App) askDeleteSite(r sim.TargetRow) {
 			}
 			return a, nil
 		})
+}
+
+// openSpawn opens the spawn form, from `n` or the pause menu.
+func (a *App) openSpawn() {
+	// v0.8.2+: open the spawn form. Player picks craft
+	// type, parent body, altitude, and direction; Enter
+	// spawns; Esc cancels. Default parent is whatever the
+	// active craft currently orbits.
+	defaultParentID := ""
+	if c := a.world.ActiveCraft(); c != nil {
+		defaultParentID = c.Primary.ID
+	}
+	// v0.24 / ADR 0029: offer saved VAB designs alongside catalog
+	// loadouts. ListDesigns is read here (not in the form) so the
+	// form stays filesystem-free and testable.
+	designs, _ := spacecraft.ListDesigns()
+	// ADR 0031 / S10: pass the active System's Scale Class so the form
+	// filters the catalog to system-matching craft (sys is a local so
+	// the pointer-receiver Scale() is callable).
+	sys := a.world.System()
+	a.spawn.Reset(sys.Bodies, defaultParentID, designs, sys.Scale(), sys.Name, a.world.CommBandCoverage)
+	a.spawn.SetRecoverLZ(func(parentID string, lat, lon float64, need int) (string, bool) {
+		s, ok := a.world.RecoveryLZNear(parentID, lat, lon, need)
+		return s.Name, ok
+	})
+	a.active = screenSpawn
+	a.world.RecordAction(missions.ActionSpawnCraft) // ADR 0025 §7
+}
+
+// openSession opens the multiplayer roster, from `O` or a menu.
+func (a *App) openSession() {
+	a.session.Reset()
+	a.active = screenSession
+}
+
+// toMap lands on the map from a screen the pause menu may have opened,
+// giving the clock back.
+func (a *App) toMap() {
+	a.fromMenu = false
+	a.closeMenu()
+}
+
+// flashAutosaveFailed names why the autosave did not write.
+func (a *App) flashAutosaveFailed(err error) {
+	reason := err.Error()
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		reason = pe.Err.Error() // "no space left on device", not the path chain
+	}
+	a.flash("autosave failed: " + reason)
 }

@@ -17,9 +17,16 @@ func TestMenuHandleKey(t *testing.T) {
 		{"S", MenuActionSave},
 		{"l", MenuActionLoad},
 		{"L", MenuActionLoad},
-		{"k", MenuActionControls},
-		{"K", MenuActionControls},
-		{"c", MenuActionNone}, // ADR 0052 decision 6: Keyboard layout moved c -> k
+		{"n", MenuActionNewVessel},
+		{"N", MenuActionNewVessel},
+		{"m", MenuActionMissions},
+		{"M", MenuActionMissions},
+		{"o", MenuActionMultiplayer},
+		{"O", MenuActionMultiplayer},
+		{"b", MenuActionVAB},
+		{"t", MenuActionSettings},
+		{"k", MenuActionNone}, // ADR 0082: Keyboard layout is a Settings section
+		{"c", MenuActionNone},
 		{"C", MenuActionNone},
 		{"h", MenuActionHelp},
 		{"H", MenuActionHelp},
@@ -57,9 +64,12 @@ func TestMenuButtonRowsMatchRenderedLines(t *testing.T) {
 		btn   buttonRange
 		label string
 	}{
-		{"save", m.saveBtn, "Save Game"},
-		{"load", m.loadBtn, "Load Game"},
-		{"quit", m.quitBtn, "Quit"},
+		{"save", menuBtn(m, MenuActionSave), "Save Game"},
+		{"load", menuBtn(m, MenuActionLoad), "Load Game"},
+		{"new vessel", menuBtn(m, MenuActionNewVessel), "New vessel"},
+		{"help", menuBtn(m, MenuActionHelp), "Help"},
+		{"main", menuBtn(m, MenuActionMainMenu), "Main menu"},
+		{"quit", menuBtn(m, MenuActionQuit), "Quit"},
 	} {
 		if b.btn.row >= len(lines) {
 			t.Errorf("%s: row %d out of bounds (len=%d)", b.name, b.btn.row, len(lines))
@@ -73,65 +83,49 @@ func TestMenuButtonRowsMatchRenderedLines(t *testing.T) {
 	// Quit fires MenuActionQuit directly on click (#474 removed the
 	// menu's own [Yes]/[No] confirm sub-state — the app-level quit
 	// prompt owns confirmation now).
-	quitCol := (m.quitBtn.colStart + m.quitBtn.colEnd) / 2
-	if got := m.HandleClick(quitCol, m.quitBtn.row); got != MenuActionQuit {
+	q := menuBtn(m, MenuActionQuit)
+	if got := m.HandleClick((q.colStart+q.colEnd)/2, q.row); got != MenuActionQuit {
 		t.Errorf("Quit click = %v, want MenuActionQuit", got)
 	}
 }
 
-// TestMenuControlsRowRenamedAndHelpRowAdded (#425): the [Controls] row
-// (which sounded like the keybinding list but was only the QWERTY/QWERTZ
-// picker) is now labelled "[Keyboard layout]" on the same `c` key/action,
-// and a new "[Help (F1)]" row opens the actual keybinding list.
-func TestMenuControlsRowRenamedAndHelpRowAdded(t *testing.T) {
-	th := Theme{
-		Primary: lipgloss.NewStyle(),
-		Title:   lipgloss.NewStyle(),
-		Dim:     lipgloss.NewStyle(),
-		Footer:  lipgloss.NewStyle(),
+// menuBtn is the click target of the row with this action, after a Render.
+func menuBtn(m *Menu, a MenuAction) buttonRange {
+	for i, r := range m.rows() {
+		if r.action == a && i < len(m.btns) {
+			return m.btns[i]
+		}
 	}
-	m := NewMenu(th)
-	out := m.Render()
-
-	if strings.Contains(out, "Controls") {
-		t.Error("menu still shows the old Controls label")
-	}
-	if !strings.Contains(out, "Keyboard layout") {
-		t.Errorf("menu missing Keyboard layout row:\n%s", out)
-	}
-	if !strings.Contains(out, "Help") || !strings.Contains(out, "h  F1") {
-		t.Errorf("menu missing the Help row with its F1 hint:\n%s", out)
-	}
-
-	lines := strings.Split(out, "\n")
-	if m.controlsBtn.row >= len(lines) || !strings.Contains(lines[m.controlsBtn.row], "Keyboard layout") {
-		t.Errorf("controlsBtn row %d doesn't contain Keyboard layout: %q", m.controlsBtn.row, lines[min(m.controlsBtn.row, len(lines)-1)])
-	}
-	if m.helpBtn.row >= len(lines) || !strings.Contains(lines[m.helpBtn.row], "Help") {
-		t.Errorf("helpBtn row %d doesn't contain Help: %q", m.helpBtn.row, lines[min(m.helpBtn.row, len(lines)-1)])
-	}
-
-	// Both mouse click and key letter must fire the same action.
-	if got := m.HandleKey("h"); got != MenuActionHelp {
-		t.Errorf("HandleKey(h) = %v, want MenuActionHelp", got)
-	}
-	m.Reset()
-	m.Render() // repopulate button ranges after Reset cleared them
-	col := (m.helpBtn.colStart + m.helpBtn.colEnd) / 2
-	if got := m.HandleClick(col, m.helpBtn.row); got != MenuActionHelp {
-		t.Errorf("HandleClick(helpBtn) = %v, want MenuActionHelp", got)
-	}
-	col = (m.controlsBtn.colStart + m.controlsBtn.colEnd) / 2
-	if got := m.HandleClick(col, m.controlsBtn.row); got != MenuActionControls {
-		t.Errorf("HandleClick(controlsBtn) = %v, want MenuActionControls (same action, renamed label)", got)
-	}
+	return buttonRange{row: -1}
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
+// TestMenuRowsAndTheMainMenuDrop: the rows of p-pause-menu in order, and no
+// Main menu row (nor a click target for it) when the seat may not have one.
+func TestMenuRowsAndTheMainMenuDrop(t *testing.T) {
+	m := NewMenu(Theme{})
+	out := m.Render()
+	at := 0
+	for _, want := range []string{"Save Game", "Load Game", "New vessel", "Missions", "Multiplayer",
+		"Build (VAB)", "Settings", "Help", "Main menu", "Quit"} {
+		i := strings.Index(out[at:], want)
+		if i < 0 {
+			t.Fatalf("menu lacks %q, or out of order:\n%s", want, out)
+		}
+		at += i
 	}
-	return b
+	if !strings.Contains(out, "h  F1") || strings.Contains(out, "Keyboard") {
+		t.Errorf("menu rows wrong:\n%s", out)
+	}
+	m.NoMainMenu = true
+	out = m.Render()
+	if strings.Contains(out, "Main menu") {
+		t.Errorf("Main menu row drawn:\n%s", out)
+	}
+	m.HandleKey("up")
+	m.HandleKey("up")
+	if got := m.HandleKey("enter"); got != MenuActionHelp {
+		t.Errorf("two up from the top = %v, want Help (Main menu gone)", got)
+	}
 }
 
 // TestMenuQuitFiresDirectlyBothPaths (#474): the menu's Quit row no
@@ -155,8 +149,8 @@ func TestMenuQuitFiresDirectlyBothPaths(t *testing.T) {
 			t.Errorf("HandleKey(%q) = %v, want MenuActionQuit", key, got)
 		}
 	}
-	quitCol := (m.quitBtn.colStart + m.quitBtn.colEnd) / 2
-	if got := m.HandleClick(quitCol, m.quitBtn.row); got != MenuActionQuit {
+	q := menuBtn(m, MenuActionQuit)
+	if got := m.HandleClick((q.colStart+q.colEnd)/2, q.row); got != MenuActionQuit {
 		t.Errorf("Quit click = %v, want MenuActionQuit", got)
 	}
 }
@@ -166,8 +160,8 @@ func TestMenuQuitFiresDirectlyBothPaths(t *testing.T) {
 // it back on the first row. Letters keep working as shortcuts.
 func TestMenuArrowsMoveHighlightAndEnterOpensRow(t *testing.T) {
 	m := NewMenu(Theme{})
-	order := []MenuAction{MenuActionSave, MenuActionLoad, MenuActionVAB,
-		MenuActionSettings, MenuActionControls, MenuActionHelp, MenuActionQuit}
+	order := []MenuAction{MenuActionSave, MenuActionLoad, MenuActionNewVessel, MenuActionMissions,
+		MenuActionMultiplayer, MenuActionVAB, MenuActionSettings, MenuActionHelp, MenuActionMainMenu, MenuActionQuit}
 
 	if got := m.HandleKey("enter"); got != MenuActionSave {
 		t.Fatalf("enter on a fresh menu = %v, want the first row (Save)", got)
@@ -214,7 +208,7 @@ func TestMenuRendersHighlightAndKeyedFooter(t *testing.T) {
 	// Every row carries its shortcut letter in a column to the right.
 	lines := strings.Split(out, "\n")
 	for _, r := range menuRows {
-		found := false
+		found := r.key == ""
 		for _, ln := range lines {
 			if strings.Contains(ln, r.label) && strings.HasSuffix(strings.TrimRight(strings.TrimSpace(strings.TrimRight(ln, "│ ")), " "), menuKeyHint(r)) {
 				found = true
@@ -232,39 +226,31 @@ func TestMenuRendersHighlightAndKeyedFooter(t *testing.T) {
 	if strings.Contains(out, "(c)") || strings.Contains(out, "s/l/b/t/c/h/q") {
 		t.Errorf("menu still advertises the old c key:\n%s", out)
 	}
-	// The card is the size the grill fixed (G9 Q6): 40x13, wordmark and
+	// The card is 40 wide (G9 Q6) and one row per item taller (ADR 0082), wordmark and
 	// version on its first inner row.
 	// Literal numbers, not the constants: the pin must not move with them.
-	if len(lines) != 13 {
-		t.Errorf("card is %d rows, want 13", len(lines))
+	if len(lines) != 16 {
+		t.Errorf("card is %d rows, want 16", len(lines))
 	}
 	for i, ln := range lines {
 		if w := lipgloss.Width(ln); w != 40 {
 			t.Errorf("card row %d is %d cells wide, want 40: %q", i, w, ln)
 		}
 	}
-	if MenuCardW != 40 || MenuCardH != 13 {
-		t.Errorf("MenuCardW/H = %dx%d, want 40x13", MenuCardW, MenuCardH)
+	if MenuCardW != 40 || MenuCardH != 16 {
+		t.Errorf("MenuCardW/H = %dx%d, want 40x16", MenuCardW, MenuCardH)
 	}
 	if !strings.Contains(lines[1], "Terminal Space Program") {
 		t.Errorf("card has no wordmark on its first inner row: %q", lines[1])
 	}
 }
 
-// TestMenuLetterKIsKeyboardLayoutAndHasNoVimCursor (review LOW 120, no code
-// change): the finding observes that `k` is the menu's Keyboard-layout
-// shortcut (ADR 0052 decision 6) while it is SAS on the orbit screen. The
-// menu is modal and prints (k) beside the row, and it has no vim cursor
-// keys, so `j`/`k` can never mean "move" here. Pins both so a later vim
-// binding cannot silently steal `k`.
-func TestMenuLetterKIsKeyboardLayoutAndHasNoVimCursor(t *testing.T) {
+// TestMenuHasNoVimCursor: j/k never move or fire in the pause menu.
+func TestMenuHasNoVimCursor(t *testing.T) {
 	m := NewMenu(Theme{})
-	if got := m.HandleKey("k"); got != MenuActionControls {
-		t.Errorf("k = %v, want MenuActionControls (keyboard layout)", got)
-	}
-	m = NewMenu(Theme{})
-	before := m.cursor
-	if got := m.HandleKey("j"); got != MenuActionNone || m.cursor != before {
-		t.Errorf("j moved or fired in the menu (action %v, cursor %d -> %d)", got, before, m.cursor)
+	for _, k := range []string{"j", "k"} {
+		if got := m.HandleKey(k); got != MenuActionNone || m.cursor != 0 {
+			t.Errorf("%s moved or fired in the menu (action %v, cursor %d)", k, got, m.cursor)
+		}
 	}
 }

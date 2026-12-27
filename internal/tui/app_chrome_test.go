@@ -10,7 +10,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 
@@ -79,8 +78,6 @@ func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
 		screen screenID
 		want   string
 	}{
-		{"settings", screenSettings, "Settings"},
-		{"controls", screenControls, "Keyboard layout"},
 		{"missions", screenMissions, "Missions"},
 		{"spawn", screenSpawn, "Spawn vessel"},
 		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
@@ -134,9 +131,9 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 		return a.width - len([]rune(string(row)[:loc[0]]))
 	}
 	mapDist := fromRight()
-	a.active = screenSettings
+	a.active = screenMissions
 	if d := fromRight(); d != mapDist {
-		t.Errorf("settings clock is %d cells from the right edge, map's is %d", d, mapDist)
+		t.Errorf("missions clock is %d cells from the right edge, map's is %d", d, mapDist)
 	}
 	a.active = screenOrbit
 	a.world.ViewMode = sim.ViewLaunch
@@ -149,7 +146,7 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 	a.world.Clock.WarpIdx = 2
 	runningDist := fromRight()
 	a.world.Clock.Paused = true
-	for name, screen := range map[string]screenID{"map": screenOrbit, "settings": screenSettings} {
+	for name, screen := range map[string]screenID{"map": screenOrbit, "missions": screenMissions} {
 		a.active = screen
 		if d := fromRight(); d != runningDist {
 			t.Errorf("paused %s clock is %d cells from the right edge, running map's is %d", name, d, runningDist)
@@ -178,7 +175,9 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 		screen screenID
 	}{
 		{"settings", screens.MenuActionSettings, screenSettings},
-		{"keyboard layout", screens.MenuActionControls, screenControls},
+		{"new vessel", screens.MenuActionNewVessel, screenSpawn},
+		{"missions", screens.MenuActionMissions, screenMissions},
+		{"multiplayer", screens.MenuActionMultiplayer, screenSession},
 		{"saves (save)", screens.MenuActionSave, screenSaves},
 		{"saves (load)", screens.MenuActionLoad, screenSaves},
 		{"help", screens.MenuActionHelp, screenHelp},
@@ -204,11 +203,11 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	// [Back] on the Title Row is the same rule.
 	a := newChromeApp(t, 140, 40)
 	a.active = screenMenu
-	a.applyMenuAction(screens.MenuActionSettings)
+	a.applyMenuAction(screens.MenuActionVAB)
 	a.View()
 	a.Update(tea.MouseClickMsg{X: a.backStart, Y: 0, Button: tea.MouseLeft})
 	if a.active != screenMenu {
-		t.Errorf("[Back] from settings went to %v, want the pause menu", a.active)
+		t.Errorf("[Back] from the VAB went to %v, want the pause menu", a.active)
 	}
 	// Key-opened screens go straight back to the map.
 	for _, scr := range []screenID{screenMissions, screenSpawn, screenBodyInfo, screenSession} {
@@ -245,8 +244,6 @@ var formFrameScreens = []struct {
 	screen screenID
 	setup  func(a *App) // optional: load what the screen renders
 }{
-	{"settings", screenSettings, nil},
-	{"controls", screenControls, nil},
 	{"missions", screenMissions, nil},
 	{"spawn", screenSpawn, nil},
 	{"vab", screenVAB, nil},
@@ -335,7 +332,7 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 	}{
 		{"settings", screenSettings, screens.MenuActionNone}, {"spawn", screenSpawn, screens.MenuActionNone},
 		{"vab", screenVAB, screens.MenuActionVAB}, {"saves", screenSaves, screens.MenuActionSave},
-		{"help", screenHelp, screens.MenuActionNone}, {"controls", screenControls, screens.MenuActionNone},
+		{"help", screenHelp, screens.MenuActionNone},
 	} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
@@ -350,7 +347,7 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		screen screenID
-	}{{"settings", screenSettings}, {"spawn", screenSpawn}, {"controls", screenControls}} {
+	}{{"settings", screenSettings}, {"spawn", screenSpawn}} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
 		if !strings.Contains(stripANSIForTest(a.View().Content), "‹ ") {
@@ -443,8 +440,8 @@ func TestPauseCardOverDimmedMap(t *testing.T) {
 			return ansi.Truncate(ansi.TruncateLeft(row, col, ""), 1, "")
 		}
 		if cell(plain[wordRow-1], x) != "╭" || cell(plain[wordRow-1], x+39) != "╮" ||
-			cell(plain[wordRow+11], x) != "╰" || cell(plain[wordRow+11], x+39) != "╯" {
-			t.Fatalf("%dx%d: card is not a 40x13 box at col %d:\n%s", sz[0], sz[1], x, strings.Join(plain[wordRow-1:wordRow+12], "\n"))
+			cell(plain[wordRow+14], x) != "╰" || cell(plain[wordRow+14], x+39) != "╯" {
+			t.Fatalf("%dx%d: card is not a 40x16 box at col %d:\n%s", sz[0], sz[1], x, strings.Join(plain[wordRow-1:wordRow+15], "\n"))
 		}
 		// Centred (within a cell).
 		if want := (sz[0] - 40) / 2; x < want-1 || x > want+1 {
@@ -469,7 +466,7 @@ func TestPauseCardOverDimmedMap(t *testing.T) {
 		// Clicking the Settings row opens Settings.
 		settingsRow := -1
 		for i, ln := range plain {
-			if strings.Contains(ln, "Keyboard layout") {
+			if strings.Contains(ln, "Help") {
 				settingsRow = i - 1 // Settings is the row above
 			}
 		}
@@ -502,57 +499,6 @@ func TestQuitFromThePauseMenuStillAutosaves(t *testing.T) {
 	}
 	if n := len(savesDirFiles(t, dir)); n == 0 {
 		t.Error("quitting from the pause menu wrote no autosave")
-	}
-}
-
-// clickOn finds text in the plain View and clicks its first cell through
-// App.Update, the way a mouse would arrive (screen coordinates, row 0 the
-// Title Row). Returns false when the text is not on screen.
-func clickOn(a *App, text string) bool {
-	for y, ln := range strings.Split(stripANSIForTest(a.View().Content), "\n") {
-		if i := strings.Index(ln, text); i >= 0 {
-			x := lipgloss.Width(ln[:i])
-			a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
-			return true
-		}
-	}
-	return false
-}
-
-// TestFormClicksStillLandAfterTheFrame (B11 / G9 Q4): the frame, the boxes
-// and the Title Row moved every form row; clicks, which arrive in screen
-// coordinates, must still land on what is drawn. Production seam: real
-// View, real MouseMsg through App.Update.
-func TestFormClicksStillLandAfterTheFrame(t *testing.T) {
-	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		// Settings: a chip row toggles, the autosave row cycles.
-		a := newChromeApp(t, sz[0], sz[1])
-		a.active = screenSettings
-		a.settingsScreen.Reset()
-		first := a.orbitView.Settings().ChipEnabled(settings.AllChips[2])
-		if !clickOn(a, settings.AllChips[2].Label()) {
-			t.Fatalf("%dx%d: no %s row on screen", sz[0], sz[1], settings.AllChips[2].Label())
-		}
-		if a.orbitView.Settings().ChipEnabled(settings.AllChips[2]) == first {
-			t.Errorf("%dx%d: clicking the %s row did not toggle it", sz[0], sz[1], settings.AllChips[2].Label())
-		}
-		before := a.orbitView.Settings().AutosaveIntervalMinutes()
-		if !clickOn(a, "Autosave interval") {
-			t.Fatalf("%dx%d: no autosave row on screen", sz[0], sz[1])
-		}
-		if a.orbitView.Settings().AutosaveIntervalMinutes() == before {
-			t.Errorf("%dx%d: clicking the autosave row did not cycle it", sz[0], sz[1])
-		}
-		// Keyboard layout: the row cycles QWERTY <-> QWERTZ.
-		a = newChromeApp(t, sz[0], sz[1])
-		a.active = screenControls
-		lay := a.layout
-		if !clickOn(a, "Keyboard layout:") {
-			t.Fatalf("%dx%d: no layout row", sz[0], sz[1])
-		}
-		if a.layout == lay {
-			t.Errorf("%dx%d: clicking the layout row did not change the layout", sz[0], sz[1])
-		}
 	}
 }
 
@@ -688,11 +634,11 @@ func TestPauseCardKeepsAClearMarginOverTheMap(t *testing.T) {
 			cell := func(row string, col int) string {
 				return ansi.Truncate(ansi.TruncateLeft(row, col, ""), 1, "")
 			}
-			for r := top - 1; r <= top+13; r++ {
+			for r := top - 1; r <= top+16; r++ {
 				if r < 1 || r >= len(plain) {
 					continue
 				}
-				inCard := r >= top && r < top+13
+				inCard := r >= top && r < top+16
 				cols := []int{x - 1, x + 40}
 				if !inCard {
 					cols = cols[:0]

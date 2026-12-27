@@ -144,7 +144,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "enter VAB", section: "VEHICLE ASSEMBLY (VAB)", exists: []string{"enter", "enter (name box)", "enter (Δv box)", "enter (design list)", "x (design list)"}},
 		{name: "enter SAVES", section: "SAVES (menu → Save / Load Game)", exists: []string{"enter", "enter (name box)"}},
 		{name: "enter MULTIPLAYER", section: "MULTIPLAYER (session screen, open with O)", exists: []string{"enter (invite box)"}},
-		{name: "enter PAUSE MENU", section: "PAUSE MENU (esc from the map)", exists: []string{"in Settings", "in Keyboard layout"}},
+		{name: "enter PAUSE MENU", section: "PAUSE MENU (esc from the map)", exists: []string{"in Settings", "Keyboard section"}},
 		{name: "enter PLAN BURNS", section: "PLAN BURNS", exists: []string{"enter"}},
 		{name: "enter NAVIGATION", section: "NAVIGATION", exists: []string{"enter"}},
 		{name: "enter RENDEZVOUS PLANNER", section: "RENDEZVOUS PLANNER (map chip, opens from K)", exists: []string{"enter"}},
