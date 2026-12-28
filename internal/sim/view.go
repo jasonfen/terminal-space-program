@@ -319,7 +319,7 @@ func (w *World) CycleViewMode() {
 // when the view is Follow: Follow follows your vessel (Jason, 2026-12-14). The
 // view's own choice is otherwise only the projection (ADR 0021); f / F still
 // move the focus once you are in it. Called on arriving in Follow and when a
-// session opens, which is always in Follow.
+// save that names no view opens (#1135).
 func (w *World) CentreOnYourVesselInFollow() {
 	if w.ViewMode == ViewFollow && w.ActiveCraft() != nil {
 		w.Focus = Focus{Kind: FocusCraft}

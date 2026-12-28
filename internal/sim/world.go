@@ -278,8 +278,8 @@ type World struct {
 	// collides with "no session" — the boolean is the unambiguous
 	// signal that session-scoped state (PrevViewMode, LaunchT0,
 	// LaunchMaxQ, LaunchTrail) is meaningful. Per-session
-	// UI state; not persisted (a reload re-routes naturally if the
-	// active craft is Landed).
+	// UI state; not persisted (RestoreView opens a new one for a save
+	// made in the launch view).
 	LaunchSessionActive bool
 
 	// PrevViewMode is the ViewMode the player was in when the route
