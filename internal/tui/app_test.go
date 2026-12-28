@@ -1460,24 +1460,16 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	}
 }
 
-// A session opens in Follow, and Follow follows your vessel: a game saved
-// while focused on a body opens centred on the vessel, from the start-up
-// resume and from the Load menu alike (Jason, 2026-12-14).
+// A save from before the view was saved (#1135) opens in Follow on your
+// vessel; a save that names its view keeps its view and focus.
 func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
 	testStateDirs(t)
-	w, err := sim.NewWorld()
+	a, err := New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
-	a, err := NewWithWorld(w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
-		t.Errorf("resumed game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
-	}
-	a.world.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	body := sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	a.world.ViewMode, a.world.Focus = sim.ViewFollow, body
 	info, err := save.WriteNamed(a.world, "Focused on a body")
 	if err != nil {
 		t.Fatal(err)
@@ -1485,8 +1477,14 @@ func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
 	if err := a.loadWorldByID(info.ID); err != nil {
 		t.Fatal(err)
 	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != body {
+		t.Errorf("loaded game: view %v focus %+v, want the saved ones", a.world.ViewMode, a.world.Focus)
+	}
+	if err := a.LoadSavePath("../save/testdata/v15_main_23e28e0.json"); err != nil {
+		t.Fatal(err)
+	}
 	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
-		t.Errorf("loaded game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
+		t.Errorf("old save: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
 	}
 }
 

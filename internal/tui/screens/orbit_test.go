@@ -1155,6 +1155,7 @@ func TestOwnOrbitKeepsItsColourBesideACoOrbitalVessel(t *testing.T) {
 			render1 := func() *OrbitView {
 				v := newProximityTestView(t, 140, 40)
 				v.SetSettings(s)
+				w.Zooms = nil // both views start from the fit
 				v.Render(w, 0, 140, 40)
 				for i := 0; i < 3; i++ {
 					v.ZoomIn()

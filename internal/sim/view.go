@@ -46,8 +46,7 @@ const (
 	// degenerate / no craft) the basis falls back to a tilted world-
 	// axis basis so the depth cue stays alive on the pad. Was the
 	// zero-value default from v0.10.6 until ADR 0079 put ViewFollow
-	// ahead of it. No save migration: ViewMode is a per-session UI preference, not
-	// persisted (world.go:60-70).
+	// ahead of it. Saved by name, not ordinal (#1135).
 	ViewTilted
 	// ViewTop is the pre-v0.6.4 default: drop world Z, project onto
 	// world (X, Y). Equatorial orbits read as ellipses; inclined
@@ -428,4 +427,91 @@ func (w *World) NudgeFollowYaw(deltaDeg float64) float64 {
 		w.FollowYaw += 360
 	}
 	return w.FollowYaw
+}
+
+// What a save remembers about the camera (#1135): the view and the zooms.
+// Turn, tilt and pan are not saved.
+
+// ZoomSlot names one remembered zoom (ADR 0042): the map's is (system, focus),
+// Proximity View's and the chase view's are (system, target).
+type ZoomSlot struct {
+	SystemIdx int
+	Focus     Focus  // the map
+	Target    Target // Proximity View, or the vessel the chase view follows
+	Proximity bool
+	Chase     bool
+}
+
+// ZoomEntry is the multiplier over the fit the player last set at a slot.
+type ZoomEntry struct {
+	Slot ZoomSlot
+	Zoom float64
+}
+
+// Zoom returns the multiplier last set at slot.
+func (w *World) Zoom(slot ZoomSlot) (float64, bool) {
+	for _, e := range w.Zooms {
+		if e.Slot == slot {
+			return e.Zoom, true
+		}
+	}
+	return 0, false
+}
+
+// SetZoom remembers z at slot.
+func (w *World) SetZoom(slot ZoomSlot, z float64) {
+	for i, e := range w.Zooms {
+		if e.Slot == slot {
+			w.Zooms[i].Zoom = z
+			return
+		}
+	}
+	w.Zooms = append(w.Zooms, ZoomEntry{slot, z})
+}
+
+// MapView is the map projection the player is on, or the one under the scene.
+func (w *World) MapView() ViewMode { return w.baseProjection(w.ViewMode) }
+
+// RestoreView opens a loaded world in the view it was saved in (view and
+// mapView are ViewMode.String names). Every scene key leads back to mapView,
+// and a view that cannot open falls back to it.
+func (w *World) RestoreView(view, mapView string) {
+	w.ViewSaved = true
+	under := w.baseProjection(viewNamed(mapView))
+	w.ViewMode, w.PrevViewMode, w.ProxReturnView, w.ChaseReturnView = under, under, under, under
+	if w.Focus.Kind == FocusGhost { // the save does not say whose
+		w.Focus = w.ownCraftFocus()
+	}
+	c := w.ActiveCraft()
+	if c != nil {
+		// Seeded so the first tick does not take a vessel on its pad for one
+		// that has just arrived there and pull the camera into the launch view.
+		w.lastActiveCraft, w.wasActiveLanded = c, c.Landed
+	}
+	switch v := viewNamed(view); v {
+	case ViewLaunch:
+		if c != nil {
+			w.routeToLaunchView()
+		}
+	case ViewProximity:
+		if w.ProximityAvailable() {
+			w.ViewMode = v
+		}
+	case ViewChase:
+		if c != nil && w.CraftVisibleHere() {
+			w.ViewMode = v
+		}
+	default:
+		w.ViewMode = v
+	}
+}
+
+// viewNamed is String's inverse; an unknown name is Follow.
+func viewNamed(name string) ViewMode {
+	for _, m := range AllViewModes {
+		if m.String() == name {
+			return m
+		}
+	}
+	return ViewFollow
 }
