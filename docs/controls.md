@@ -155,6 +155,7 @@ Help, Quit. Nothing autosaves until a flight begins. SSH guests never see it.
 |---|---|
 | `↑` / `↓`, `j` / `k` | Pick a row (the wheel does too) |
 | `Enter` | Open it |
+| `c` `n` `l` `O` `b` `t` `h` | Continue, New flight, Load, Multiplayer, Build, Settings, Help: the letter beside each row, the same as in the pause menu |
 | `q` | Quit, asking nothing |
 | `Esc` | On a screen opened from here: back here, the cursor where it was |
 
@@ -498,7 +499,7 @@ Click, and the wheel in every menu, the target card (`t`) and the surface marks 
 |---|---|
 | `[»Burn]` (top-right) | Toggle auto-warp to the next burn, or on the pad to the launch window, or on a descent to the brake cue (same as `G`). Shows `[■Burn]` while running, dimmed with nothing to warp to |
 | `»` after `Ap` / `Pe` (NAVIGATION) | Warp to 30 s before that apsis, then drop to 1×, like `[»Burn]`; the countdown beside it takes the click too. Shows `■` while running (click again to cancel), dimmed inside the last 30 s. Only an orbit with a countdown on that apsis has one. Key: `alt+g` |
-| `[Menu]` (top-right) | Pause menu, same as `Esc`: Save Game `s`, Load Game `l`, New vessel `n`, Missions `M`, Multiplayer `O`, Build (VAB) `b`, Settings `t`, Help `h`, Main menu, Quit `q`. Main menu autosaves the flight and opens the start menu; not there for an SSH guest or while hosting |
+| `[Menu]` (top-right) | Pause menu, same as `Esc`: Main menu `e`, Save Game `s`, Load Game `l`, New vessel `n`, Missions `M`, Multiplayer `O`, Build (VAB) `b`, Settings `t`, Help `h`, Quit `q`. Main menu autosaves the flight and opens the start menu; not there for an SSH guest or while hosting |
 | Settings → **Empty readings** | What the instrument boxes do with boxes and rows that have nothing to say. **Full**: every box and row always drawn, dashes and all, TARGET included. **Tidy** (default): no TARGET box while nothing is targeted, and NAVIGATION drops its trailing dash rows while TARGET is absent. **Compact**: Tidy, plus every box drops its trailing dash rows. Rows fold from the bottom of a box only; box widths never change |
 | Settings → **Recording window** | How much of a vessel's Flight Recording is kept: sim-days, default 7; older rows are dropped from the file as it is written |
 | `[Missions]` (top-right) | Mission ladder (same as `M`). Flight School is on unless switched off; the Challenge ladder stays opt-in; enable it in `[Menu]` → Settings |

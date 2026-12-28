@@ -71,13 +71,13 @@ var helpSections = []helpSection{
 	{"PAUSE MENU (esc from the map)", [][2]string{
 		{"esc", "fly again: the menu stops the clock while it is open (the flight bar reads PAUSED) and closing it gives the clock back as it was; esc again from a screen the menu opened returns here"},
 		{"↑ / ↓", "pick a row (it is highlighted); [enter] opens it"},
-		{"s l n M O b t h", "beside each row: save, load, new vessel, missions, multiplayer, build (VAB), settings, help"},
-		{"Main menu", "autosaves the flight, then the start menu; Continue returns to it; not there for an SSH guest or while hosting"},
+		{"e s l n M O b t h", "beside each row: main menu, save, load, new vessel, missions, multiplayer, build (VAB), settings, help"},
+		{"e (Main menu)", "autosaves the flight, then the start menu; Continue returns to it; not there for an SSH guest or while hosting"},
 		{"q", "quit: the same two cards as ctrl+c (menu only; in flight q is radial+); esc on either returns here"},
 		{"in Settings", "sections Display, Chips, Gameplay, Saves, Keyboard: tab / shift+tab change section, ↑ / ↓ (j / k) pick a row; ↑ from the first row reaches the section names, then ← / → change section"},
 		{"Settings: change", "← / → step the value both ways; space or enter step it forward or tick the box; the wheel scrolls; esc back"},
 		{"Keyboard section", "QWERTY / QWERTZ (moves letters only)"},
-		{"start menu", "what a solo game opens on: ↑ / ↓ and enter choose, q quits; nothing autosaves until a flight begins"},
+		{"start menu", "what a solo game opens on: ↑ / ↓ and enter choose, or the letter beside a row (c n l O b t h q); nothing autosaves until a flight begins"},
 		{"Continue", "the newest autosave that loads, or the flight Main menu left; hosting from here begins it first"},
 	}},
 	{"CAMERA & VIEW", [][2]string{

@@ -3712,9 +3712,7 @@ func (a *App) closeSavesToOrbit() {
 // Clock.Paused (the relay reports it to partners, who see the seat hold,
 // the same as while the maneuver planner is open).
 func (a *App) openMenu() {
-	a.menu.Reset()
-	// No Main menu for a guest, or while hosting (onPersisted is the host's ack).
-	a.menu.NoMainMenu = a.guestSave != nil || a.onPersisted != nil
+	a.resetMenu()
 	a.menuPrevPaused = a.world.Clock.Paused
 	a.menuHeld = true
 	a.world.SeatHold, a.world.SeatHoldUnpause = true, false
@@ -3733,6 +3731,13 @@ func (a *App) releaseMenuHold() {
 	}
 	a.world.SeatHold, a.world.SeatHoldUnpause = false, false
 	a.menuHeld = false
+}
+
+// resetMenu readies the pause menu to be shown. No Main menu for a guest, or
+// while hosting (onPersisted is the host's ack), which may have begun from it.
+func (a *App) resetMenu() {
+	a.menu.NoMainMenu = a.guestSave != nil || a.onPersisted != nil
+	a.menu.Reset()
 }
 
 // closeMenu flies again: the map returns and the clock goes back to the
@@ -3797,7 +3802,7 @@ func (a *App) backToOpener() {
 	}
 	if a.fromMenu {
 		a.fromMenu = false
-		a.menu.Reset()
+		a.resetMenu()
 		a.active = screenMenu
 		return
 	}

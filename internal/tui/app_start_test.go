@@ -184,7 +184,7 @@ func TestStartMenuContinue(t *testing.T) {
 	saved := flownAutosave(t)
 	a = startApp(t)
 	out := startScreen(a)
-	for _, want := range []string{"▸ Continue", "Apollo TLI-1, saved ", "1 save", "Apollo TLI, 500 km over the Earth", "[↑/↓] move · [enter] choose · [q] quit"} {
+	for _, want := range []string{"▸ Continue", "Apollo TLI-1, saved ", "1 save", "Apollo TLI, 500 km over the Earth", "[↑/↓] move · [enter] choose"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("start menu lacks %q:\n%s", want, out)
 		}
@@ -265,10 +265,8 @@ func TestMainMenuThenContinueThenNewFlight(t *testing.T) {
 	at := flown.Clock.SimTime
 
 	a.Update(keytest.Code(tea.KeyEsc))
-	for range 8 {
-		a.Update(keytest.Code(tea.KeyDown))
-	}
-	a.Update(keytest.Code(tea.KeyEnter)) // Main menu
+	a.Update(keytest.Code(tea.KeyUp)) // from Save Game to Main menu
+	a.Update(keytest.Code(tea.KeyEnter))
 	if a.active != screenStart || a.menuHeld || flown.Clock.Paused {
 		t.Fatalf("Main menu: screen %v held %v paused %v", a.active, a.menuHeld, flown.Clock.Paused)
 	}
@@ -286,10 +284,7 @@ func TestMainMenuThenContinueThenNewFlight(t *testing.T) {
 	}
 
 	a.Update(keytest.Code(tea.KeyEsc))
-	for range 8 {
-		a.Update(keytest.Code(tea.KeyDown))
-	}
-	a.Update(keytest.Code(tea.KeyEnter))
+	a.Update(keyRunes("e")) // Main menu
 	left := autosaveBytes(t)
 	startRow(t, a, "New flight")
 	w := a.world
@@ -379,6 +374,15 @@ func TestMainMenuRowHiddenForGuestAndHost(t *testing.T) {
 		if (a.active == screenStart) != (name == "solo") {
 			t.Errorf("%s: Main menu action landed on %v", name, a.active)
 		}
+	}
+	// Hosting begun from the menu: the row is gone when you come back to it.
+	a := newChromeApp(t, 140, 40)
+	a.Update(keytest.Code(tea.KeyEsc))
+	a.Update(keyRunes("O"))
+	a.SetOnPersisted(func(*sim.World) {})
+	a.Update(keytest.Code(tea.KeyEsc))
+	if a.active != screenMenu || strings.Contains(startScreen(a), "Main menu") {
+		t.Errorf("back from hosting: screen %v, Main menu still offered:\n%s", a.active, startScreen(a))
 	}
 }
 
@@ -470,5 +474,37 @@ func TestSettingsStepBothWaysAndPersist(t *testing.T) {
 	s := b.orbitView.Settings()
 	if s.LookMode() != want[0] || s.GroundMode() != want[1] || s.EmptyReadingsMode() != want[2] || string(b.layout) != want[len(want)-1] {
 		t.Errorf("restart lost settings: %v %v %v %v", s.LookMode(), s.GroundMode(), s.EmptyReadingsMode(), b.layout)
+	}
+}
+
+// Every start menu row has a letter, shown beside it, that does what enter on
+// the row does; the ones the pause menu shares are the same letters.
+func TestStartMenuLetters(t *testing.T) {
+	testStateDirs(t)
+	flownAutosave(t)
+	for _, c := range []struct {
+		key, label string
+		screen     screenID
+	}{
+		{"c", "Continue", screenOrbit}, {"n", "New flight", screenOrbit}, {"l", "Load a game", screenSaves},
+		{"O", "Multiplayer", screenSession}, {"b", "Build a vessel", screenVAB}, {"t", "Settings", screenSettings},
+		{"h", "Help", screenHelp},
+	} {
+		a := startApp(t)
+		row := ""
+		for _, ln := range strings.Split(startScreen(a), "\n") {
+			if strings.Contains(ln, c.label) {
+				row = ln
+			}
+		}
+		if f := strings.Fields(strings.SplitN(row+" ", c.label, 2)[1]); len(f) == 0 || f[0] != c.key {
+			t.Errorf("%s: row %q does not show %q beside it", c.label, row, c.key)
+		}
+		if a.Update(keyRunes(c.key)); a.active != c.screen {
+			t.Errorf("%s opened screen %v, want %v", c.key, a.active, c.screen)
+		}
+	}
+	if _, cmd := startApp(t).Update(keyRunes("q")); cmd == nil {
+		t.Error("q did not quit")
 	}
 }
