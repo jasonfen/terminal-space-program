@@ -1219,6 +1219,9 @@ func TestDeorbitRefusesUnreadyStack(t *testing.T) {
 		{"carrier under a lander payload", "Apollo-TLI", "undock first (U)", func(t *testing.T, w *World) {
 			pack(t, w, spacecraft.LoadoutRCSTugID, 2)
 		}},
+		// #1201: a lander with a pod on top, on stages that cannot land
+		{"Kern-Stack whole", spacecraft.LoadoutKernStackID, "drop the Boost first (space)", func(*testing.T, *World) {}},
+		{"Kern-Stack, Boost dropped", spacecraft.LoadoutKernStackID, "drop the Transfer first (space)", stageOnce},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
