@@ -131,7 +131,7 @@ func TestIntervalAutosaveDisabledByZero(t *testing.T) {
 	}
 
 	// Quit-autosave is independent of the interval setting.
-	a.autosave()
+	a.persistNow()
 	files := savesDirFiles(t, dir)
 	if len(files) != 1 || files[0] != "autosave-1.json" {
 		t.Fatalf("saves dir = %v after quit-autosave with interval 0, want [autosave-1.json]", files)
