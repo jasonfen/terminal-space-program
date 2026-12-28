@@ -1359,9 +1359,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return a, nil
 				}
 			}
+			editing := a.maneuver.Editing()
 			cmd, done := a.maneuver.HandleKey(m, a.activeCraftNodes())
-			if done {
-				return a, cmd
+			if editing && !done && !a.maneuver.Editing() {
+				a.bindManeuverTarget() // + new node: the edited node's target is not this one's
 			}
 			return a, cmd
 		}

@@ -178,7 +178,8 @@ func TestPlannerDeletingEveryRowStopsFiringBurn(t *testing.T) {
 			t.Fatal("the burn stopped before the last row was deleted")
 		}
 		pressKey(a, 'm')
-		a.Update(keytest.Code(tea.KeyUp)) // Plan Cursor off the new-node row onto the last planted row
+		a.Update(keytest.Code(tea.KeyUp)) // round to + new node
+		a.Update(keytest.Code(tea.KeyUp)) // the last planted row
 		_, cmd := a.Update(keytest.Code('d', tea.ModCtrl))
 		if cmd == nil {
 			t.Fatal("ctrl+d produced no Cmd")

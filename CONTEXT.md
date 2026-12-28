@@ -1125,11 +1125,11 @@ _Avoid_: Predictor (that's the internal package name, not the player-facing
 artifact), Preview Orbit, Predicted Orbit.
 
 **Plan Cursor** (grilled 2026-09-04, #428):
-The highlighted row of the planner's Planned nodes list, moved with
-↑/↓. The Projected Orbit is always the orbit after the Node under the
+The highlighted row of the planner's Planned nodes list. ↑/↓ move one ▸
+through the fields and then this list. The Projected Orbit is always the orbit after the Node under the
 Plan Cursor; Enter loads that Node for editing (the header says which),
 ctrl+d deletes it. The list ends with a blank **new-node row**: with the
-cursor there the panel projects the form's **Draft** (the not-yet-planted
+cursor there or on a field the panel projects the form's **Draft** (the not-yet-planted
 values in the fields) and is labelled as such. A Draft is never shown as
 if it were a planted Node. Clearing every Node is ctrl+k only; `c` in
 the planner refuses and points at ctrl+k, so a flight-view letter

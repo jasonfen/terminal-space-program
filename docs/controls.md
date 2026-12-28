@@ -637,25 +637,25 @@ Only the rows that apply are shown. `F1` here opens the SPAWN FORM help page and
 
 | Key | Action |
 |---|---|
-| `Tab` / `Shift+Tab` | Move between fields (direction → when → Δv → throttle → refine) |
+| `↑` / `↓` | Move through the fields (Mode, Fire at, Δv, Throttle, Iterate), then the planned nodes and **+ new node**, and round |
+| `Tab` / `Shift+Tab` | Move through the fields only |
 | `←` / `→` | Change the field you're on (direction / when / refine) |
-| `↑` / `↓` | Move the **Plan Cursor** through the planned nodes (independent of `Tab`) |
 | `PgUp` / `PgDn` | Scroll the planner's column when the screen is too short to show all of it |
 | `Space` | Toggle the refine option when you're on that field |
 | digits / backspace | Type a Δv or throttle value |
-| `Enter` | Cursor on a node you haven't loaded yet: load it for editing. Otherwise: lock in the burn |
+| `Enter` | On a planted node: load it for editing. On **+ new node**: start a fresh one. Anywhere else: plant the burn |
 | `Esc` | Cancel and go back |
-| `Ctrl+D` | Delete the node under the Plan Cursor |
+| `Ctrl+D` | Delete the node under the cursor, or the one you're editing |
 | `Ctrl+K` | Clear every planned burn for this vessel |
 | `c` | Refuses: clear-all is `Ctrl+K` now, not this key |
 | `H` `I` `C` `K` `P` `R` | Run that one-key planner (see [Planning burns](#planning-burns)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
 
-The **Plan Cursor** is the highlighted row under **Planned nodes**: `↑`/`↓` move it,
-the header names which node it's on ("Burn plan, node 2 of 3"), and
+The **Plan Cursor** is the highlighted row under **Planned nodes**: below the fields
+`↑`/`↓` move it, the header names which node it's on ("Burn plan, node 2 of 3"), and
 **Projected orbit** always shows the orbit *after that node*, never a leftover
 draft from an earlier edit. The list ends in a blank **+ new node** row; with
-the cursor there, **Projected orbit** shows the form's own draft instead, labelled
-as such. A node whose Δv is more than the vessel can currently afford still
+the cursor there or on a field, **Projected orbit** shows the form's own draft
+instead, labelled as such. A node whose Δv is more than the vessel can currently afford still
 plants (you may be about to refuel, stage, or dock a tug), but its row
 carries a `⚠ exceeds budget by …` marker so it never comes as a surprise
 (the map's ENGINE box shows the same thing as a bare `⚠` on its title row, beside the `+N [m]` queued count,

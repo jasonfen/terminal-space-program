@@ -104,7 +104,7 @@ func TestPlannerFooterNamesOnlyKeysThatAct(t *testing.T) {
 		if strings.Contains(got, "[←/→]") || strings.Contains(got, "cycle") {
 			t.Errorf("focus %d (number row) footer names ←/→ cycle, which does nothing there: %q", f, got)
 		}
-		if !strings.Contains(got, "[enter]") || !strings.Contains(got, "[tab]") {
+		if !strings.Contains(got, "[enter]") || !strings.Contains(got, "[↑/↓] move") {
 			t.Errorf("focus %d footer lost the keys that always act: %q", f, got)
 		}
 	}
@@ -212,16 +212,16 @@ func TestPlannerPreviewFollowsPlanCursor(t *testing.T) {
 		m.Render(w, 140, 40, 0)
 		return m.canvas.String()
 	}
-	// cursor on node 0 (two ups from the new-node row), two different drafts.
-	a := canvasFor(2, "100")
-	b := canvasFor(2, "2500")
+	// cursor on node 0 (three ups from Mode), two different drafts.
+	a := canvasFor(3, "100")
+	b := canvasFor(3, "2500")
 	// Instrument check: the canvas does depend on the draft when the draft is what is shown.
 	onDraft := canvasFor(0, "100")
 	onDraft2 := canvasFor(0, "2500")
 	if onDraft == onDraft2 {
 		t.Fatal("instrument cannot see a draft change on the canvas")
 	}
-	otherPlan := canvasFor(1, "100")
+	otherPlan := canvasFor(2, "100")
 	if a == otherPlan {
 		t.Error("canvas does not distinguish the plan under the cursor: node 0 and node 1 draw the same")
 	}

@@ -47,7 +47,7 @@ type Maneuver struct {
 
 	modeIdx          int
 	fireAtIdx        int
-	focus            int  // 0=mode, 1=fireAt, 2=dv, 3=throttle (v0.7.6+), 4=iterate (v0.8.6 (b))
+	focus            int  // 0=mode, 1=fireAt, 2=dv, 3=throttle (v0.7.6+), 4=iterate (v0.8.6 (b)), 5=focusNodes
 	iterateForTarget bool // v0.8.6 (b): when true, refine commanded Δv via planner.IterateForTarget at plant time so the post-burn apsides match the projected-orbit preview (compensates finite-burn loss). Off by default — preserves impulsive-target semantics for short / low-loss burns where the refinement is below resolution.
 
 	// editingIdx and loadedTriggerTime carry the v0.6.4 click-to-edit
@@ -122,11 +122,43 @@ type Maneuver struct {
 // row). Handles both the negative "unset" sentinel and an out-of-range
 // value (the node count shrank under the cursor via some other path)
 // by falling back to the new-node row.
+//
+// On a field the plan in hand is the form's own: the node being edited, or the
+// new one.
 func (m *Maneuver) cursorRow(n int) int {
+	if m.focus != focusNodes {
+		if m.editingIdx >= 0 && m.editingIdx < n {
+			return m.editingIdx
+		}
+		return n
+	}
 	if m.cursorIdx < 0 || m.cursorIdx > n {
 		return n
 	}
 	return m.cursorIdx
+}
+
+// focusFields is how many fields the form has; focusNodes is the ▸ past them,
+// in the list of planned nodes.
+const (
+	focusFields = 5
+	focusNodes  = focusFields
+)
+
+// Editing reports whether a planted node is loaded into the form.
+func (m *Maneuver) Editing() bool { return m.editingIdx >= 0 }
+
+// moveCursor steps the one ▸ through the fields, the planted nodes and the
+// new-node row, round from either end.
+func (m *Maneuver) moveCursor(d, n int) {
+	at := m.focus
+	if m.focus == focusNodes {
+		at += m.cursorRow(n)
+	}
+	rows := focusFields + n + 1
+	at = (at + d + rows) % rows
+	m.focus, m.cursorIdx = minInt(at, focusNodes), maxInt(0, at-focusNodes)
+	m.applyFocus()
 }
 
 // TextFieldFocused reports whether the Δv or throttle text input
@@ -304,6 +336,9 @@ func (m *Maneuver) ResetEditing() {
 	// against the live node count at Render/HandleKey time, since this
 	// method doesn't know the count itself.
 	m.cursorIdx = -1
+	if m.focus == focusNodes {
+		m.focus = 0
+	}
 }
 
 // LoadStaged opens the form for a NEW node staged at a specific
@@ -453,18 +488,17 @@ func (m *Maneuver) Resize(cols, rows int) {
 //
 // Key bindings:
 //
-//	tab / shift+tab        — cycle focus across mode / fire-at / Δv fields
+//	↑/↓                    — move the ▸ through the fields, then the planted nodes and + new node
+//	tab / shift+tab        — the fields only
 //	←/→ (mode focused)     — cycle direction modes
 //	←/→ (fire-at focused)  — cycle trigger events (Absolute / NextPeri / NextApo / NextAN / NextDN)
-//	↑/↓                    — move the Plan Cursor through PLANNED NODES
 //	enter                  — Plan Cursor on an unloaded planted node: load it for editing.
-//	                          Otherwise: commit the form → BurnExecutedMsg with rocket-equation duration
+//	                          + new node: a fresh form. Otherwise: commit the form → BurnExecutedMsg with rocket-equation duration
 //	esc                    — cancel → plain exit (app handles)
 //	ctrl+d                 — delete the node under the Plan Cursor (no-op on the new-node row)
 //	ctrl+k                 — clear ALL planted nodes for the active craft (`c`/`C` no longer do this — see app.go)
 //	digits/backspace       — forwarded to focused text input
 func (m *Maneuver) HandleKey(msg tea.KeyPressMsg, nodes []sim.ManeuverNode) (tea.Cmd, bool) {
-	const focusFields = 5 // mode / fireAt / dv / throttle / iterate
 	n := len(nodes)
 	switch msg.String() {
 	case "pgup", "pgdown":
@@ -483,16 +517,10 @@ func (m *Maneuver) HandleKey(msg tea.KeyPressMsg, nodes []sim.ManeuverNode) (tea
 	m.scroll = nil
 	switch msg.String() {
 	case "up":
-		if cur := m.cursorRow(n); cur > 0 {
-			m.cursorIdx = cur - 1
-		} else {
-			m.cursorIdx = 0
-		}
+		m.moveCursor(-1, n)
 		return nil, false
 	case "down":
-		if cur := m.cursorRow(n); cur < n {
-			m.cursorIdx = cur + 1
-		}
+		m.moveCursor(1, n)
 		return nil, false
 	case "ctrl+d":
 		// Plan Cursor delete (ADR 0047 / #428): deletes the node under
@@ -513,11 +541,11 @@ func (m *Maneuver) HandleKey(msg tea.KeyPressMsg, nodes []sim.ManeuverNode) (tea
 		// called, so this switch never sees either letter.
 		return func() tea.Msg { return NodeClearAllMsg{} }, true
 	case "tab":
-		m.focus = (m.focus + 1) % focusFields
+		m.focus = (m.focus + 1) % (focusFields + 1) % focusFields // from the nodes: the first field
 		m.applyFocus()
 		return nil, false
 	case "shift+tab":
-		m.focus = (m.focus + focusFields - 1) % focusFields
+		m.focus = (m.focus + focusFields - 1) % focusFields // from the nodes: the last field
 		m.applyFocus()
 		return nil, false
 	case "left":
@@ -561,6 +589,10 @@ func (m *Maneuver) HandleKey(msg tea.KeyPressMsg, nodes []sim.ManeuverNode) (tea
 		// — or on the blank new-node row — Enter commits as before.
 		if cur := m.cursorRow(n); cur < n && cur != m.editingIdx {
 			m.LoadNode(cur, nodes[cur])
+			return nil, false
+		} else if m.focus == focusNodes && cur == n {
+			m.ResetEditing() // + new node: back to the fields
+			m.applyFocus()
 			return nil, false
 		}
 		// dv drives both the BurnExecutedMsg's Δv field AND its derived
@@ -893,20 +925,22 @@ func (m *Maneuver) Render(w *sim.World, cols, rows, selectedBody int) string {
 func (m *Maneuver) keyLines(w *sim.World, cols int, scrolls bool) []string {
 	n := len(w.ActiveCraft().Nodes)
 	cur := m.cursorRow(n)
-	hints := []keyHint{{"tab", "field"}}
+	hints := []keyHint{{"↑/↓", "move"}}
 	switch m.focus {
 	case 0, 1:
 		hints = append(hints, keyHint{"←/→", "cycle"})
 	case 4:
 		hints = append(hints, keyHint{"←/→/space", "toggle"})
-	default:
+	case 2, 3:
 		hints = append(hints, keyHint{"0-9", "type"})
 	}
 	enter := "plant"
 	if cur < n && cur != m.editingIdx {
 		enter = "load"
+	} else if m.focus == focusNodes && cur == n {
+		enter = "new node"
 	}
-	hints = append(hints, keyHint{"↑/↓", "node"}, keyHint{"enter", enter})
+	hints = append(hints, keyHint{"enter", enter})
 	if cur < n {
 		hints = append(hints, keyHint{"ctrl+d", "delete node"})
 	}
@@ -1171,14 +1205,14 @@ func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, 
 		if shortfall, isOver := n.OverBudget(c); isOver {
 			row += "  " + m.theme.Alert.Render(fmt.Sprintf("⚠ exceeds budget by %s", readout.DeltaV(shortfall)))
 		}
-		mark := "  "
-		if i == cur {
+		mark, on := "  ", m.focus == focusNodes && i == cur
+		if on {
 			focusAt, mark = len(lines), "▸ "
 		}
 		switch {
 		case i == m.editingIdx:
 			add(m.theme.Warning.Render(mark + row + "  ← editing"))
-		case i == cur:
+		case on:
 			add(m.theme.Primary.Render(mark + row))
 		default:
 			add(mark + row)
@@ -1187,11 +1221,11 @@ func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, 
 	if nNodes > last {
 		add(m.theme.Dim.Render(fmt.Sprintf("  … +%d more", nNodes-last)))
 	}
-	if cur == nNodes {
-		add("▸ + new node")
-	} else {
-		add(m.theme.Dim.Render("  + new node"))
+	mark := "  "
+	if m.focus == focusNodes && cur == nNodes {
+		focusAt, mark = len(lines), m.theme.Primary.Render("▸")+" "
 	}
+	add(mark + actionStyle.Render("+ new node"))
 
 	// The active Flight School step (#426); challenge rungs show nothing.
 	if am := w.ActiveMission(); am != nil && am.Program == missions.ProgramTutorial {

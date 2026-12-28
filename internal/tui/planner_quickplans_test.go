@@ -140,6 +140,30 @@ func TestManeuverPlannerQuickPlanGatedOffWhileTextFieldFocused(t *testing.T) {
 	}
 }
 
+// Editing a node with no target, then + new node: the new burn is bound to the
+// live target again, as when m opens the planner.
+func TestPlannerNewNodeAfterAnEditTakesTheLiveTarget(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	if _, err := a.world.SpawnSisterCraft(); err != nil {
+		t.Fatal(err)
+	}
+	a.world.ActiveCraftIdx = 0
+	a.world.SetTargetCraft(1)
+	c := a.world.ActiveCraft()
+	c.Nodes = []spacecraft.ManeuverNode{{Mode: spacecraft.BurnPrograde, DV: 50, TriggerTime: a.world.Clock.SimTime.Add(time.Hour)}}
+	pressKey(a, 'm')
+	for _, k := range []rune{tea.KeyUp, tea.KeyUp, tea.KeyEnter, tea.KeyUp, tea.KeyEnter} { // node 1, load, + new node
+		a.Update(keytest.Code(k))
+	}
+	if a.maneuver.Editing() {
+		t.Fatal("setup: still editing node 1")
+	}
+	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
+	if msg := cmd().(screens.BurnExecutedMsg); msg.TargetCraftID != a.world.Target.CraftID {
+		t.Errorf("new burn is bound to vessel %d, want the live target %d", msg.TargetCraftID, a.world.Target.CraftID)
+	}
+}
+
 // TestBurnExecutedOverBudgetFlashesAndStillPlants — ADR 0047 §2 / #428:
 // warn and allow. A node whose Δv exceeds the vessel's remaining
 // budget plants exactly as commanded, and the status flash names the

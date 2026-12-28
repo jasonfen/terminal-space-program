@@ -120,8 +120,8 @@ func TestManeuverPlannedNodeRowShowsTMinusForFutureNode(t *testing.T) {
 }
 
 // TestPlanCursorNavigatesAndLoadsOnEnter — ADR 0047 §1 / #428: ↑/↓ move
-// the Plan Cursor through PLANNED NODES (bounded to [0, len(Nodes)],
-// the last row being the blank new-node row); Enter on an unloaded
+// the Plan Cursor through PLANNED NODES (after the fields, the
+// last row being the blank new-node row); Enter on an unloaded
 // planted node loads it into the form (mirrors the mouse LoadNode
 // path) instead of committing.
 func TestPlanCursorNavigatesAndLoadsOnEnter(t *testing.T) {
@@ -141,20 +141,31 @@ func TestPlanCursorNavigatesAndLoadsOnEnter(t *testing.T) {
 		t.Fatalf("fresh-open cursor = %d, want 2 (new-node row)", got)
 	}
 
-	// ↑ walks up into the planted nodes: 2 → 1 → 0, then stays at 0.
-	if cmd, done := m.HandleKey(keyMsg("up"), c.Nodes); cmd != nil || done {
-		t.Fatalf("up: unexpected cmd/done")
+	// One ▸ through the whole form: the five fields, the nodes, + new node,
+	// and round. A field's plan is the draft (row 2).
+	at := func() [2]int { return [2]int{m.focus, m.cursorRow(len(c.Nodes))} }
+	want := [][2]int{{0, 2}, {1, 2}, {2, 2}, {3, 2}, {4, 2}, {focusNodes, 0}, {focusNodes, 1}, {focusNodes, 2}, {0, 2}}
+	for i, wantAt := range want {
+		if got := at(); got != wantAt {
+			t.Fatalf("after %d downs: focus, node row = %v, want %v", i, got, wantAt)
+		}
+		if out := stripANSI(m.Render(w, 140, 40, 0)); strings.Count(out, "▸") != 1 {
+			t.Errorf("after %d downs: %d ▸ on screen, want one", i, strings.Count(out, "▸"))
+		}
+		if i < len(want)-1 {
+			m.HandleKey(keyMsg("down"), c.Nodes)
+		}
 	}
-	if got := m.cursorRow(len(c.Nodes)); got != 1 {
-		t.Fatalf("cursor after one up = %d, want 1", got)
+	for i := len(want) - 2; i >= 5; i-- { // back up to node 0
+		m.HandleKey(keyMsg("up"), c.Nodes)
+		if got := at(); got != want[i] {
+			t.Fatalf("going up: focus, node row = %v, want %v", got, want[i])
+		}
 	}
-	m.HandleKey(keyMsg("up"), c.Nodes)
-	if got := m.cursorRow(len(c.Nodes)); got != 0 {
-		t.Fatalf("cursor after two ups = %d, want 0", got)
-	}
-	m.HandleKey(keyMsg("up"), c.Nodes) // one more — must clamp, not go negative
-	if got := m.cursorRow(len(c.Nodes)); got != 0 {
-		t.Fatalf("cursor clamped past 0 = %d, want 0", got)
+	// Nothing types into a field while the ▸ is in the list.
+	m.HandleKey(keyMsg("7"), c.Nodes)
+	if got := m.dvInput.Value(); got != "100" || m.TextFieldFocused() {
+		t.Errorf("a digit in the node list: Δv = %q, text field focused %v", got, m.TextFieldFocused())
 	}
 
 	// Enter on the unloaded node 0 must LOAD it, not commit — the form
@@ -179,6 +190,17 @@ func TestPlanCursorNavigatesAndLoadsOnEnter(t *testing.T) {
 	if _, ok := cmd2().(BurnExecutedMsg); !ok {
 		t.Errorf("second enter emitted %T, want BurnExecutedMsg", cmd2())
 	}
+
+	// + new node while node 0 is loaded starts a fresh one: planting must not
+	// replace node 0.
+	m.HandleKey(keyMsg("up"), c.Nodes)
+	if _, done := m.HandleKey(keyMsg("enter"), c.Nodes); done || m.Editing() || m.focus != 0 {
+		t.Fatalf("enter on + new node: done=%v editing=%v focus=%d, want a new form on Mode", done, m.Editing(), m.focus)
+	}
+	cmd3, _ := m.HandleKey(keyMsg("enter"), c.Nodes)
+	if msg := cmd3().(BurnExecutedMsg); msg.EditingIdx != -1 {
+		t.Errorf("planting after + new node replaces node %d", msg.EditingIdx)
+	}
 }
 
 // TestPlanCursorCtrlDDeletesCursorNode — ADR 0047 §1 / #428: ctrl+d
@@ -197,7 +219,8 @@ func TestPlanCursorCtrlDDeletesCursorNode(t *testing.T) {
 	m := NewManeuver(Theme{})
 	m.ResetEditing() // editingIdx == -1, nothing mouse-loaded
 
-	m.HandleKey(keyMsg("up"), c.Nodes) // cursor: new-row(1) → node 0
+	m.HandleKey(keyMsg("up"), c.Nodes) // round to + new node
+	m.HandleKey(keyMsg("up"), c.Nodes) // node 0
 	if got := m.cursorRow(len(c.Nodes)); got != 0 {
 		t.Fatalf("cursor after up = %d, want 0", got)
 	}
@@ -496,14 +519,11 @@ func TestManeuverPlannedNodeRowsNotDimmed(t *testing.T) {
 	)
 	m := NewManeuver(dimMarkerTheme())
 	m.ResetEditing()
-	// cursorIdx starts unset (-1), which cursorRow resolves to the
-	// blank new-node row (index == len(nodes) == 2). One "up" lands the
-	// cursor on node index 1 (the 55.00 m/s row); a second "up" moves
-	// it on to node index 0, leaving node index 1's row neither the
-	// cursor row (Primary-styled) nor loaded into the form
-	// (editingIdx == -1), the plain case this test targets.
-	m.HandleKey(keyMsg("up"), c.Nodes)
-	m.HandleKey(keyMsg("up"), c.Nodes)
+	// The ▸ on node 0 leaves node 1's row (55.00 m/s) neither the cursor's
+	// nor loaded into the form, the plain case this test targets.
+	for range 3 { // round to + new node, node 1, node 0
+		m.HandleKey(keyMsg("up"), c.Nodes)
+	}
 	out := m.Render(w, 120, 40, 0)
 	// readout.DeltaV's <100 rule renders 55 as "55.00 m/s", not "55 m/s".
 	var found bool
@@ -594,7 +614,7 @@ func TestManeuverPlannerLeavesARowForTheFlash(t *testing.T) {
 			t.Errorf("%dx%d: %d rows, want exactly %d", sz[0], sz[1], len(lines), sz[1])
 			continue
 		}
-		if !strings.Contains(lines[len(lines)-1], "[tab] field") {
+		if !strings.Contains(lines[len(lines)-1], "[↑/↓] move") {
 			t.Errorf("%dx%d: key line is not the last row: %q", sz[0], sz[1], lines[len(lines)-1])
 		}
 		if strings.TrimSpace(lines[len(lines)-2]) != "hello flash" {
