@@ -492,7 +492,7 @@ The key line shows the keys that act on the highlighted row plus the page's own;
 
 ### Mouse
 
-Click, and the wheel on Saves, Missions, Multiplayer, the VAB and F1 help (it moves the list or scrolls the page); no dragging, no scroll-to-zoom. Saves, Missions, Multiplayer, the VAB and F1 help have no clickable rows and no `[Back]`; the VAB's cards keep their mouse.
+Click, and the wheel in every menu, the target card (`t`) and the surface marks card (`F3`) (it moves the list or scrolls the page); no dragging, no scroll-to-zoom. Saves, Missions, Multiplayer, the VAB and F1 help have no clickable rows and no `[Back]`; the VAB's cards keep their mouse.
 
 | Click | Action |
 |---|---|

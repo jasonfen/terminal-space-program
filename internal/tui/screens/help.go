@@ -320,7 +320,7 @@ var helpSections = []helpSection{
 		{"click line", "inspect: name whose orbit that is (same highlight as [j])"},
 		{"click empty", "open the planner at the projected orbit point"},
 		{"click HUD", "open body info"},
-		{"wheel", "saves and help: move the list or scroll the page"},
+		{"wheel", "every menu, the target card and the surface marks card: move the list or scroll the page"},
 		{"[»Burn]", "toggle auto-warp to the next burn (same as G, inert during a rendezvous coast); [■Burn] while running, dimmed when none planned"},
 		{"» after Ap / Pe", "NAVIGATION: warp to 30 s before that apsis, then 1× (the countdown clicks too); ■ while running, click to cancel (key: alt+g)"},
 	}},
