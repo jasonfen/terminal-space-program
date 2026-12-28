@@ -147,31 +147,27 @@ func TestVABInspectorNamesTierAndFleet(t *testing.T) {
 }
 
 // paletteBoxRows renders the real VAB at the Design Size and returns the
-// palette column's content rows (between the PALETTE title and the INSPECT
-// box's top edge).
+// Parts column's list rows (between the "Parts" heading and "Inspect").
 func paletteBoxRows(t *testing.T, v *VAB) []string {
 	t.Helper()
-	lines := strings.Split(v.Render(140, 40), "\n")
+	lines := strings.Split(stripANSI(v.Render(140, 40)), "\n")
 	title, insp := -1, -1
 	for i, ln := range lines {
-		if title < 0 && strings.Contains(ln, "PALETTE") {
+		if title < 0 && strings.HasPrefix(ln, "    Parts") {
 			title = i
 		}
-		if strings.Contains(ln, "INSPECT") {
+		if strings.HasPrefix(ln, "    Inspect") {
 			insp = i
 			break
 		}
 	}
 	if title < 0 || insp < 0 {
-		t.Fatalf("no PALETTE/INSPECT titles in the render:\n%s", strings.Join(lines, "\n"))
+		t.Fatalf("no Parts/Inspect headings in the render:\n%s", strings.Join(lines, "\n"))
 	}
 	var rows []string
-	for _, ln := range lines[title+1 : insp-2] { // insp-1 is INSPECT's top edge, insp-2 the palette's bottom edge
-		parts := strings.Split(ln, "│")
-		if len(parts) < 4 {
-			t.Fatalf("palette row has no box columns: %q", ln)
-		}
-		rows = append(rows, parts[2])
+	for _, ln := range lines[title+1 : insp-1] { // insp-1 is the gap above Inspect
+		r := []rune(padCells(ln, 140))
+		rows = append(rows, string(r[pageMargin:pageMargin+vabPartsMaxW]))
 	}
 	return rows
 }
@@ -183,7 +179,7 @@ func TestVABPaletteFillsItsBox(t *testing.T) {
 	if len(rows) < 18 {
 		t.Fatalf("palette box holds %d rows at 140x40, want it to fill the left column (>= 18; it was 13)", len(rows))
 	}
-	for i, r := range rows {
+	for i, r := range rows[:len(rows)-1] { // the shared list may leave its last row free
 		if strings.TrimSpace(r) == "" {
 			t.Errorf("palette box row %d is blank; the list should fill the box", i)
 		}
@@ -200,15 +196,6 @@ func TestVABPaletteFillsItsBox(t *testing.T) {
 	}
 	if !found {
 		t.Error("cursor not visible in the palette box after 60 downs")
-	}
-}
-
-func TestVABPaletteWindowFloorIsNine(t *testing.T) {
-	v := realVAB(t)
-	for _, c := range []struct{ rows, want int }{{20, 20}, {9, 9}, {4, 9}, {0, 9}} {
-		if got := len(v.renderPalette(50, c.rows)); got != c.want {
-			t.Errorf("renderPalette rows=%d drew %d lines, want %d", c.rows, got, c.want)
-		}
 	}
 }
 

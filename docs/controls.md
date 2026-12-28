@@ -492,7 +492,7 @@ The key line shows the keys that act on the highlighted row plus the page's own;
 
 ### Mouse
 
-Click, and the wheel on Saves, Missions, Multiplayer and F1 help (it moves the list or scrolls the page); no dragging, no scroll-to-zoom. Saves, Missions, Multiplayer and F1 help have no clickable rows and no `[Back]`.
+Click, and the wheel on Saves, Missions, Multiplayer, the VAB and F1 help (it moves the list or scrolls the page); no dragging, no scroll-to-zoom. Saves, Missions, Multiplayer, the VAB and F1 help have no clickable rows and no `[Back]`; the VAB's cards keep their mouse.
 
 | Click | Action |
 |---|---|
@@ -804,14 +804,16 @@ structure) into stages, stack the stages, and read a live **Δv / TWR / mass**
 panel as you go. Saved designs are global across games and show up in the
 spawn form (`n`) alongside the built-in vessels.
 
-Under the stage list a **PICTURE** box draws the rocket you are building, with
-the stage under the cursor marked (`▸ S2`). It is the same drawing the pad shows
+The page has three columns, **Parts** (with **Inspect** under it), **Vehicle,
+top to bottom** and **Picture**, under a line with the design's name, Σ Δv, mass
+and TWR. Only the focused column's cursor is bright. **Picture** draws the
+rocket you are building, with the stage under the cursor marked (`▸ S2`). It is the same drawing the pad shows
 in the launch view. A stage you built from parts is drawn too: its height and
 width come from its mass (a heavier stage is a taller block) and its colour from
 its fuel (kerolox terracotta, hydrolox ice blue, hypergolic khaki, solid mauve,
-no propellant grey); two neighbours of one fuel are shaded apart. On a short
-terminal the picture is dropped so the stage list and the key hints keep their
-rows.
+no propellant grey); two neighbours of one fuel are shaded apart. On a narrow
+terminal the picture stands under the stage list, and is dropped when the list
+needs the rows.
 
 Editing happens **in place** on the vehicle rows, the same idiom as the
 maneuver form. The VAB opens focused on the vehicle column with the cursor on
@@ -822,7 +824,7 @@ for a tank, `+` / `-` for the count, done.
 | Key | Action |
 |---|---|
 | `Tab` | Other column (palette ↔ vehicle) |
-| `↑` / `↓` | Move the cursor in the active column |
+| `↑` / `↓`, `k` / `j` | Move the cursor in the active column (the wheel does too) |
 | `PgUp` / `PgDn` | Jump section: previous / next tier or kind section in the palette, or previous / next stage in the vehicle column |
 | `/` | Find: type part of a name (or an ID) and the palette narrows as you type; `Esc` clears it and puts the whole list back, `Enter` closes the find row and keeps the filter. While it is open every key types, so `?` and the global keys do not fire |
 | `←` / `→` | Change part: swap the selected row's part within its kind (engines on an engine row, tanks on a tank row). On an empty stage the placeholder rows cycle from nothing through the catalog. No-op on a stage header or in the palette |
@@ -836,12 +838,12 @@ for a tank, `+` / `-` for the count, done.
 | `d` | **Payload from here up** (dock seam): toggle a seam below the stage. Everything above the seam becomes a nose payload released with `Y` (deploy, one at a time) or `U` (undock all) instead of staging; mark several seams for several payloads |
 | `c` | **Drops with stage below** (fuse): toggle a fused decouple. The stage drops together with the group below it on one staging press. Refused on a booster stage (`boosters drop alone`) |
 | `b` | **Lights with stage above**: toggle the booster mark. This stage lights together with the stage above it on `b` in flight and is the vessel's boosters; the header reads `· lights with S2`, and Σ Δv and TWR follow the pair. Refused with `nothing above` on the top stage, `one booster group` under another mark, and `boosters drop alone` on a stage in a `c` group. The mark saves with the design and with a subassembly |
-| `t` | **Δv goal**: set a session **Σ Δv target**. The stats strip reads `current / target (delta)`, and with a tank row selected a hint shows how many of that tank close the gap (`+2 → Σ ≈ 9280 ✓`) or that it's unreachable |
+| `t` | **Δv goal**: set a session **Σ Δv target**. The fact line reads `current / target (delta)`, and with a tank row selected a hint shows how many of that tank close the gap (`+2 → Σ ≈ 9280 ✓`) or that it's unreachable |
 | `s` | Name and save the design |
 | `S` | Save from here up: the cursor's stage and everything above it, named, as a **subassembly**. The card shows the name, the role (`←` / `→` flips payload or stage; payload when the bottom stage was marked `d`) and the stages saved with their marks. It joins the palette's `· subassembly ·` section; `Comsat`, `LM` and `CSM+LM` ship there |
-| `o` | Open a saved design, one of your subassemblies, or a built-in vessel to start from. The list has three groups, `YOUR DESIGNS`, `SUBASSEMBLIES` and `BUILT IN` (every catalog vessel, in catalog order), and scrolls with the cursor. `Enter` loads the highlighted row; a built-in opens unsaved (the design line reads `(unsaved)`, payload seams in place) and `s` saves it under a new name. `x` opens a card, `Delete design 'name'?` or `Delete subassembly 'name'?`, on `keep it` (`delete` asks once more before it acts); on a built-in it says `built-in vessels can't be deleted` |
+| `o` | Open a saved design, one of your subassemblies, or a built-in vessel to start from. The list has three groups, `YOUR DESIGNS`, `SUBASSEMBLIES` and `BUILT IN` (every catalog vessel, in catalog order), and scrolls with the cursor or the wheel; `/` finds by part of a name (`Esc` clears). `Enter` loads the highlighted row; a built-in opens unsaved (the name reads `(unsaved)`, payload seams in place) and `s` saves it under a new name. `x` opens a card, `Delete design 'name'?` or `Delete subassembly 'name'?`, on `keep it` (`delete` asks once more before it acts); on a built-in it says `built-in vessels can't be deleted` |
 | `Enter` in a box | Name box: keep the typed name and save. Δv goal box: keep the typed Σ Δv. S card: keep the typed name and save the subassembly; a name already taken asks first (`replace "name"?`), and asks once more. `Esc` cancels any of them |
-| `Esc` | Back to the map |
+| `Esc` | Back to the menu the VAB was opened from |
 
 Rules the VAB enforces:
 
@@ -850,7 +852,7 @@ Rules the VAB enforces:
   and the tank rows then cycle only the new chemistry, so one `←` / `→` per
   tank repairs the mix. Adding a mismatched part with `a` is rejected outright.
 - **Cargo Hold** is a structure component (100 kg). A stage that holds one reads
-  `· hold` on its header and `hold: yes` in INSPECT; a vessel with a hold
+  `· hold` on its header and `hold: yes` in Inspect; a vessel with a hold
   anywhere in its stack can receive cargo handed over with `u`.
 - Multiple engines in one stage combine honestly: thrust adds, effective Isp
   is the thrust-weighted blend.

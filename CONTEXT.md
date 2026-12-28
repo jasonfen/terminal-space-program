@@ -214,7 +214,7 @@ The in-game builder screen (`internal/tui/screens/vab.go`, v0.24 / ADR 0029),
 reached from the pause menu (`Esc → [Build (VAB)]`). The player composes
 **Components** into stages, stacks stages into a vehicle, marks **Dock Seams**
 (N **Nose Payloads**) and fused decouple groups (**Fuse**, player-facing **drops with stage below**, `c`), and reads a live **Δv / TWR /
-mass** panel — then saves the result as a **Design**. Like every screen it
+mass** line — then saves the result as a **Design**. Like every screen it
 reads shared state and routes mutations elsewhere; here it owns the **Designs
 Store** I/O directly (designs are app-managed catalog data, not World state).
 Since v0.25 / ADR 0032 the editing model is **In-Place Row Editing** (below):
@@ -315,9 +315,10 @@ _Avoid_: Save dir (that is the game-save location — the **Saves directory**,
 **BUILT IN** (ADR 0056):
 The VAB `o` list's third group, after `YOUR DESIGNS` and `SUBASSEMBLIES`: every
 catalog **Loadout**, in catalog order, opened as a starting point. It loads
-unsaved (the design line reads `(unsaved)`, payload seams in place), `s` saves
+unsaved (the name on the fact line reads `(unsaved)`, payload seams in place), `s` saves
 it as a **Design** under a new name, and `x` on it is refused (`built-in
-vessels can't be deleted`). The list scrolls with the cursor.
+vessels can't be deleted`). The list scrolls with the cursor, and `/` finds
+by part of a name.
 _Avoid_: Template, Preset, Stock design.
 
 **Craft Category** (v0.24 / ADR 0031):
@@ -2093,7 +2094,7 @@ any of its parts: a station with visitors on its sides still has its other
 ends. Any port mates with any port, no sizes. A port sits at the drawn end of its part
 (half a sprite row inside `rows x 1.5 m` from the Vessel's position at the
 nose; the radial ones on the part's side, in the orbit plane). On screen: `· port` on the VAB stage header,
-`port: nose` in the VAB's INSPECT, and a `○` on the hull in the Proximity
+`port: nose` in the VAB's Inspect, and a `○` on the hull in the Proximity
 View, TARGET green for the aimed one, your vessel's colour for yours; every
 open port of the target is ringed and named there.
 _Avoid_: Docking node, Hatch, Clamp, Part (the catalog word), derived port

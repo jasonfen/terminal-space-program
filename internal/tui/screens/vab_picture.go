@@ -81,6 +81,9 @@ func renderStackPicture(th Theme, stages []spacecraft.Stage, labels []string, fo
 		labelRoom = pictureLabelGap + min(pictureLabelWidth, w/3)
 	}
 	cx := (w - labelRoom) / 2 // centre cell of the rocket
+	if labelRoom > 0 && w < 40 {
+		cx = min(cx, composedStackMaxWidth(stages)/2+1) // narrow: stand it left so names fit
+	}
 	type cell struct {
 		bits   rune
 		counts map[render.Color]int
@@ -132,7 +135,7 @@ func renderStackPicture(th Theme, stages []spacecraft.Stage, labels []string, fo
 		if maxW := composedStackMaxWidth(stages); maxW > 0 {
 			labelX = cx + maxW/2 + pictureLabelGap + 1
 		}
-		used := map[int]bool{}
+		used := map[int]int{} // row → stage whose name is on it
 		place := func(i int) {
 			sp, ok := spans[i]
 			if !ok || i >= len(labels) {
@@ -148,24 +151,31 @@ func renderStackPicture(th Theme, stages []spacecraft.Stage, labels []string, fo
 			if row >= h {
 				row = h - 1
 			}
-			if used[row] && i != focus {
+			if _, taken := used[row]; taken && i != focus {
 				return
 			}
-			used[row] = true
-			text := fmt.Sprintf("  S%d %s", i+1, labels[i])
-			style := th.Dim
+			mark, style := "  ", th.Dim
 			if i == focus {
-				text = fmt.Sprintf("▸ S%d %s", i+1, labels[i])
-				style = th.Primary
+				mark, style = "▸ ", lipgloss.NewStyle()
 			}
-			text = truncWidth(text, w-labelX)
-			col := labelX
-			for _, r := range []rune(text) {
-				if col >= w {
+			// A long name runs onto the rows below it that are still free.
+			for n, ln := range wrapUnder(fmt.Sprintf("%sS%d ", mark, i+1), labels[i], w-labelX) {
+				at := row + n
+				if other, taken := used[at]; at >= h || (n > 0 && taken && other != i) {
 					break
 				}
-				lines[row][col] = style.Render(string(r))
-				col++
+				used[at] = i
+				col := labelX
+				for _, r := range []rune(truncWidth(ln, w-labelX)) {
+					if col >= w {
+						break
+					}
+					lines[at][col] = style.Render(string(r))
+					col++
+				}
+				for ; col < w; col++ {
+					lines[at][col] = " "
+				}
 			}
 		}
 		for i := range stages {

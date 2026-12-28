@@ -23,6 +23,7 @@ import (
 // screens-don't-mutate-the-world rule (ADR 0029 §4).
 type VAB struct {
 	theme Theme
+	Head  PageHead // the App's clock, status and way out, set each frame
 
 	// comps is the live component catalog (spacecraft.Components), injected
 	// at Reset so the model is testable without touching package globals.
@@ -76,6 +77,7 @@ type VAB struct {
 	// Design to open as a starting point (ADR 0056 decision 8), catalog order.
 	builtIns []spacecraft.Design
 	loadIdx  int
+	loadFind findLine // the o list's `/`
 	// confirmDelete: the open-design list is asking before it deletes the
 	// highlighted design (GK Q2, #589); card is that ask (ADR 0054, #633),
 	// non-nil exactly while confirmDelete is set.
@@ -130,7 +132,8 @@ type loadedSubassembly struct{ name, role string }
 // target, the palette find) is open, so `?` types and only F1 opens help (GK
 // Q3, #589).
 func (v *VAB) CapturingText() bool {
-	return v.mode == vabModeNaming || v.mode == vabModeTarget || v.mode == vabModeFind || v.mode == vabModeSavingSub
+	return v.mode == vabModeNaming || v.mode == vabModeTarget || v.mode == vabModeFind || v.mode == vabModeSavingSub ||
+		(v.mode == vabModeLoad && v.loadFind.on)
 }
 
 // vabStage is one stage under assembly: either a composition of component
