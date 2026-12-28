@@ -1164,7 +1164,7 @@ func TestLaunchTowerCulledOnFarHemisphere(t *testing.T) {
 
 	th := launchThemeForTest()
 	v := NewLaunchView(th, NewOrbitView(th))
-	w.LaunchZoom = 2e5 // far enough out to have the pad's side of the planet in view
+	w.ActiveCraft().LaunchZoom = 2e5 // far enough out to have the pad's side of the planet in view
 	out := v.Render(w, 120, 40)
 	if n := towerInk(v, 0, 1<<20); n != 0 {
 		t.Errorf("%d cells of tower from the far side of the planet:\n%s", n, out)
@@ -1587,7 +1587,7 @@ func TestLaunchViewHullStandsOnTheGround(t *testing.T) {
 	c := w.ActiveCraft()
 	for _, stages := range [][]spacecraft.Stage{c.Stages, stagesOf(t, "f9-s1")} {
 		c.Stages = stages
-		w.LaunchZoom = sim.LaunchClosestMPerDot
+		w.ActiveCraft().LaunchZoom = sim.LaunchClosestMPerDot
 		v.Render(w, 140, 40)
 		v.canvas.Clear()
 		ground := c.State.R
@@ -1630,7 +1630,7 @@ func TestLaunchViewParkedSceneHoldsStill(t *testing.T) {
 				w.ViewMode = sim.ViewLaunch
 			}
 			v.hudSource.declutter = true
-			w.LaunchZoom = zoom
+			w.ActiveCraft().LaunchZoom = zoom
 			scene := func() string {
 				v.Render(w, 140, 40)
 				return v.canvas.String()
@@ -1710,7 +1710,7 @@ func TestLaunchViewAirScaleStaysOffTheHull(t *testing.T) {
 		for range 20 {
 			w.Tick()
 		}
-		w.LaunchZoom = zoom
+		w.ActiveCraft().LaunchZoom = zoom
 		th := launchThemeForTest()
 		v := NewLaunchView(th, NewOrbitView(th))
 		v.hudSource.declutter = true

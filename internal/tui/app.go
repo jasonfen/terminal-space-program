@@ -1731,6 +1731,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.world.ResetFocus()
 			return a, nil
 		case key.Matches(m, a.keys.PanReset):
+			if c := a.world.ActiveCraft(); a.world.ViewMode == sim.ViewLaunch && c != nil {
+				c.LaunchZoom = 0 // this view has no pan to drop: back to the automatic zoom
+				return a, nil
+			}
 			a.orbitView.ResetPan()
 			return a, nil
 		case key.Matches(m, a.keys.SpawnCraft):

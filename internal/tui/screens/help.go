@@ -82,7 +82,7 @@ var helpSections = []helpSection{
 	}},
 	{"CAMERA & VIEW", [][2]string{
 		{"f / F", "cycle camera focus forward / back (system → bodies → vessels; exits spectate)"},
-		{"g", "snap a pan back onto what you're following (keeps focus and zoom)"},
+		{"g", "snap a pan back onto what you're following (keeps focus and zoom); in the launch view (V): back to automatic zoom"},
 		{"alt+s", "reset camera to the whole system"},
 		{"+ / -", "zoom in / out (close on a vessel, its arrow becomes its hull); chase view: camera closer / farther, and the view narrows (67° to 25°)"},
 		{"v", "cycle view (Follow / Tilted / Top / Right / Bottom / Left / Orbit-flat), projections only; Follow centres your vessel and looks down at it from 35° above its orbit (straight down once landed), your orbit running left to right at the same angle all the way round (landed: north up, east right), riding round the body with your vessel, so the ground streams beneath it, and is the view every session opens in, except a brand-new game, whose first screen is the Right view; two rows above \"view:\" read which way north points (N ↑ up, N ⊙ toward you, N ⊗ away; a degree figure, N ↑ 42°, is how far north tilts toward or away from you, 0° flat on the screen) and how open your orbit ring looks (plane ◠ 67° open: 0° ─ is a flat line, 90° ○ a full circle)"},

@@ -114,18 +114,18 @@ func (v *LaunchView) Resize(totalCols, totalRows int) {
 }
 
 // CurrentScale returns the metres-per-cell scale the chase-cam is
-// currently rendering at — either the player-pinned w.LaunchZoom
+// currently rendering at — either the vessel's pinned LaunchZoom
 // (when non-zero) or the auto-altitude-driven default sized to this
 // view's canvas. Callers (App's `+/-` handler) pass it to
 // World.NudgeLaunchZoom so the first nudge from auto pins the
 // pre-render scale rather than a hardcoded constant.
 func (v *LaunchView) CurrentScale(w *sim.World) float64 {
-	if w.LaunchZoom > 0 {
-		return w.LaunchZoom
-	}
 	c := w.ActiveCraft()
 	if c == nil {
 		return 1.0
+	}
+	if c.LaunchZoom > 0 {
+		return c.LaunchZoom
 	}
 	return launchAutoScale(c.Altitude(), v.canvas.Rows())
 }
@@ -527,7 +527,7 @@ func (v *LaunchView) renderScene(w *sim.World, craft *spacecraft.Spacecraft, cor
 
 	rows := v.canvas.Rows()
 	altitudeM := craft.Altitude()
-	scale := w.LaunchZoom
+	scale := craft.LaunchZoom
 	if scale <= 0 {
 		scale = launchAutoScale(altitudeM, rows)
 	}

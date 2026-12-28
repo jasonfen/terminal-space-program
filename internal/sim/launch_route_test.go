@@ -81,7 +81,7 @@ func TestLaunchRouteOnLandedTransition(t *testing.T) {
 // the rest of the session-scoped state: LaunchT0 stamped to current
 // sim-time (so the HUD T+ readout has its anchor), LaunchMaxQ zeroed
 // (no peak dynamic pressure carried from any prior session), the
-// breadcrumb trail cleared, and LaunchZoom reset to 0 (auto-zoom).
+// breadcrumb trail cleared, and the new vessel on auto-zoom.
 //
 // Pre-pollutes the four fields with non-default values to verify the
 // route actively resets them — not just that a fresh World happens to
@@ -101,7 +101,7 @@ func TestLaunchRouteSeedsSessionState(t *testing.T) {
 	// against the sentinel rather than 0).
 	const polluteMaxQ = 42.0
 	w.LaunchMaxQ = polluteMaxQ
-	w.LaunchZoom = 99.0
+	w.ActiveCraft().LaunchZoom = 99.0
 	w.LaunchTrail = []TrailPoint{
 		{LatDeg: 10, LonDeg: 20, AltM: 30},
 	}
@@ -126,8 +126,8 @@ func TestLaunchRouteSeedsSessionState(t *testing.T) {
 	if w.LaunchMaxQ == polluteMaxQ {
 		t.Errorf("LaunchMaxQ = %v unchanged from pollution, want reset by route", w.LaunchMaxQ)
 	}
-	if w.LaunchZoom != 0 {
-		t.Errorf("LaunchZoom = %v, want 0 (route must reset to auto)", w.LaunchZoom)
+	if w.ActiveCraft().LaunchZoom != 0 {
+		t.Errorf("LaunchZoom = %v, want 0 (a new vessel opens on auto)", w.ActiveCraft().LaunchZoom)
 	}
 	// Route clears the polluted trail; the same-tick sampler then
 	// seeds a fresh sample (empty-buffer cadence rule), so len = 1
@@ -342,7 +342,7 @@ func TestSwitchInSessionToLandedHandsOff(t *testing.T) {
 	const polluteMaxQ = 7777.0
 	w.LaunchMaxQ = polluteMaxQ
 	w.LaunchTrail = append(w.LaunchTrail, TrailPoint{LatDeg: 9, LonDeg: 9})
-	w.LaunchZoom = 0.3
+	w.ActiveCraft().LaunchZoom = 0.3
 
 	// Switch to craft A (also Landed). This advances sim-time
 	// not at all — but the *next* Tick will advance it before the
@@ -373,8 +373,8 @@ func TestSwitchInSessionToLandedHandsOff(t *testing.T) {
 	} else if w.LaunchTrail[0].LatDeg == 9 && w.LaunchTrail[0].LonDeg == 9 {
 		t.Errorf("LaunchTrail still contains the polluted pre-hand-off sample")
 	}
-	if w.LaunchZoom != 0 {
-		t.Errorf("LaunchZoom = %v, want 0 (hand-off must clear)", w.LaunchZoom)
+	if w.ActiveCraft().LaunchZoom != 0 {
+		t.Errorf("LaunchZoom = %v, want 0 (this vessel was never zoomed)", w.ActiveCraft().LaunchZoom)
 	}
 }
 
@@ -390,7 +390,7 @@ func TestSwitchInSessionToFlyingKeepsSession(t *testing.T) {
 	w.Tick()
 	t0 := w.LaunchT0
 	w.LaunchMaxQ = 7777
-	w.LaunchZoom = 0.3
+	w.ActiveCraft().LaunchZoom = 0.3
 	w.LaunchTrail = append(w.LaunchTrail, TrailPoint{LatDeg: 9, LonDeg: 9})
 
 	w.CycleActiveCraft(1)
@@ -405,8 +405,8 @@ func TestSwitchInSessionToFlyingKeepsSession(t *testing.T) {
 	if !w.LaunchT0.After(t0) {
 		t.Errorf("LaunchT0 = %v, want after %v (hand-off re-stamps)", w.LaunchT0, t0)
 	}
-	if w.LaunchMaxQ == 7777 || w.LaunchZoom != 0 {
-		t.Errorf("MaxQ=%v zoom=%v, want cleared by hand-off", w.LaunchMaxQ, w.LaunchZoom)
+	if w.LaunchMaxQ == 7777 || w.ActiveCraft().LaunchZoom != 0 {
+		t.Errorf("MaxQ=%v zoom=%v, want a fresh MaxQ and this vessel's own zoom", w.LaunchMaxQ, w.ActiveCraft().LaunchZoom)
 	}
 	if len(w.LaunchTrail) != 1 || w.LaunchTrail[0].LatDeg == 9 {
 		t.Errorf("LaunchTrail = %v, want only a fresh sample", w.LaunchTrail)
