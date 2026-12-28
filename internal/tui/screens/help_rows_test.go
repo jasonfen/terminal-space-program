@@ -80,9 +80,9 @@ func helpPhraseRows() []helpPhrase {
 		{name: "flag and wreck markers", section: "MAP MARKERS", token: "⚑", has: []string{"where a vessel touched down", "[F3] hides"}},
 		// ADR 0078 decision 3: the path stops at the ground in a ⊗ on the map; red narrows to the surface view.
 		{name: "impact marker is on the map and ends the path", section: "MAP MARKERS", token: "⊗", has: []string{"on the map", "path stops there"}, not: []string{"(surface view)"}},
-		{name: "red marker narrowed to the stop burn", section: "MAP MARKERS", token: "dim / red", has: []string{"red ⊗", "surface view", "stop burn"}, not: []string{"below the surface"}},
+		{name: "red marker narrowed to the stop burn", section: "MAP MARKERS", token: "dim / red", has: []string{"your target's", "without your burn", "red ⊗", "surface view", "can't stop or land"}, not: []string{"below the surface"}},
 		{name: "landing stop marker", section: "MAP MARKERS", token: "⊙", has: []string{"landing view", "powered stop ends"}},
-		{name: "o opens the landing view on ground", section: "CAMERA & VIEW", token: "o (on ground)", has: []string{"landing view", "⊙", "LANDING chip", "cross: / lat vel:"}},
+		{name: "o opens the landing view on ground", section: "CAMERA & VIEW", token: "o (ground target)", has: []string{"targeted", "landing view", "⊙", "LANDING chip"}},
 		{name: "glossary names the landing rates", section: "READOUT GLOSSARY", token: "alt rate:", group: "LANDING", has: []string{"- falling"}},
 		{name: "glossary names the ground speeds", section: "READOUT GLOSSARY", token: "lat vel:", group: "LANDING", has: []string{"R or L"}},
 		{name: "glossary names aim", section: "READOUT GLOSSARY", token: "aim:", group: "LANDING", has: []string{"+ long", "− short"}},
@@ -94,11 +94,11 @@ func helpPhraseRows() []helpPhrase {
 		{name: "slash finds in the target menu", section: "VESSEL", token: "/ (target menu)", has: []string{"find", "narrow", "esc clears"}},
 		// ADR 0081: L flies the ascent.
 		{name: "L flies the ascent", section: "VESSEL", token: "L", has: []string{"ascent", "asks first", "stop"}},
-		{name: "the ascent hands back", section: "VESSEL", token: "↑ / ↓ (under L)", has: []string{"flies the pitch", "trim only by hand", "or b takes over"}},
+		{name: "the ascent hands back", section: "VESSEL", token: "↑ / ↓ (under L)", has: []string{"flies the pitch", "←/→ do nothing", "or b takes over"}},
 		// ADR 0059 decision 12: L orders an orbit altitude; a raise neither caps warp nor is chased by G.
 		{name: "alt+l orders an orbit altitude, asks, again stops", section: "VESSEL", token: "alt+l", has: []string{"altitude", "any warp", "asks first", "stop"}},
 		// ADR 0059 decision 5: on a released batch L spreads it; again on the carrier stops the spread.
-		{name: "alt+l on a released batch spreads it", section: "VESSEL", token: "alt+l (batch)", has: []string{"released batch", "spreads every satellite evenly", "stop the spread"}},
+		{name: "alt+l on a released batch spreads it", section: "VESSEL", token: "alt+l (batch)", has: []string{"released electric batch", "spreads them evenly", "stop the spread"}},
 		// #1169: on an ordinary engine L opens the comsat spacing list.
 		{name: "alt+l on an ordinary engine spaces comsats", section: "VESSEL", token: "alt+l", has: []string{"ordinary engine", "COMSAT SPACING"}},
 		{name: "comsat spacing enter plants both burns", section: "COMSAT SPACING", token: "enter", has: []string{"both burns", "period", "Y releases"}},
@@ -114,7 +114,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "spawn form / finds a vessel", section: "SPAWN FORM (n)", token: "/", group: "VESSEL STEP", has: []string{"type to find a vessel by name", "enter goes on, esc clears"}},
 		{name: "spawn form arrows walk the vessel list", section: "SPAWN FORM (n)", token: "↑ / ↓", has: []string{"move (also k / j", "the mouse wheel on step 1", "tab / shift+tab"}},
 		{name: "> < raise the follow camera", token: "> / <", has: []string{"follow from 35°", "chase from 14°", "camera only"}, doc: []string{"35° to start", "90° straight down on the orbit, below 0° up from under it to -90°", "in Tilted, the 3D tilt", "starts 14° above your vessel"}},
-		{name: "spawn form names the recover row", section: "SPAWN FORM (n)", token: "RECOVER", has: []string{"flies home", "LZ, drone ship or none", "a row for each droppable stage"}},
+		{name: "spawn form names the recover row", section: "SPAWN FORM (n)", token: "RECOVER", has: []string{"flies home", "LZ (if in range), drone ship or none", "a row for each stage that can land"}},
 		{name: "spawn form names the ship distance", section: "SPAWN FORM (n)", token: "RECOVER drone ship", has: []string{"km downrange", "launch heading", "landing reserve"}},
 		{name: "spawn form names ship auto", section: "SPAWN FORM (n)", token: "RECOVER ship auto", has: []string{"by payload and heading", "until the cutoff", "type a km", "Side boosters: 250 km"}},
 		{name: "spawn form names the Falcon Heavy core throttle", section: "SPAWN FORM (n)", token: "RECOVER heavy", has: []string{"Falcon Heavy", "boosters set to recover", "60 % (auto)", "until BECO", "ends it"}},
@@ -123,11 +123,11 @@ func helpPhraseRows() []helpPhrase {
 		{name: "F2 declutter", token: "F2", has: []string{"instrument boxes", "navball", "Centerline scope", "OVERHEAD inset", "ENGINE", "PROPELLANT"}, not: []string{"core column", "chips"}},
 		// ADR 0072 slice 1: F8 flips the map's look.
 		{name: "F8 look", token: "F8", has: []string{"dots", "solid coarse", "solid fine", "two colours a cell", "hulls", "navball", "Your own"}},
-		{name: "F7 coverage tint", token: "F7", has: []string{"COVERAGE notice", "else the body you are at", "now", "over a lap", "off", "[F3] c", "saved"}},
+		{name: "F7 coverage tint", token: "F7", has: []string{"COVERAGE", "else yours if only relays cover it", "now", "over a lap", "off", "[F3] c", "saved"}},
 		{name: "F8 boxes", token: "F8 (boxes)", has: []string{"Press F8 again", "Cascadia Mono", "Iosevka", "JuliaMono"}},
 		// ADR 0067 S4b: the landing view's inset and the chip's twr: row.
 		{name: "glossary names twr", section: "READOUT GLOSSARY", token: "twr:", group: "LANDING", has: []string{"1.00 hovers"}},
-		{name: "OVERHEAD marks", section: "READOUT GLOSSARY", token: "➤ ⊙ ⚑", group: "OVERHEAD", has: []string{"thrust"}},
+		{name: "OVERHEAD marks", section: "READOUT GLOSSARY", token: "➤ ⊙ ⚑", group: "OVERHEAD", has: []string{"nose lean", "engine on or off"}},
 		{name: "OVERHEAD scales", section: "READOUT GLOSSARY", token: "scale bars", group: "OVERHEAD", has: []string{"cross scale"}},
 		{name: "glossary names OVERHEAD", section: "READOUT GLOSSARY", token: "OVERHEAD", has: []string{"landing view"}},
 		{name: "V draws the targeted flag", token: "V", has: []string{"targeted flag"}},
@@ -173,9 +173,9 @@ func helpPhraseRows() []helpPhrase {
 		{name: "gloss Ap arrow", token: "Ap ↑ / ↓", hasFold: []string{"climbing", "falling"}},
 		{name: "gloss becomes", token: "→", hasFold: []string{"becomes"}},
 		{name: "gloss node warn", token: "⚠ (node)", hasFold: []string{"Δv budget"}},
-		{name: "gloss plan", token: "plan:", hasFold: []string{"planned burn's numbers are measured from"}},
+		{name: "gloss plan", token: "plan:", hasFold: []string{"planned burn's world", "next launch window"}},
 		{name: "gloss pro/retro", token: "pro / retro", hasFold: []string{"prograde or retrograde"}},
-		{name: "gloss frames", token: "(ORBIT/SURF/TGT)", hasFold: []string{"target or PORT"}, doc: []string{"one spelling everywhere"}},
+		{name: "gloss frames", token: "(ORBIT/SURF/TGT)", hasFold: []string{"target, SITE or PORT"}, doc: []string{"one spelling everywhere"}},
 		{name: "gloss rcs", token: "rcs:", hasFold: []string{"RCS thrusters"}},
 		{name: "gloss speed", token: "speed:", hasFold: []string{"navball frame"}},
 		{name: "gloss max N", token: "(max N)", hasFold: []string{"full throttle"}},
@@ -183,7 +183,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "N plans the same 90% brake as the cue", token: "N", has: []string{"90% brake", "rsv 10%"}, not: []string{"full throttle"}},
 		{name: "N and B name the brake-too-low refusal and the recording row", token: "N", has: []string{"deorbit"}, doc: []string{"deorbit: brake needs 66 km, orbit 50 km"}},
 		{name: "B names the refusal row", token: "B", has: []string{"deorbit burn only"}, doc: []string{"`deorbit refused:`"}},
-		{name: "N engages Site+", token: "N", has: []string{"engage Site+ on [SITE]"}, doc: []string{"the clock stays yours"}},
+		{name: "N engages Site+", token: "N", has: []string{"engage Site+"}, doc: []string{"the clock stays yours"}},
 		{name: "gloss ORBIT READY", token: "● ORBIT READY [C]", hasFold: []string{"orbit floor"}},
 		// Wave C review: which heading figure is commanded and which measured.
 		{name: "gloss heading", token: "heading:", group: "GUIDANCE", has: []string{"commanded"}},

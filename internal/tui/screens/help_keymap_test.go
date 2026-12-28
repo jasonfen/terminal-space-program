@@ -254,8 +254,8 @@ func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 		"q (SITE) in SITE: guidance nose (Site+ brake), up in final; throttle stays yours; arrows trim; N flies it all",
 		"arrows (Site+ auto) under N: ←/→ aim short/long, ↑/↓ left/right; 1 km, 250 m inside 50 km, 25 m inside 5 km; alt ≤10 m; | clears",
 		"reset pitch trim and heading trim to 0 (in PORT, the port-face trims; Site+ auto: the aim)",
-		"e (SITE) in SITE: hold straight up (Site−), no guidance; under N, e sinks",
-		"e / q (Site+ auto) under N, approach and final: e sinks 1 m/s slower, q faster; z x Z X take the throttle",
+		"e (SITE) in SITE: hold straight up (Site−), no guidance; under N e sinks in approach and final, else ends N",
+		"e / q (Site+ auto) under N, approach and final: e sinks 1 m/s slower, q faster (booster: e ends N); z x Z X throttle",
 		"q e w s a d (rcs) in SITE with RCS armed: pulse fwd / back, up / down, left / right; refused under N, free under q",
 		"r engine: main / rcs; a Dragon also has superdraco (landing burn, N uses it either way)",
 		"alt+e / alt+q under Site+ auto, approach and final: the same sink steps, 0.3 m/s a press",
@@ -357,7 +357,7 @@ func TestHelpSpaceRowSaysNothingAtADockingJoint(t *testing.T) {
 	for _, want := range []string{
 		"stations; HALO has four; not launchers, stages, comsats",
 		"a docked stack keeps its free ports; a loaded carrier has none; [t] picks one; the title counts +3 docked",
-		"S-IVB alone; friend's: you free theirs",
+		"or S-IVB only; on a friend's stack U frees your vessel",
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("help.go lacks %q", want)
