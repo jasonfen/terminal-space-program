@@ -56,11 +56,10 @@ func TestQuitPromptNoWritesNothing(t *testing.T) {
 	before := savesDirFiles(t, dir)
 
 	a.Update(keytest.Code('c', tea.ModCtrl))
-	a.Update(keyRunes("n")) // Save before quitting? No: Are you sure? (#699)
-	_, cmd := a.Update(keyRunes("y"))
+	_, cmd := a.Update(keyRunes("n"))
 
 	if !isQuitCmd(cmd) {
-		t.Fatal("n, y did not quit")
+		t.Fatal("n did not quit")
 	}
 	if cardKindUp(a, cardQuit) {
 		t.Error("quit card still up after n")
@@ -238,37 +237,11 @@ func TestGuestQuitPromptHasNoDecline(t *testing.T) {
 		t.Fatal("[n] wrote through the guest sink")
 	}
 
-	_, cmd = pressTwice(a, 'y')
+	_, cmd = a.Update(keyRunes("y"))
 	if !isQuitCmd(cmd) {
 		t.Fatal("[y] did not quit the guest session")
 	}
 	if !wrote {
 		t.Fatal("[y] did not write through the guest sink")
-	}
-}
-
-// #699: on Are you sure? the default is No, so a habitual n, n lands back on
-// Save before quitting? and never quits; n, y quits without saving.
-func TestQuitCardDoubleNStaysAndNYQuitsWithoutSaving(t *testing.T) {
-	testStateDirs(t)
-	a, err := New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(keytest.Code('c', tea.ModCtrl))
-	_, cmd := pressTwice(a, 'n')
-	if isQuitCmd(cmd) {
-		t.Fatal("n, n quit the game: the second n is No on Are you sure?")
-	}
-	if _, ok := cardUp(a, "Save before quitting?"); !ok {
-		t.Error("n, n did not return to Save before quitting?")
-	}
-
-	a, _ = New(nil)
-	a.Update(keytest.Code('c', tea.ModCtrl))
-	a.Update(keyRunes("n"))
-	if _, cmd = a.Update(keyRunes("y")); !isQuitCmd(cmd) {
-		t.Fatal("n, y did not quit without saving")
 	}
 }

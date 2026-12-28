@@ -372,7 +372,7 @@ func (v *VAB) raiseDelete() {
 	}
 	v.card = NewCard(v.theme, "Delete "+kind+" '"+name+"'?", "This cannot be undone.", []CardRow{
 		{ID: rowDesignDelete, Label: "delete", Key: "y", Letters: []string{"y", "Y"}},
-		{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true},
+		{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
 	}, 1)
 }
 
@@ -387,10 +387,9 @@ func (v *VAB) ActiveCard() *Card {
 
 // answerCard feeds a key to the open card: up/down move the ▸, enter picks the
 // highlighted row, y / n / esc pick directly, every other key is swallowed. done
-// is true once a row is answered, with that row's ID; an action row asks once
-// more on the same card before it acts (call 1).
+// is true once a row is answered, with that row's ID.
 func (v *VAB) answerCard(key string) (id string, done bool) {
-	var row int
+	row := 0
 	switch key {
 	case "up", "k":
 		v.card.Up()
@@ -399,15 +398,12 @@ func (v *VAB) answerCard(key string) (id string, done bool) {
 		v.card.Down()
 		return "", false
 	case "enter":
-		row, done = v.card.Enter()
+		row = v.card.Choice()
 	default:
 		var ok bool
-		if row, done, ok = v.card.Letter(key); !ok {
+		if row, ok = v.card.Letter(key); !ok {
 			return "", false
 		}
-	}
-	if !done {
-		return "", false
 	}
 	return v.card.RowID(row), true
 }
@@ -565,7 +561,7 @@ func (v *VAB) handleSubKey(key string) VABAction {
 			v.subAsk = true
 			v.card = NewCard(v.theme, fmt.Sprintf("replace %q?", old.Name()), note, []CardRow{
 				{ID: rowSubReplace, Label: "replace", Key: "y", Letters: []string{"y", "Y"}},
-				{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true},
+				{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
 			}, 1)
 			return VABActionNone
 		}

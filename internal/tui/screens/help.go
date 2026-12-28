@@ -62,8 +62,8 @@ var helpSections = []helpSection{
 		{"enter (any screen)", "does the highlighted or typed thing (each page says what); on the map nothing, except while [j] inspects"},
 		{"esc", "back to the screen that opened you: a screen opened from the pause menu returns to the menu (from the start menu, to the start menu), one opened by a key returns to the map (esc on the map opens the pause menu)"},
 		{"F5 / F9", "quicksave / quickload (F9 asks first: a card, enter picks the highlighted row)"},
-		{"ctrl+c", "quit: Save before quitting? y saves and quits, n asks Are you sure? (y quits without saving, n goes back to the first card), esc goes back to where you were"},
-		{"a card", "a question over the dimmed map: ↑ / ↓ move the ▸, enter picks that row, y picks the first row, n or esc is the way out; an action row asks once more on the same card before it acts, and there y says yes and n or esc says no; the way out acts at once; the two quit cards act at once on every row"},
+		{"ctrl+c", "quit: y saves and quits, n quits without saving, esc goes back to where you were"},
+		{"a card", "a question over the dimmed map: ↑ / ↓ move the ▸, enter picks that row, y picks the first row, n or esc is the way out (on the quit card n quits without saving and only esc goes back); the row you pick acts at once"},
 	}},
 	// `q` quits only inside the pause menu; in flight it is radial+
 	// (Keymap.AttitudeRadialOut), so it gets a menu-scoped section of its
@@ -276,7 +276,7 @@ var helpSections = []helpSection{
 		{"enter (S card)", "keep the typed name and save the subassembly; ←/→ flips payload or stage; a taken name asks first"},
 		{"/ (design list)", "find: type part of a name; enter loads the highlighted row, esc clears"},
 		{"enter (design list)", "load the highlighted design, subassembly or built-in vessel (a built-in opens unsaved); esc closes the list"},
-		{"x (design list)", "delete a design or subassembly: a card asks twice, opening on keep it; built-in vessels can't be deleted"},
+		{"x (design list)", "delete a design or subassembly: a card asks first, opening on keep it; built-in vessels can't be deleted"},
 	}},
 	{"MISSIONS (ladder screen, open with M)", [][2]string{
 		{"↑ / ↓", "read another mission's steps (the wheel does too); the active mission stays as it is"},
@@ -290,7 +290,7 @@ var helpSections = []helpSection{
 		{"enter", "load-mode: load (a card asks first) · save-mode: new save / overwrite (a card asks first)"},
 		{"enter (name box)", "keep the typed name and save; a taken name asks to overwrite; esc cancels"},
 		{"d", "delete the highlighted save (a card asks first)"},
-		{"a card", "opens on the way out: ↑ / ↓ + enter pick a row, y the first, n or esc the way out; an action row asks once more"},
+		{"a card", "opens on the way out: ↑ / ↓ + enter pick a row, y the first, n or esc the way out"},
 		{"r", "rename a named save, to a name no other save has (quicksave / autosaves can't be renamed)"},
 		{"esc", "clears a find, else back to the menu"},
 	}},

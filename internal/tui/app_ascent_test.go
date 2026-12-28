@@ -80,7 +80,7 @@ func TestAscentKeyBoxCardAndStop(t *testing.T) {
 		t.Error("↑ did not turn the plane")
 	}
 	a.Update(keyRunes("L"))
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "Stop the ascent?") {
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "Stop the ascent?") || !strings.Contains(view, "▸ keep flying") {
 		t.Fatalf("L while flying:\n%s", view)
 	}
 	a.Update(keyRunes("n"))

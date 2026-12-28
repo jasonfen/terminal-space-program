@@ -864,7 +864,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.card != nil {
 			x, y := a.cardOrigin(screens.CardW, a.card.Height())
 			if vis, ok := a.card.HitRow(m.X-x, m.Y-y); ok {
-				return a.cardPicked(a.card.Pick(vis))
+				return a.cardPicked(vis)
 			}
 			return a, nil
 		}
@@ -2760,7 +2760,7 @@ const (
 
 // outRow is the way-out row every flight card ends on: n, N and esc.
 func outRow(label string) screens.CardRow {
-	return screens.CardRow{ID: rowOut, Label: label, Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true}
+	return screens.CardRow{ID: rowOut, Label: label, Key: "n  esc", Letters: []string{"n", "N", "esc"}}
 }
 
 // yesRow is the first, action row: y or Y.
@@ -2777,8 +2777,7 @@ func (a *App) raiseCard(kind cardKind, c *screens.Card, answer func(a *App, id s
 // handleCardKey answers the card that is up. ↑/↓ (and j/k) move the ▸ and
 // enter picks the highlighted row; each row's own letters pick it directly;
 // every other key is swallowed, so no flight key slips through mid-question.
-// An action row asks once more before it acts (call 1); the way-out row acts
-// at once.
+// The row picked acts at once (#1241).
 func (a *App) handleCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// A flight ask raised before the window shrank below the design size is
 	// not answerable blind; the quit card still is (ctrl+c is honoured from
@@ -2792,21 +2791,17 @@ func (a *App) handleCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "down", "j":
 		a.card.Down()
 	case "enter":
-		return a.cardPicked(a.card.Enter())
+		return a.cardPicked(a.card.Choice())
 	default:
-		if row, done, ok := a.card.Letter(s); ok {
-			return a.cardPicked(row, done)
+		if row, ok := a.card.Letter(s); ok {
+			return a.cardPicked(row)
 		}
 	}
 	return a, nil
 }
 
-// cardPicked runs a pick's result: nothing yet when the card only moved to its
-// second step; otherwise the card closes and its answer runs.
-func (a *App) cardPicked(row int, done bool) (tea.Model, tea.Cmd) {
-	if !done {
-		return a, nil
-	}
+// cardPicked closes the card and runs its answer for the row picked.
+func (a *App) cardPicked(row int) (tea.Model, tea.Cmd) {
 	c := a.card
 	id := c.RowID(row)
 	a.card = nil
@@ -2837,11 +2832,10 @@ func (a *App) armQuit() {
 	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil), (*App).answerQuit)
 }
 
-// answerQuit answers both quit cards (#699). Save card: Yes autosaves into the
-// ring and quits; No raises Are you sure?; Back returns the player to exactly
-// where they were, touching nothing. Are you sure?: Yes quits writing
-// nothing; No returns to the Save card; Back as above. The guest's card
-// shares the Save and Stay ids.
+// answerQuit answers the quit card (#1241). Save and quit autosaves into the
+// ring and quits; Quit without saving writes nothing; Back returns the player
+// to exactly where they were, touching nothing. The guest's card shares the
+// Save and Stay ids.
 func (a *App) answerQuit(id string) (tea.Model, tea.Cmd) {
 	switch id {
 	case screens.QuitRowSave:
@@ -2863,15 +2857,10 @@ func (a *App) answerQuit(id string) (tea.Model, tea.Cmd) {
 		a.world.CloseRecording()
 		return a, tea.Quit
 	case screens.QuitRowNoSave:
-		// Save before quitting? No: ask once more (#699).
-		a.raiseCard(cardQuit, screens.NewQuitSureCard(a.screensTheme()), (*App).answerQuit)
-	case screens.QuitRowSure:
 		a.world.CloseRecording()
 		return a, tea.Quit // quit writing nothing
-	case screens.QuitRowUnsure:
-		a.armQuit()
 	}
-	// QuitRowStay (Back on either card): the card is already closed, which
+	// QuitRowStay: the card is already closed, which
 	// is the return to where the quit was opened.
 	return a, nil
 }
@@ -2879,7 +2868,7 @@ func (a *App) answerQuit(id string) (tea.Model, tea.Cmd) {
 // askEndFlight raises the end-flight card (E on a crashed vessel).
 func (a *App) askEndFlight(name string) {
 	a.raiseCard(cardEndFlight, screens.NewCard(a.screensTheme(), "End flight for "+name+"?", "",
-		[]screens.CardRow{yesRow("remove the wreckage"), outRow("keep it")}, 0),
+		[]screens.CardRow{yesRow("remove the wreckage"), outRow("keep it")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id == rowYes && a.world.EndFlightActive() {
 				a.flash("● END FLIGHT — wreckage removed")
@@ -2917,9 +2906,11 @@ func (a *App) askTranspose() {
 // askDeploy raises the deploy card for the named payload (Y). Like transpose,
 // it has no undo, so the ▸ opens on the way out.
 func (a *App) askDeploy(name string) {
+	yes := yesRow("deploy")
+	yes.Letters = []string{"y"} // Y raised the card: a double-tap must not answer it
 	c := a.raiseCard(cardDeploy, screens.NewCard(a.screensTheme(), "Deploy "+name+"?",
 		"it flies on as its own vessel",
-		[]screens.CardRow{yesRow("deploy"), outRow("cancel")}, 1),
+		[]screens.CardRow{yes, outRow("cancel")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id != rowYes {
 				return a, nil
@@ -2951,7 +2942,7 @@ func (a *App) askUndock(rows []sim.ReleaseRow) {
 		cr = append(cr, screens.CardRow{ID: "s" + strconv.Itoa(r.Comp), Label: r.Name + "  " + r.Port})
 	}
 	cr = append(cr, outRow("cancel"))
-	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			stage := strings.HasPrefix(id, "s")
 			k, err := strconv.Atoi(strings.TrimPrefix(id, "s"))
@@ -2996,7 +2987,7 @@ func (a *App) askUndockShared(rows []sim.SharedRow) {
 		}
 	}
 	cr = append(cr, outRow("cancel"))
-	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id == rowOut {
 				return a, nil
@@ -3044,7 +3035,7 @@ func (a *App) startAscent() {
 			note = "no finishing burn, " + c.Name + " coasts"
 		}
 		k := a.raiseCard(cardStopAscent, screens.NewCard(a.screensTheme(), "Stop the ascent?", note,
-			[]screens.CardRow{yesRow("stop"), outRow("keep flying")}, 0),
+			[]screens.CardRow{yesRow("stop"), outRow("keep flying")}, 1),
 			func(a *App, id string) (tea.Model, tea.Cmd) {
 				if id == rowYes {
 					a.world.StopAscent()
@@ -3076,7 +3067,7 @@ func (a *App) askAscent(altM float64) {
 	heading, incl := a.world.AscentPlane()
 	note := fmt.Sprintf("heading %s · incl %s\nΔv aboard %s", readout.Heading(heading), readout.Angle(incl), screens.DeltaVAboard(a.world.ActiveCraft()))
 	k := a.raiseCard(cardAscent, screens.NewCard(a.screensTheme(), fmt.Sprintf("Ascent to %s?", screens.AltitudeKm(altM)), note,
-		[]screens.CardRow{yesRow("ascent"), outRow("cancel")}, 0).OneStep(), // ADR 0081: enter lights the engine
+		[]screens.CardRow{yesRow("ascent"), outRow("cancel")}, 0), // ADR 0081: enter lights the engine
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id != rowYes {
 				return a, nil
@@ -3184,7 +3175,7 @@ func (a *App) askRaise(c *spacecraft.Spacecraft, altM float64) {
 	}
 	idx := a.world.ActiveCraftIdx
 	k := a.raiseCard(cardRaise, screens.NewCard(a.screensTheme(), fmt.Sprintf("%s %s to %s?", verb, c.Name, screens.AltitudeKm(altM)), note,
-		[]screens.CardRow{yesRow(strings.ToLower(verb)), outRow("cancel")}, 0),
+		[]screens.CardRow{yesRow(strings.ToLower(verb)), outRow("cancel")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id != rowYes {
 				return a, nil
@@ -3222,7 +3213,7 @@ func (a *App) askSpread(c *spacecraft.Spacecraft, altM float64) {
 		rows = []screens.CardRow{yesRow("raise this one"), spreadRow, outRow("cancel")}
 		rows[0].ID = "raise"
 	}
-	k := a.raiseCard(cardSpread, screens.NewCard(a.screensTheme(), fmt.Sprintf("Spread %d %s at %s?", n, sch.Name, screens.AltitudeKm(altM)), note, rows, 0),
+	k := a.raiseCard(cardSpread, screens.NewCard(a.screensTheme(), fmt.Sprintf("Spread %d %s at %s?", n, sch.Name, screens.AltitudeKm(altM)), note, rows, len(rows)-1),
 		func(a *App, rid string) (tea.Model, tea.Cmd) {
 			var err error
 			switch rid {
@@ -3245,7 +3236,7 @@ func (a *App) askStopSpread(id uint64) {
 	st, _ := a.world.SpreadStatus(id)
 	k := a.raiseCard(cardStopSpread, screens.NewCard(a.screensTheme(), "Stop the spread?",
 		fmt.Sprintf("%d waiting dropped\n%d climbing finish", st.Waiting, st.Climbing),
-		[]screens.CardRow{yesRow("stop"), outRow("keep spreading")}, 0),
+		[]screens.CardRow{yesRow("stop"), outRow("keep spreading")}, 1),
 		func(a *App, rid string) (tea.Model, tea.Cmd) {
 			if rid == rowYes {
 				a.flash(fmt.Sprintf("spread stopped, %d orders dropped", a.world.StopSpread(id)))
@@ -3259,7 +3250,7 @@ func (a *App) askStopSpread(id uint64) {
 func (a *App) askStopRaise(name string) {
 	idx := a.world.ActiveCraftIdx
 	k := a.raiseCard(cardStopRaise, screens.NewCard(a.screensTheme(), "Stop the raise?", name+" coasts where it is",
-		[]screens.CardRow{yesRow("stop"), outRow("keep climbing")}, 0),
+		[]screens.CardRow{yesRow("stop"), outRow("keep climbing")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id == rowYes {
 				a.world.StopRaise(idx)

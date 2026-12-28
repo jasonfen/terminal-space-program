@@ -60,7 +60,7 @@ func TestQuitFromSavesDoesNotPersistFreeze(t *testing.T) {
 
 	// #474: ctrl+c only arms the quit prompt now; [y] is the write.
 	a.Update(keytest.Code('c', tea.ModCtrl))
-	pressTwice(a, 'y')
+	a.Update(keyRunes("y"))
 
 	w, err := save.LoadID("autosave-1.json")
 	if err != nil {

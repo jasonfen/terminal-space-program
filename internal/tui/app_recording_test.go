@@ -182,7 +182,7 @@ func TestQuitClosesRecording(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		keys []string
-	}{{"save and quit", []string{"y"}}, {"quit writing nothing", []string{"n", "y"}}} {
+	}{{"save and quit", []string{"y"}}, {"quit writing nothing", []string{"n"}}} {
 		t.Run(c.name, func(t *testing.T) {
 			a, dir := recApp(t)
 			rec := a.world.Recording
