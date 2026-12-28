@@ -738,7 +738,9 @@ multiplier. Amends the original ADR 0021 rule that reset manual zoom at
 every Framing Event. **Proximity View** keeps a parallel set of slots
 keyed by Target rather than Focus (ADR 0043) — its camera is pinned to
 the Target, and separate slots are what let the jump out and back restore
-the map's own multiplier untouched. The Proximity slot zooms the side
+the map's own multiplier untouched. A save keeps every slot, and each
+Vessel's launch-view zoom (which is not handed to another player with the
+Vessel). The Proximity slot zooms the side
 picture only; the **Centerline scope** has no zoom.
 
 **Chase view** (ADR 0080):
@@ -3690,7 +3692,11 @@ center and zoom — are retired by ADR 0021; encounter readability
 comes from the **Local-to-Body Arc** plus plain body Focus instead.
 Stored on `World.ViewMode` so the orbit screen and the
 maneuver-planner mini-canvas share the same angle without
-per-screen coordination.
+per-screen coordination. A save keeps it: a loaded game opens in the
+view it was saved in, every scene key leads back to the map view under
+it, and a view that cannot open falls back to that map view. Turn, tilt
+and pan are not saved. A save that names no view opens in Follow on the
+active Vessel.
 
 Distinct from [[#selection--view|Focus]] — Focus picks *what* the
 camera centres on (a system, a Body, a Vessel); ViewMode picks

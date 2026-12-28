@@ -91,22 +91,14 @@ type OrbitView struct {
 	// Framing Event opens at instead of its fit; used once (OpenAtScale).
 	openScale float64
 
-	// zoomMemory persists the manual zoom multiplier the player last set
-	// at each focus target visited this session (ADR 0042). Keyed by
-	// zoomMemoryKey — sim.Focus is already the comparable identity the
-	// Framing-Event guard above uses (lastFocus), extended with SystemIdx
-	// because Focus.BodyIdx is only unique within one system's Bodies
-	// slice (index 3 in Sol and index 3 in Lumen are different bodies).
-	// Session-only: never persisted to the save file, never bumps the
-	// save schema. Written by setUserZoom, read at each real Framing
-	// Event (not a bare resize) in Render.
-	zoomMemory map[zoomMemoryKey]float64
+	// world is the one last rendered: where Zoom Memory (World.Zooms) lives.
+	world *sim.World
 
 	// zoomSlot is the Zoom Memory slot currently on screen — the map's
 	// (system, focus) or Proximity View's (system, target). Written by
 	// whichever Framing-Event block ran; read by setUserZoom so a `+`/`-`
 	// press records against the thing the player is actually looking at.
-	zoomSlot zoomMemoryKey
+	zoomSlot sim.ZoomSlot
 
 	// mapPanOffset / mapPanSaved park the map's Pan across a jump into
 	// Proximity View (ADR 0043). The jump key is a TOGGLE — press again
@@ -656,53 +648,45 @@ func (v *OrbitView) OpenAtScale(pxPerMeter float64) { v.openScale = pxPerMeter }
 func (v *OrbitView) ZoomIn()  { v.setUserZoom(v.userZoom * 1.25) }
 func (v *OrbitView) ZoomOut() { v.setUserZoom(v.userZoom / 1.25) }
 
-// zoomMemoryKey identifies a focus target for Zoom Memory (ADR 0042).
-// sim.Focus is already the comparable identity Render's Framing-Event
-// guard uses (lastFocus) — bodies by index, the active craft by kind
-// alone (there is no per-craft field on Focus, so a dock/undock that
-// swaps which craft is active shares the one FocusCraft slot, same as
-// the Framing-Event guard already treats it), ghosts by owner+craft ID.
-// SystemIdx is added because Focus.BodyIdx is only unique within one
-// system's Bodies slice — body index 3 in Sol and body index 3 in Lumen
-// are different bodies and must not share a remembered zoom.
-//
-// Proximity View (ADR 0043) shares the map — the same OrbitView, the same
-// canvas, the same `+`/`-` keys — so it needs its own namespace in this
-// map or the two would overwrite each other's multiplier and the map
-// would come back from the jump at the wrong scale. Its camera is pinned
-// to the TARGET rather than the Focus, so the target is what it remembers
-// against: fly out to a partner, zoom the close-range picture the way you
-// like it, and coming back to that same partner restores it. The
-// proximity flag keeps the two namespaces disjoint even when a Focus and
-// a Target happen to be zero values of each other.
-type zoomMemoryKey struct {
-	systemIdx int
-	focus     sim.Focus  // the remembered slot on the map
-	target    sim.Target // the remembered slot in Proximity View
-	proximity bool
-	chase     bool // the chase view's slot: target is the vessel it follows
-}
+// Zoom Memory's slots (sim.ZoomSlot). The map remembers per Focus: the active
+// craft by kind alone (a dock or undock that swaps which craft is active shares
+// the one FocusCraft slot), with SystemIdx because Focus.BodyIdx is only unique
+// within one system. Proximity View (ADR 0043) shares the OrbitView and its
+// `+`/`-` keys, so it keeps its own namespace, keyed by the Target its camera
+// is pinned to.
 
 // mapZoomSlot / proximityZoomSlot name the Zoom Memory slot each view
 // remembers against. Kept as constructors rather than inline literals so
 // the "map keys on Focus, Proximity keys on Target" rule lives in exactly
 // one place.
-func mapZoomSlot(w *sim.World) zoomMemoryKey {
-	return zoomMemoryKey{systemIdx: w.SystemIdx, focus: w.Focus}
+func mapZoomSlot(w *sim.World) sim.ZoomSlot {
+	return sim.ZoomSlot{SystemIdx: w.SystemIdx, Focus: w.Focus}
 }
 
-func proximityZoomSlot(w *sim.World) zoomMemoryKey {
-	return zoomMemoryKey{systemIdx: w.SystemIdx, target: w.Target, proximity: true}
+func proximityZoomSlot(w *sim.World) sim.ZoomSlot {
+	return sim.ZoomSlot{SystemIdx: w.SystemIdx, Target: w.Target, Proximity: true}
 }
 
 // zoomMemoryFor returns the multiplier the player last set at the given
-// slot, or 1 (fresh fit) when the slot has no recorded visit this
-// session — ADR 0042 "first visit fits fresh."
-func (v *OrbitView) zoomMemoryFor(slot zoomMemoryKey) float64 {
-	if z, ok := v.zoomMemory[slot]; ok {
-		return z
+// slot, or 1 (fresh fit) on a first visit (ADR 0042).
+func (v *OrbitView) zoomMemoryFor(slot sim.ZoomSlot) float64 {
+	if v.world != nil {
+		if z, ok := v.world.Zoom(slot); ok && z > 0 {
+			return z
+		}
 	}
 	return 1
+}
+
+// Reframe makes the next Render a Framing Event, for a world swapped in from a
+// save. A save that names its view also drops a new game's opening scale, so
+// the saved zoom stands.
+func (v *OrbitView) Reframe(w *sim.World) {
+	v.world, v.fitted, v.lastSystemIdx, v.lastViewMode = nil, false, -1, -1
+	v.panOffset, v.mapPanSaved = orbital.Vec3{}, false
+	if w.ViewSaved {
+		v.openScale = 0
+	}
 }
 
 // vesselClosestMPerDot is the map's closest zoom on a vessel, in metres a dot,
@@ -714,10 +698,10 @@ func (v *OrbitView) setUserZoom(z float64) {
 	// circle threshold, sim.LZCirclesOnMap): Earth is 106 m a cell at 1e4.
 	const minZoom = 1e-4
 	maxZoom := 1e5
-	if !v.zoomSlot.proximity && !v.zoomSlot.chase && v.zoomSlot.focus.Kind == sim.FocusCraft && v.baseScale > 0 {
+	if !v.zoomSlot.Proximity && !v.zoomSlot.Chase && v.zoomSlot.Focus.Kind == sim.FocusCraft && v.baseScale > 0 {
 		maxZoom = 1 / (vesselClosestMPerDot * v.baseScale)
 	}
-	if v.zoomSlot.chase {
+	if v.zoomSlot.Chase {
 		maxZoom = 1 / (chaseClosestMPerDot * v.baseScale)
 	}
 	if z < minZoom {
@@ -732,10 +716,9 @@ func (v *OrbitView) setUserZoom(z float64) {
 	// of the ADR 0021-era reset to 1×. zoomSlot is written only by the
 	// Framing-Event blocks (map and Proximity), so this always keys
 	// against whatever is currently on screen.
-	if v.zoomMemory == nil {
-		v.zoomMemory = make(map[zoomMemoryKey]float64)
+	if v.world != nil {
+		v.world.SetZoom(v.zoomSlot, z)
 	}
-	v.zoomMemory[v.zoomSlot] = z
 }
 
 // panStepFraction is the fraction of the viewport's extent along an axis
@@ -874,6 +857,7 @@ func (v *OrbitView) ProjectToOrbit(w *sim.World, screenCol, screenRow int) (time
 // Render composes the frame: canvas on the left, HUD on the right.
 // selectedIdx is the index of the cursor-selected body in system.Bodies.
 func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows int) string {
+	v.world = w
 	// Proximity View (ADR 0043) is a ViewMode, not a screen — same
 	// OrbitView, same chips, same navball, same flight keys — but the
 	// canvas holds a target-centred LVLH scene instead of the world-frame

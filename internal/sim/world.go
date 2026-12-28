@@ -214,10 +214,14 @@ type World struct {
 	NavMode NavMode
 
 	// ViewMode selects the canvas projection basis. v0.6.4+; v0.10.6+
-	// ViewFollow became the zero-value default (ADR 0079). Set per-
-	// session via the `v` hot-key; not persisted to save (UI
-	// preference, not game state).
+	// ViewFollow became the zero-value default (ADR 0079). Set via
+	// the `v` hot-key; saved by name (#1135).
 	ViewMode ViewMode
+
+	// Zooms is Zoom Memory (ADR 0042), here so that a save carries it.
+	Zooms []ZoomEntry
+	// ViewSaved: this world was loaded from a save that names its view.
+	ViewSaved bool
 
 	// ProxReturnView is the ViewMode the player jumped into Proximity
 	// View from (ADR 0043) — what the toggling jump key restores on the
@@ -226,7 +230,7 @@ type World struct {
 	// PrevViewMode with the ViewLaunch session: the two can be live at
 	// the same time (jump to Proximity from the chase-cam) and one slot
 	// would let the second entry clobber the first's return address.
-	// Per-session UI state; not persisted, same as ViewMode itself.
+	// Not saved: a load points it at the map view (RestoreView).
 	ProxReturnView ViewMode
 
 	// ChaseReturnView is the same for the chase view (ADR 0080). ChaseYaw swings
@@ -274,8 +278,8 @@ type World struct {
 	// collides with "no session" — the boolean is the unambiguous
 	// signal that session-scoped state (PrevViewMode, LaunchT0,
 	// LaunchMaxQ, LaunchTrail) is meaningful. Per-session
-	// UI state; not persisted (a reload re-routes naturally if the
-	// active craft is Landed).
+	// UI state; not persisted (RestoreView opens a new one for a save
+	// made in the launch view).
 	LaunchSessionActive bool
 
 	// PrevViewMode is the ViewMode the player was in when the route

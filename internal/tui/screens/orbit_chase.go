@@ -162,9 +162,9 @@ func isScene(m sim.ViewMode) bool { return m == sim.ViewProximity || m == sim.Vi
 // renderChase composes the chase view's frame, in Render's shape.
 func (v *OrbitView) renderChase(w *sim.World, totalCols, totalRows int) string {
 	c, here := w.ActiveCraft(), w.CraftVisibleHere()
-	slot := zoomMemoryKey{systemIdx: w.SystemIdx, chase: true}
+	slot := sim.ZoomSlot{SystemIdx: w.SystemIdx, Chase: true}
 	if here {
-		slot.target = sim.Target{Kind: sim.TargetCraft, CraftID: c.ID}
+		slot.Target = sim.Target{Kind: sim.TargetCraft, CraftID: c.ID}
 	}
 	arrivingFrom := v.lastViewMode
 	// A Framing Event (ADR 0021 A): entering the view, another vessel, another system.

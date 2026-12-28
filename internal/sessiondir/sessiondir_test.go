@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -372,6 +373,11 @@ func TestPlayerPayloadRoundTrip(t *testing.T) {
 	if s.HasPayload(fp) {
 		t.Fatal("payload exists before save")
 	}
+	// A guest saved in Proximity on another player: no ghost has been
+	// reported yet at load, so the map under it opens (#1135).
+	w.ViewMode, w.ProxReturnView = sim.ViewProximity, sim.ViewTop
+	w.Target = sim.Target{Kind: sim.TargetGhost, CraftID: 7, GhostOwner: "SHA256:x"}
+	w.SetZoom(sim.ZoomSlot{Target: w.Target, Proximity: true}, 2)
 	if err := s.SavePlayer(fp, w); err != nil {
 		t.Fatalf("SavePlayer: %v", err)
 	}
@@ -390,6 +396,9 @@ func TestPlayerPayloadRoundTrip(t *testing.T) {
 	}
 	if len(got.Crafts) > 0 && got.Crafts[0].ID != w.Crafts[0].ID {
 		t.Errorf("craft ID %d, want %d", got.Crafts[0].ID, w.Crafts[0].ID)
+	}
+	if got.ViewMode != sim.ViewTop || !reflect.DeepEqual(got.Zooms, w.Zooms) {
+		t.Errorf("view %v zooms %+v, want top and %+v", got.ViewMode, got.Zooms, w.Zooms)
 	}
 }
 

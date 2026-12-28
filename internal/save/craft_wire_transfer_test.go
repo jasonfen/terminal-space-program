@@ -21,6 +21,7 @@ func ghostBoundCraft(t *testing.T) *spacecraft.Spacecraft {
 	c := w.ActiveCraft()
 	c.DeployedBy = 77 // a carrier in this world (#1169)
 	c.Target = spacecraft.Target{Kind: spacecraft.TargetGhost, CraftID: 987654, GhostOwner: "SHA256:gern"}
+	c.LaunchZoom = 2.5 // the sender's camera
 	c.Nodes = append(c.Nodes, spacecraft.ManeuverNode{
 		Mode:             spacecraft.BurnTarget,
 		DV:               42,
@@ -53,6 +54,10 @@ func TestCraftToWireKeepsGhostRefsForSession(t *testing.T) {
 
 	if wc.Target == nil || wc.Target.Kind != int(spacecraft.TargetGhost) || wc.Target.GhostOwner != "SHA256:gern" {
 		t.Errorf("session wire Target = %+v, want the ghost ref kept", wc.Target)
+	}
+	if wc.LaunchZoom != 2.5 || CraftToWireForTransfer(c).LaunchZoom != 0 || c.LaunchZoom != 2.5 {
+		t.Errorf("launch zoom: session %v, transfer %v, live %v; want 2.5, 0, 2.5",
+			wc.LaunchZoom, CraftToWireForTransfer(c).LaunchZoom, c.LaunchZoom)
 	}
 	if len(wc.Nodes) != 1 || wc.Nodes[0].TargetGhostOwner != "SHA256:gern" || wc.Nodes[0].TargetCraftID != 987654 {
 		t.Errorf("session wire node ref = %+v, want the ghost ref kept", wc.Nodes)

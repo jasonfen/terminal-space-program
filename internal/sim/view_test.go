@@ -169,3 +169,74 @@ func TestNudgeFollowLift(t *testing.T) {
 		}
 	}
 }
+
+// #1135: a loaded world opens in the view its save names, every scene key
+// leads back to the map view, and a view that cannot open falls back to it.
+func TestRestoreView(t *testing.T) {
+	pair := func(t *testing.T) *World { return proximityPairWorld(t, orbital.Vec3{X: 500}, orbital.Vec3{}) }
+	noTarget := func(t *testing.T) *World { w := pair(t); w.ClearTarget(); return w }
+	noVessel := func(t *testing.T) *World { w := mustWorld(t); w.Crafts = nil; return w }
+	elsewhere := func(t *testing.T) *World { w := mustWorld(t); w.SystemIdx = 1; return w }
+	for _, tc := range []struct {
+		name       string
+		world      func(t *testing.T) *World
+		view, mapV string
+		want       ViewMode
+	}{
+		{"map", mustWorld, "left", "left", ViewLeft},
+		{"follow", mustWorld, "follow", "follow", ViewFollow},
+		{"launch", mustWorld, "launch", "top", ViewLaunch},
+		{"chase", mustWorld, "chase", "top", ViewChase},
+		{"proximity", pair, "proximity", "top", ViewProximity},
+		{"proximity, target gone", noTarget, "proximity", "top", ViewTop},
+		{"launch, no vessel", noVessel, "launch", "top", ViewTop},
+		{"chase, no vessel", noVessel, "chase", "top", ViewTop},
+		{"chase, vessel elsewhere", elsewhere, "chase", "top", ViewTop},
+		{"unknown names", mustWorld, "periscope", "launch", ViewFollow},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := tc.world(t)
+			w.RestoreView(tc.view, tc.mapV)
+			if w.ViewMode != tc.want {
+				t.Fatalf("view = %v, want %v", w.ViewMode, tc.want)
+			}
+			under := w.MapView()
+			switch w.ViewMode { // the view's own key leads to the map
+			case ViewLaunch:
+				w.ToggleLaunchView()
+			case ViewProximity:
+				w.ToggleProximityView()
+			case ViewChase:
+				w.ToggleChaseView()
+			default:
+				return
+			}
+			if under != ViewTop || w.ViewMode != ViewTop {
+				t.Errorf("map under = %v, after the view's key %v, want top", under, w.ViewMode)
+			}
+		})
+	}
+}
+
+// A vessel saved on its pad stays in the view it was saved in: the first tick
+// does not pull it into the launch view, nor forget where V leads back.
+func TestRestoreViewSurvivesFirstTickOnThePad(t *testing.T) {
+	for _, view := range []string{"top", "launch"} {
+		w := navPadWorld(t)
+		w.RestoreView(view, "top")
+		w.Tick()
+		if w.ViewMode.String() != view || w.MapView() != ViewTop {
+			t.Errorf("saved in %s: view %v over %v after a tick", view, w.ViewMode, w.MapView())
+		}
+	}
+}
+
+// A spectate focus is not on the wire: it loads as your own vessel.
+func TestRestoreViewDropsGhostFocus(t *testing.T) {
+	w := mustWorld(t)
+	w.Focus = Focus{Kind: FocusGhost}
+	w.RestoreView("top", "top")
+	if w.Focus != (Focus{Kind: FocusCraft}) {
+		t.Errorf("focus = %+v, want your vessel", w.Focus)
+	}
+}

@@ -1783,3 +1783,98 @@ func TestTypedPointRoundTrips(t *testing.T) {
 		}
 	}
 }
+
+// #1135: the view and every kind of zoom survive a save exactly.
+func TestViewAndZoomsRoundtrip(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	trip := func() *sim.World {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "save.json")
+		if err := save.Save(w, path); err != nil {
+			t.Fatal(err)
+		}
+		got, err := save.Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	for _, m := range []sim.ViewMode{sim.ViewFollow, sim.ViewTilted, sim.ViewTop, sim.ViewRight,
+		sim.ViewBottom, sim.ViewLeft, sim.ViewOrbitFlat, sim.ViewLaunch, sim.ViewChase} {
+		w.ViewMode = m
+		got := trip()
+		if got.ViewMode != m || got.Focus != w.Focus {
+			t.Errorf("saved %v focus %+v: loaded %v %+v", m, w.Focus, got.ViewMode, got.Focus)
+		}
+	}
+	// Proximity needs a vessel to aim at.
+	other := *w.ActiveCraft()
+	other.ID = w.ActiveCraft().ID + 1
+	other.State.R.X += 500
+	w.Crafts = append(w.Crafts, &other)
+	w.SetTargetCraft(1)
+	w.ViewMode = sim.ViewProximity
+	if got := trip(); got.ViewMode != sim.ViewProximity {
+		t.Errorf("saved proximity: loaded %v", got.ViewMode)
+	}
+
+	craft := sim.Target{Kind: sim.TargetCraft, CraftID: other.ID}
+	w.Zooms = nil
+	for i, slot := range []sim.ZoomSlot{
+		{Focus: sim.Focus{Kind: sim.FocusCraft}},
+		{Focus: sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}},
+		{SystemIdx: 1, Focus: sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}},
+		{Target: craft, Proximity: true},
+		{Target: sim.Target{Kind: sim.TargetSite, SiteID: 4, LZ: 2}, Proximity: true},
+		{Target: craft, Chase: true},
+		{Target: sim.Target{Kind: sim.TargetCraft, CraftID: 999}, Proximity: true}, // vessel gone
+		{Focus: sim.Focus{Kind: sim.FocusBody, BodyIdx: 999}},                      // body gone
+	} {
+		w.SetZoom(slot, 1.25*1.25/float64(3*i+1))
+	}
+	w.ActiveCraft().LaunchZoom = 1.0 / 3
+	got := trip()
+	if !reflect.DeepEqual(got.Zooms, w.Zooms) {
+		t.Errorf("zooms\n got %+v\nwant %+v", got.Zooms, w.Zooms)
+	}
+	if got.ActiveCraft().LaunchZoom != 1.0/3 {
+		t.Errorf("LaunchZoom = %v, want 1/3", got.ActiveCraft().LaunchZoom)
+	}
+}
+
+// A v29 save names no view: Follow on the active vessel, no zooms.
+func TestV29SaveOpensInFollowOnYourVessel(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	path := filepath.Join(t.TempDir(), "save.json")
+	if err := save.Save(w, path); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	var f map[string]any
+	if err := json.Unmarshal(raw, &f); err != nil {
+		t.Fatal(err)
+	}
+	f["version"] = 29
+	p := f["payload"].(map[string]any)
+	delete(p, "view")
+	delete(p, "map_view")
+	raw, _ = json.Marshal(f)
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := save.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ViewMode != sim.ViewFollow || got.Focus != (sim.Focus{Kind: sim.FocusCraft}) || got.ViewSaved || got.Zooms != nil {
+		t.Errorf("view %v focus %+v saved %v zooms %v", got.ViewMode, got.Focus, got.ViewSaved, got.Zooms)
+	}
+}

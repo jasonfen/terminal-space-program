@@ -264,3 +264,57 @@ func TestQuicksaveFlashIsBasename(t *testing.T) {
 	}
 }
 
+// #1135 through the App: zoom, save, look elsewhere, load, and the screen is
+// drawn at the saved scale again; a new process drops its new-game scale for it.
+func TestLoadRestoresViewAndZoomOnScreen(t *testing.T) {
+	testStateDirs(t)
+	start := func() *App {
+		a, err := New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+		return a
+	}
+	// The label of the view and the scale bar sit on the canvas's last row.
+	footer := func(a *App) string {
+		for _, l := range strings.Split(a.View().Content, "\n") {
+			if i := strings.Index(l, "├"); i >= 0 && strings.Contains(l, "view:") {
+				return strings.Fields(l[:i])[1] + l[i:]
+			}
+		}
+		t.Fatalf("no view row in:\n%s", a.View().Content)
+		return ""
+	}
+	press := func(a *App, keys ...rune) {
+		for _, k := range keys {
+			a.Update(keytest.Runes([]rune{k}))
+			a.View()
+		}
+	}
+	a := start()
+	a.View()
+	press(a, 'v', '-', '-', '-') // Right -> the next projection, zoomed out
+	want := footer(a)
+	info, err := save.WriteNamed(a.world, "zoomed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	press(a, '+', '+', '+', '+', '+')
+	if footer(a) == want {
+		t.Fatalf("fixture: zooming did not change %q", want)
+	}
+	if err := a.LoadSaveID(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := footer(a); got != want {
+		t.Errorf("load over a running game: %q, want %q", got, want)
+	}
+	b := start() // a fresh process has the new-game opening scale still to use
+	if err := b.LoadSaveID(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := footer(b); got != want {
+		t.Errorf("load before the first frame: %q, want %q", got, want)
+	}
+}
