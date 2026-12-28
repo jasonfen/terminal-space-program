@@ -265,7 +265,7 @@ var helpSections = []helpSection{
 		}},
 		{"ASCENT AND ORBIT", [][2]string{
 			{"L", "ascent from the pad or in flight: type an altitude; asks first; again: stop"},
-			{"↑ / ↓ (ascent)", "turn the plane it holds; ←/→ do nothing; a hold key, z x Z X or b takes the vessel back"},
+			{"↑ / ↓ (under L)", "turn the autopilot's plane; it flies the pitch, so ←/→ trim only by hand; a hold key, z x Z X or b takes over"},
 			{"alt+l", "orbit altitude (electric vessel; asks first, any warp; again: stop); ordinary engine: COMSAT SPACING"},
 			{"alt+l (batch)", "released batch: spreads every satellite evenly round the orbit; on the carrier again: stop the spread"},
 		}},
