@@ -53,6 +53,7 @@ func helpPhraseRows() []helpPhrase {
 		views = append(views, m.Label())
 	}
 	return []helpPhrase{
+		{name: "slash finds across help", section: "GENERAL", token: "/ (in help)", has: []string{"every help page", "enter opens", "esc"}, doc: []string{"| `/` (in `F1`) |"}},
 		// #423: q quits only inside the pause menu; on the flight screen it is radial+.
 		{name: "no bare q in GENERAL", section: "GENERAL", token: "q", absent: true},
 		{name: "q is menu-scoped quit", token: "q", sectionHasFold: "menu", has: []string{"quit"}},
