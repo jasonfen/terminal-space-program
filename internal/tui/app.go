@@ -2849,11 +2849,11 @@ func (a *App) answerQuit(id string) (tea.Model, tea.Cmd) {
 		}
 		// Likewise the pause menu's own hold (B11 / G9 Q6): quitting from
 		// the menu must save the flight as it was running, not as a frozen
-		// world that autosave's paused-world guard would skip.
+		// world.
 		if a.menuHeld {
 			a.world.Clock.Paused = a.menuPrevPaused
 		}
-		a.autosave()
+		a.persistNow() // paused or not: the row says save (errors have no surface left to show on)
 		a.world.CloseRecording()
 		return a, tea.Quit
 	case screens.QuitRowNoSave:
@@ -3274,38 +3274,17 @@ func (a *App) askQuickload() {
 		})
 }
 
-// autosave persists on quit into the rotating autosave ring (v0.26 /
-// ADR 0033 §E) — never the named lane, never the legacy single slot.
-// Errors are swallowed: the user is leaving and there's no surface to flash
-// one on.
-//
-// Skips a paused world (#474 follow-up): maybeAutosave's periodic lane
-// already refuses to fire on a frozen sim (nothing has changed since
-// the last snapshot), but the on-quit write never got the same guard —
-// repeated quits from a frozen sim could fill all three ring slots
-// with near-identical snapshots and evict a state worth keeping.
-func (a *App) autosave() {
-	if a.world.Clock.Paused {
-		return
-	}
-	a.persistNow()
-}
-
 // PersistNow writes the world through whichever persistence surface this
 // App is wired to — the per-player sink in a guest session, the local
 // autosave ring otherwise. It exists for the serve layer's admin
 // drain-and-restart (v0.30 S4), which leaves the process via os.Exit and
-// so never reaches the quit path's autosave. Deliberately bypasses
-// autosave's paused-world guard above: os.Exit gives this exactly one
-// chance to write, whatever the sim's pause state, and it must always
-// take it — a restart mid-pause must not silently stop persisting.
+// so never reaches the quit path's write. It writes paused or not: a restart
+// mid-pause must not silently stop persisting.
 // Call it on the Bubble Tea update goroutine: it reads the live world.
 func (a *App) PersistNow() error { return a.persistNow() }
 
-// persistNow is the unconditional write shared by autosave (once past
-// its paused-world guard), PersistNow and Main menu (no guard). Never call
-// this directly from a quit path — go through autosave so the guard
-// applies.
+// persistNow is the write shared by Save and quit, Main menu, the periodic
+// autosave and PersistNow. Only the periodic lane skips a paused world.
 func (a *App) persistNow() error {
 	// The one door to every autosave: with no flight begun the World is not
 	// the player's, and writing it would replace their Continue (ADR 0082).

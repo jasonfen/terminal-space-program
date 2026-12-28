@@ -206,7 +206,7 @@ func TestQuickloadEmptyLanePointsToAutosave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.autosave() // a quit-style autosave lands in the ring; no quicksave
+	a.persistNow() // a quit-style autosave lands in the ring; no quicksave
 	old := a.world
 
 	a.Update(keytest.Code(tea.KeyF9))
