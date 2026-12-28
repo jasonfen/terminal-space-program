@@ -1,6 +1,8 @@
 package screens
 
 import (
+	"strings"
+
 	"github.com/jasonfen/terminal-space-program/internal/version"
 )
 
@@ -36,15 +38,17 @@ type StartRow struct {
 	Note   string
 }
 
-var startLabels = map[StartAction]string{
-	StartContinue:    "Continue",
-	StartNewFlight:   "New flight",
-	StartLoad:        "Load a game",
-	StartMultiplayer: "Multiplayer",
-	StartBuild:       "Build a vessel",
-	StartSettings:    "Settings",
-	StartHelp:        "Help",
-	StartQuit:        "Quit",
+// startLabels is each row's shortcut, the pause menu's own letter where it has
+// the same row, and its label.
+var startLabels = map[StartAction]struct{ key, label string }{
+	StartContinue:    {"c", "Continue"},
+	StartNewFlight:   {"n", "New flight"},
+	StartLoad:        {"l", "Load a game"},
+	StartMultiplayer: {"O", "Multiplayer"},
+	StartBuild:       {"b", "Build a vessel"},
+	StartSettings:    {"t", "Settings"},
+	StartHelp:        {"h", "Help"},
+	StartQuit:        {"q", "Quit"},
 }
 
 func NewStartMenu(th Theme) *StartMenu { return &StartMenu{theme: th} }
@@ -77,8 +81,11 @@ func (s *StartMenu) HandleKey(key string) StartAction {
 		s.cursor = (s.cursor + 1) % n
 	case "enter":
 		return s.rows[s.cursor].Action
-	case "q", "Q":
-		return StartQuit
+	}
+	for _, r := range s.rows {
+		if strings.EqualFold(key, startLabels[r.Action].key) {
+			return r.Action
+		}
 	}
 	return StartNone
 }
@@ -92,11 +99,12 @@ func (s *StartMenu) Wheel(delta int) {
 func (s *StartMenu) Render(width, height int) string {
 	rows := make([]listRow, len(s.rows))
 	for i, r := range s.rows {
-		rows[i] = listRow{text: padCells(startLabels[r.Action], 19), note: r.Note}
+		l := startLabels[r.Action]
+		rows[i] = listRow{text: padCells(l.label, 19), note: padCells(l.key, 5) + r.Note}
 	}
 	head := s.Head
 	head.Clock = s.theme.Dim.Render(version.Version)
 	return openPage(s.theme, width, height, head, s.theme.Title.Render("Terminal Space Program"), "",
 		append([]string{""}, renderList(s.theme, rows, s.cursor, pageBodyHeight(height)-1)...),
-		[]keyHint{{"↑/↓", "move"}, {"enter", "choose"}, {"q", "quit"}})
+		[]keyHint{{"↑/↓", "move"}, {"enter", "choose"}})
 }

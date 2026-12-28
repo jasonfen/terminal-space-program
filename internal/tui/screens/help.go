@@ -77,7 +77,7 @@ var helpSections = []helpSection{
 		{"in Settings", "sections Display, Chips, Gameplay, Saves, Keyboard: tab / shift+tab change section, ↑ / ↓ (j / k) pick a row; ↑ from the first row reaches the section names, then ← / → change section"},
 		{"Settings: change", "← / → step the value both ways; space or enter step it forward or tick the box; the wheel scrolls; esc back"},
 		{"Keyboard section", "QWERTY / QWERTZ (moves letters only)"},
-		{"start menu", "what a solo game opens on: ↑ / ↓ and enter choose, q quits; nothing autosaves until a flight begins"},
+		{"start menu", "what a solo game opens on: ↑ / ↓ and enter choose, or the letter beside a row (c n l O b t h q); nothing autosaves until a flight begins"},
 		{"Continue", "the newest autosave that loads, or the flight Main menu left; hosting from here begins it first"},
 	}},
 	{"CAMERA & VIEW", [][2]string{

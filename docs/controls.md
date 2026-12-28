@@ -155,6 +155,7 @@ Help, Quit. Nothing autosaves until a flight begins. SSH guests never see it.
 |---|---|
 | `↑` / `↓`, `j` / `k` | Pick a row (the wheel does too) |
 | `Enter` | Open it |
+| `c` `n` `l` `O` `b` `t` `h` | Continue, New flight, Load, Multiplayer, Build, Settings, Help: the letter beside each row, the same as in the pause menu |
 | `q` | Quit, asking nothing |
 | `Esc` | On a screen opened from here: back here, the cursor where it was |
 

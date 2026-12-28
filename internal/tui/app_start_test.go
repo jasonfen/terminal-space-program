@@ -184,7 +184,7 @@ func TestStartMenuContinue(t *testing.T) {
 	saved := flownAutosave(t)
 	a = startApp(t)
 	out := startScreen(a)
-	for _, want := range []string{"▸ Continue", "Apollo TLI-1, saved ", "1 save", "Apollo TLI, 500 km over the Earth", "[↑/↓] move · [enter] choose · [q] quit"} {
+	for _, want := range []string{"▸ Continue", "Apollo TLI-1, saved ", "1 save", "Apollo TLI, 500 km over the Earth", "[↑/↓] move · [enter] choose"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("start menu lacks %q:\n%s", want, out)
 		}
@@ -470,5 +470,37 @@ func TestSettingsStepBothWaysAndPersist(t *testing.T) {
 	s := b.orbitView.Settings()
 	if s.LookMode() != want[0] || s.GroundMode() != want[1] || s.EmptyReadingsMode() != want[2] || string(b.layout) != want[len(want)-1] {
 		t.Errorf("restart lost settings: %v %v %v %v", s.LookMode(), s.GroundMode(), s.EmptyReadingsMode(), b.layout)
+	}
+}
+
+// Every start menu row has a letter, shown beside it, that does what enter on
+// the row does; the ones the pause menu shares are the same letters.
+func TestStartMenuLetters(t *testing.T) {
+	testStateDirs(t)
+	flownAutosave(t)
+	for _, c := range []struct {
+		key, label string
+		screen     screenID
+	}{
+		{"c", "Continue", screenOrbit}, {"n", "New flight", screenOrbit}, {"l", "Load a game", screenSaves},
+		{"O", "Multiplayer", screenSession}, {"b", "Build a vessel", screenVAB}, {"t", "Settings", screenSettings},
+		{"h", "Help", screenHelp},
+	} {
+		a := startApp(t)
+		row := ""
+		for _, ln := range strings.Split(startScreen(a), "\n") {
+			if strings.Contains(ln, c.label) {
+				row = ln
+			}
+		}
+		if f := strings.Fields(strings.SplitN(row+" ", c.label, 2)[1]); len(f) == 0 || f[0] != c.key {
+			t.Errorf("%s: row %q does not show %q beside it", c.label, row, c.key)
+		}
+		if a.Update(keyRunes(c.key)); a.active != c.screen {
+			t.Errorf("%s opened screen %v, want %v", c.key, a.active, c.screen)
+		}
+	}
+	if _, cmd := startApp(t).Update(keyRunes("q")); cmd == nil {
+		t.Error("q did not quit")
 	}
 }
