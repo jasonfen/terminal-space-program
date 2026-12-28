@@ -5030,6 +5030,18 @@ func (a *App) wheel(b tea.MouseButton) {
 	if delta == 0 || a.card != nil || a.sizeGated() {
 		return
 	}
+	if a.targetMenuOpen || a.marksCardOpen { // a card over the map: the wheel is its arrows
+		k := "down"
+		if delta < 0 {
+			k = "up"
+		}
+		if a.targetMenuOpen {
+			a.targetMenu.HandleKey(k)
+		} else {
+			a.marksCard.HandleKey(k)
+		}
+		return
+	}
 	switch a.active {
 	case screenHelp:
 		a.help.Wheel(delta)
