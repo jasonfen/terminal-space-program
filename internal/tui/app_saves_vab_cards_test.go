@@ -343,7 +343,7 @@ func TestSavesAndVABCardRowsAreClickTargets(t *testing.T) {
 		// Elsewhere: swallowed, the list rows under the card included.
 		a, before = c.raised(t)
 		a.View()
-		for _, p := range [][2]int{{a.backStart, 0}, {0, 0}, {2, 3}, {4, 5}, {138, 20}, {70, 38}} {
+		for _, p := range [][2]int{{0, 0}, {2, 3}, {4, 5}, {138, 20}, {70, 38}} {
 			mouseClick(a, p[0], p[1])
 			if _, ok := cardUp(a, c.title); !ok {
 				t.Fatalf("%s: a click at %v closed the card", c.name, p)

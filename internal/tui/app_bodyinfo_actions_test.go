@@ -153,8 +153,8 @@ func TestBodyInfoFlashKeepsFooter(t *testing.T) {
 	a, _ := bodyInfoApp(t, "mars")
 	a.width, a.height = 140, 40
 	pressKey(a, 't')
-	v := a.View().Content
-	for _, want := range []string{"target: Mars", "[t] target  [H] transfer  [P] porkchop"} {
+	v := stripANSIForTest(a.View().Content)
+	for _, want := range []string{"target: Mars", "[t] target · [H] transfer · [P] porkchop"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q", want)
 		}

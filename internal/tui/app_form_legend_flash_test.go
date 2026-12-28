@@ -6,7 +6,7 @@ import (
 )
 
 // TestFormLegendSurvivesFlash pins #599: the key legend of spawn
-// and settings (saves and the VAB are open pages now, ADR 0082) rides the form frame's bottom edge, the band a status
+// and settings rode the old form frame's bottom edge, the band a status
 // flash used to overwrite, so for the flash's lifetime the legend was gone.
 // Every form now gets the planner's mechanism (review #555 L1): the flash
 // has a row of its own under the frame. Through the production seam

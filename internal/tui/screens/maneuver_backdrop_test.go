@@ -26,7 +26,7 @@ func TestManeuverPlannerOrbitShowsOverItsPlanet(t *testing.T) {
 	c.State.V = orbital.Vec3{Y: math.Sqrt(mu / r)}
 
 	m := NewManeuver(Theme{})
-	m.Render(w, 120, 40, 0)
+	m.Render(w, 120, 40)
 	earth := render.ColorFor(c.Primary)
 	own, planet := m.canvas.CountColor(render.ColorCurrentOrbit), m.canvas.CountColor(earth)
 	if planet == 0 {

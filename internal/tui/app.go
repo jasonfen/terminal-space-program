@@ -150,9 +150,6 @@ type App struct {
 	pageOut string
 	pageKey openPageKey
 
-	// backStart/backEnd: the [Back] button's display-cell span on the
-	// Title Row of the last form screen rendered (B11 / G9 Q1).
-	backStart, backEnd int
 	// fromMenu: the active screen was opened from the pause menu, so
 	// back returns there (backToOpener).
 	fromMenu bool
@@ -165,8 +162,7 @@ type App struct {
 	// menuHeld: the pause menu owns the clock's pause (openMenu), and
 	// menuPrevPaused is the state to give back on closeMenu.
 	menuHeld, menuPrevPaused bool
-	// menuOriginX/Y: the pause card's top-left, in the screen's body
-	// coordinates (below the Title Row), for click translation.
+	// menuOriginX/Y: the pause card's top-left on screen, for clicks.
 	menuOriginX, menuOriginY int
 
 	orbitView  *screens.OrbitView
@@ -192,19 +188,19 @@ type App struct {
 	// card is the one question on screen (ADR 0054, #633): the quit prompt
 	// or a flight ask (end flight, transpose, deploy, quickload), drawn
 	// over the dimmed screen. nil = no question is up.
-	card     *appCard
+	card *appCard
 	// altBox is the L and alt+l typed-altitude box (ADR 0059 decision 4); altStamp
 	// is what it, or L's comsat spacing list, was opened about, lastRaiseKm the
 	// altitude last typed.
-	altBox      *screens.AltitudeBox
-	altStamp    askContext
+	altBox   *screens.AltitudeBox
+	altStamp askContext
 	// altAscent says the box was opened by L (the ascent), not alt+l;
 	// lastAscentKm is the last altitude typed into it.
 	altAscent    bool
 	lastAscentKm float64
-	lastRaiseKm float64
-	missions *screens.Missions
-	spawn    *screens.SpawnCraft
+	lastRaiseKm  float64
+	missions     *screens.Missions
+	spawn        *screens.SpawnCraft
 
 	// settingsScreen is the v0.13 per-Chip visibility toggle screen. Its
 	// edits write through to orbitView's settings.Settings and persist to
@@ -883,18 +879,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return a, nil
 		}
-		// B11 / G9 Q1: every non-flight screen has the shared Title Row on
-		// row 0 with a [Back] button (the click twin of esc); below it the
-		// screen's own hit-tests see rows counted from the body's top.
-		if a.active != screenOrbit && a.active != screenBoss {
-			if m.Y == 0 {
-				if m.X >= a.backStart && m.X < a.backEnd {
-					return a.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
-				}
-				return a, nil
-			}
-			m.Y--
-		}
 		switch a.active {
 		case screenOrbit:
 			// #456 fix: while ViewLaunch is showing, the Menu/Missions/
@@ -1375,9 +1359,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return a, nil
 				}
 			}
+			editing := a.maneuver.Editing()
 			cmd, done := a.maneuver.HandleKey(m, a.activeCraftNodes())
-			if done {
-				return a, cmd
+			if editing && !done && !a.maneuver.Editing() {
+				a.bindManeuverTarget() // + new node: the edited node's target is not this one's
 			}
 			return a, cmd
 		}
@@ -3124,7 +3109,6 @@ func (a *App) startOrbitAltitude() {
 		a.active = screenOrbit // the list is a chip on the map, as K's is
 		a.altStamp = a.currentAskContext()
 		a.orbitView.OpenSpacingPicker(list)
-		a.flash("comsat spacing: [←→] satellites, [↑↓] laps, Enter plan, Esc close")
 		return
 	}
 	// A member still waiting on its scheduled order is offered "raise this one"
@@ -4735,7 +4719,7 @@ func (a *App) handlePlanRendezvousKey() {
 // rendezvousPickerOpenFlash is the footer line K's picker opens with. Kept
 // under ~105 cells so it fits the 140-cell Design Size floor with room
 // (Wave B review LOW 147: the first wording was 118).
-const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out. [←→↑↓] walk, Enter plant, Esc cancel, then [G] warp to the burn"
+const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out, then [G] warp to the burn"
 
 // handleRendezvousPickerKey routes every keypress while the Rendezvous Planner
 // picker (ADR 0045 S6, #399) is open. Mirrors the chat/end-flight-confirm
@@ -4877,13 +4861,6 @@ func (a *App) viewString() string {
 		return screens.RenderSizeGate(a.width, a.height)
 	}
 	var base string
-	// B11 / G9 Q1: every non-flight screen wears the shared Title Row; its
-	// body is rendered one row shorter to make room for it.
-	// #599: every frame form also leaves the last row blank for the flash
-	// (flashH is the height a form renders at); the maneuver planner keeps
-	// its own reserve (it draws its legend and that blank row itself).
-	bodyH := a.height - 1
-	flashH := bodyH - 1
 	switch a.active {
 	case screenHelp:
 		base = a.openPage(func(h screens.PageHead) string {
@@ -4891,15 +4868,23 @@ func (a *App) viewString() string {
 			return a.help.Render(a.width, a.height, a.layout)
 		})
 	case screenBodyInfo:
-		// The legend that advertises t/H/P rides the frame's bottom edge;
-		// a "target: Mars" flash lands on the Flash Row formScreen leaves
-		// under it (#599), so the legend stays.
-		base = a.formScreen("Body info", a.bodyInfoName(), a.bodyInfo.Render(a.world, a.selectedBody, a.width, flashH))
+		// A "target: Mars" flash takes the page's status line, so the key
+		// line that advertises t/H/P stays (#599).
+		base = a.openPage(func(h screens.PageHead) string {
+			a.bodyInfo.Head = h
+			return a.bodyInfo.Render(a.world, a.selectedBody, a.width, a.height)
+		})
 	case screenManeuver:
 		a.maneuver.SetSettings(a.orbitView.Settings())
-		base = a.formTitled("Maneuver planner", a.maneuver.TitleContext(a.world), a.maneuver.Render(a.world, a.width, bodyH, a.selectedBody))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.maneuver.Head = h
+			return a.maneuver.Render(a.world, a.width, a.height)
+		})
 	case screenPorkchop:
-		base = a.formScreen("Porkchop plot", a.porkchop.TitleContext(), a.porkchop.Render(a.world, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.porkchop.Head = h
+			return a.porkchop.Render(a.world, a.width, a.height)
+		})
 	case screenMenu:
 		base = a.menuOverMap()
 	case screenSpawn:
@@ -4999,15 +4984,15 @@ func (a *App) viewString() string {
 // openPageUp reports a screen drawn as an open page (ADR 0082).
 func (a *App) openPageUp() bool {
 	switch a.active {
-	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession, screenVAB:
+	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession,
+		screenBodyInfo, screenManeuver, screenPorkchop, screenVAB:
 		return true
 	}
 	return false
 }
 
-// openPage draws one: no Title Row, so no [Back] to hit.
+// openPage draws one.
 func (a *App) openPage(render func(screens.PageHead) string) string {
-	a.backStart, a.backEnd = 0, 0
 	h := screens.PageHead{Clock: screens.ClockText(a.screensTheme(), a.world), Back: "fly"}
 	if a.fromMenu || a.atStart {
 		h.Back = "menu"
@@ -5019,8 +5004,8 @@ func (a *App) openPage(render func(screens.PageHead) string) string {
 		h.Status = a.theme.Warning.Render(a.statusMsg)
 	}
 	key := openPageKey{a.active, a.width, a.height, h}
-	// Missions and Multiplayer show live state, which a tick can change.
-	live := a.active == screenMissions || a.active == screenSession
+	// These show live state, which a tick can change.
+	live := a.active == screenMissions || a.active == screenSession || a.active == screenManeuver || a.active == screenBodyInfo
 	if a.pageOut == "" || key != a.pageKey || live {
 		a.pageKey, a.pageOut = key, render(h)
 	}
@@ -5097,29 +5082,10 @@ func (a *App) screensTheme() screens.Theme {
 	}
 }
 
-// formScreen puts the shared Title Row (B11 / G9 Q1) above a non-flight
-// screen's body and records where its [Back] button sits so a click on it
-// can be routed (esc is the keyboard twin).
-func (a *App) formScreen(screen, context, body string) string {
-	// The blank last row is the flash row (#599): a status flash overlays
-	// it (overlayBottomBorder's plain-row fallback), so the legend on the
-	// frame's bottom edge is never covered.
-	return a.formTitled(screen, context, body) + "\n"
-}
-
-// formTitled is formScreen without the reserved flash row, for a screen that
-// already ends in one (the maneuver planner).
-func (a *App) formTitled(screen, context, body string) string {
-	row, bs, be := screens.RenderFormTitleRow(a.screensTheme(), a.world, screen, context, a.width)
-	a.backStart, a.backEnd = bs, be
-	return row + "\n" + body
-}
-
 // menuOverMap draws the pause card centred over the dimmed map (B11 / G9
 // Q6). The flight Title Row stays as it is, reading PAUSED; everything under
 // it goes grey, and the card is spliced in by cell.
 func (a *App) menuOverMap() string {
-	a.backStart, a.backEnd = 0, 0 // no [Back] on the flight bar
 	return a.cardOver(a.flightUnderCard(), a.menu.Render(), screens.MenuCardW)
 }
 
@@ -5141,7 +5107,7 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 	card := strings.Split(cardStr, "\n")
 	// Centre the card in the rows below the Title Row.
 	x, y := a.cardOrigin(cardW, len(card))
-	a.menuOriginX, a.menuOriginY = x, y-1
+	a.menuOriginX, a.menuOriginY = x, y
 	dim := a.theme.Dim
 	// One clear cell all round the card (B11 review L11): without it a map
 	// box border meets the card corner (`╭───╭`). The margin is real spaces,
@@ -5171,15 +5137,6 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 		lines[i] = dim.Render(plain)
 	}
 	return strings.Join(lines, "\n")
-}
-
-// bodyInfoName is the selected body's name for the Body info Title Row.
-func (a *App) bodyInfoName() string {
-	sys := a.world.System()
-	if a.selectedBody >= 0 && a.selectedBody < len(sys.Bodies) {
-		return sys.Bodies[a.selectedBody].EnglishName
-	}
-	return ""
 }
 
 // overlayBottomBorder embeds overlay (already styled) into the final row
@@ -5368,7 +5325,7 @@ func (a *App) doPlanDeorbit() {
 		return
 	}
 	plan, err := a.world.PlanDeorbitAndEngage() // playtest P3: N is the "land itself" key
-	if plan == nil && err == nil { // already descending: engaged from here, no new burn
+	if plan == nil && err == nil {              // already descending: engaged from here, no new burn
 		a.flash("Site+ auto: landing from here")
 		return
 	}
@@ -5535,7 +5492,6 @@ func (a *App) doPlanCircularize() {
 	a.active = screenOrbit // the card is a chip on the map, as K's is
 	a.altStamp = a.currentAskContext()
 	a.orbitView.OpenCircularizePicker(card)
-	a.flash("circularize: [↑↓] point, Enter plant, Esc close")
 }
 
 // plantCircularize plants the high-point or low-point burn and flashes it.

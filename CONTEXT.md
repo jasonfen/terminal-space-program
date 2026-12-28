@@ -1125,11 +1125,11 @@ _Avoid_: Predictor (that's the internal package name, not the player-facing
 artifact), Preview Orbit, Predicted Orbit.
 
 **Plan Cursor** (grilled 2026-09-04, #428):
-The highlighted row of the planner's PLANNED NODES list, moved with
-↑/↓. The Projected Orbit is always the orbit after the Node under the
+The highlighted row of the planner's Planned nodes list. ↑/↓ move one ▸
+through the fields and then this list. The Projected Orbit is always the orbit after the Node under the
 Plan Cursor; Enter loads that Node for editing (the header says which),
 ctrl+d deletes it. The list ends with a blank **new-node row**: with the
-cursor there the panel projects the form's **Draft** (the not-yet-planted
+cursor there or on a field the panel projects the form's **Draft** (the not-yet-planted
 values in the fields) and is labelled as such. A Draft is never shown as
 if it were a planted Node. Clearing every Node is ctrl+k only; `c` in
 the planner refuses and points at ctrl+k, so a flight-view letter
@@ -1151,8 +1151,8 @@ does not refuse).
 **Quick Plans**:
 The block in the planner listing the one-key planners (`H` transfer,
 `I` plane match, `C` circularize, `K` rendezvous, `P` porkchop, `R`
-refine) that are legal right now, each dimmed with its reason when its
-precondition isn't met ("[K] rendezvous — needs a vessel target").
+refine) that are legal right now, each dimmed when its precondition isn't met.
+Pressing a dimmed one's key says why.
 Pressing the key inside the planner does exactly what it does on the
 map. The planner is the one screen that knows every way to plan a Burn.
 _Avoid_: Auto-planners (bare), Shortcuts, Macros.

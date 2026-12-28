@@ -159,9 +159,10 @@ var helpSections = []helpSection{
 	}},
 	{"PLAN BURNS", [][2]string{
 		{"m", "open the maneuver planner"},
-		{"↑ / ↓", "planner: move the Plan Cursor through PLANNED NODES"},
-		{"enter", "planner: cursor on an unloaded node loads it for editing; otherwise commits the form"},
-		{"ctrl+d", "planner: delete the node under the Plan Cursor"},
+		{"↑ / ↓", "planner: move through the fields, then the planned nodes and + new node; tab moves through the fields only"},
+		{"pgup / pgdn", "planner: scroll the column when the screen is too short for it"},
+		{"enter", "planner: on a planted node loads it for editing, on + new node starts a fresh one, anywhere else plants the burn"},
+		{"ctrl+d", "planner: delete the node under the cursor, or the one you are editing"},
 		{"ctrl+k", "planner: clear ALL planned nodes for the active vessel"},
 		{"c", "planner: refuses (on the map it is the throttle target), clear all is ctrl+k"},
 		{"H", "plant transfer to [t] target (plane-aware); refuses if a burn is planted (clear in [m]) or for another planet's moon"},

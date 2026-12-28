@@ -62,29 +62,20 @@ func (v *OrbitView) buildSpacingPickerChip() []string {
 		return nil
 	}
 	lines := []string{
-		v.theme.Primary.Render("COMSAT SPACING") + "  period " + secondsPeriod(p.list.PeriodSec),
+		v.theme.Title.Render("Comsat spacing") + "  period " + secondsPeriod(p.list.PeriodSec),
 		fmt.Sprintf("  ← %d satellites, %s apart →", p.list.Satellites, readout.Angle(360/float64(p.list.Satellites))),
 		"  laps  phasing period        Δv     time",
 	}
 	for i, r := range p.list.Rows {
-		marker := " "
-		if i == p.rowIdx {
-			marker = ">"
-		}
 		tail := readout.Duration(r.Time.Truncate(time.Second))
 		if r.Reason != "" {
 			tail = "(" + r.Reason + ")"
 		}
 		dv, unit, _ := strings.Cut(readout.DeltaV(r.DV), " ")
-		body := fmt.Sprintf("%s %4d  %s %6s %s  %s", marker, r.Laps, padRightCells(secondsPeriod(r.PeriodSec), 14), dv, unit, tail)
-		switch {
-		case i == p.rowIdx:
-			body = v.theme.Primary.Render(body)
-		case r.Reason != "":
-			body = v.theme.Dim.Render(body)
-		}
-		lines = append(lines, body)
+		body := fmt.Sprintf("%4d  %s %6s %s  %s", r.Laps, padRightCells(secondsPeriod(r.PeriodSec), 14), dv, unit, tail)
+		lines = append(lines, v.pickerRow(body, i == p.rowIdx, r.Reason != ""))
 	}
 	all := p.list.Rows[p.rowIdx].DV * float64(p.list.Satellites-1)
-	return append(lines, "  "+readout.DeltaV(all)+" in all")
+	lines = append(lines, "  "+readout.DeltaV(all)+" in all")
+	return v.pickerKeys(lines, "[←/→] sats  [↑/↓] laps  [enter] plan  [esc] close")
 }
