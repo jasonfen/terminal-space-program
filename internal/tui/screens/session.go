@@ -819,7 +819,7 @@ func (s *SessionScreen) Render(w *sim.World, width, height int) string {
 	avail := width - 2*pageMargin
 	if len(asks) > 0 {
 		for _, ln := range wrapFooterHints("asks first:  "+strings.Join(asks, "  "), avail) {
-			above = append(above, strings.Repeat(" ", pageMargin)+s.theme.Warning.Render(ln))
+			above = append(above, s.theme.Warning.Render(ln))
 		}
 	}
 	for len(main) > 0 {
@@ -830,7 +830,7 @@ func (s *SessionScreen) Render(w *sim.World, width, height int) string {
 		if n == len(main) {
 			break
 		}
-		above = append(above, strings.Repeat(" ", pageMargin)+keyLine(s.theme, main[:n]))
+		above = append(above, keyLine(s.theme, main[:n]))
 		main = main[n:]
 	}
 

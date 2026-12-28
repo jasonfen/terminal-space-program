@@ -150,9 +150,6 @@ type App struct {
 	pageOut string
 	pageKey openPageKey
 
-	// backStart/backEnd: the [Back] button's display-cell span on the
-	// Title Row of the last form screen rendered (B11 / G9 Q1).
-	backStart, backEnd int
 	// fromMenu: the active screen was opened from the pause menu, so
 	// back returns there (backToOpener).
 	fromMenu bool
@@ -165,8 +162,7 @@ type App struct {
 	// menuHeld: the pause menu owns the clock's pause (openMenu), and
 	// menuPrevPaused is the state to give back on closeMenu.
 	menuHeld, menuPrevPaused bool
-	// menuOriginX/Y: the pause card's top-left, in the screen's body
-	// coordinates (below the Title Row), for click translation.
+	// menuOriginX/Y: the pause card's top-left on screen, for clicks.
 	menuOriginX, menuOriginY int
 
 	orbitView  *screens.OrbitView
@@ -192,19 +188,19 @@ type App struct {
 	// card is the one question on screen (ADR 0054, #633): the quit prompt
 	// or a flight ask (end flight, transpose, deploy, quickload), drawn
 	// over the dimmed screen. nil = no question is up.
-	card     *appCard
+	card *appCard
 	// altBox is the L and alt+l typed-altitude box (ADR 0059 decision 4); altStamp
 	// is what it, or L's comsat spacing list, was opened about, lastRaiseKm the
 	// altitude last typed.
-	altBox      *screens.AltitudeBox
-	altStamp    askContext
+	altBox   *screens.AltitudeBox
+	altStamp askContext
 	// altAscent says the box was opened by L (the ascent), not alt+l;
 	// lastAscentKm is the last altitude typed into it.
 	altAscent    bool
 	lastAscentKm float64
-	lastRaiseKm float64
-	missions *screens.Missions
-	spawn    *screens.SpawnCraft
+	lastRaiseKm  float64
+	missions     *screens.Missions
+	spawn        *screens.SpawnCraft
 
 	// settingsScreen is the v0.13 per-Chip visibility toggle screen. Its
 	// edits write through to orbitView's settings.Settings and persist to
@@ -882,18 +878,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 			}
 			return a, nil
-		}
-		// B11 / G9 Q1: every non-flight screen has the shared Title Row on
-		// row 0 with a [Back] button (the click twin of esc); below it the
-		// screen's own hit-tests see rows counted from the body's top.
-		if a.active != screenOrbit && a.active != screenBoss {
-			if m.Y == 0 {
-				if m.X >= a.backStart && m.X < a.backEnd {
-					return a.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
-				}
-				return a, nil
-			}
-			m.Y--
 		}
 		switch a.active {
 		case screenOrbit:
@@ -4872,9 +4856,6 @@ func (a *App) viewString() string {
 		return screens.RenderSizeGate(a.width, a.height)
 	}
 	var base string
-	// The VAB still wears the Title Row: its frame renders one row shorter for
-	// it, and one more for the flash row (#599).
-	flashH := a.height - 2
 	switch a.active {
 	case screenHelp:
 		base = a.openPage(func(h screens.PageHead) string {
@@ -4922,7 +4903,10 @@ func (a *App) viewString() string {
 			return a.start.Render(a.width, a.height)
 		})
 	case screenVAB:
-		base = a.formScreen(a.vab.TitleScreen(), "", a.vab.Render(a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.vab.Head = h
+			return a.vab.Render(a.width, a.height)
+		})
 	case screenSaves:
 		base = a.openPage(func(h screens.PageHead) string {
 			a.saves.Head = h
@@ -4996,15 +4980,14 @@ func (a *App) viewString() string {
 func (a *App) openPageUp() bool {
 	switch a.active {
 	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession,
-		screenBodyInfo, screenManeuver, screenPorkchop:
+		screenBodyInfo, screenManeuver, screenPorkchop, screenVAB:
 		return true
 	}
 	return false
 }
 
-// openPage draws one: no Title Row, so no [Back] to hit.
+// openPage draws one.
 func (a *App) openPage(render func(screens.PageHead) string) string {
-	a.backStart, a.backEnd = 0, 0
 	h := screens.PageHead{Clock: screens.ClockText(a.screensTheme(), a.world), Back: "fly"}
 	if a.fromMenu || a.atStart {
 		h.Back = "menu"
@@ -5047,6 +5030,8 @@ func (a *App) wheel(b tea.MouseButton) {
 		a.help.Wheel(delta)
 	case screenSaves:
 		a.saves.Wheel(delta)
+	case screenVAB:
+		a.vab.Wheel(delta)
 	case screenSettings:
 		a.settingsScreen.Wheel(delta)
 	case screenStart:
@@ -5092,29 +5077,10 @@ func (a *App) screensTheme() screens.Theme {
 	}
 }
 
-// formScreen puts the shared Title Row (B11 / G9 Q1) above a non-flight
-// screen's body and records where its [Back] button sits so a click on it
-// can be routed (esc is the keyboard twin).
-func (a *App) formScreen(screen, context, body string) string {
-	// The blank last row is the flash row (#599): a status flash overlays
-	// it (overlayBottomBorder's plain-row fallback), so the legend on the
-	// frame's bottom edge is never covered.
-	return a.formTitled(screen, context, body) + "\n"
-}
-
-// formTitled is formScreen without the reserved flash row, for a screen that
-// already ends in one (the maneuver planner).
-func (a *App) formTitled(screen, context, body string) string {
-	row, bs, be := screens.RenderFormTitleRow(a.screensTheme(), a.world, screen, context, a.width)
-	a.backStart, a.backEnd = bs, be
-	return row + "\n" + body
-}
-
 // menuOverMap draws the pause card centred over the dimmed map (B11 / G9
 // Q6). The flight Title Row stays as it is, reading PAUSED; everything under
 // it goes grey, and the card is spliced in by cell.
 func (a *App) menuOverMap() string {
-	a.backStart, a.backEnd = 0, 0 // no [Back] on the flight bar
 	return a.cardOver(a.flightUnderCard(), a.menu.Render(), screens.MenuCardW)
 }
 
@@ -5136,7 +5102,7 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 	card := strings.Split(cardStr, "\n")
 	// Centre the card in the rows below the Title Row.
 	x, y := a.cardOrigin(cardW, len(card))
-	a.menuOriginX, a.menuOriginY = x, y-1
+	a.menuOriginX, a.menuOriginY = x, y
 	dim := a.theme.Dim
 	// One clear cell all round the card (B11 review L11): without it a map
 	// box border meets the card corner (`╭───╭`). The margin is real spaces,
@@ -5354,7 +5320,7 @@ func (a *App) doPlanDeorbit() {
 		return
 	}
 	plan, err := a.world.PlanDeorbitAndEngage() // playtest P3: N is the "land itself" key
-	if plan == nil && err == nil { // already descending: engaged from here, no new burn
+	if plan == nil && err == nil {              // already descending: engaged from here, no new burn
 		a.flash("Site+ auto: landing from here")
 		return
 	}

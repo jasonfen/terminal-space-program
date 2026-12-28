@@ -153,8 +153,8 @@ var funcDeclRe = regexp.MustCompile(`^func (?:\([^)]*\) )?(\w+)`)
 // as the format argument on the same line. Update this map, not
 // isIspException, when a real Isp call site moves or a new one is added.
 var ispExceptionFuncs = map[string]bool{
-	"vab_render.go:stageHeaderLine": true,
-	"spawn_page.go:renderStack":     true,
+	"vab_render.go:stageHeaderLines": true,
+	"spawn_page.go:renderStack":      true,
 }
 
 // isIspException reports whether a `%.0fs` hit at path:lineNo is

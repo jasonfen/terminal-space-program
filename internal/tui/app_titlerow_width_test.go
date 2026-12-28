@@ -12,8 +12,8 @@ import (
 )
 
 // B11 review fixes (H1, M2, L6): the Title Row must never be wider than the
-// terminal, on any screen, so the clock keeps its column and the way out
-// ([Back] / [Menu] / [Missions]) is never clipped off the edge.
+// terminal, on any flight view, so the clock keeps its column and the way out
+// ([Menu] / [Missions]) is never clipped off the edge.
 
 func titleRowScreens(t *testing.T) []struct {
 	name string
@@ -41,7 +41,6 @@ func titleRowScreens(t *testing.T) []struct {
 			pressO(a)
 		}},
 		{"launch", func(a *App) { a.world.ViewMode = sim.ViewLaunch }},
-		{"vab", func(a *App) { a.active = screenVAB }},
 	}
 }
 
@@ -54,18 +53,8 @@ func TestTitleRowNeverExceedsTheTerminalWidth(t *testing.T) {
 			if w := lipgloss.Width(row); w > sz[0] {
 				t.Errorf("%s %dx%d: Title Row is %d cells, terminal is %d: %q", tc.name, sz[0], sz[1], w, sz[0], row)
 			}
-			wantBtn := "[Back]"
-			if strings.HasPrefix(tc.name, "map") || strings.HasPrefix(tc.name, "proximity") || tc.name == "launch" {
-				wantBtn = "[Missions]"
-			}
-			if !strings.Contains(row, wantBtn) {
-				t.Errorf("%s %dx%d: Title Row lost %s: %q", tc.name, sz[0], sz[1], wantBtn, row)
-			}
-			if wantBtn == "[Back]" {
-				a.View()
-				if got := lipgloss.Width(row[:strings.Index(row, "[Back]")]); got != a.backStart {
-					t.Errorf("%s %dx%d: [Back] drawn at col %d but hit-test starts at %d", tc.name, sz[0], sz[1], got, a.backStart)
-				}
+			if !strings.Contains(row, "[Missions]") {
+				t.Errorf("%s %dx%d: Title Row lost [Missions]: %q", tc.name, sz[0], sz[1], row)
 			}
 		}
 	}

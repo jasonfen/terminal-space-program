@@ -109,30 +109,6 @@ func TestVABInspectorFollowsFocusedColumn(t *testing.T) {
 	}
 }
 
-// TestVABInspectorIsWholeBox (#501): the inspector has a closing bottom edge
-// and a right edge on every row, at one consistent width.
-func TestVABInspectorIsWholeBox(t *testing.T) {
-	v := NewVAB(Theme{})
-	v.Reset(testVABComps())
-	lines := v.renderInspector(40)
-	if len(lines) < 3 {
-		t.Fatalf("inspector too short: %v", lines)
-	}
-	if !strings.HasPrefix(lines[len(lines)-1], "╰") || !strings.HasSuffix(lines[len(lines)-1], "╯") {
-		t.Errorf("no bottom edge: %q", lines[len(lines)-1])
-	}
-	for _, l := range lines {
-		if lipgloss.Width(l) != 40 {
-			t.Errorf("row width %d != 40: %q", lipgloss.Width(l), l)
-		}
-	}
-	for _, l := range lines[1 : len(lines)-1] {
-		if !strings.HasSuffix(l, "│") {
-			t.Errorf("row lacks right edge: %q", l)
-		}
-	}
-}
-
 // TestVABNamingScreenShowsVehicle (#501): `s` shows the vehicle being named.
 func TestVABNamingScreenShowsVehicle(t *testing.T) {
 	v := NewVAB(Theme{})
@@ -162,16 +138,49 @@ func TestVABVehicleColumnWindowsAroundCursor(t *testing.T) {
 	for _, cursor := range []int{0, len(v.stackRows()) / 2, len(v.stackRows()) - 1} {
 		v.focus = focusStack
 		v.stackCursor = cursor
-		out := v.Render(140, h)
+		out := stripANSI(v.Render(140, h))
 		if n := strings.Count(out, "\n") + 1; n > h {
 			t.Errorf("cursor %d: render is %d rows, want <= %d", cursor, n, h)
 		}
-		if !strings.Contains(out, "→ ") {
-			t.Errorf("cursor %d: cursor marker scrolled out of view", cursor)
-		}
 		r := v.stackRows()[cursor]
-		if r.isHeader() && !strings.Contains(out, fmt.Sprintf("S%d ", r.stageIdx+1)) {
-			t.Errorf("cursor %d: its stage header S%d not visible", cursor, r.stageIdx+1)
+		want := "‹ " // a component row's cursor
+		if r.isHeader() {
+			want = fmt.Sprintf("▸ S%d ", r.stageIdx+1)
 		}
+		if !strings.Contains(out, want) {
+			t.Errorf("cursor %d: its row (%q) scrolled out of view:\n%s", cursor, want, out)
+		}
+	}
+}
+
+// Only the focused column's cursor is bright (ADR 0082); the other keeps a dim
+// ▸, and a typed box leaves neither lit.
+func TestVABOnlyTheFocusedCursorIsBright(t *testing.T) {
+	th := vabColourTheme(t)
+	v := NewVAB(th)
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	v.focusStageInStack(0)
+	mark := func(st lipgloss.Style) string { // st's escape, then the ▸
+		on, _, _ := strings.Cut(st.Render("x"), "x")
+		return on + "▸"
+	}
+	bright, dim := mark(th.Primary), mark(th.Dim)
+	cursors := func() (string, string) {
+		return strings.Join(v.renderPalette(46, 20), "\n"), strings.Join(v.renderVehicleColumn(60, 0), "\n")
+	}
+	pal, veh := cursors()
+	if strings.Contains(pal, bright) || !strings.Contains(pal, dim) || !strings.Contains(veh, bright) {
+		t.Errorf("vehicle focus:\n%q\n%q", pal, veh)
+	}
+	v.HandleKey("tab")
+	pal, veh = cursors()
+	if !strings.Contains(pal, bright) || strings.Contains(veh, bright) || !strings.Contains(veh, dim) {
+		t.Errorf("parts focus:\n%q\n%q", pal, veh)
+	}
+	v.HandleKey("s")
+	pal, veh = cursors()
+	if strings.Contains(pal, bright) || strings.Contains(veh, bright) {
+		t.Errorf("naming: a cursor is still lit:\n%q\n%q", pal, veh)
 	}
 }

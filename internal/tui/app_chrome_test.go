@@ -68,49 +68,6 @@ func TestManeuverScreenKeepsTitleRow(t *testing.T) {
 	}
 }
 
-// TestFormScreensWearTheSharedTitleRow (B11 / G9 Q1+Q2): every screen's row
-// 0 carries the title-case wordmark with the version, the screen name, the
-// clock, and the way out: [Back] on a form, [Menu] on the launch view. A
-// click on [Back] does what esc does.
-func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
-	cases := []struct {
-		name   string
-		screen screenID
-		want   string
-	}{
-		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
-	}
-	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		for _, tc := range cases {
-			a := newChromeApp(t, sz[0], sz[1])
-			a.active = tc.screen
-			row := firstRow(a)
-			if !strings.HasPrefix(row, "Terminal Space Program ") {
-				t.Errorf("%s %dx%d: row 0 %q does not start with the title-case wordmark", tc.name, sz[0], sz[1], row)
-			}
-			if strings.Contains(row, "terminal-space-program") {
-				t.Errorf("%s: row 0 still shows the slug: %q", tc.name, row)
-			}
-			if !strings.Contains(row, tc.want) {
-				t.Errorf("%s %dx%d: row 0 %q missing screen name %q", tc.name, sz[0], sz[1], row, tc.want)
-			}
-			if !clockDateRe.MatchString(row) || !strings.Contains(row, "warp") {
-				t.Errorf("%s %dx%d: row 0 %q has no clock/warp", tc.name, sz[0], sz[1], row)
-			}
-			if !strings.Contains(row, "[Back]") {
-				t.Errorf("%s %dx%d: row 0 %q has no [Back]", tc.name, sz[0], sz[1], row)
-			}
-			// [Back] click == esc: the screen must change.
-			before := a.active
-			a.View()
-			a.Update(tea.MouseClickMsg{X: a.backStart, Y: 0, Button: tea.MouseLeft})
-			if a.active == before {
-				t.Errorf("%s %dx%d: a click on [Back] left the screen on %v", tc.name, sz[0], sz[1], before)
-			}
-		}
-	}
-}
-
 // TestTitleRowClockStaysInOneColumn (B11 / G9 Q1): the row must not change
 // shape between screens, so the clock sits the same distance from the
 // right edge on the map, the launch view and a form (the buttons live in
@@ -191,15 +148,6 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 			t.Errorf("%s: second esc went to %v, want the map", tc.name, a.active)
 		}
 	}
-	// [Back] on the Title Row is the same rule.
-	a := newChromeApp(t, 140, 40)
-	a.active = screenMenu
-	a.applyMenuAction(screens.MenuActionVAB)
-	a.View()
-	a.Update(tea.MouseClickMsg{X: a.backStart, Y: 0, Button: tea.MouseLeft})
-	if a.active != screenMenu {
-		t.Errorf("[Back] from the VAB went to %v, want the pause menu", a.active)
-	}
 	// Key-opened screens go straight back to the map.
 	for _, scr := range []screenID{screenMissions, screenSpawn, screenBodyInfo, screenSession} {
 		a := newChromeApp(t, 140, 40)
@@ -214,7 +162,7 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	// the map, then a real key (F1) opens Help: the map-key line in Update
 	// (app.go, "A key on the map clears any stale menu-opener") must clear
 	// it, so esc goes to the map and not back to the menu.
-	a = newChromeApp(t, 140, 40)
+	a := newChromeApp(t, 140, 40)
 	a.active = screenOrbit
 	a.fromMenu = true
 	a.Update(keytest.Code(tea.KeyF1))
@@ -227,70 +175,19 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	}
 }
 
-// formFrameScreens are the screens that live inside the shared frame
-// (B11 / G9 Q4). The pause menu is a card over the map (Q6) and the
-// maneuver planner keeps its own two-box layout.
-var formFrameScreens = []struct {
-	name   string
-	screen screenID
-	setup  func(a *App) // optional: load what the screen renders
-}{
-	{"vab", screenVAB, nil},
-}
-
-// TestFormsLiveInsideTheSharedFrame (B11 / G9 Q4): through App.View every
-// form is exactly the terminal's size, no row wraps or overflows, the
-// block under the Title Row opens with the rounded frame's top edge and
-// closes with a bottom edge carrying the key legend, and the last screen row
-// is the Flash Row under it (#599): blank, then the flash lands there and
-// the frame, legend included, stays whole.
-func TestFormsLiveInsideTheSharedFrame(t *testing.T) {
-	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		for _, tc := range formFrameScreens {
-			a := newChromeApp(t, sz[0], sz[1])
-			a.active = tc.screen
-			if tc.setup != nil {
-				tc.setup(a)
-			}
-			plain := stripANSIForTest(a.View().Content)
-			lines := strings.Split(plain, "\n")
-			if len(lines) != sz[1] {
-				t.Errorf("%s %dx%d: %d rows, want %d", tc.name, sz[0], sz[1], len(lines), sz[1])
-				continue
-			}
-			for i, ln := range lines {
-				if w := lipgloss.Width(ln); w > sz[0] {
-					t.Errorf("%s %dx%d: row %d is %d cells wide (overflow)", tc.name, sz[0], sz[1], i, w)
-				}
-			}
-			if !strings.HasPrefix(lines[1], "╭") || !strings.HasSuffix(lines[1], "╮") {
-				t.Errorf("%s %dx%d: row 1 is not the frame's top edge: %q", tc.name, sz[0], sz[1], lines[1])
-			}
-			edge := lines[len(lines)-2]
-			if !strings.HasPrefix(edge, "╰─ ") || !strings.HasSuffix(edge, "╯") || !strings.Contains(edge, "[") {
-				t.Errorf("%s %dx%d: bottom edge carries no legend: %q", tc.name, sz[0], sz[1], edge)
-			}
-			if last := lines[len(lines)-1]; strings.TrimSpace(last) != "" {
-				t.Errorf("%s %dx%d: the Flash Row is not blank on a clean form: %q", tc.name, sz[0], sz[1], last)
-			}
-			// A flash takes the Flash Row and leaves the frame whole.
-			a.flash("hello flash")
-			lines = strings.Split(stripANSIForTest(a.View().Content), "\n")
-			if got := lines[len(lines)-2]; got != edge {
-				t.Errorf("%s %dx%d: flash changed the bottom edge:\n got %q\nwant %q", tc.name, sz[0], sz[1], got, edge)
-			}
-			if last := lines[len(lines)-1]; !strings.Contains(last, "hello flash") {
-				t.Errorf("%s %dx%d: flash not on the Flash Row: %q", tc.name, sz[0], sz[1], last)
-			}
-		}
-	}
-}
-
 // TestFormsUseOneCursorAndOneCyclingMark (B11 / G9 Q5): ▸ is the only list
 // cursor, ‹ value › the only "left/right changes this" mark, and ➤ (the
 // vessel's mark on the map) is never a list bullet.
 func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
-	for _, tc := range formFrameScreens {
+	for _, tc := range []struct {
+		name   string
+		screen screenID
+		setup  func(a *App) // optional: load what the screen renders
+	}{
+		{"vab", screenVAB, nil},
+		{"bodyinfo", screenBodyInfo, nil},
+		{"porkchop", screenPorkchop, func(a *App) { a.porkchop.Load(a.world, 1) }},
+	} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
 		if tc.setup != nil {
@@ -302,10 +199,10 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 				t.Errorf("%s: screen still draws %q", tc.name, bad)
 			}
 		}
-		if strings.Contains(plain, "│> ") {
+		if regexp.MustCompile(`(?m)^ *> `).MatchString(plain) {
 			t.Errorf("%s: screen still uses the '>' cursor", tc.name)
 		}
-		if regexp.MustCompile(`│ *→ `).MatchString(plain) {
+		if regexp.MustCompile(`(?m)^ *→ `).MatchString(plain) {
 			t.Errorf("%s: screen still uses the '→' cursor", tc.name)
 		}
 	}
@@ -342,6 +239,28 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 		if !strings.Contains(stripANSIForTest(a.View().Content), "‹ ") {
 			t.Errorf("%s: no ‹ value › cycling mark on screen", tc.name)
 		}
+	}
+}
+
+// A click on the porkchop plot, through the App, picks the cell drawn there.
+func TestPorkchopClickPicksTheCellUnderIt(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	a.porkchop.Load(a.world, 1)
+	a.active = screenPorkchop
+	cursor := func() (col, row int) {
+		for y, ln := range strings.Split(stripANSIForTest(a.View().Content), "\n") {
+			// the plot's bar is on the tof rows only; the cursor is found by moving it
+			if strings.Contains(ln, "tof 160d │") {
+				return lipgloss.Width(ln[:strings.Index(ln, "│")]) + 1, y
+			}
+		}
+		t.Fatal("no tof 160d row")
+		return
+	}
+	col, row := cursor()
+	a.Update(tea.MouseClickMsg{X: col + 5, Y: row, Button: tea.MouseLeft})
+	if out := stripANSIForTest(a.View().Content); !strings.Contains(out, "tof=160d") {
+		t.Errorf("a click on the tof 160d row selected %q", regexp.MustCompile(`selected:.*tof=\d+d`).FindString(out))
 	}
 }
 
@@ -695,12 +614,12 @@ func TestClosingTheMenuRestoresThePreMenuPauseWithNoArm(t *testing.T) {
 }
 
 // TestOpenPagesHaveNoTitleRowBackOrRowClicks (ADR 0082): Saves, F1,
-// Missions and Multiplayer are
+// Missions, Multiplayer and the VAB are
 // open pages: no frame, no [Back], a click does nothing, the wheel moves, the
 // flash takes the status line above the key line, and the clock reads PAUSED.
 func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		for _, key := range []string{"s", "h", "m", "o"} {
+		for _, key := range []string{"s", "h", "m", "o", "b"} {
 			a := newChromeApp(t, sz[0], sz[1])
 			press(a, "esc")
 			press(a, key)
@@ -724,8 +643,13 @@ func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 			if !strings.HasSuffix(lines[1], "PAUSED") {
 				t.Errorf("%q: title row %q does not end with the paused clock", key, lines[1])
 			}
-			if !strings.Contains(lines[sz[1]-3], "hello flash") || !strings.Contains(lines[sz[1]-1], "[esc]") {
-				t.Errorf("%q: status %q / keys %q", key, lines[sz[1]-3], lines[sz[1]-1])
+			// The status, a blank row, then the key lines (the VAB has up to three).
+			keysAt := sz[1] - 1
+			for keysAt > 0 && strings.Contains(lines[keysAt-1], "[") {
+				keysAt--
+			}
+			if !strings.Contains(lines[keysAt-2], "hello flash") || !strings.Contains(strings.Join(lines[keysAt:], " "), "[esc]") {
+				t.Errorf("%q: status %q / keys %q", key, lines[keysAt-2], lines[keysAt:])
 			}
 			before := stripANSIForTest(a.View().Content)
 			for y := 0; y < sz[1]; y++ {
@@ -738,7 +662,7 @@ func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
 			a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
 			// Save mode on a fresh app has the one New save row, and solo
 			// Multiplayer the one hosting row: nowhere to go.
-			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h" || key == "m") {
+			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h" || key == "m" || key == "b") {
 				t.Errorf("%q: wheel moved=%v", key, moved)
 			}
 		}
