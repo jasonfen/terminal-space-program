@@ -105,8 +105,8 @@ func TestMenuRowsAndTheMainMenuDrop(t *testing.T) {
 	m := NewMenu(Theme{})
 	out := m.Render()
 	at := 0
-	for _, want := range []string{"Save Game", "Load Game", "New vessel", "Missions", "Multiplayer",
-		"Build (VAB)", "Settings", "Help", "Main menu", "Quit"} {
+	for _, want := range []string{"Main menu", "▸ Save Game", "Load Game", "New vessel", "Missions", "Multiplayer",
+		"Build (VAB)", "Settings", "Help", "Quit"} {
 		i := strings.Index(out[at:], want)
 		if i < 0 {
 			t.Fatalf("menu lacks %q, or out of order:\n%s", want, out)
@@ -116,10 +116,19 @@ func TestMenuRowsAndTheMainMenuDrop(t *testing.T) {
 	if !strings.Contains(out, "h  F1") || strings.Contains(out, "Keyboard") {
 		t.Errorf("menu rows wrong:\n%s", out)
 	}
+	for key, want := range map[string]MenuAction{"e": MenuActionMainMenu, "enter": MenuActionSave} {
+		if got := m.HandleKey(key); got != want {
+			t.Errorf("%s = %v, want %v", key, got, want)
+		}
+	}
 	m.NoMainMenu = true
+	m.Reset()
 	out = m.Render()
-	if strings.Contains(out, "Main menu") {
-		t.Errorf("Main menu row drawn:\n%s", out)
+	if strings.Contains(out, "Main menu") || !strings.Contains(out, "▸ Save Game") {
+		t.Errorf("Main menu row drawn, or the cursor off Save Game:\n%s", out)
+	}
+	if got := m.HandleKey("e"); got != MenuActionNone {
+		t.Errorf("e with no Main menu row = %v", got)
 	}
 	m.HandleKey("up")
 	m.HandleKey("up")
@@ -157,14 +166,14 @@ func TestMenuQuitFiresDirectlyBothPaths(t *testing.T) {
 
 // TestMenuArrowsMoveHighlightAndEnterOpensRow (ADR 0052 decision 6): up/down
 // walk a highlighted row, enter fires it, the cursor wraps, and Reset puts
-// it back on the first row. Letters keep working as shortcuts.
+// it back on Save. Letters keep working as shortcuts.
 func TestMenuArrowsMoveHighlightAndEnterOpensRow(t *testing.T) {
 	m := NewMenu(Theme{})
 	order := []MenuAction{MenuActionSave, MenuActionLoad, MenuActionNewVessel, MenuActionMissions,
-		MenuActionMultiplayer, MenuActionVAB, MenuActionSettings, MenuActionHelp, MenuActionMainMenu, MenuActionQuit}
+		MenuActionMultiplayer, MenuActionVAB, MenuActionSettings, MenuActionHelp, MenuActionQuit, MenuActionMainMenu}
 
 	if got := m.HandleKey("enter"); got != MenuActionSave {
-		t.Fatalf("enter on a fresh menu = %v, want the first row (Save)", got)
+		t.Fatalf("enter on a fresh menu = %v, want Save", got)
 	}
 	for i, want := range order {
 		if got := m.HandleKey("enter"); got != want {
@@ -174,10 +183,11 @@ func TestMenuArrowsMoveHighlightAndEnterOpensRow(t *testing.T) {
 			t.Errorf("down returned action %v, want None", got)
 		}
 	}
-	// Past the last row it wraps to the first.
+	// Past Quit it wraps to Main menu, then Save again.
 	if got := m.HandleKey("enter"); got != MenuActionSave {
 		t.Errorf("down past the last row did not wrap: enter = %v", got)
 	}
+	m.HandleKey("up")
 	m.HandleKey("up")
 	if got := m.HandleKey("enter"); got != MenuActionQuit {
 		t.Errorf("up from the first row did not wrap to Quit: enter = %v", got)
@@ -249,7 +259,7 @@ func TestMenuRendersHighlightAndKeyedFooter(t *testing.T) {
 func TestMenuHasNoVimCursor(t *testing.T) {
 	m := NewMenu(Theme{})
 	for _, k := range []string{"j", "k"} {
-		if got := m.HandleKey(k); got != MenuActionNone || m.cursor != 0 {
+		if got := m.HandleKey(k); got != MenuActionNone || m.cursor != 1 {
 			t.Errorf("%s moved or fired in the menu (action %v, cursor %d)", k, got, m.cursor)
 		}
 	}

@@ -24,7 +24,7 @@ type Menu struct {
 	theme Theme
 
 	// cursor is the highlighted row (ADR 0052 decision 6): up/down move it,
-	// enter fires it. Indexes menuRows. Reset returns it to the first row.
+	// enter fires it. Indexes rows().
 	cursor int
 
 	// NoMainMenu drops the Main menu row (an SSH guest, or while hosting).
@@ -47,11 +47,21 @@ func (br buttonRange) Hit(col, row int) bool {
 	return br.set && row == br.row && col >= br.colStart && col < br.colEnd
 }
 
-func NewMenu(th Theme) *Menu { return &Menu{theme: th} }
+func NewMenu(th Theme) *Menu {
+	m := &Menu{theme: th}
+	m.Reset()
+	return m
+}
 
-// Reset returns to the first row and forgets the click targets, so a stale
-// hit-test from the previous time the menu was open can't linger.
-func (m *Menu) Reset() { m.cursor, m.btns = 0, nil }
+// Reset puts the cursor on Save Game, not on Main menu above it (enter would
+// leave the flight), and forgets the click targets, so a stale hit-test from the
+// previous time the menu was open can't linger.
+func (m *Menu) Reset() {
+	m.cursor, m.btns = 0, nil
+	if !m.NoMainMenu {
+		m.cursor = 1
+	}
+}
 
 // MenuAction enumerates the menu's outcomes. Returned by HandleKey
 // and HandleClick so the caller (App.Update) can perform the actual
@@ -82,9 +92,9 @@ type menuRow struct {
 
 // menuRows is the row order, top to bottom. The letters are shortcuts that
 // sit beside each row; up/down + enter reach the same actions (ADR 0052
-// decision 6), written as the flight key that opens the same screen. Main
-// menu has none.
+// decision 6), written as the flight key that opens the same screen.
 var menuRows = []menuRow{
+	{"e", "Main menu", MenuActionMainMenu},
 	{"s", "Save Game", MenuActionSave},
 	{"l", "Load Game", MenuActionLoad},
 	{"n", "New vessel", MenuActionNewVessel},
@@ -94,7 +104,6 @@ var menuRows = []menuRow{
 	{"t", "Settings", MenuActionSettings},
 	// #425: a real pointer to the F1 overlay, the actual keybinding list.
 	{"h", "Help", MenuActionHelp},
-	{"", "Main menu", MenuActionMainMenu},
 	{"q", "Quit", MenuActionQuit},
 }
 

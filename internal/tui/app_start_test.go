@@ -265,10 +265,8 @@ func TestMainMenuThenContinueThenNewFlight(t *testing.T) {
 	at := flown.Clock.SimTime
 
 	a.Update(keytest.Code(tea.KeyEsc))
-	for range 8 {
-		a.Update(keytest.Code(tea.KeyDown))
-	}
-	a.Update(keytest.Code(tea.KeyEnter)) // Main menu
+	a.Update(keytest.Code(tea.KeyUp)) // from Save Game to Main menu
+	a.Update(keytest.Code(tea.KeyEnter))
 	if a.active != screenStart || a.menuHeld || flown.Clock.Paused {
 		t.Fatalf("Main menu: screen %v held %v paused %v", a.active, a.menuHeld, flown.Clock.Paused)
 	}
@@ -286,10 +284,7 @@ func TestMainMenuThenContinueThenNewFlight(t *testing.T) {
 	}
 
 	a.Update(keytest.Code(tea.KeyEsc))
-	for range 8 {
-		a.Update(keytest.Code(tea.KeyDown))
-	}
-	a.Update(keytest.Code(tea.KeyEnter))
+	a.Update(keyRunes("e")) // Main menu
 	left := autosaveBytes(t)
 	startRow(t, a, "New flight")
 	w := a.world
@@ -379,6 +374,15 @@ func TestMainMenuRowHiddenForGuestAndHost(t *testing.T) {
 		if (a.active == screenStart) != (name == "solo") {
 			t.Errorf("%s: Main menu action landed on %v", name, a.active)
 		}
+	}
+	// Hosting begun from the menu: the row is gone when you come back to it.
+	a := newChromeApp(t, 140, 40)
+	a.Update(keytest.Code(tea.KeyEsc))
+	a.Update(keyRunes("O"))
+	a.SetOnPersisted(func(*sim.World) {})
+	a.Update(keytest.Code(tea.KeyEsc))
+	if a.active != screenMenu || strings.Contains(startScreen(a), "Main menu") {
+		t.Errorf("back from hosting: screen %v, Main menu still offered:\n%s", a.active, startScreen(a))
 	}
 }
 
