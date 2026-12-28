@@ -32,6 +32,16 @@ type Help struct {
 	// stepping to the index first, so "F1 or esc puts you back" is true.
 	// A digit jump (1-9) drops it: esc then steps to the index (#629 L4).
 	direct bool
+	// The `/` find (help_find.go). layout is the last Render's, so matches are
+	// against the keycaps on screen.
+	find    findLine
+	hit     int // the cursor's result
+	found   bool
+	mark    [2]string
+	jump    bool
+	under   helpView
+	restore *int
+	layout  keylayout.Layout
 }
 
 func NewHelp(th Theme) *Help { return &Help{theme: th, page: helpIndexPage, vp: viewport.New()} }
@@ -72,6 +82,7 @@ var helpSections = []helpSection{
 	{"GENERAL", []helpGroup{
 		{"", [][2]string{
 			{"F1 / ?", "help, opened on the page for the screen you are on; F1 or esc goes back"},
+			{"/ (in help)", "find on every help page: ↑ / ↓ move, enter opens the row's page; esc to the results, again clears"},
 			{"F1 (in a box)", "in a name or number box only F1 opens help (? is typed); what you typed is kept"},
 			{"enter (any screen)", "does the highlighted or typed thing; on the map nothing, except while [j] inspects"},
 			{"esc", "back: a menu-opened screen returns to the menu, a key-opened one returns to the map; on the map: pause menu"},
@@ -630,7 +641,14 @@ func (h *Help) renderRows(layout keylayout.Layout, rows [][2]string, textW int, 
 	for _, r := range rows {
 		token := keylayout.DisplayToken(layout, r[0])
 		lead := strings.Repeat(" ", in) + h.theme.Primary.Render(token) + strings.Repeat(" ", maxInt(1, helpKeyColumn-in-lipgloss.Width(token)))
+		marked := h.found && r == h.mark
 		for i, part := range wrapText(r[1], textW-helpKeyColumn) {
+			if i == 0 && marked {
+				// The opened result: ▸ and one primary run, as a list's cursor row.
+				gap := strings.Repeat(" ", maxInt(1, helpKeyColumn-helpIndent-lipgloss.Width(token)))
+				lines = append(lines, h.theme.Primary.Render("▸ "+token+gap+part))
+				continue
+			}
 			if i > 0 {
 				lead = strings.Repeat(" ", helpKeyColumn)
 			}
@@ -711,12 +729,16 @@ func (h *Help) indexRows() []listRow {
 // Render draws the index or the current page as an open page (ADR 0082),
 // width x height being the whole screen.
 func (h *Help) Render(width, height int, layout keylayout.Layout) string {
+	h.layout = layout
+	if h.find.on {
+		return h.renderFind(width, height)
+	}
 	bodyH := pageBodyHeight(height)
 	count := strconv.Itoa(helpPageCount())
 	if h.page == helpIndexPage {
 		return openPage(h.theme, width, height, h.Head, h.theme.Title.Render("Help"), count+" pages",
 			renderList(h.theme, h.indexRows(), h.cursor, bodyH),
-			[]keyHint{{"↑/↓", "move"}, {"enter", "open"}, {"1-9", "jump"}, {"esc", "close"}})
+			[]keyHint{{"↑/↓", "move"}, {"enter", "open"}, {"1-9", "jump"}, {"/", "find"}, {"esc", "close"}})
 	}
 	textW := width - 2*pageMargin
 	lines := h.bodyLines(layout, textW)
@@ -728,6 +750,7 @@ func (h *Help) Render(width, height int, layout keylayout.Layout) string {
 	h.vp.SetWidth(textW)
 	h.vp.SetHeight(viewH)
 	h.vp.SetContentLines(lines)
+	h.scrollToPending(layout, lines, textW)
 
 	var body []string
 	for _, l := range strings.Split(h.vp.View(), "\n") {
@@ -754,6 +777,14 @@ func (h *Help) pageKeys(scrolls bool) []keyHint {
 	if scrolls {
 		keys = []keyHint{{"↑/↓", "scroll"}, {"PgUp/PgDn", "page"}}
 	}
+	keys = append(keys, keyHint{"/", "find"})
+	if h.found {
+		back := "close"
+		if h.under.direct {
+			back = "back to where you were"
+		}
+		return append(keys, keyHint{"esc", "results"}, keyHint{"F1", back})
+	}
 	if h.direct {
 		return append(keys, keyHint{"esc / F1", "back to where you were"})
 	}
@@ -767,6 +798,7 @@ func (h *Help) OpenPage(n int) {
 		return
 	}
 	h.page, h.cursor = n, n
+	h.find, h.found = findLine{}, false
 	h.vp.GotoTop()
 }
 
@@ -786,6 +818,14 @@ func (h *Help) OpenFor(title string) {
 // Back returns from a page to the index and reports true; on the index it
 // reports false so the caller closes the overlay.
 func (h *Help) Back() bool {
+	if h.find.on {
+		h.clearFind()
+		return true
+	}
+	if h.found {
+		h.found, h.find.on = false, true
+		return true
+	}
 	if h.page == helpIndexPage || h.direct {
 		return false
 	}
@@ -798,7 +838,15 @@ func (h *Help) Back() bool {
 // Called by the app while the help screen is active; F1/esc closing is
 // handled by the app (via Back), not here.
 func (h *Help) HandleKey(msg tea.KeyPressMsg) {
+	if h.find.on {
+		h.findKey(msg)
+		return
+	}
 	k := msg.String()
+	if k == "/" {
+		h.startFind()
+		return
+	}
 	if len(k) == 1 && k[0] >= '1' && k[0] <= '9' {
 		h.OpenPage(int(k[0] - '1'))
 		// Review #629 L4: a jump leaves the form's own page, so esc no
@@ -839,6 +887,10 @@ func (h *Help) HandleKey(msg tea.KeyPressMsg) {
 
 // Wheel moves the index cursor one row, or scrolls a page three.
 func (h *Help) Wheel(delta int) {
+	if h.find.on {
+		h.hit = maxInt(0, minInt(h.hit+delta, len(h.hits())-1))
+		return
+	}
 	if h.page == helpIndexPage {
 		h.cursor = maxInt(0, minInt(h.cursor+delta, helpPageCount()-1))
 		return
@@ -858,6 +910,7 @@ func (h *Help) ScrollBy(n int) {
 
 func (h *Help) ResetScroll() {
 	h.page, h.cursor, h.direct = helpIndexPage, 0, false
+	h.find, h.found, h.jump, h.restore = findLine{}, false, false, nil
 	h.vp.GotoTop()
 }
 

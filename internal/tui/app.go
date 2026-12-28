@@ -1376,7 +1376,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if key.Matches(m, a.keys.Back) && a.help.Back() {
 				return a, nil
 			}
-			if key.Matches(m, a.keys.Help) || key.Matches(m, a.keys.Back) {
+			// In the `/` find `?` is text, as in every other box.
+			if key.Matches(m, a.keys.Back) || key.Matches(m, a.keys.Help) && (m.String() != "?" || !a.help.CapturingText()) {
 				a.closeHelp()
 				return a, nil
 			}
@@ -3846,6 +3847,8 @@ func (a *App) capturingText() bool {
 		return a.spawn.CapturingText()
 	case screenVAB:
 		return a.vab.CapturingText()
+	case screenHelp:
+		return a.help.CapturingText()
 	}
 	return false
 }
