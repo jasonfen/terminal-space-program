@@ -131,3 +131,38 @@ func TestMissionsCursorKeysWheelAndRedraw(t *testing.T) {
 		t.Errorf("a passed step was not redrawn:\n%s", out)
 	}
 }
+
+// The wheel moves the target card and the surface marks card as their arrows
+// do, and leaves a name being typed alone.
+func TestWheelMovesTheMapCards(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	cursor := func() string {
+		for _, ln := range strings.Split(stripANSIForTest(a.View().Content), "\n") {
+			if i := strings.Index(ln, "│  ▸ "); i >= 0 {
+				return ln[i:]
+			}
+		}
+		return ""
+	}
+	for _, open := range []string{"t", "f3"} {
+		press(a, open)
+		first := cursor()
+		a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+		if second := cursor(); first == "" || second == first {
+			t.Errorf("%s: wheel down left the cursor on %q", open, first)
+		}
+		a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+		if back := cursor(); back != first {
+			t.Errorf("%s: wheel up went to %q, want %q", open, back, first)
+		}
+		if open == "t" {
+			press(a, "p") // the point field
+			a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+			if typed := cursor(); typed != first {
+				t.Errorf("wheel moved the list under a typed field: %q", typed)
+			}
+			press(a, "esc")
+		}
+		press(a, "esc")
+	}
+}

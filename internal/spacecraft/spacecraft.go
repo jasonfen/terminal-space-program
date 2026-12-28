@@ -524,7 +524,8 @@ type Spacecraft struct {
 	LeftInLaunchView bool
 	// LaunchZoom is the player's +/- zoom on this vessel in the launch view, in
 	// metres a dot; 0 is automatic, by altitude. Kept while the vessel lives,
-	// through leaving the view and switching away. Not saved (#1135).
+	// through leaving the view and switching away. Saved; not sent to another
+	// player (StripCrossOwnerTargetRefs).
 	LaunchZoom float64
 }
 
