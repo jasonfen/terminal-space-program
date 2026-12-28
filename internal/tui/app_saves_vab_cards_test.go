@@ -19,8 +19,7 @@ import (
 // the VAB's delete-design are cards. Each guard drives the real App.Update and
 // App.View, so it measures what the player is shown and what the keys and
 // clicks do. Every one of these verbs destroys or discards data, so each card
-// opens on its way-out row and an action row asks once more (Jason 2026-10-12,
-// call 1). The roster's cards: app_roster_card_test.go.
+// opens on its way-out row and asks once (#1241). The roster's cards: app_roster_card_test.go.
 
 func enterKey() tea.KeyPressMsg { return keytest.Code(tea.KeyEnter) }
 
@@ -233,61 +232,34 @@ func TestSavesAndVABCardsOpenOnTheWayOut(t *testing.T) {
 	}
 }
 
-// Call 1: picking the verb asks once more on the same card, opening on the way
-// out; only a second pick acts. y, y acts; y then enter does not.
-func TestSavesAndVABCardsAskTwice(t *testing.T) {
+// #1241: one y does the verb and closes the card.
+func TestSavesAndVABCardsAskOnce(t *testing.T) {
 	for _, c := range slotAsks() {
 		a, before := c.raised(t)
 		a.Update(keyRunes("y"))
-		card, ok := cardUp(a, c.title)
-		if !ok || !strings.Contains(card, "yes, "+c.verb) {
-			t.Errorf("%s: first y did not show the confirm step:\n%s", c.name, card)
-		}
-		if ln := markerLine(card); !strings.Contains(ln, c.out) {
-			t.Errorf("%s: the confirm step opens on %q, want the way out", c.name, ln)
-		}
-		if c.acted(t, a, before) {
-			t.Errorf("%s: first y acted at once", c.name)
-		}
-		a.Update(enterKey()) // on the way out
-		if _, ok := cardUp(a, c.title); ok || c.acted(t, a, before) {
-			t.Errorf("%s: y then enter did not back out cleanly", c.name)
-		}
-
-		a, before = c.raised(t)
-		a.Update(keyRunes("y"))
-		a.Update(keyRunes("y"))
-		if _, ok := cardUp(a, c.title); ok {
-			t.Errorf("%s: y, y left the card up", c.name)
-		}
-		if !c.acted(t, a, before) {
-			t.Errorf("%s: y, y did not do the verb", c.name)
+		if _, ok := cardUp(a, c.title); ok || !c.acted(t, a, before) {
+			t.Errorf("%s: y did not do the verb and close the card", c.name)
 		}
 	}
 }
 
-// n and esc are the way out, from either step, and act at once.
+// n and esc are the way out.
 func TestSavesAndVABCardsWayOutActsAtOnce(t *testing.T) {
 	for _, c := range slotAsks() {
 		for _, k := range []tea.KeyPressMsg{keyRunes("n"), keytest.Code(tea.KeyEsc)} {
-			for _, step2 := range []bool{false, true} {
-				a, before := c.raised(t)
-				if step2 {
-					a.Update(keyRunes("y"))
-				}
-				a.Update(k)
-				if _, ok := cardUp(a, c.title); ok {
-					t.Errorf("%s %q step2=%v: left the card up", c.name, k.String(), step2)
-				}
-				if c.acted(t, a, before) {
-					t.Errorf("%s %q step2=%v: did the verb", c.name, k.String(), step2)
-				}
-				if c.name == "VAB delete design" && a.active != screenVAB {
-					t.Errorf("%s %q: esc on the card left the VAB (active=%v)", c.name, k.String(), a.active)
-				}
-				if strings.HasPrefix(c.name, "saves") && a.active != screenSaves && c.name != "saves load" {
-					t.Errorf("%s %q: left the saves screen (active=%v)", c.name, k.String(), a.active)
-				}
+			a, before := c.raised(t)
+			a.Update(k)
+			if _, ok := cardUp(a, c.title); ok {
+				t.Errorf("%s %q: left the card up", c.name, k.String())
+			}
+			if c.acted(t, a, before) {
+				t.Errorf("%s %q: did the verb", c.name, k.String())
+			}
+			if c.name == "VAB delete design" && a.active != screenVAB {
+				t.Errorf("%s %q: esc on the card left the VAB (active=%v)", c.name, k.String(), a.active)
+			}
+			if strings.HasPrefix(c.name, "saves") && a.active != screenSaves && c.name != "saves load" {
+				t.Errorf("%s %q: left the saves screen (active=%v)", c.name, k.String(), a.active)
 			}
 		}
 	}
@@ -317,20 +289,11 @@ func TestSavesAndVABCardsSwallowStrayKeys(t *testing.T) {
 // else is swallowed.
 func TestSavesAndVABCardRowsAreClickTargets(t *testing.T) {
 	for _, c := range slotAsks() {
-		// Verb row: moves to the confirm step, does not act.
+		// Verb row: acts.
 		a, before := c.raised(t)
 		cardRowClick(t, a, c.verb)
-		card, ok := cardUp(a, c.title)
-		if !ok || !strings.Contains(card, "yes, "+c.verb) {
-			t.Fatalf("%s: a click on %q did not show the confirm step:\n%s", c.name, c.verb, card)
-		}
-		if c.acted(t, a, before) {
-			t.Errorf("%s: the first click acted at once", c.name)
-		}
-		// The confirm step's `yes, <verb>` row acts.
-		cardRowClick(t, a, "yes, "+c.verb)
 		if _, ok := cardUp(a, c.title); ok || !c.acted(t, a, before) {
-			t.Errorf("%s: clicking yes, %s did not do it", c.name, c.verb)
+			t.Errorf("%s: clicking %s did not do it", c.name, c.verb)
 		}
 
 		// Way out: closes the card, nothing lands.

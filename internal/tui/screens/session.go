@@ -590,19 +590,18 @@ func cardYes(id, label string) CardRow {
 }
 
 func cardOut() CardRow {
-	return CardRow{ID: rowCancel, Label: "cancel", Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true}
+	return CardRow{ID: rowCancel, Label: "cancel", Key: "n  esc", Letters: []string{"n", "N", "esc"}}
 }
 
 // raise opens the roster's card for ask on p (ignored for stop hosting and
-// restart). Every card opens on its first row: each verb keeps every save and
-// vessel, and an action row still asks once more (call 1).
+// restart). Every card opens on cancel: the row picked acts at once.
 func (s *SessionScreen) raise(ask rosterAsk, p sim.SessionPlayer, info *sim.SessionInfo) {
 	s.cardAsk, s.cardPlayer = ask, p
 	th := s.theme
 	switch ask {
 	case askDisconnect:
 		s.card = NewCard(th, "Disconnect "+p.Handle+"?", playerNote(info, p),
-			[]CardRow{cardYes(rowDisconnect, "disconnect"), cardOut()}, 0)
+			[]CardRow{cardYes(rowDisconnect, "disconnect"), cardOut()}, 1)
 	case askKick:
 		// The delete row has no letter: it takes down and enter, and is never
 		// refused or greyed, docked or not (Jason 2026-10-12, conflict 3).
@@ -610,11 +609,11 @@ func (s *SessionScreen) raise(ask rosterAsk, p sim.SessionPlayer, info *sim.Sess
 			cardYes(rowKick, "kick"),
 			{ID: rowKickPurge, Label: "kick and delete vessels"},
 			cardOut(),
-		}, 0)
+		}, 2)
 	case askStopHost:
 		s.card = NewCard(th, "Stop hosting?",
 			fmt.Sprintf("drops %s, their progress is saved", plural(onlineGuests(info), "guest")),
-			[]CardRow{cardYes(rowStopHost, "stop hosting"), cardOut()}, 0)
+			[]CardRow{cardYes(rowStopHost, "stop hosting"), cardOut()}, 1)
 	case askRestart:
 		title := "Restart the server?"
 		if adopting(info) {
@@ -622,7 +621,7 @@ func (s *SessionScreen) raise(ask rosterAsk, p sim.SessionPlayer, info *sim.Sess
 		}
 		s.card = NewCard(th, title,
 			fmt.Sprintf("drops %s, they reconnect; progress is saved", plural(onlineGuests(info), "player")),
-			[]CardRow{cardYes(rowRestart, "restart"), cardOut()}, 0)
+			[]CardRow{cardYes(rowRestart, "restart"), cardOut()}, 1)
 	}
 }
 
@@ -659,21 +658,17 @@ func (s *SessionScreen) cardKey(msg tea.KeyPressMsg) SessionCommand {
 	case "down", "j":
 		s.card.Down()
 	case "enter":
-		return s.cardPicked(s.card.Enter())
+		return s.cardPicked(s.card.Choice())
 	default:
-		if row, done, ok := s.card.Letter(k); ok {
-			return s.cardPicked(row, done)
+		if row, ok := s.card.Letter(k); ok {
+			return s.cardPicked(row)
 		}
 	}
 	return SessionCommand{}
 }
 
-// cardPicked runs a pick's result: nothing yet when the card only moved to
-// its second step; otherwise the card closes and the answer is returned.
-func (s *SessionScreen) cardPicked(row int, done bool) SessionCommand {
-	if !done {
-		return SessionCommand{}
-	}
+// cardPicked closes the card and returns the answer for the row picked.
+func (s *SessionScreen) cardPicked(row int) SessionCommand {
 	id, p := s.card.RowID(row), s.cardPlayer
 	s.card, s.cardAsk = nil, askNone
 	switch id {

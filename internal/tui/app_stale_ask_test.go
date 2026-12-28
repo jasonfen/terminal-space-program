@@ -33,7 +33,7 @@ func TestTransposeAskDropsWhenScreenChanges(t *testing.T) {
 	if askShown(a) {
 		t.Error("transpose ask survived a screen change")
 	}
-	pressTwice(a, 'y')
+	a.Update(keyRunes("y"))
 	if got := a.world.ActiveCraft().Stages[0].Name; got != "Descent" {
 		t.Errorf("a stale y transposed the stack (Stages[0] = %q)", got)
 	}
@@ -68,7 +68,7 @@ func TestDeployAskDropsWhenActiveVesselChanges(t *testing.T) {
 	if askShown(a) {
 		t.Error("deploy ask survived a switch of the active vessel")
 	}
-	pressTwice(a, 'y')
+	a.Update(keyRunes("y"))
 	if len(a.world.Crafts) != n {
 		t.Error("a stale y deployed from the wrong vessel")
 	}

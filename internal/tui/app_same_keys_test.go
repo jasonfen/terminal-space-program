@@ -354,7 +354,7 @@ func apolloReadyApp(t *testing.T) *App {
 }
 
 // TestTransposeAsksBeforeActing (decision 7): D raises a card; n and esc keep
-// the stack; y, y transposes (the action asks once more); other keys are
+// the stack; y transposes; other keys are
 // swallowed while asking.
 func TestTransposeAsksBeforeActing(t *testing.T) {
 	a := apolloReadyApp(t)
@@ -384,7 +384,7 @@ func TestTransposeAsksBeforeActing(t *testing.T) {
 		t.Error("esc did not cancel cleanly")
 	}
 	a.Update(keyRunes("D"))
-	pressTwice(a, 'y')
+	yesFromWayOut(t, a)
 	if got := a.world.ActiveCraft().Stages[0].Name; got != "SM" {
 		t.Errorf("y: Stages[0] = %q, want SM (transposed)", got)
 	}
@@ -430,7 +430,7 @@ func TestDeployAsksBeforeActing(t *testing.T) {
 		t.Error("n did not cancel cleanly")
 	}
 	a.Update(keyRunes("Y"))
-	pressTwice(a, 'y')
+	yesFromWayOut(t, a)
 	if len(a.world.Crafts) != n+1 {
 		t.Errorf("y: %d vessels, want %d", len(a.world.Crafts), n+1)
 	}
@@ -639,7 +639,7 @@ func batchApp(t *testing.T, angleDeg float64) (*App, *spacecraft.Spacecraft) {
 }
 
 // U on a batch asks (ADR 0059 decision 3): the card names the count and the
-// fan, esc leaves the stack whole, y y releases and the flash counts the slate.
+// fan, esc leaves the stack whole, y releases and the flash counts the slate.
 func TestReleaseBatchCardAsksThenReleases(t *testing.T) {
 	a, c := batchApp(t, 90)
 	n := len(a.world.Crafts)
@@ -658,7 +658,7 @@ func TestReleaseBatchCardAsksThenReleases(t *testing.T) {
 		t.Fatal("esc did not leave the stack whole")
 	}
 	a.Update(keyRunes("U"))
-	pressTwice(a, 'y')
+	yesFromWayOut(t, a)
 	if want := n - 1 + 25; len(a.world.Crafts) != want {
 		t.Fatalf("slate = %d, want %d", len(a.world.Crafts), want)
 	}
@@ -765,9 +765,9 @@ func TestLRaiseBoxThenCardThenOrder(t *testing.T) {
 		t.Fatal("esc left an order or a card behind")
 	}
 	typeAltitude(a, "550")
-	pressTwice(a, 'y')
+	yesFromWayOut(t, a)
 	if c.Raise == nil || c.Raise.TargetAltM != 550e3 || !c.Raise.Started {
-		t.Fatalf("y y did not order the raise: %+v", c.Raise)
+		t.Fatalf("y did not order the raise: %+v", c.Raise)
 	}
 	// The next L opens at the altitude last typed, once the order is stopped.
 	c.Raise = nil
@@ -815,7 +815,7 @@ func TestLWhileRaisingAsksToStop(t *testing.T) {
 		t.Fatal("keep climbing dropped the order")
 	}
 	a.Update(altL())
-	pressTwice(a, 'y')
+	yesFromWayOut(t, a)
 	if c.Raise != nil {
 		t.Fatal("stop left the order")
 	}
@@ -948,7 +948,7 @@ func spreadApp(t *testing.T) (*App, uint64, []int) {
 
 // L on the carrier: altitude box, then the spread card with the campaign's
 // numbers (500 to 550 km: the ADR's 5d 19h and 1d 13h, here 5d19h and 1d12h
-// because the climb is 27.53 m/s and the rocket equation, not 28 m/s), then y y
+// because the climb is 27.53 m/s and the rocket equation, not 28 m/s), then y
 // gives every member an order, one climbing and 23 waiting. A second L asks to
 // stop; stop drops the waiting orders and the climber keeps climbing.
 func TestLSpreadCardsFromTheCarrier(t *testing.T) {
@@ -971,10 +971,10 @@ func TestLSpreadCardsFromTheCarrier(t *testing.T) {
 		t.Fatal("esc left an order")
 	}
 	typeAltitude(a, "550")
-	pressTwice(a, 'y')
+	yesFromWayOut(t, a)
 	st, ok := a.world.SpreadStatus(id)
 	if !ok || st.Climbing != 1 || st.Waiting != 23 {
-		t.Fatalf("after y y: %+v ok=%v", st, ok)
+		t.Fatalf("after y: %+v ok=%v", st, ok)
 	}
 
 	a.Update(altL())
@@ -992,7 +992,7 @@ func TestLSpreadCardsFromTheCarrier(t *testing.T) {
 		t.Fatalf("esc dropped orders: %+v", st)
 	}
 	a.Update(altL())
-	pressTwice(a, 'y')
+	yesFromWayOut(t, a)
 	st, ok = a.world.SpreadStatus(id)
 	if !ok || st.Waiting != 0 || st.Climbing != 1 {
 		t.Errorf("after stop: %+v ok=%v", st, ok)
@@ -1041,7 +1041,7 @@ func TestLSpreadCardFromAMember(t *testing.T) {
 	}
 	a.Update(keyType(tea.KeyEsc))
 	typeAltitude(a, "600")
-	pressTwice(a, 'y') // raise this one
+	yesFromWayOut(t, a) // raise this one
 	if o := c.Raise; o == nil || o.BatchID != 0 || !o.Started || o.TargetAltM != 600e3 {
 		t.Fatalf("raise this one left %+v", o)
 	}

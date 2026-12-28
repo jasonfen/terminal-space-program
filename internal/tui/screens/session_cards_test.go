@@ -40,7 +40,7 @@ func cardFlat(s *SessionScreen) string {
 // onGuest moves the cursor to gern (row 1), the online guest.
 func onGuest(s *SessionScreen, w *sim.World) { press(s, w, "j") }
 
-func TestRosterKickCardHasThreeRowsAndOpensOnKick(t *testing.T) {
+func TestRosterKickCardHasThreeRowsAndOpensOnCancel(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	w := sessionWorld(t, true)
 	onGuest(s, w)
@@ -59,77 +59,54 @@ func TestRosterKickCardHasThreeRowsAndOpensOnKick(t *testing.T) {
 	if strings.Contains(s.Render(w, 140, 40), "[y/n]") {
 		t.Error("a [y/n] line is still on the roster")
 	}
-	// The ▸ opens on the first row, never on the delete row.
-	for _, ln := range strings.Split(out, "\n") {
-		if strings.Contains(ln, "▸") && !strings.Contains(ln, "kick") {
-			t.Errorf("▸ is not on kick: %q", ln)
-		}
-		if strings.Contains(ln, "▸") && strings.Contains(ln, "delete vessels") {
-			t.Errorf("card opens on the delete row: %q", ln)
-		}
+	if !strings.Contains(out, "▸ cancel") {
+		t.Errorf("the card does not open on cancel:\n%s", out)
 	}
 }
 
-func TestRosterKickAsksTwiceThenKicksWithoutPurge(t *testing.T) {
+func TestRosterKickAsksOnceAndKicksWithoutPurge(t *testing.T) {
+	w := sessionWorld(t, true)
+	for _, keys := range [][]string{{"y"}, {"up", "up", "enter"}} {
+		s := NewSessionScreen(sessionTheme())
+		onGuest(s, w)
+		press(s, w, "x")
+		cmd := press(s, w, keys...)
+		if cmd.Kind != SessionCmdKick || cmd.Purge || cmd.Fingerprint != "SHA256:guest" || cmd.Handle != "gern" {
+			t.Errorf("%v = %+v, want a plain kick of gern", keys, cmd)
+		}
+		if s.ActiveCard() != nil {
+			t.Errorf("%v: card still up after the answer", keys)
+		}
+	}
+	// enter on a fresh card is the way out.
+	s := NewSessionScreen(sessionTheme())
+	onGuest(s, w)
+	press(s, w, "x")
+	if cmd := press(s, w, "enter"); cmd.Kind != SessionCmdNone || s.ActiveCard() != nil {
+		t.Errorf("enter on a fresh card = %+v, card up %v", cmd, s.ActiveCard() != nil)
+	}
+}
+
+func TestRosterPurgeRowTakesAnArrowAndEnter(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	w := sessionWorld(t, true)
 	onGuest(s, w)
 	press(s, w, "x")
-	if cmd := press(s, w, "y"); cmd.Kind != SessionCmdNone {
-		t.Fatalf("first y acted at once (call 1: every action row asks again): %+v", cmd)
-	}
-	if s.ActiveCard() == nil || !strings.Contains(cardText(s), "yes, kick") {
-		t.Fatalf("no confirm step after y:\n%s", cardText(s))
-	}
-	cmd := press(s, w, "y")
-	if cmd.Kind != SessionCmdKick || cmd.Purge || cmd.Fingerprint != "SHA256:guest" || cmd.Handle != "gern" {
-		t.Errorf("second y = %+v, want a plain kick of gern", cmd)
-	}
-	if s.ActiveCard() != nil {
-		t.Error("card still up after the answer")
-	}
-	// enter alone kicks without purging: enter, then up (to the yes row), enter.
-	onGuestCard := func() {
-		s = NewSessionScreen(sessionTheme())
-		onGuest(s, w)
-		press(s, w, "x")
-	}
-	onGuestCard()
-	press(s, w, "enter") // picks kick -> confirm step, ▸ on cancel
-	if cmd := press(s, w, "enter"); cmd.Kind != SessionCmdNone {
-		t.Errorf("enter on the confirm step's way out acted: %+v", cmd)
-	}
-	onGuestCard()
-	press(s, w, "enter", "up")
-	if cmd := press(s, w, "enter"); cmd.Kind != SessionCmdKick || cmd.Purge {
-		t.Errorf("enter,up,enter = %+v, want a plain kick", cmd)
-	}
-}
-
-func TestRosterPurgeRowTakesDownAndEnterOnly(t *testing.T) {
-	s := NewSessionScreen(sessionTheme())
-	w := sessionWorld(t, true)
-	onGuest(s, w)
-	press(s, w, "x", "down", "enter")
-	if !strings.Contains(cardText(s), "yes, kick and delete vessels") {
-		t.Fatalf("no confirm step on the purge row:\n%s", cardText(s))
-	}
-	cmd := press(s, w, "up", "enter")
+	cmd := press(s, w, "up", "enter") // up from cancel
 	if cmd.Kind != SessionCmdKick || !cmd.Purge || cmd.Fingerprint != "SHA256:guest" {
-		t.Errorf("down,enter,up,enter = %+v, want kick with Purge", cmd)
+		t.Errorf("up,enter = %+v, want kick with Purge", cmd)
 	}
 }
 
 func TestRosterPurgeRowHasNoLetter(t *testing.T) {
-	// Every letter a player could reach for on the first step must leave the
+	// Every letter a player could reach for must leave the
 	// purge row alone: y kicks, n and esc cancel, anything else is swallowed.
 	for _, k := range []string{"y", "Y", "n", "N", "esc", "d", "p", "x", "delete", "K"} {
 		s := NewSessionScreen(sessionTheme())
 		w := sessionWorld(t, true)
 		onGuest(s, w)
 		press(s, w, "x")
-		press(s, w, k)
-		cmd := press(s, w, k) // a second press confirms whatever the first picked
+		cmd := press(s, w, k)
 		if cmd.Kind == SessionCmdKick && cmd.Purge {
 			t.Errorf("key %q purged vessels", k)
 		}
@@ -146,7 +123,7 @@ func TestRosterPurgeIsNeverRefusedOrGreyedWhileDocked(t *testing.T) {
 	if !strings.Contains(out, "kick and delete vessels") {
 		t.Fatalf("purge row missing for a docked friend:\n%s", out)
 	}
-	cmd := press(s, w, "down", "enter", "up", "enter")
+	cmd := press(s, w, "up", "enter")
 	if cmd.Kind != SessionCmdKick || !cmd.Purge {
 		t.Errorf("purge for a docked friend = %+v, want it to go through", cmd)
 	}
@@ -174,13 +151,6 @@ func TestRosterKickCardCancelAndSwallow(t *testing.T) {
 			t.Errorf("[%s] = %+v card=%v, want the card gone and nothing sent", k, cmd, s.ActiveCard() != nil)
 		}
 	}
-	// A cancel from the confirm step acts at once too.
-	s = NewSessionScreen(sessionTheme())
-	onGuest(s, w)
-	press(s, w, "x", "y")
-	if cmd := press(s, w, "n"); cmd.Kind != SessionCmdNone || s.ActiveCard() != nil {
-		t.Errorf("n on the confirm step = %+v", cmd)
-	}
 }
 
 func TestRosterDisconnectCard(t *testing.T) {
@@ -191,15 +161,14 @@ func TestRosterDisconnectCard(t *testing.T) {
 		t.Fatalf("[d] acted before the card: %+v", cmd)
 	}
 	out := cardText(s)
-	for _, want := range []string{"Disconnect gern?", "disconnect", "cancel"} {
+	for _, want := range []string{"Disconnect gern?", "disconnect", "▸ cancel"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("disconnect card missing %q:\n%s", want, out)
 		}
 	}
-	press(s, w, "y")
 	cmd := press(s, w, "y")
 	if cmd.Kind != SessionCmdDisconnect || cmd.Fingerprint != "SHA256:guest" || cmd.Handle != "gern" {
-		t.Errorf("d,y,y = %+v, want a disconnect of gern", cmd)
+		t.Errorf("d,y = %+v, want a disconnect of gern", cmd)
 	}
 	s = NewSessionScreen(sessionTheme())
 	onGuest(s, w)
@@ -298,7 +267,7 @@ func TestRosterStopHostingCard(t *testing.T) {
 		t.Fatalf("[h] acted before the card: %+v", cmd)
 	}
 	out := cardFlat(s)
-	for _, want := range []string{"Stop hosting?", "drops 1 guest, their progress is saved", "stop hosting", "cancel"} {
+	for _, want := range []string{"Stop hosting?", "drops 1 guest, their progress is saved", "stop hosting", "▸ cancel"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stop-hosting card missing %q:\n%s", want, out)
 		}
@@ -306,9 +275,8 @@ func TestRosterStopHostingCard(t *testing.T) {
 	if strings.Contains(s.Render(w, 140, 40), "stop hosting? drops") {
 		t.Error("the NOTES-box ask is still drawn")
 	}
-	press(s, w, "y")
 	if cmd := press(s, w, "y"); cmd.Kind != SessionCmdStopHost {
-		t.Errorf("h,y,y = %+v, want StopHost", cmd)
+		t.Errorf("h,y = %+v, want StopHost", cmd)
 	}
 	w.Session.Players[1].Online = false
 	s = NewSessionScreen(sessionTheme())
@@ -328,14 +296,13 @@ func TestRosterRestartCard(t *testing.T) {
 		t.Fatalf("[F4] acted before the card: %+v", cmd)
 	}
 	out := cardFlat(s)
-	for _, want := range []string{"Restart the server?", "drops 1 player, they reconnect; progress is saved", "restart", "cancel"} {
+	for _, want := range []string{"Restart the server?", "drops 1 player, they reconnect; progress is saved", "restart", "▸ cancel"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("restart card missing %q:\n%s", want, out)
 		}
 	}
-	press(s, w, "y")
 	if cmd := press(s, w, "y"); cmd.Kind != SessionCmdRestart {
-		t.Errorf("F4,y,y = %+v, want Restart", cmd)
+		t.Errorf("F4,y = %+v, want Restart", cmd)
 	}
 	// Adopt variant.
 	w.Session.AvailableVersion, w.Session.AdoptCapable = "1.2.3", true
@@ -344,9 +311,8 @@ func TestRosterRestartCard(t *testing.T) {
 	if !strings.Contains(cardText(s), "Restart to adopt v1.2.3?") {
 		t.Errorf("adopt card title:\n%s", cardText(s))
 	}
-	press(s, w, "y")
 	if cmd := press(s, w, "y"); cmd.Kind != SessionCmdRestart {
-		t.Errorf("adopt F4,y,y = %+v", cmd)
+		t.Errorf("adopt F4,y = %+v", cmd)
 	}
 }
 

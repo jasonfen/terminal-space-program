@@ -86,12 +86,12 @@ func TestQuitPromptIsACardOverTheScreen(t *testing.T) {
 				a.Update(keytest.Runes([]rune{'q'}))
 			}
 			out := a.View().Content
-			rows, col := quitCardRows(out, "Save before quitting?")
+			rows, col := quitCardRows(out, "Quit?")
 			if rows == nil {
 				t.Fatalf("%dx%d %s: no quit card on screen:\n%s", sz[0], sz[1], from, ansi.Strip(out))
 			}
 			card := strings.Join(rows, "\n")
-			for _, want := range []string{"Yes", "No", "Back", "▸"} {
+			for _, want := range []string{"▸ Save and quit", "Quit without saving", "Back"} {
 				if !strings.Contains(card, want) {
 					t.Errorf("%dx%d %s: quit card lacks %q:\n%s", sz[0], sz[1], from, want, card)
 				}
@@ -100,7 +100,7 @@ func TestQuitPromptIsACardOverTheScreen(t *testing.T) {
 				t.Errorf("%dx%d %s: card not centred: %d cells left, %d right", sz[0], sz[1], from, left, right)
 			}
 			last := strings.Split(ansi.Strip(out), "\n")
-			if strings.Contains(last[len(last)-1], "Save before quitting") {
+			if strings.Contains(last[len(last)-1], "Quit?") {
 				t.Errorf("%dx%d %s: the old bottom-row prompt is still drawn", sz[0], sz[1], from)
 			}
 		}
@@ -115,40 +115,37 @@ func abs(n int) int {
 }
 
 // TestQuitCardArrowsAndEnterPick: ↑/↓ move the ▸ and enter picks, the same
-// way the pause card works (the one-step flow's paths are pinned in
+// way the pause card works (the letters and clicks are pinned in
 // app_quit_flow_test.go).
 func TestQuitCardArrowsAndEnterPick(t *testing.T) {
-	// Opens on Yes: enter saves and quits at once.
+	// Opens on Save and quit: enter saves and quits at once.
 	dir := testStateDirs(t)
 	a, _ := New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.Update(keytest.Code('c', tea.ModCtrl))
 	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
 	if !isQuitCmd(cmd) {
-		t.Fatal("enter on Yes did not quit")
+		t.Fatal("enter on Save and quit did not quit")
 	}
 	if files := savesDirFiles(t, dir); len(files) != 1 {
-		t.Fatalf("enter on Yes: saves dir = %v, want one autosave", files)
+		t.Fatalf("enter on Save and quit: saves dir = %v, want one autosave", files)
 	}
 
-	// Down once: No opens Are you sure? (no write, no quit).
+	// Down once: Quit without saving quits and writes nothing.
 	dir = testStateDirs(t)
 	a, _ = New(nil)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.Update(keytest.Code('c', tea.ModCtrl))
 	a.Update(keytest.Code(tea.KeyDown))
-	if got := cursorRow(t, a, "Save before quitting?"); got != "No" {
-		t.Fatalf("down moved the cursor to %q, want No", got)
+	if got := cursorRow(t, a, "Quit?"); got != "Quit without saving" {
+		t.Fatalf("down moved the cursor to %q", got)
 	}
 	_, cmd = a.Update(keytest.Code(tea.KeyEnter))
-	if isQuitCmd(cmd) {
-		t.Fatal("enter on No quit")
-	}
-	if _, ok := cardUp(a, "Are you sure?"); !ok {
-		t.Fatal("enter on No did not open Are you sure?")
+	if !isQuitCmd(cmd) {
+		t.Fatal("enter on Quit without saving did not quit")
 	}
 	if files := savesDirFiles(t, dir); len(files) != 0 {
-		t.Fatalf("No wrote %v", files)
+		t.Fatalf("Quit without saving wrote %v", files)
 	}
 
 	// Down twice: Back closes the card and keeps playing.
@@ -165,7 +162,7 @@ func TestQuitCardArrowsAndEnterPick(t *testing.T) {
 	// Up wraps from the top row to Back rather than running off.
 	a.Update(keytest.Code('c', tea.ModCtrl))
 	a.Update(keytest.Code(tea.KeyUp))
-	if got := cursorRow(t, a, "Save before quitting?"); got != "Back" {
+	if got := cursorRow(t, a, "Quit?"); got != "Back" {
 		t.Errorf("up from the top landed on %q, want Back", got)
 	}
 }
@@ -210,15 +207,15 @@ func TestQuitCardFromThePauseMenuReplacesIt(t *testing.T) {
 	if strings.Contains(out, "Save Game") || strings.Contains(out, "[esc] fly") {
 		t.Errorf("the pause card is still drawn under the quit card:\n%s", out)
 	}
-	_, col := quitCardRows(a.View().Content, "Save before quitting?")
+	_, col := quitCardRows(a.View().Content, "Quit?")
 	lines := strings.Split(out, "\n")
 	for i, ln := range lines {
 		r := []rune(ln)
 		if col >= 0 && col < len(r) && (r[col] == '╭' || r[col] == '╰') {
-			if i+1 < len(lines) && strings.Contains(lines[i+1], "Save before quitting?") {
+			if i+1 < len(lines) && strings.Contains(lines[i+1], "Quit?") {
 				continue // the quit card's own top edge
 			}
-			if strings.Count(out[:strings.Index(out, ln)], "Save before quitting?") == 1 && r[col] == '╰' {
+			if strings.Count(out[:strings.Index(out, ln)], "Quit?") == 1 && r[col] == '╰' {
 				continue // the quit card's own bottom edge (after its title)
 			}
 			t.Errorf("a second card edge in the card's column at row %d:\n%s", i, ln)

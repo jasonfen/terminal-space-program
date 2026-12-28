@@ -186,7 +186,6 @@ func TestSavesOverwriteTargetsSelectedFile(t *testing.T) {
 	if sc.ActiveCard() == nil || !strings.Contains(sc.ActiveCard().Render(), "Overwrite") {
 		t.Fatalf("no overwrite card raised")
 	}
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionOverwrite || cmd.ID != "save-1.json" {
 		t.Fatalf("confirm = %+v, want Overwrite of save-1.json (the selected file)", cmd)
@@ -259,7 +258,6 @@ func TestSavesLoadConfirmGate(t *testing.T) {
 		t.Fatalf("n returned %v, want None (back to browse)", cmd.Kind)
 	}
 	sc.HandleKey(keyEnter)
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionLoad || cmd.ID != "save-100.json" {
 		t.Fatalf("confirm = %+v, want Load save-100.json", cmd)
@@ -279,7 +277,6 @@ func TestSavesDeleteConfirm(t *testing.T) {
 	if sc.ActiveCard() == nil || !strings.Contains(sc.ActiveCard().Render(), "Delete") {
 		t.Fatalf("missing the delete card")
 	}
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionDelete || cmd.ID != "autosave-1.json" {
 		t.Fatalf("confirm = %+v, want Delete autosave-1.json", cmd)
@@ -318,7 +315,6 @@ func TestSavesUnreadableRowNotLoadable(t *testing.T) {
 	}
 	// Delete still works — the player can clear the bad file.
 	sc.HandleKey(keyRunes("d"))
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionDelete || cmd.ID != "save-newer.json" {
 		t.Fatalf("delete of unreadable = %+v, want Delete save-newer.json", cmd)
@@ -612,9 +608,8 @@ func TestSavesTakenName(t *testing.T) {
 		t.Fatalf("way out: state %v, box %q; want the name box as typed", sc.state, sc.input.Value())
 	}
 	sc.HandleKey(keyEnter)
-	sc.HandleKey(keyRunes("y"))
 	if cmd := sc.HandleKey(keyRunes("y")); cmd.Kind != SavesActionOverwrite || cmd.ID != "save-100.json" {
-		t.Fatalf("yes twice = %+v, want Overwrite of save-100.json", cmd)
+		t.Fatalf("yes = %+v, want Overwrite of save-100.json", cmd)
 	}
 
 	entries := savesFixture()

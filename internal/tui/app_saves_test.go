@@ -93,9 +93,9 @@ func TestQuickloadKeySwapsWorld(t *testing.T) {
 		t.Fatal("F9 with a quicksave present did not raise the quickload card")
 	}
 
-	pressTwice(a, 'y') // ADR 0054: an action row asks once more
+	a.Update(keyRunes("y"))
 	if cardKindUp(a, cardQuickload) {
-		t.Error("quickload card still up after y, y")
+		t.Error("quickload card still up after y")
 	}
 	if a.world == old {
 		t.Fatal("F9 did not replace the world after confirming")
@@ -233,7 +233,7 @@ func TestQuitAutosavesToRing(t *testing.T) {
 
 	// #474: ctrl+c only arms the quit prompt now; [y] is the write.
 	a.Update(keytest.Code('c', tea.ModCtrl))
-	pressTwice(a, 'y')
+	a.Update(keyRunes("y"))
 	files := savesDirFiles(t, dir)
 	if len(files) != 1 || files[0] != "autosave-1.json" {
 		t.Fatalf("saves dir = %v, want exactly [autosave-1.json]", files)

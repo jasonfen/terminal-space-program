@@ -88,17 +88,13 @@ func cardRowClick(t *testing.T, a *App, label string) {
 }
 
 func TestRosterCardRowsAreClickTargets(t *testing.T) {
-	a := rosterApp(t)
-	a.Update(keyRunes("x"))
-	cardRowClick(t, a, "kick and delete vessels")
-	card, ok := cardUp(a, "Kick pilot2?")
-	if !ok || !strings.Contains(card, "yes, kick and delete vessels") {
-		t.Fatalf("a click on the delete row did not move to its confirm step:\n%s", card)
-	}
-	// Clicking the way out closes the card and sends nothing.
-	cardRowClick(t, a, "cancel")
-	if _, ok := cardUp(a, "Kick pilot2?"); ok {
-		t.Error("clicking cancel left the card up")
+	for _, label := range []string{"kick and delete vessels", "cancel"} {
+		a := rosterApp(t)
+		a.Update(keyRunes("x"))
+		cardRowClick(t, a, label)
+		if _, ok := cardUp(a, "Kick pilot2?"); ok {
+			t.Errorf("clicking %q left the card up", label)
+		}
 	}
 }
 
@@ -138,9 +134,9 @@ func TestRosterAnswersMapOntoTheServerSeam(t *testing.T) {
 			t.Errorf("%s sent %#v, want kind %v purge %v for pilot2", name, msg, kind, purge)
 		}
 	}
-	want("x,y,y", run(keyRunes("x"), keyRunes("y"), keyRunes("y")), screens.SessionCmdKick, false)
-	want("kick and delete", run(keyRunes("x"), keytest.Code(tea.KeyDown), enterKey(), keytest.Code(tea.KeyUp), enterKey()), screens.SessionCmdKick, true)
-	want("d,y,y", run(keyRunes("d"), keyRunes("y"), keyRunes("y")), screens.SessionCmdDisconnect, false)
+	want("x,y", run(keyRunes("x"), keyRunes("y")), screens.SessionCmdKick, false)
+	want("kick and delete", run(keyRunes("x"), keytest.Code(tea.KeyUp), enterKey()), screens.SessionCmdKick, true)
+	want("d,y", run(keyRunes("d"), keyRunes("y")), screens.SessionCmdDisconnect, false)
 }
 
 // The wheel moves the Multiplayer cursor (not under a card), and a paused page

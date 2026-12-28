@@ -221,7 +221,6 @@ func TestTargetMenuDeleteCardRemovesSiteAndClearsTarget(t *testing.T) {
 	}
 	pressKey(a, 'd')
 	pressKey(a, 'y')
-	pressKey(a, 'y') // the second step
 	if len(a.world.Sites) != 0 || a.world.Target.Kind != sim.TargetNone {
 		t.Errorf("sites=%d target=%v, want none and cleared", len(a.world.Sites), a.world.Target)
 	}

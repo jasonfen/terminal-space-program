@@ -178,8 +178,7 @@ func TestSessionScreenMintFlow(t *testing.T) {
 	}
 }
 
-// Kick flow: [x] on a guest raises the card; y, y emits the kick (the card
-// asks twice); the host row can't be kicked.
+// Kick flow: [x] on a guest raises the card; y emits the kick; the host row can't be kicked.
 func TestSessionScreenKickConfirm(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	w := sessionWorld(t, true)
@@ -192,7 +191,6 @@ func TestSessionScreenKickConfirm(t *testing.T) {
 
 	s.HandleKey(w, key("j")) // down to gern
 	s.HandleKey(w, key("x"))
-	s.HandleKey(w, key("y"))
 	cmd := s.HandleKey(w, key("y"))
 	if cmd.Kind != SessionCmdKick || cmd.Fingerprint != "SHA256:guest" {
 		t.Errorf("kick command = %+v", cmd)
@@ -246,7 +244,7 @@ func TestSessionScreenSoloStartHost(t *testing.T) {
 	}
 }
 
-// Hosting: [h] raises a card naming the guest count; y, y stops, n
+// Hosting: [h] raises a card naming the guest count; y stops, n
 // cancels. The card is host-only.
 func TestSessionScreenStopHostConfirm(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
@@ -261,9 +259,8 @@ func TestSessionScreenStopHostConfirm(t *testing.T) {
 	if !strings.Contains(s.Render(w, 140, 40), "[h] stop hosting") {
 		t.Error("host key hints missing the stop-hosting toggle")
 	}
-	s.HandleKey(w, key("y"))
 	if cmd := s.HandleKey(w, key("y")); cmd.Kind != SessionCmdStopHost {
-		t.Errorf("confirm y,y = %+v, want SessionCmdStopHost", cmd)
+		t.Errorf("confirm y = %+v, want SessionCmdStopHost", cmd)
 	}
 
 	// n cancels — no command, confirm cleared.
@@ -378,7 +375,6 @@ func TestSessionScreenAdminRemoveGating(t *testing.T) {
 	if s.ActiveCard() == nil {
 		t.Fatal("[x] didn't arm on a guest row")
 	}
-	s.HandleKey(w, key("y"))
 	if cmd := s.HandleKey(w, key("y")); cmd.Kind != SessionCmdKick || cmd.Fingerprint != "SHA256:never" {
 		t.Errorf("guest kick command = %+v", cmd)
 	}
@@ -401,9 +397,8 @@ func TestSessionScreenRestartConfirm(t *testing.T) {
 	if !strings.Contains(s.Render(w, 140, 40), "[F4] restart server") {
 		t.Error("admin footer missing the restart hint")
 	}
-	s.HandleKey(w, key("y"))
 	if cmd := s.HandleKey(w, key("y")); cmd.Kind != SessionCmdRestart {
-		t.Errorf("confirm y,y = %+v, want SessionCmdRestart", cmd)
+		t.Errorf("confirm y = %+v, want SessionCmdRestart", cmd)
 	}
 	// n cancels.
 	s.HandleKey(w, key("f4"))

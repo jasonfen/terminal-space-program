@@ -391,7 +391,7 @@ func (sc *SavesScreen) raise(st savesState) {
 		return CardRow{ID: id, Label: label, Key: "y", Letters: []string{"y", "Y"}}
 	}
 	out := func(label string) CardRow {
-		return CardRow{ID: rowSaveOut, Label: label, Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true}
+		return CardRow{ID: rowSaveOut, Label: label, Key: "n  esc", Letters: []string{"n", "N", "esc"}}
 	}
 	switch st {
 	case savesStateConfirmLoad:
@@ -418,7 +418,6 @@ func (sc *SavesScreen) ActiveCard() *Card {
 
 // cardKey answers the card that is up: up/down move the ▸, enter picks the
 // highlighted row, a row's own letters pick it, every other key is swallowed.
-// An action row asks once more on the same card before it acts (call 1).
 func (sc *SavesScreen) cardKey(key string) SavesCommand {
 	if sc.card == nil {
 		sc.state = savesStateBrowse
@@ -430,21 +429,17 @@ func (sc *SavesScreen) cardKey(key string) SavesCommand {
 	case "down", "j":
 		sc.card.Down()
 	case "enter":
-		return sc.cardPicked(sc.card.Enter())
+		return sc.cardPicked(sc.card.Choice())
 	default:
-		if row, done, ok := sc.card.Letter(key); ok {
-			return sc.cardPicked(row, done)
+		if row, ok := sc.card.Letter(key); ok {
+			return sc.cardPicked(row)
 		}
 	}
 	return SavesCommand{}
 }
 
-// cardPicked runs a pick: nothing yet when the card only moved to its second
-// step; otherwise the card closes and the answer is returned.
-func (sc *SavesScreen) cardPicked(row int, done bool) SavesCommand {
-	if !done {
-		return SavesCommand{}
-	}
+// cardPicked closes the card and returns the answer for the row picked.
+func (sc *SavesScreen) cardPicked(row int) SavesCommand {
 	id := sc.card.RowID(row)
 	sc.card, sc.state = nil, savesStateBrowse
 	switch id {
