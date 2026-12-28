@@ -296,32 +296,38 @@ func TestManeuverBudgetLineShowsAfterPlan(t *testing.T) {
 
 // TestManeuverQuickPlansBlockListsAllSix — ADR 0047 §4 / #428: the
 // QUICK PLANS block lists all seven one-key planners (N added by ADR 0066) regardless of
-// legality (illegal ones are dimmed with a reason, not hidden).
+// legality (illegal ones are dimmed, not hidden).
 func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	m := NewManeuver(Theme{})
-	out := stripANSI(m.Render(w, 140, 40, 0))
+	m := NewManeuver(dimMarkerTheme())
+	out := m.Render(w, 140, 40, 0)
 	_, block, ok := strings.Cut(out, "Quick plans")
 	if !ok {
 		t.Fatalf("Quick plans header missing:\n%s", out)
 	}
-	// One row each at the Design Size; the fresh world's stack and lack of a
-	// target refuse five of them.
+	// One row each, no reasons; the fresh world's stack and lack of a target
+	// dim five of them.
 	rows := strings.Split(block, "\n")[1:]
-	for i, want := range []string{
-		"[H] transfer to body  no target",
-		"[I] plane match",
-		"[C] circularize",
-		"[K] close on vessel   needs a vessel target",
-		"[N] deorbit to site   drop the S-IVB",
-		"[P] porkchop plot     no target",
-		"[R] refine plan       no planted transfer",
+	for i, want := range []struct {
+		row string
+		dim bool
+	}{
+		{"[H] transfer to target body", true},
+		{"[I] plane match", false},
+		{"[C] circularize", false},
+		{"[K] close on target vessel", true},
+		{"[N] deorbit onto target site", true},
+		{"[P] porkchop plot", true},
+		{"[R] refine plan", true},
 	} {
-		if !strings.HasSuffix(strings.TrimRight(rows[i], " "), "  "+want) {
-			t.Errorf("quick plan row %d = %q, want %q", i, rows[i], want)
+		if !strings.HasSuffix(strings.TrimRight(stripANSI(rows[i]), " "), "  "+want.row) {
+			t.Errorf("quick plan row %d = %q, want %q alone", i, stripANSI(rows[i]), want.row)
+		}
+		if dim := strings.Contains(rows[i], "\x1b[38;5;240m"); dim != want.dim {
+			t.Errorf("%s: dim = %v, want %v", want.row, dim, want.dim)
 		}
 	}
 }
@@ -376,8 +382,8 @@ func TestManeuverOmitsMissionReminderForChallenges(t *testing.T) {
 }
 
 // TestManeuverNarrowRowsWrap (#428, ADR 0082): a row too long for the panel
-// wraps; nothing is cut with "…". A quick plan's reason and a long
-// mission step are both there at the Playable Floor width.
+// wraps; nothing is cut with "…". A long
+// mission step is all there at the Playable Floor width.
 func TestManeuverNarrowRowsWrap(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
@@ -405,7 +411,7 @@ func TestManeuverNarrowRowsWrap(t *testing.T) {
 		}
 	}
 	text := strings.Join(panel, " ")
-	for _, want := range []string{longLabel, "needs a vessel target"} {
+	for _, want := range []string{longLabel} {
 		if !strings.Contains(text, want) {
 			t.Errorf("panel (width %d) lost %q:\n%s", formPanelWidth(104), want, out)
 		}

@@ -663,8 +663,8 @@ with the words in the F1 readout glossary).
 
 Below the planned nodes, **Quick plans** lists the same seven one-key planners as
 the map; whichever ones aren't legal right now (no target, no vessel target,
-no planted transfer, …) are dimmed, with a short reason beside them,
-instead of hidden. Pressing the key gives the full reason.
+no planted transfer, …) are dimmed, not hidden. Pressing
+a dimmed one's key says why.
 
 - The Δv you enter sets the burn's length automatically; vessels with no
   engine fall back to an instant nudge.

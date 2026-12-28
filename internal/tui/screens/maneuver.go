@@ -880,7 +880,7 @@ func (m *Maneuver) Render(w *sim.World, cols, rows, selectedBody int) string {
 	// Rows 2 to height-2-len(keys) hold the map and the panel side by side,
 	// then the status line and the key line.
 	avail := rows - 3 - len(keys)
-	panel, focusAt := m.panel(w, dv, proj, selectedBody, panelWidth, avail)
+	panel, focusAt := m.panel(w, dv, proj, panelWidth, avail)
 	if len(panel) > avail {
 		keys = m.keyLines(w, cols, true)
 		avail = rows - 3 - len(keys)
@@ -1029,9 +1029,9 @@ func (m *Maneuver) TitleContext(w *sim.World) string {
 // panel is the form column, lines of at most width cells (a long one wraps),
 // with focusAt the line the player is on. The node list shortens to fit avail
 // lines; what still does not fit is scrolled.
-func (m *Maneuver) panel(w *sim.World, dv float64, proj plannerProjection, selectedBody, width, avail int) (lines []string, focusAt int) {
+func (m *Maneuver) panel(w *sim.World, dv float64, proj plannerProjection, width, avail int) (lines []string, focusAt int) {
 	for maxList := 8; maxList > 0; maxList-- {
-		lines, focusAt = m.panelLines(w, dv, proj, selectedBody, width, maxList)
+		lines, focusAt = m.panelLines(w, dv, proj, width, maxList)
 		if len(lines) <= avail {
 			break
 		}
@@ -1062,7 +1062,7 @@ func (m *Maneuver) scrolled(lines []string, focusAt, avail int) []string {
 }
 
 // panelLines builds the whole column; focusAt is the line the player is on.
-func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, selectedBody, width, maxList int) (lines []string, focusAt int) {
+func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, width, maxList int) (lines []string, focusAt int) {
 	add := func(ls ...string) {
 		for _, l := range ls {
 			lines = append(lines, wrapBayLine(l, width)...)
@@ -1234,17 +1234,15 @@ func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, 
 		}
 	}
 
-	// The one-key planners (ADR 0047 §4 / #428), one row each: legal now, or dim
-	// with the first part of the reason, which the key itself gives in full.
-	// app.go runs the key; these are its guards.
+	// The one-key planners (ADR 0047 §4 / #428), dim when the key would refuse;
+	// the key says why. app.go runs it.
 	add(m.theme.Dim.Render("Quick plans"))
-	for _, q := range quickPlanRows(w, selectedBody) {
-		if q.ok {
-			add(fmt.Sprintf("  [%s] %s", q.key, q.label))
-			continue
+	for _, q := range quickPlanRows(w) {
+		row := fmt.Sprintf("  [%s] %s", q.key, q.label)
+		if !q.ok {
+			row = m.theme.Dim.Render(row)
 		}
-		reason, _, _ := strings.Cut(q.reason, ", ")
-		add(m.theme.Dim.Render(fmt.Sprintf("  [%s] %-16s  %s", q.key, q.label, reason)))
+		add(row)
 	}
 	// PROJECTED ORBIT (Plan Cursor, ADR 0047 §1 / #428): always the
 	// orbit AFTER the node under the cursor, never a leftover draft
@@ -1328,100 +1326,24 @@ type quickPlanRow struct {
 	key    string
 	label  string
 	ok     bool
-	reason string
 }
 
-// quickPlanRows computes the legality (and, when illegal, the reason)
-// of each one-key planner using the SAME guards their app.go handlers
-// apply — CraftVisibleHere, World.Target, ResolveTargetCraft,
-// HasRefinablePlan — so a row's dimmed reason never drifts from what
-// actually happens when the key is pressed. selectedBody is the App's
-// body cursor (not World state), kept for callers; [P] now follows the target
-// guard.
-func quickPlanRows(w *sim.World, selectedBody int) []quickPlanRow {
+// quickPlanRows is each one-key planner and whether its key would act now, by
+// the SAME guards its app.go handler applies (CraftVisibleHere, World.Target,
+// ResolveTargetCraft, HasRefinablePlan). The key itself says why not.
+func quickPlanRows(w *sim.World) []quickPlanRow {
 	visible := w.CraftVisibleHere()
-	rows := make([]quickPlanRow, 0, 7)
-
-	h := quickPlanRow{key: "H", label: "transfer to body"}
-	switch {
-	case !visible:
-		h.reason = "vessel not in this system"
-	case w.Target.Kind == sim.TargetNone:
-		h.reason = "no target, press t to aim at a body"
-	case w.Target.Kind != sim.TargetBody:
-		h.reason = "targets bodies only, try [m] for a vessel"
-	default:
-		h.ok = true
+	_, _, vesselTarget := w.ResolveTargetCraft()
+	_, _, porkchop := w.PorkchopTarget() // #502: P plots the TARGET body
+	return []quickPlanRow{
+		{"H", "transfer to target body", visible && w.Target.Kind == sim.TargetBody},
+		{"I", "plane match", visible},
+		{"C", "circularize", visible},
+		{"K", "close on target vessel", visible && vesselTarget},
+		{"N", "deorbit onto target site", visible && w.DeorbitPreflight() == nil},
+		{"P", "porkchop plot", visible && porkchop},
+		{"R", "refine plan", visible && w.HasRefinablePlan()},
 	}
-	rows = append(rows, h)
-
-	pm := quickPlanRow{key: "I", label: "plane match"}
-	if visible {
-		pm.ok = true
-	} else {
-		pm.reason = "vessel not in this system"
-	}
-	rows = append(rows, pm)
-
-	circ := quickPlanRow{key: "C", label: "circularize"}
-	if visible {
-		circ.ok = true
-	} else {
-		circ.reason = "vessel not in this system"
-	}
-	rows = append(rows, circ)
-
-	k := quickPlanRow{key: "K", label: "close on vessel"}
-	_, _, hasCraftTarget := w.ResolveTargetCraft()
-	switch {
-	case !visible:
-		k.reason = "vessel not in this system"
-	case !hasCraftTarget:
-		k.reason = "needs a vessel target"
-	default:
-		k.ok = true
-	}
-	rows = append(rows, k)
-
-	n := quickPlanRow{key: "N", label: "deorbit to site"}
-	switch {
-	case !visible:
-		n.reason = "vessel not in this system"
-	default:
-		if err := w.DeorbitPreflight(); err != nil {
-			n.reason = err.Error()
-		} else {
-			n.ok = true
-		}
-	}
-	rows = append(rows, n)
-
-	p := quickPlanRow{key: "P", label: "porkchop plot"}
-	switch {
-	case !visible:
-		p.reason = "vessel not in this system"
-	default:
-		// #502: P plots the TARGET body, same guard as the key.
-		if _, reason, ok := w.PorkchopTarget(); ok {
-			p.ok = true
-		} else {
-			p.reason = reason
-		}
-	}
-	rows = append(rows, p)
-
-	r := quickPlanRow{key: "R", label: "refine plan"}
-	switch {
-	case !visible:
-		r.reason = "vessel not in this system"
-	case !w.HasRefinablePlan():
-		r.reason = "no planted transfer"
-	default:
-		r.ok = true
-	}
-	rows = append(rows, r)
-
-	return rows
 }
 
 // formPanelWidth mirrors Resize's canvasCols split so the form panel's
