@@ -376,7 +376,7 @@ func TestLandMissRowSignAndAlignment(t *testing.T) {
 // The F1 glossary row says what the miss: sign means (docs/controls.md is pinned
 // in help_keymap_test.go).
 func TestHelpGlossaryMissSign(t *testing.T) {
-	want := map[string]string{"miss": "+ long, \u2212 short", "TCA:": "next pass", "cross": "(pass)"}
+	want := map[string]string{"miss:": "+ long, \u2212 short", "TCA:": "next pass", "cross:": "(pass)"}
 	for _, s := range helpSections {
 		for _, g := range s.groups {
 			if g.title != "TARGET, flying to a site" {

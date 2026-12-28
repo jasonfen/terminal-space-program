@@ -65,7 +65,7 @@ func helpPhraseRows() []helpPhrase {
 		// ADR 0059 decision 9: a released batch is one stop for [t]; the map stays quick to about 30 vessels per player.
 		{name: "batch is one row in the target menu, about 30 vessels", section: "VESSEL", token: "batch", has: []string{"one row in the target menu"}, doc: []string{"About 30 vessels per player"}},
 		// ADR 0066 decision 2: t opens the target menu; t again takes the row; r and d act on your own site.
-		{name: "plus and minus add and drop an LZ in the target menu", section: "VESSEL", token: "+ / - (target menu)", has: []string{"add an LZ", "nine at most", "take the last free one"}, doc: []string{"`+` adds an LZ", "takes the last one away unless a vessel stands on it or is flying to it"}},
+		{name: "plus and minus add and drop an LZ in the target menu", section: "VESSEL", token: "+ / - (target menu)", has: []string{"add an LZ", "nine at most", "take the last one away unless in use"}, doc: []string{"`+` adds an LZ", "takes the last one away unless a vessel stands on it or is flying to it"}},
 		{name: "arrows choose an LZ in the target menu", section: "VESSEL", token: "←/→ (target menu)", has: []string{"more than one LZ"}, doc: []string{"`N`, `B` and `enter` use it; a taken LZ can be chosen"}},
 		{name: "t opens the target menu", section: "VESSEL", token: "t / T", has: []string{"target menu", "sites here", "t again takes the row", "T clears"}},
 		// ADR 0066 decision 6: y filters the map's surface marks; the t menu keeps them all.
@@ -82,9 +82,9 @@ func helpPhraseRows() []helpPhrase {
 		{name: "red marker narrowed to the stop burn", section: "MAP MARKERS", token: "dim / red", has: []string{"red ⊗", "surface view", "stop burn"}, not: []string{"below the surface"}},
 		{name: "landing stop marker", section: "MAP MARKERS", token: "⊙", has: []string{"landing view", "powered stop ends"}},
 		{name: "o opens the landing view on ground", section: "CAMERA & VIEW", token: "o (on ground)", has: []string{"landing view", "⊙", "LANDING chip", "cross: / lat vel:"}},
-		{name: "glossary names the landing rates", section: "READOUT GLOSSARY", token: "alt rate", group: "LANDING", has: []string{"- falling"}},
-		{name: "glossary names the ground speeds", section: "READOUT GLOSSARY", token: "lat vel", group: "LANDING", has: []string{"R or L"}},
-		{name: "glossary names aim", section: "READOUT GLOSSARY", token: "aim", group: "LANDING", has: []string{"+ long", "− short"}},
+		{name: "glossary names the landing rates", section: "READOUT GLOSSARY", token: "alt rate:", group: "LANDING", has: []string{"- falling"}},
+		{name: "glossary names the ground speeds", section: "READOUT GLOSSARY", token: "lat vel:", group: "LANDING", has: []string{"R or L"}},
+		{name: "glossary names aim", section: "READOUT GLOSSARY", token: "aim:", group: "LANDING", has: []string{"+ long", "− short"}},
 		{name: "point marker", section: "MAP MARKERS", token: "⚐", has: []string{"a point", "shipped, or yours", "[F3] hides"}},
 		{name: "ship marker", section: "MAP MARKERS", token: "▬", has: []string{"drone ship", "coloured like a flag", "[F3] hides"}},
 		{name: "wreck marker", section: "MAP MARKERS", token: "☠", has: []string{"where a vessel crashed", "dim"}},
@@ -125,7 +125,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "F7 coverage tint", token: "F7", has: []string{"COVERAGE notice", "else the body you are at", "now", "over a lap", "off", "[F3] c", "saved"}},
 		{name: "F8 boxes", token: "F8 (boxes)", has: []string{"Press F8 again", "Cascadia Mono", "Iosevka", "JuliaMono"}},
 		// ADR 0067 S4b: the landing view's inset and the chip's twr: row.
-		{name: "glossary names twr", section: "READOUT GLOSSARY", token: "twr", group: "LANDING", has: []string{"1.00 hovers"}},
+		{name: "glossary names twr", section: "READOUT GLOSSARY", token: "twr:", group: "LANDING", has: []string{"1.00 hovers"}},
 		{name: "OVERHEAD marks", section: "READOUT GLOSSARY", token: "➤ ⊙ ⚑", group: "OVERHEAD", has: []string{"thrust"}},
 		{name: "OVERHEAD scales", section: "READOUT GLOSSARY", token: "scale bars", group: "OVERHEAD", has: []string{"cross scale"}},
 		{name: "glossary names OVERHEAD", section: "READOUT GLOSSARY", token: "OVERHEAD", has: []string{"landing view"}},
@@ -175,7 +175,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "gloss plan", token: "plan:", hasFold: []string{"planned burn's numbers are measured from"}},
 		{name: "gloss pro/retro", token: "pro / retro", hasFold: []string{"prograde or retrograde"}},
 		{name: "gloss frames", token: "(ORBIT/SURF/TGT)", hasFold: []string{"target or PORT"}, doc: []string{"one spelling everywhere"}},
-		{name: "gloss rcs", token: "rcs", hasFold: []string{"RCS thrusters"}},
+		{name: "gloss rcs", token: "rcs:", hasFold: []string{"RCS thrusters"}},
 		{name: "gloss speed", token: "speed:", hasFold: []string{"navball frame"}},
 		{name: "gloss max N", token: "(max N)", hasFold: []string{"full throttle"}},
 		{name: "gloss rsv", token: "rsv", hasFold: []string{"90% throttle", "reserve", "stop:"}},
