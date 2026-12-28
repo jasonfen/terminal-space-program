@@ -730,12 +730,8 @@ func (m *Maneuver) parsedDV() float64 {
 	return dv
 }
 
-// Render composes the preview canvas + form panel. selectedBody is the
-// App's body cursor (from the orbit/porkchop selection, not World state)
-// — threaded through so the QUICK PLANS block can dim [P] with "no body
-// selected" the same way app.go's own porkchop guard does (ADR 0047 /
-// #428).
-func (m *Maneuver) Render(w *sim.World, cols, rows, selectedBody int) string {
+// Render composes the preview canvas + form panel.
+func (m *Maneuver) Render(w *sim.World, cols, rows int) string {
 	if w.ActiveCraft() == nil {
 		return "no vessel"
 	}
@@ -1323,9 +1319,9 @@ const (
 // quickPlanRow describes one row of the planner's QUICK PLANS block
 // (ADR 0047 §4 / #428).
 type quickPlanRow struct {
-	key    string
-	label  string
-	ok     bool
+	key   string
+	label string
+	ok    bool
 }
 
 // quickPlanRows is each one-key planner and whether its key would act now, by

@@ -55,7 +55,7 @@ func TestPlannerDvAndThrottleRowsShowFocus(t *testing.T) {
 	labels := []string{"Mode ", "Fire at ", "Δv  ", "Throttle ", "Iterate "}
 	for focus := range labels {
 		focusRow(t, m, focus)
-		out := m.Render(w, 140, 40, 0)
+		out := m.Render(w, 140, 40)
 		for i, label := range labels {
 			r := stripANSI(rowContaining(out, "  "+label))
 			if r == "" {
@@ -70,7 +70,7 @@ func TestPlannerDvAndThrottleRowsShowFocus(t *testing.T) {
 		}
 	}
 	valueAt := func(label, value string) int {
-		r := stripANSI(rowContaining(m.Render(w, 140, 40, 0), label))
+		r := stripANSI(rowContaining(m.Render(w, 140, 40), label))
 		return lipgloss.Width(r[:strings.Index(r, value)])
 	}
 	focusRow(t, m, 0)
@@ -91,7 +91,7 @@ func TestPlannerFooterNamesOnlyKeysThatAct(t *testing.T) {
 	m.ResetEditing()
 	footer := func(f int) string {
 		focusRow(t, m, f)
-		lines := strings.Split(strings.TrimRight(m.Render(w, 140, 40, 0), "\n"), "\n")
+		lines := strings.Split(strings.TrimRight(m.Render(w, 140, 40), "\n"), "\n")
 		return lines[len(lines)-1]
 	}
 	for _, f := range []int{0, 1} {
@@ -164,17 +164,17 @@ func TestApsisTriggerUndefinedOnCircularOrbit(t *testing.T) {
 
 		// Positive control: a clearly eccentric orbit is defined.
 		setOrbit(w, 1.05)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); strings.Contains(r, "undefined") {
+		if r := rowContaining(m.Render(w, 140, 40), "Fire at "); strings.Contains(r, "undefined") {
 			t.Errorf("%v on an eccentric orbit reads undefined: %q", ev, r)
 		}
 		// Circular: undefined.
 		setOrbit(w, 1.0)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); !strings.Contains(r, "(undefined)") {
+		if r := rowContaining(m.Render(w, 140, 40), "Fire at "); !strings.Contains(r, "(undefined)") {
 			t.Errorf("%v on a circular orbit should read (undefined): %q", ev, r)
 		}
 		// Just above the threshold (e ~ 2e-5) is defined again.
 		setOrbit(w, 1.00001)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); strings.Contains(r, "undefined") {
+		if r := rowContaining(m.Render(w, 140, 40), "Fire at "); strings.Contains(r, "undefined") {
 			t.Errorf("%v just above the threshold reads undefined: %q", ev, r)
 		}
 	}
@@ -183,7 +183,7 @@ func TestApsisTriggerUndefinedOnCircularOrbit(t *testing.T) {
 	m.ResetEditing()
 	selectFireAt(t, m, sim.TriggerNextAN)
 	setOrbit(w, 1.0)
-	if r := rowContaining(m.Render(w, 140, 40, 0), "Fire at "); strings.Contains(r, "undefined") {
+	if r := rowContaining(m.Render(w, 140, 40), "Fire at "); strings.Contains(r, "undefined") {
 		t.Errorf("AN row picked up the apsis rule: %q", r)
 	}
 }
@@ -209,7 +209,7 @@ func TestPlannerPreviewFollowsPlanCursor(t *testing.T) {
 			m.HandleKey(keyMsg("up"), c.Nodes)
 		}
 		m.dvInput.SetValue(draft)
-		m.Render(w, 140, 40, 0)
+		m.Render(w, 140, 40)
 		return m.canvas.String()
 	}
 	// cursor on node 0 (three ups from Mode), two different drafts.
@@ -246,7 +246,7 @@ func TestPlannerZeroDvDraftDrawsNoPlannedLine(t *testing.T) {
 		m.Resize(140, 36)
 		m.ResetEditing()
 		m.dvInput.SetValue(draft)
-		m.Render(w, 140, 40, 0)
+		m.Render(w, 140, 40)
 		return m.canvas.String()
 	}
 	zero, tiny, real := canvasFor("0"), canvasFor("0.0001"), canvasFor("300")

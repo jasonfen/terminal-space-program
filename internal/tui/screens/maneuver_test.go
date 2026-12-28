@@ -74,7 +74,7 @@ func TestManeuverRendersPlannedNodes(t *testing.T) {
 	}
 	m := NewManeuver(Theme{})
 
-	if out := m.Render(w, 120, 40, 0); !strings.Contains(out, "Planned nodes") || !strings.Contains(out, "+ new node") {
+	if out := m.Render(w, 120, 40); !strings.Contains(out, "Planned nodes") || !strings.Contains(out, "+ new node") {
 		t.Errorf("new-node row missing with no nodes planted:\n%s", out)
 	}
 
@@ -83,7 +83,7 @@ func TestManeuverRendersPlannedNodes(t *testing.T) {
 		spacecraft.ManeuverNode{DV: 120, TriggerTime: w.Clock.SimTime.Add(time.Hour)},
 		spacecraft.ManeuverNode{DV: 45, TriggerTime: w.Clock.SimTime.Add(2 * time.Hour)},
 	)
-	out := m.Render(w, 120, 40, 0)
+	out := m.Render(w, 120, 40)
 	if !strings.Contains(out, "Planned nodes (2)") {
 		t.Error("node-count header missing / wrong with 2 nodes planted")
 	}
@@ -110,7 +110,7 @@ func TestManeuverPlannedNodeRowShowsTMinusForFutureNode(t *testing.T) {
 		spacecraft.ManeuverNode{DV: 120, TriggerTime: w.Clock.SimTime.Add(time.Hour)},
 	)
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 120, 40, 0)
+	out := m.Render(w, 120, 40)
 	if !strings.Contains(out, "T-1h") {
 		t.Errorf("future planted node should read T- (countdown, not elapsed):\n%s", out)
 	}
@@ -149,7 +149,7 @@ func TestPlanCursorNavigatesAndLoadsOnEnter(t *testing.T) {
 		if got := at(); got != wantAt {
 			t.Fatalf("after %d downs: focus, node row = %v, want %v", i, got, wantAt)
 		}
-		if out := stripANSI(m.Render(w, 140, 40, 0)); strings.Count(out, "▸") != 1 {
+		if out := stripANSI(m.Render(w, 140, 40)); strings.Count(out, "▸") != 1 {
 			t.Errorf("after %d downs: %d ▸ on screen, want one", i, strings.Count(out, "▸"))
 		}
 		if i < len(want)-1 {
@@ -256,7 +256,7 @@ func TestManeuverOverBudgetNodeMarked(t *testing.T) {
 	m := NewManeuver(Theme{})
 	// Wide enough (formPanelWidth) that the row is not wrapped; wrapping is
 	// TestManeuverNarrowRowsWrap's job.
-	out := m.Render(w, 260, 40, 0)
+	out := m.Render(w, 260, 40)
 	if !strings.Contains(out, "exceeds budget by 1521 m/s") {
 		t.Errorf("over-budget marker missing / wrong for a %.0f m/s node on a %.0f m/s budget:\n%s", over, budget, out)
 	}
@@ -283,7 +283,7 @@ func TestManeuverBudgetLineShowsAfterPlan(t *testing.T) {
 		Mode: spacecraft.BurnPrograde, DV: 100, TriggerTime: w.Clock.SimTime.Add(time.Hour),
 	})
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 140, 40, 0)
+	out := m.Render(w, 140, 40)
 	want := "after plan"
 	if !strings.Contains(out, want) {
 		t.Errorf("budget line missing %q:\n%s", want, out)
@@ -303,7 +303,7 @@ func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
 		t.Fatalf("NewWorld: %v", err)
 	}
 	m := NewManeuver(dimMarkerTheme())
-	out := m.Render(w, 140, 40, 0)
+	out := m.Render(w, 140, 40)
 	_, block, ok := strings.Cut(out, "Quick plans")
 	if !ok {
 		t.Fatalf("Quick plans header missing:\n%s", out)
@@ -352,7 +352,7 @@ func TestManeuverShowsMissionReminderDuringTutorial(t *testing.T) {
 	}}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 120, 40, 0)
+	out := m.Render(w, 120, 40)
 	if !strings.Contains(out, "Mission: Change your view") {
 		t.Errorf("planner missing the MISSION reminder line during a tutorial rung:\n%s", out)
 	}
@@ -375,7 +375,7 @@ func TestManeuverOmitsMissionReminderForChallenges(t *testing.T) {
 	}}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramChallenge: true})
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 120, 40, 0)
+	out := m.Render(w, 120, 40)
 	if strings.Contains(out, "Mission:") {
 		t.Errorf("planner should not show a MISSION reminder for a challenge rung:\n%s", out)
 	}
@@ -401,7 +401,7 @@ func TestManeuverNarrowRowsWrap(t *testing.T) {
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
 	m := NewManeuver(Theme{})
 	m.Resize(104, 60)
-	out := stripANSI(m.Render(w, 104, 60, 0))
+	out := stripANSI(m.Render(w, 104, 60))
 	// The panel's text, the map cut off each row, as one run of words.
 	var panel []string
 	for _, l := range strings.Split(out, "\n") {
@@ -431,7 +431,7 @@ func TestManeuverShortScreenScrolls(t *testing.T) {
 	m := NewManeuver(Theme{})
 	m.ResetEditing()
 	m.Resize(104, 23)
-	frame := func() string { return stripANSI(m.Render(w, 104, 24, 0)) }
+	frame := func() string { return stripANSI(m.Render(w, 104, 24)) }
 	out := frame()
 	if n := len(strings.Split(out, "\n")); n != 24 {
 		t.Fatalf("%d rows, want 24", n)
@@ -483,7 +483,7 @@ func TestManeuverRenderFitsWithinCols(t *testing.T) {
 		// regardless of cols, which would make this test check a
 		// combination the running game never actually renders.
 		m.Resize(cols, 40)
-		out := m.Render(w, cols, 40, 0)
+		out := m.Render(w, cols, 40)
 		for i, line := range strings.Split(out, "\n") {
 			if n := len([]rune(stripANSI(line))); n > cols {
 				t.Errorf("cols=%d: rendered row %d is %d runes wide (overflows the terminal, will soft-wrap): %q", cols, i, n, line)
@@ -530,7 +530,7 @@ func TestManeuverPlannedNodeRowsNotDimmed(t *testing.T) {
 	for range 3 { // round to + new node, node 1, node 0
 		m.HandleKey(keyMsg("up"), c.Nodes)
 	}
-	out := m.Render(w, 120, 40, 0)
+	out := m.Render(w, 120, 40)
 	// readout.DeltaV's <100 rule renders 55 as "55.00 m/s", not "55 m/s".
 	var found bool
 	for _, line := range strings.Split(out, "\n") {
@@ -556,7 +556,7 @@ func TestFreshPlanFireAtReadsNow(t *testing.T) {
 	}
 	m := NewManeuver(Theme{})
 	m.ResetEditing()
-	out := m.Render(w, 120, 40, 0)
+	out := m.Render(w, 120, 40)
 	if !regexp.MustCompile(`Fire at\s+now`).MatchString(out) {
 		t.Errorf("fresh plan should read `Fire at now`:\n%s", out)
 	}
@@ -584,7 +584,7 @@ func TestManeuverRenderFitsBodyHeight(t *testing.T) {
 		// not, which would hide the two border rows this test is about.
 		m := NewManeuver(Theme{HUDBox: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)})
 		m.Resize(cols, rows)
-		lines := strings.Split(m.Render(w, cols, rows, 0), "\n")
+		lines := strings.Split(m.Render(w, cols, rows), "\n")
 		if len(lines) > rows {
 			t.Errorf("%dx%d: body is %d rows tall, want <= %d", cols, rows, len(lines), rows)
 		}
@@ -598,7 +598,7 @@ func TestManeuverPlannerMirrorsTheOrientationCue(t *testing.T) {
 	w.ViewMode = sim.ViewTop
 	m := NewManeuver(Theme{HUDBox: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)})
 	m.Resize(140, 39)
-	out := stripANSI(m.Render(w, 140, 39, 0))
+	out := stripANSI(m.Render(w, 140, 39))
 	for _, want := range []string{"N ⊙", "plane ○ 90° open", "view: Top"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("planner canvas lacks %q:\n%s", want, out)
@@ -615,7 +615,7 @@ func TestManeuverPlannerLeavesARowForTheFlash(t *testing.T) {
 		m := NewManeuver(Theme{HUDBox: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)})
 		m.Resize(sz[0], sz[1])
 		m.Head.Status = "hello flash"
-		lines := strings.Split(stripANSI(m.Render(w, sz[0], sz[1], 0)), "\n")
+		lines := strings.Split(stripANSI(m.Render(w, sz[0], sz[1])), "\n")
 		if len(lines) != sz[1] {
 			t.Errorf("%dx%d: %d rows, want exactly %d", sz[0], sz[1], len(lines), sz[1])
 			continue
@@ -649,7 +649,7 @@ func TestManeuverThrustRowNewtonsBelowKilonewton(t *testing.T) {
 			t.Fatalf("NewWorld: %v", err)
 		}
 		w.ActiveCraft().Thrust = tc.thrust
-		out := NewManeuver(Theme{}).Render(w, 140, 40, 0)
+		out := NewManeuver(Theme{}).Render(w, 140, 40)
 		if !strings.Contains(out, tc.want) {
 			t.Errorf("%s (%.1f N): want %q in:\n%s", tc.name, tc.thrust, tc.want, out)
 		}
@@ -668,7 +668,7 @@ func TestManeuverPlannerFollowsLook(t *testing.T) {
 		s := settings.Default()
 		s.SetLook(tc)
 		m.SetSettings(s)
-		out := m.Render(w, 140, 40, 0)
+		out := m.Render(w, 140, 40)
 		braille, block := 0, 0
 		for _, r := range out {
 			switch {

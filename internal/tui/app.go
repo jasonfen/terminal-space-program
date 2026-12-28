@@ -4874,7 +4874,7 @@ func (a *App) viewString() string {
 		a.maneuver.SetSettings(a.orbitView.Settings())
 		base = a.openPage(func(h screens.PageHead) string {
 			a.maneuver.Head = h
-			return a.maneuver.Render(a.world, a.width, a.height, a.selectedBody)
+			return a.maneuver.Render(a.world, a.width, a.height)
 		})
 	case screenPorkchop:
 		base = a.openPage(func(h screens.PageHead) string {
