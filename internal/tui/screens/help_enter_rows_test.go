@@ -13,8 +13,8 @@ import (
 func TestHelpKeyLabelsFitTheKeyColumn(t *testing.T) {
 	// Every label fits the 20-cell key column.
 	for _, s := range helpSections {
-		for _, r := range s.rows {
-			if w := lipgloss.Width(r[0]); w > 20 {
+		for _, r := range s.rows() {
+			if w := lipgloss.Width(r[0]); w > helpKeyColumn-helpIndent-1 {
 				t.Errorf("%s: key label %q is %d cells, the key column is 20", s.header, r[0], w)
 			}
 		}
@@ -28,7 +28,7 @@ func TestHelpKeyLabelsFitTheKeyColumn(t *testing.T) {
 		"in Settings": true, "in Keyboard layout": true, "enter (invite box)": true, "x (what it does)": true,
 		"asks first": true, "d": true, "; (self-switch)": true, "; (to a target)": true, "h": true, "i / r / x": true, "F4": true, "F2": true}
 	for _, s := range helpSections {
-		for _, r := range s.rows {
+		for _, r := range s.rows() {
 			if !owned[s.header] && !touched[r[0]] {
 				continue
 			}

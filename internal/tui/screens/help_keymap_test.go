@@ -229,7 +229,7 @@ func TestSpawnFormArrowsRowNamesFrozenEllipse(t *testing.T) {
 	// Its own row, not a tail on the first: F1 truncates a row to the width,
 	// and at the 140x40 Design Size the tail would be cut off.
 	const want = "frozen ellipse (1,748 x 17,409 km, 57°, 30 h); spawns slot a fifth of a lap apart"
-	if !strings.Contains(f1, "← / → at the Moon one step past the ceiling is the "+want) {
+	if !strings.Contains(f1, "← / → at the Moon one step past the ceiling: "+want) {
 		t.Error("F1 SPAWN FORM page lacks the Moon row")
 	}
 	if !strings.Contains(string(doc), "| `←` / `→` at the Moon | One step past the ceiling is the "+want+" |") {
@@ -345,9 +345,16 @@ func TestHelpSpaceRowSaysNothingAtADockingJoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	doc, err := os.ReadFile("../../../docs/controls.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// #1225 moved the joint rule off the one-line F1 row.
+	if want := "Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`"; !strings.Contains(string(doc), want) {
+		t.Errorf("docs/controls.md lacks %q", want)
+	}
 	// the other F1 rows ADR 0074 changed read help.go for the same reason
 	for _, want := range []string{
-		"never parts docked vessels (U does): there it does nothing, says nothing, and the box shows no [space]",
 		"stations; HALO has four; not launchers, stages, comsats",
 		"a docked stack keeps its free ports; a loaded carrier has none; [t] picks one; the title counts +3 docked",
 		"S-IVB alone; friend's: you free theirs",

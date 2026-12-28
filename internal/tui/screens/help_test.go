@@ -80,13 +80,13 @@ func TestHelpScrollsToLastRow(t *testing.T) {
 	if !strings.Contains(top, "READOUT GLOSSARY") {
 		t.Error("page title (footer position line) missing from the page")
 	}
-	if strings.Contains(top, "orbit floor") {
+	if strings.Contains(top, "airframe") {
 		t.Fatalf("setup invalid: last row already visible at height %d", ht)
 	}
 
 	h.HandleKey(helpKey("end"))
 	bottom := h.Render(w, ht, keylayout.QWERTY)
-	if !strings.Contains(bottom, "orbit floor") {
+	if !strings.Contains(bottom, "airframe") {
 		t.Errorf("last row not reachable after End:\n%s", bottom)
 	}
 }
@@ -192,7 +192,7 @@ func TestHelpRowsWrapAndNothingIsCut(t *testing.T) {
 				}
 			}
 		}
-		if wrapped == 0 {
+		if wrapped == 0 && w < 140 { // at 140 every entry is one line (#1225)
 			t.Errorf("%dx%d: no row wrapped under its own text (guard blind)", w, ht)
 		}
 	}
@@ -205,7 +205,7 @@ func TestHelpWrapFitsAtEveryWidth(t *testing.T) {
 	for w := MinTerminalWidth; w <= 230; w++ {
 		textW := w - 2*pageMargin
 		for _, s := range helpSections {
-			for _, r := range s.rows {
+			for _, r := range s.rows() {
 				var got []string
 				for i, l := range h.renderRows(keylayout.QWERTY, [][2]string{r}, textW) {
 					if lipgloss.Width(l) > textW {
@@ -287,6 +287,21 @@ func TestHelpTitleAndFooterAlwaysShown(t *testing.T) {
 		bot := h.Render(120, ht, keylayout.QWERTY)
 		if !strings.Contains(bot, "READOUT GLOSSARY") || !strings.Contains(bot, "close") {
 			t.Errorf("height %d: title/footer missing at bottom:\n%s", ht, bot)
+		}
+	}
+}
+
+// TestHelpEveryEntryIsOneLineAtDesignWidth (#1225): at 140 columns no entry
+// on any F1 page wraps, in either keyboard layout.
+func TestHelpEveryEntryIsOneLineAtDesignWidth(t *testing.T) {
+	h := NewHelp(chipTestTheme())
+	for _, s := range append(append([]helpSection{}, firstFlight...), helpSections...) {
+		for _, r := range s.rows() {
+			for _, l := range []keylayout.Layout{keylayout.QWERTY, keylayout.QWERTZ} {
+				if n := len(h.renderRows(l, [][2]string{r}, 140-2*pageMargin)); n != 1 {
+					t.Errorf("%s: %q takes %d lines", s.header, r[0], n)
+				}
+			}
 		}
 	}
 }
