@@ -5509,8 +5509,8 @@ func (a *App) doPlanPlaneMatch() {
 	a.world.RecordAction(missions.ActionPlanIncl) // ADR 0025 §7
 }
 
-// doPlanCircularize executes `C` (#1167): on the launch screen and wherever
-// ● ORBIT READY shows, plant the high-point burn at once; anywhere else open
+// doPlanCircularize executes `C` (#1167): on the climb (the launch view, or
+// ● ORBIT READY) plant the high-point burn at once; anywhere else open
 // the CIRCULARIZE card to pick the high or the low point.
 func (a *App) doPlanCircularize() {
 	if !a.world.CraftVisibleHere() {
@@ -5518,7 +5518,7 @@ func (a *App) doPlanCircularize() {
 		a.refuse("circularize", "vessel not in this system")
 		return
 	}
-	if a.world.ViewMode == sim.ViewLaunch || screens.OrbitReadyCue(a.world.ActiveCraft()) {
+	if screens.CircularizeAtOnce(a.world.ActiveCraft(), a.world.ViewMode == sim.ViewLaunch) {
 		a.plantCircularize(false)
 		return
 	}
