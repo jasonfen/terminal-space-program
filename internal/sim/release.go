@@ -269,7 +269,7 @@ func (w *World) ReleaseVessel(idx, k int) bool {
 	// Bottom, its nose along the block's Axis.
 	place := func(s releaseSide) (orbital.Vec3, orbital.Vec3) {
 		p := lay[s.old[0]]
-		return c.State.R.Add(to3(p.Bottom.U+p.Axis.U*dockPortTipInsetM, p.Bottom.L+p.Axis.L*dockPortTipInsetM)), to3(p.Axis.U, p.Axis.L)
+		return c.EngineEnd().Add(to3(p.Bottom.U+p.Axis.U*dockPortTipInsetM, p.Bottom.L+p.Axis.L*dockPortTipInsetM)), to3(p.Axis.U, p.Axis.L)
 	}
 	host := t.par[k]
 	hSpecs, _ := blockPortSpecs(comps[host].Stages)
@@ -298,7 +298,7 @@ func (w *World) ReleaseVessel(idx, k int) bool {
 		if parentSide {
 			v.Name = name
 		}
-		v.State.R, v.CurrentAttitudeDir = r, nose
+		v.CurrentAttitudeDir = nose
 		v.DockedComponents, v.NewestSeam = nil, 0
 		if flown && (len(s.comps) < 2 || s.old[0] != 0) {
 			v.DecouplePlan = nil // the plan was for the stack that was
@@ -309,6 +309,7 @@ func (w *World) ReleaseVessel(idx, k int) bool {
 		spacecraft.EnsureCommandSource(v)
 		v.SyncFields()
 		v.State.M = v.TotalMass()
+		PlaceEngineEnd(v, r)
 		return v
 	}
 	var lead, other, gone, stay *spacecraft.Spacecraft // gone is the side that leaves (B)
@@ -387,7 +388,7 @@ func (w *World) ReleaseSIVB(idx, k int) bool {
 	side := SideDir(axis, c.State.R, c.State.V)
 	to3 := func(u, l float64) orbital.Vec3 { return axis.Scale(u).Add(side.Scale(l)) }
 	p := lay[k]
-	at := c.State.R.Add(to3(p.Bottom.U+p.Axis.U*dockPortTipInsetM, p.Bottom.L+p.Axis.L*dockPortTipInsetM))
+	at := c.EngineEnd().Add(to3(p.Bottom.U+p.Axis.U*dockPortTipInsetM, p.Bottom.L+p.Axis.L*dockPortTipInsetM))
 	nose, away := to3(p.Axis.U, p.Axis.L), to3(-p.Axis.U, -p.Axis.L)
 	ref := t.flown // a component that stays whole keeps its world place
 	if ref == k {
@@ -396,7 +397,7 @@ func (w *World) ReleaseSIVB(idx, k int) bool {
 			ref = 1
 		}
 	}
-	before := c.State.R.Add(to3(lay[ref].Bottom.U, lay[ref].Bottom.L))
+	before := c.EngineEnd().Add(to3(lay[ref].Bottom.U, lay[ref].Bottom.L))
 
 	dropped := append([]spacecraft.Stage(nil), c.Stages[s0])
 	dropped[0].ReleaseReserve()
@@ -422,12 +423,13 @@ func (w *World) ReleaseSIVB(idx, k int) bool {
 	c.SyncFields()
 	c.State.M = c.TotalMass()
 	if lay2, ok := DockLayout(c); ok {
-		c.State.R = c.State.R.Add(before.Sub(c.State.R.Add(to3(lay2[ref].Bottom.U, lay2[ref].Bottom.L))))
+		PlaceEngineEnd(c, before.Sub(to3(lay2[ref].Bottom.U, lay2[ref].Bottom.L)))
 	}
 
-	gone := buildJettisonedCraft(dropped, c)
+	gone := buildJettisonedCraft(dropped, c, at)
 	gone.Name = w.nextCraftName(gone.Name)
-	gone.State.R, gone.CurrentAttitudeDir = at, nose
+	gone.CurrentAttitudeDir = nose
+	PlaceEngineEnd(gone, at)
 	if mTot := c.TotalMass() + gone.TotalMass(); mTot > 0 {
 		v0 := c.State.V
 		gone.State.V = v0.Add(away.Scale(c.TotalMass() / mTot * UndockSpringMS))

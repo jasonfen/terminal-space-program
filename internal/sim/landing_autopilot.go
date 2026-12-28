@@ -163,7 +163,7 @@ type apFrame struct {
 
 func apFrameOf(c *spacecraft.Spacecraft) apFrame {
 	r := c.State.R
-	f := apFrame{up: r.Unit(), alt: r.Norm() - c.Primary.RadiusMeters()}
+	f := apFrame{up: r.Unit(), alt: c.Altitude()}
 	f.vRel = physics.AirRelativeVelocity(r, c.State.V, c.Primary)
 	f.vz = f.vRel.Dot(f.up)
 	f.vh = f.vRel.Sub(f.up.Scale(f.vz))

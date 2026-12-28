@@ -62,9 +62,9 @@ func attitudeRateOf(from, to orbital.Vec3, secs float64) orbital.Vec3 {
 }
 
 // portPointVelocity is the inertial velocity of port i of a vessel whose
-// stack bottom moves at v and whose nose turns at omega: the stack pivots
-// about its bottom, so the port point carries omega x (axis * offset) on top
-// of v. A vessel with no known shape or no port reads v.
+// center of mass moves at v and whose nose turns at omega: the stack pivots
+// about that center (#1176), so the port point carries omega x (port - center)
+// on top of v. A vessel with no known shape or no port reads v.
 func portPointVelocity(v, omega orbital.Vec3, g PortGeometry, i int) orbital.Vec3 {
 	if !g.Known || i >= len(g.Ports) {
 		return v
@@ -77,7 +77,7 @@ func portPointVelocity(v, omega orbital.Vec3, g PortGeometry, i int) orbital.Vec
 // target's, so it is the rate of change of exactly the separation that port
 // range and lateral: measure. The chip (ProximityState), dockPairGate and
 // ghostPairGate all call it, so the three cannot drift apart. Either side
-// without a known port reads its stack-bottom velocity.
+// without a known port reads its State.V.
 func portRelVelocity(vOwn, wOwn orbital.Vec3, gOwn PortGeometry, i int, vTgt, wTgt orbital.Vec3, gTgt PortGeometry, j int) orbital.Vec3 {
 	return portPointVelocity(vOwn, wOwn, gOwn, i).Sub(portPointVelocity(vTgt, wTgt, gTgt, j))
 }
@@ -233,9 +233,8 @@ func (w *World) stepDockMagnet() (int, int, bool) {
 	pa := ga.PortPoint(puller.State.R, i)
 	gap := gb.PortPoint(other.State.R, j).Sub(pa)
 	// Turn the nose onto the port axis (anti-parallel to theirs) by the same
-	// fraction of the remaining angle, about the port point: the stack pivots
-	// on its bottom, so on a long stack a turn about State.R swings the port
-	// sideways out of the gate.
+	// fraction of the remaining angle, about the port point: on a long
+	// stack a turn about State.R swings the port sideways out of the gate.
 	puller.CurrentAttitudeDir = turnToward(puller.CurrentAttitudeDir, pullerAxisFor(ga, i, gb.PortDir(j).Scale(-1), puller.State.R, puller.State.V), frac)
 	puller.State.R = puller.State.R.Add(pa.Sub(VesselPortGeometry(puller).PortPoint(puller.State.R, i)))
 	puller.State.R = puller.State.R.Add(gap.Scale(frac))

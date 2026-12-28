@@ -289,12 +289,12 @@ func TestLocalReArmClearsAtPortGapNotAnchorGap(t *testing.T) {
 }
 
 // The measure is the ports, not the anchors: a long pair touching nose to
-// nose has anchors tens of metres apart (CSM + S-IVB+LM: 43 m) and must stay
+// nose has engine ends tens of metres apart (CSM + S-IVB+LM: 43 m) and must stay
 // latched, or a bare "100 m becomes 5 m" would clear it the moment it forms.
 func TestLocalReArmHoldsWhileLongPairPortsTouch(t *testing.T) {
 	w, a, b := longPair(t, 0.3)
-	if d := a.State.R.Sub(b.State.R).Norm(); d < 30 {
-		t.Fatalf("fixture: anchors only %.1f m apart, want a long pair", d)
+	if d := a.EngineEnd().Sub(b.EngineEnd()).Norm(); d < 30 {
+		t.Fatalf("fixture: engine ends only %.1f m apart, want a long pair", d)
 	}
 	w.localReArms = append(w.localReArms, localReArm{idA: a.ID, idB: b.ID})
 	w.checkDocking()

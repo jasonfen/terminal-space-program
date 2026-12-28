@@ -530,7 +530,7 @@ func proximityGateRingCentre(st sim.ProximityState) orbital.Vec3 {
 	case g.Known && g.HasPort():
 		return g.PortPoint(st.TargetWorld, st.TargetPort)
 	case g.Known && g.NoseM > 0:
-		return st.TargetWorld.Add(g.Axis.Scale(g.NoseM/2 - sim.DockStrideM/2))
+		return g.EngineEnd(st.TargetWorld).Add(g.Axis.Scale(g.NoseM/2 - sim.DockStrideM/2))
 	}
 	return st.TargetWorld
 }

@@ -14,7 +14,7 @@ import (
 func TestUndockPlacesTopComponentAtSeamAndPushesAlongAxis(t *testing.T) {
 	p := newPortPair(t, "rcs-tug", "ntr-tug", 0.3, 0, 0)
 	w := p.w
-	leadR, leadV := p.a.State.R, p.a.State.V
+	leadR, leadV := p.a.EngineEnd(), p.a.State.V
 	axis := p.axis
 	w.DockCrafts(0, 1) // fixture: the dock itself is covered elsewhere
 	if len(w.Crafts) != 1 || len(w.Crafts[0].DockedComponents) != 2 {
@@ -31,7 +31,7 @@ func TestUndockPlacesTopComponentAtSeamAndPushesAlongAxis(t *testing.T) {
 	if lead.Name != "Alpha" || top.Name != "Bravo" {
 		t.Fatalf("restored %q then %q, want Alpha then Bravo", lead.Name, top.Name)
 	}
-	if d := lead.State.R.Sub(leadR).Norm(); d > 1e-6 {
+	if d := lead.EngineEnd().Sub(leadR).Norm(); d > 1e-6 {
 		t.Errorf("the lead moved %.3f m: it must stay where it was", d)
 	}
 	// ADR 0063 §8: the lead recoils by its share of the spring (mass-weighted).
@@ -44,8 +44,8 @@ func TestUndockPlacesTopComponentAtSeamAndPushesAlongAxis(t *testing.T) {
 	// (hand count); the flipped block's bottom row is composite row 12, less
 	// what the seam gives up: its one separator row (1.5 m) shrinks to 0.6 m.
 	wantR := leadR.Add(axis.Scale(12*DockStrideM - (DockStrideM - DockSeamGapM)))
-	if d := top.State.R.Sub(wantR).Norm(); d > 1e-6 {
-		t.Errorf("top component placed %.3f m from where its hull was drawn (want %+v, got %+v)", d, wantR, top.State.R)
+	if d := top.EngineEnd().Sub(wantR).Norm(); d > 1e-6 {
+		t.Errorf("top component placed %.3f m from where its hull was drawn (want %+v, got %+v)", d, wantR, top.EngineEnd())
 	}
 	if got := PortAlignmentDeg(top.CurrentAttitudeDir, axis.Scale(-1)); got < 179.999 {
 		// top points along -axis: angle(top, +axis) must be 180.

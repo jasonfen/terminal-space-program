@@ -150,6 +150,11 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	for i := range dropped {
 		dropped[i].ReleaseReserve() // decision 15: the reserve held at cutoff goes back in the tank
 	}
+	end := c.EngineEnd() // where the dropped stage stood
+	rest := end
+	if !c.Landed { // the hull above the joint stays where it was (#1176)
+		rest = end.Add(c.CurrentAttitudeDir.Unit().Scale(float64(stageBaseRows(c.Stages, groupSize)) * DockStrideM))
+	}
 	c.Stages = c.Stages[groupSize:]
 	delete(w.recRT, c.ID) // the cutoff solver's state is the dropped stage's, not the vessel's (#1040)
 	// Advance the plan positionally — this press consumed its head
@@ -169,6 +174,7 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	}
 	// Mass field on the integrator state needs the new total too.
 	c.State.M = c.TotalMass()
+	PlaceEngineEnd(c, rest)
 	// A running planted burn's EndTime was sized for the engine that was
 	// lit; a weaker new bottom stage needs a longer window or the burn is
 	// reaped on duration with Δv still owed. Extend only, never shorten.
@@ -196,7 +202,7 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 	// its drop spawns two passive vessels, half the stage each.
 	if groupSize == 1 && dropped[0].LitWithAbove {
 		for k, half := range splitBoosterStage(dropped[0]) {
-			b := buildJettisonedCraft([]spacecraft.Stage{half}, c)
+			b := buildJettisonedCraft([]spacecraft.Stage{half}, c, end)
 			placeBoosterHalf(b, c, k)
 			b.Name = w.uniqueName(fmt.Sprintf("%s-booster%d", vesselName, k+1))
 			w.stampCraftID(b)
@@ -205,7 +211,7 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 			w.flyHome(b) // ADR 0069 decision 12: a stage with a recovery place goes there by itself
 		}
 	} else {
-		jettisoned := buildJettisonedCraft(dropped, c)
+		jettisoned := buildJettisonedCraft(dropped, c, end)
 		jettisoned.Name = w.nextCraftName(jettisoned.Name)
 
 		w.stampCraftID(jettisoned) // the jettisoned stage is a new vessel (ADR 0012)
@@ -281,10 +287,12 @@ const stagingPushVMS = 0.5
 // 2-stage LM later surface-stages its descent stage alone with zero
 // special-casing.
 //
+// end is where the dropped group's engine end stood in the stack.
+//
 // Placement branches on whether the parent is Landed (ADR 0007):
 //
 //   - Orbital (parent.Landed == false): the jettisoned craft spawns
-//     60 m behind the active craft (along -V) with a 0.5 m/s
+//     60 m behind that point (along -V) with a 0.5 m/s
 //     retrograde push so it stays outside both docking gates
 //     (DockingDistM=50 m / DockingVMS=0.1 m/s) — the v0.9.1.1 fix for
 //     the immediate re-fuse. Mirrors Undock's "spring release".
@@ -294,7 +302,7 @@ const stagingPushVMS = 0.5
 //     tick, so the retrograde inertial offset wouldn't survive a tick
 //     anyway. The co-located both-Landed pair is kept from re-fusing
 //     by the both-Landed guard in checkDocking, not by separation.
-func buildJettisonedCraft(stages []spacecraft.Stage, parent *spacecraft.Spacecraft) *spacecraft.Spacecraft {
+func buildJettisonedCraft(stages []spacecraft.Stage, parent *spacecraft.Spacecraft, end orbital.Vec3) *spacecraft.Spacecraft {
 	bottom := stages[0]
 	name := bottom.Name
 	if name == "" {
@@ -360,13 +368,14 @@ func buildJettisonedCraft(stages []spacecraft.Stage, parent *spacecraft.Spacecra
 		// a real spawn).
 		retrograde := retrogradeUnit(parent.State.V, parent.State.R)
 		c.State = physics.StateVector{
-			R: parent.State.R.Add(retrograde.Scale(stagingSeparationM)),
+			R: end.Add(retrograde.Scale(stagingSeparationM)),
 			V: parent.State.V.Add(retrograde.Scale(stagingPushVMS)),
 			// Mass set via SyncFields + TotalMass below.
 		}
 	}
 	c.SyncFields()
 	c.State.M = c.TotalMass()
+	PlaceEngineEnd(c, c.State.R)
 	return c
 }
 
@@ -465,6 +474,7 @@ func (w *World) Transpose(craftIdx int) error {
 	c.DecouplePlan = nil
 	c.SyncFields()
 	c.State.M = c.TotalMass()
+	Recenter(c)
 	return nil
 }
 

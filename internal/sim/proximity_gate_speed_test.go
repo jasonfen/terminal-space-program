@@ -11,9 +11,9 @@ import (
 
 // ADR 0055 slice 0: the dock gate's speed term, the chip's rel speed: and the
 // ring all read the port-point relative velocity. These tests use two
-// Apollo-TLI stacks (55 m, so the pivot sweep is above the 0.1 m/s gate speed
-// when both turn at the orbit rate) parked port to port 0.3 m apart, aligned,
-// with identical stack-bottom velocity.
+// long stacks parked port to port 0.3 m apart, aligned, with identical
+// center-of-mass velocity. The lever is port to center of mass (#1176): 37.7 m
+// on an Apollo-TLI, 66.1 m on an SLS-Orion (54.7 and 89.2 m from the engine end).
 
 type apolloPair struct {
 	w    *World
@@ -21,15 +21,17 @@ type apolloPair struct {
 	omg  float64
 }
 
-func newApolloPair(t *testing.T) *apolloPair {
+func newApolloPair(t *testing.T) *apolloPair { return newStackPair(t, "Apollo-TLI") }
+
+func newStackPair(t *testing.T, loadout string) *apolloPair {
 	t.Helper()
 	w, err := NewWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
 	earth := w.Systems[0].FindBody("Earth")
-	a := spacecraft.NewFromLoadout("Apollo-TLI")
-	b := spacecraft.NewFromLoadout("Apollo-TLI")
+	a := spacecraft.NewFromLoadout(loadout)
+	b := spacecraft.NewFromLoadout(loadout)
 	a.Name, b.Name = "Alpha", "Bravo"
 	a.Primary, b.Primary = *earth, *earth
 	r := orbital.Vec3{X: earth.RadiusMeters() + 500e3}
@@ -40,7 +42,7 @@ func newApolloPair(t *testing.T) *apolloPair {
 	b.CurrentAttitudeDir = axis.Scale(-1)
 	ga, gb := VesselPortGeometry(a), VesselPortGeometry(b)
 	if !ga.HasPort() || !gb.HasPort() {
-		t.Fatal("fixture: Apollo-TLI should carry a port")
+		t.Fatal("fixture: the stack should carry a port")
 	}
 	pa := ga.PortPoint(r, 0)
 	b.State = physics.StateVector{R: pa.Add(axis.Scale(0.3)).Sub(b.CurrentAttitudeDir.Scale(gb.Ports[0].OffsetM)), V: v, M: b.TotalMass()}
@@ -57,24 +59,25 @@ func (p *apolloPair) rates(wa, wb float64) {
 	p.b.AttitudeRate = orbital.Vec3{Z: wb}
 }
 
-// A parked pair whose noses both turn at the orbit rate has its ports moving
-// 2 x 54.7 m x omega = 0.12 m/s relative to each other even though the stacks'
-// bottoms are stationary: not dock-ready on speed. With the sweep nulled (the
+// A parked pair whose noses both turn at 1.5 times the orbit rate has its ports
+// moving 2 x 37.7 m x 1.5 omega = 0.125 m/s relative to each other even though
+// the stacks' centers of mass are stationary: not dock-ready on speed. With the sweep nulled (the
 // noses turning opposite ways, or not at all) it is.
 func TestDockGateSpeedReadsThePortSweep(t *testing.T) {
 	p := newApolloPair(t)
 
+	p.omg *= 1.5
 	p.rates(p.omg, p.omg)
 	st, ok := p.w.ProximityState()
 	if !ok || !st.HasPort {
 		t.Fatal("no port scene")
 	}
 	if st.RelVel.Norm() > 1e-9 {
-		t.Fatalf("fixture: stack bottoms should be at rest relative to each other, got %.2e m/s", st.RelVel.Norm())
+		t.Fatalf("fixture: centers of mass should be at rest relative to each other, got %.2e m/s", st.RelVel.Norm())
 	}
 	t.Logf("swept: rel speed %.5f m/s, port range %.3f m, align %.2f deg", st.VRelMS, st.PortRangeM, st.AlignDeg)
-	if st.VRelMS < 0.11 || st.VRelMS > 0.13 {
-		t.Errorf("swept pair rel speed = %.5f, want ~0.12 (2 x L x omega)", st.VRelMS)
+	if want := 2 * VesselPortGeometry(p.a).Ports[0].OffsetM * p.omg; math.Abs(st.VRelMS-want) > 1e-6 || st.VRelMS < 0.12 || st.VRelMS > 0.13 {
+		t.Errorf("swept pair rel speed = %.5f, want %.5f, ~0.125 (2 x lever x rate)", st.VRelMS, want)
 	}
 	if dockPairGateHolds(p.a, p.b) {
 		t.Error("dockPairGateHolds on a pair whose ports sweep 0.12 m/s: want not ready on speed")
@@ -98,7 +101,7 @@ func TestDockGateSpeedReadsThePortSweep(t *testing.T) {
 }
 
 // One reader: the chip's rel speed:, the pair gate and the ring's input are
-// the same number for every rate combination, including a stack-bottom
+// the same number for every rate combination, including a
 // velocity offset, so they cannot drift apart.
 func TestChipGateAndRingShareOnePortVelocityReader(t *testing.T) {
 	p := newApolloPair(t)
@@ -125,10 +128,10 @@ func TestChipGateAndRingShareOnePortVelocityReader(t *testing.T) {
 // The magnet (ADR 0053 decision 5) still starts once the gate holds and does
 // not start while the ports sweep too fast, driven through the real Tick (the
 // sim measures AttitudeRate itself). Bravo holds retrograde (turns with the
-// orbit, 0.12 m/s sweep with Alpha) or is frozen (Alpha turns until the pull suspends its slew).
+// orbit, 2 x 66.1 m x omega = 0.15 m/s sweep with Alpha) or is frozen (Alpha turns until the pull suspends its slew).
 func TestMagnetStartsOnlyWhenThePortSweepIsInsideTheGate(t *testing.T) {
 	run := func(bravoTurns bool) (*apolloPair, bool) {
-		p := newApolloPair(t)
+		p := newStackPair(t, "SLS-Orion")
 		if bravoTurns {
 			p.b.AttitudeMode = spacecraft.BurnRetrograde
 		} else {
@@ -154,7 +157,7 @@ func TestMagnetStartsOnlyWhenThePortSweepIsInsideTheGate(t *testing.T) {
 	_, _, speed, _ := dockPairGate(p.a, p.b)
 	t.Logf("both turn: gate speed %.4f m/s, magnet started=%v", speed, started)
 	if started {
-		t.Error("magnet started while the ports sweep ~0.12 m/s relative")
+		t.Error("magnet started while the ports sweep ~0.15 m/s relative")
 	}
 	p, started = run(false)
 	_, _, speed, _ = dockPairGate(p.a, p.b)

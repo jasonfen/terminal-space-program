@@ -41,7 +41,10 @@ func batchFixtureAt(t *testing.T, altM, angleDeg float64, dry bool) (*World, int
 		c.State.M = c.TotalMass()
 	}
 	th := angleDeg * math.Pi / 180
-	c.CurrentAttitudeDir = c.State.V.Unit().Scale(math.Cos(th)).Add(radialOutUnit(c).Scale(math.Sin(th)))
+	fwd := c.State.V.Unit()
+	out := radialOutUnit(c)
+	out = out.Sub(fwd.Scale(out.Dot(fwd))).Unit() // staging moved the center of mass 30 m along the track: not quite square to V
+	c.CurrentAttitudeDir = fwd.Scale(math.Cos(th)).Add(out.Scale(math.Sin(th)))
 	c.AttitudeMode = spacecraft.BurnRadialOut
 	if angleDeg < 45 {
 		c.AttitudeMode = spacecraft.BurnPrograde

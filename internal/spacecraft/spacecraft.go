@@ -238,6 +238,10 @@ type Spacecraft struct {
 	// mid-slew restores its real nose.
 	CurrentAttitudeDir orbital.Vec3
 
+	// Com is the offset State.R was placed with (com.go). Not saved: a save
+	// carries the engine end.
+	Com ComOffset `json:"-"`
+
 	// InertialDir (ADR 0063 §1) is the direction a BurnInertial hold slews
 	// to and keeps; the arrow keys rotate it. Zero means "the current nose".
 	// shortcut: not persisted (no schema bump), so after a load the hold
@@ -264,8 +268,8 @@ type Spacecraft struct {
 	// AttitudeRate (ADR 0055 slice 0) is the nose's inertial angular
 	// velocity in rad/s, world axes, measured by the sim from the slew it
 	// applied this tick. It is what makes a port point's velocity more than
-	// State.V: a stack pivots about its bottom (State.R), so its port point
-	// moves at State.V + AttitudeRate x (axis * portOffset). Transient (a
+	// State.V: a stack pivots about its center of mass (State.R), so its port
+	// moves at State.V + AttitudeRate x (port - center). Transient (a
 	// load starts at zero until the first tick) and never persisted.
 	AttitudeRate orbital.Vec3 `json:"-"`
 
@@ -792,11 +796,11 @@ func (s *Spacecraft) RCSDeltaV() float64 {
 	return s.RCSIsp * g0 * math.Log(m0/mDry)
 }
 
-// Altitude returns |r| − primary mean radius. Can go negative if the
-// spacecraft is inside the primary — the caller (HUD / crash detection)
-// decides what to do about that.
+// Altitude is the engine end's height above the primary's mean radius. Can go
+// negative if the spacecraft is inside the primary — the caller (HUD / crash
+// detection) decides what to do about that.
 func (s *Spacecraft) Altitude() float64 {
-	return s.State.R.Norm() - s.Primary.RadiusMeters()
+	return s.EngineEnd().Norm() - s.Primary.RadiusMeters()
 }
 
 // OrbitalSpeed returns |v| in the primary-relative frame.

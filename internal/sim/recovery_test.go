@@ -745,6 +745,8 @@ func TestRecoveryRefusedNIsCheap(t *testing.T) {
 // time to an empty tank): held was 55,884 (LZ) and 45,707 kg (ship). Flights measured
 // lz 1x 1,458 (limit was 1,300), lz 10x 1,057 (was 700); closest solves at 10x 0.70
 // real s (limit was 1; the 0.25 rule solves sooner near an empty tank).
+// Re-pinned for #1176 (the climb flies the center of mass, 19 m over the engine
+// end): held was 46,532 (LZ) and 39,243 kg (ship); 10x did not move.
 func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 	slowTest(t)
 	lz, ship := RecoverPick{Mode: spacecraft.RecoverLZ}, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: 250}
@@ -757,8 +759,8 @@ func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 		held1x    float64 // the reserve before this change, kg
 		fixedHeld bool
 	}{
-		{"lz 1x", lz, 0, 1600, 46532, true}, {"ship 1x", ship, 0, 3400, 39243, true},
-		{"lz 10x", lz, 1, 1200, 46532, false}, {"ship 10x", ship, 1, 3400, 39243, false},
+		{"lz 1x", lz, 0, 1600, 46669, true}, {"ship 1x", ship, 0, 3400, 38142, true},
+		{"lz 10x", lz, 1, 1200, 46669, false}, {"ship 10x", ship, 1, 3400, 38142, false},
 	} {
 		st, w, c := climbTimed(t, "Falcon-9-Dragon", []RecoverPick{tc.pick}, tc.warp)
 		one[tc.name] = st.held
@@ -1675,12 +1677,14 @@ func TestRecoveryShipAutoSolvesAreCheap(t *testing.T) {
 // A climb that still lands says nothing, including 8.25, where a plan closed, was
 // lost and closed again (a flash on losing the plan would have lied there).
 // The flash is queued while the stage burns, not at the drop.
+// The last kick that flashes is an edge: scanned at 0.05 it was 7.00 until #1176
+// moved the climb to the center of mass (160 m higher at MECO), and is 6.95 since.
 func TestRecoveryNoWayHomeFlashesOnce(t *testing.T) {
 	slowTest(t)
 	for _, tc := range []struct {
 		kick float64
 		want int
-	}{{6.75, 1}, {7.0, 1}, {8.25, 0}, {8.5, 0}, {8.75, 0}, {9.0, 0}} { // a quarter second earlier than at 25.6 t empty
+	}{{6.75, 1}, {6.95, 1}, {8.25, 0}, {8.5, 0}, {8.75, 0}, {9.0, 0}} { // a quarter second earlier than at 25.6 t empty
 		w, c := flatKickClimb(t, tc.kick, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoveryShipDefaultKm})
 		if n := len(w.PendingRecoveryEvents); n != tc.want {
 			t.Errorf("kick %.2f: %d flashes %v, want %d", tc.kick, n, w.PendingRecoveryEvents, tc.want)
