@@ -58,6 +58,7 @@ func portedPairWorld(t *testing.T, own, tgt []string, offFromTgtPort orbital.Vec
 	a, b := w.Crafts[0], w.Crafts[1]
 	b.Primary = a.Primary
 	a.Stages, b.Stages = stagesOf(t, own...), stagesOf(t, tgt...)
+	a.Com, b.Com = spacecraft.ComOffset{}, spacecraft.ComOffset{} // new stacks: read their own centers of mass
 	b.State = a.State
 	frame, ok := orbital.LVLHBasis(b.State.R, b.State.V)
 	if !ok {
@@ -80,6 +81,8 @@ func portedPairWorld(t *testing.T, own, tgt []string, offFromTgtPort orbital.Vec
 	}
 	a.State.R = pa.Sub(a.CurrentAttitudeDir.Scale(ownOff))
 	a.State.V = b.State.V
+	sim.Recenter(a)
+	sim.Recenter(b)
 	w.SetTargetCraft(1)
 	w.ViewMode = sim.ViewProximity
 	return w
@@ -708,7 +711,7 @@ func TestProximityTiltedHullIsForeshortenedWithItsPort(t *testing.T) {
 				frame := orbital.LVLHFrame{AlongTrack: orbital.Vec3{X: 1}, RadialOut: orbital.Vec3{Y: 1}}
 				ok = v.drawProximityHullBox(&shown, 99, orbital.Vec3{}, att, frame, g, render.ColorTarget)
 			default:
-				ok = v.drawProximityHull(&shown, &spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: att}, orbital.Vec3{})
+				ok = v.drawProximityHull(&shown, &spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: att, Com: spacecraft.ComOffset{Set: true}}, orbital.Vec3{})
 			}
 			if !ok {
 				t.Fatalf("%g degrees, %s: no hull", deg, kind)

@@ -203,7 +203,7 @@ func forwardBallisticPathSampled(c *spacecraft.Spacecraft, horizon time.Duration
 		return ballisticForecast{}, false
 	}
 	primary := c.Primary
-	radius := primary.RadiusMeters()
+	radius := groundRadius(c) // State.R there: the engine end is on the ground
 	mu := primary.GravitationalParameter()
 	total := horizon.Seconds()
 	if radius <= 0 || mu <= 0 || total <= 0 {
@@ -278,7 +278,7 @@ func forwardBallisticPathSampled(c *spacecraft.Spacecraft, horizon time.Duration
 			elapsed += tau
 			point := hit.R
 			if n := point.Norm(); n > 0 {
-				point = point.Scale(radius / n)
+				point = point.Scale(primary.RadiusMeters() / n)
 			}
 			path = append(path, point)
 			gp := unspin(point, primary, elapsed)
@@ -732,7 +732,7 @@ func predictPoweredStopTraced(state physics.StateVector, c *spacecraft.Spacecraf
 		return PoweredStopPrediction{}, false
 	}
 	primary := c.Primary
-	radius := primary.RadiusMeters()
+	radius := groundRadius(c) // State.R there: the engine end is on the ground
 	mu := primary.GravitationalParameter()
 	total := horizon.Seconds()
 	if radius <= 0 || mu <= 0 || total <= 0 {
@@ -954,7 +954,7 @@ func burnAtCue(c *spacecraft.Spacecraft, horizon time.Duration, throttle float64
 		return BurnAtCue{}, false, false
 	}
 	impactFound = fc.ImpactFound
-	radius := c.Primary.RadiusMeters()
+	radius := groundRadius(c)
 
 	safeAt := func(s ballisticSample) bool {
 		remaining := horizon - time.Duration(s.elapsedSec*float64(time.Second))
@@ -1313,7 +1313,7 @@ func oneBurnFuelLeft(start physics.StateVector, c *spacecraft.Spacecraft, aim or
 
 func oneBurnRun(start physics.StateVector, c *spacecraft.Spacecraft, aim *orbital.Vec3) (contact orbital.Vec3, elapsed, left float64, ok bool) {
 	primary := c.Primary
-	radius, mu := primary.RadiusMeters(), primary.GravitationalParameter()
+	radius, mu := groundRadius(c), primary.GravitationalParameter()
 	bc := c.EffectiveBallisticCoefficient()
 	if c.WorksChute() {
 		bc = c.BareBallisticCoefficient()

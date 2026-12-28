@@ -370,7 +370,7 @@ func afterBurnCraft(c *spacecraft.Spacecraft, s physics.StateVector) *spacecraft
 	if burned := c.TotalMass() - s.M; burned > 0 {
 		v.BurnFuel(burned)
 	}
-	v.State = s
+	v.State, v.Com = s, spacecraft.ComOffset{} // s is the center of mass; read the offset the lighter stack has
 	if landingDrop(&v) {
 		// N drops these once the burn is done: the fall flies the landing stage
 		v.Stages = v.Stages[len(v.Stages)-1:]

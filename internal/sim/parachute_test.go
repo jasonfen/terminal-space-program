@@ -20,7 +20,7 @@ import (
 // at-or-below), and opens at once when armed lower, at terminal speed too.
 func TestParachuteOpensPassingChuteOpenAlt(t *testing.T) {
 	_, c := crashTestPrimaryFor(t)
-	radius := c.Primary.RadiusMeters()
+	radius := groundRadius(c) // the height is the engine end's
 	at := func(altM, vDown float64) bool {
 		c.ChuteState = spacecraft.ChuteArmed
 		c.State.R = orbital.Vec3{X: radius + altM}

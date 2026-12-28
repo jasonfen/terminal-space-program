@@ -247,7 +247,8 @@ func (w *World) SpawnCraft(spec SpawnSpec) (*spacecraft.Spacecraft, error) {
 		if axis.Norm() == 0 {
 			axis = progradeUnit(active)
 		}
-		// Port offsets from each vessel's position, along its own nose. A
+		Recenter(active)
+		// Port offsets from each vessel's engine end, along its own nose. A
 		// port-less hull spawns the same way: the nose edge is where a port
 		// would be, and it is still just a straight approach.
 		noseEdge := func(st []spacecraft.Stage, seams []int) float64 {
@@ -265,13 +266,11 @@ func (w *World) SpawnCraft(spec SpawnSpec) (*spacecraft.Spacecraft, error) {
 		// Proximity picture. Equal inertial velocity would drift it 2 to 5 m a
 		// minute. The port rel speed then reads the gap times the orbit rate
 		// (about 0.028 m/s at 25 m), which falls as the gap closes.
-		spawnR := active.State.R.Add(axis.Scale(noseEdge(active.Stages, DockSeams(active)) + alongsidePortGapM + noseEdge(c.Stages, nil)))
+		end := active.EngineEnd().Add(axis.Scale(noseEdge(active.Stages, DockSeams(active)) + alongsidePortGapM + noseEdge(c.Stages, nil)))
 		orbitRate := active.State.R.Cross(active.State.V).Scale(1 / active.State.R.Dot(active.State.R))
-		c.State = physics.StateVector{
-			R: spawnR,
-			V: active.State.V.Add(orbitRate.Cross(spawnR.Sub(active.State.R))),
-			M: c.TotalMass(),
-		}
+		c.State = physics.StateVector{V: active.State.V, M: c.TotalMass()}
+		PlaceEngineEnd(c, end)
+		c.State.V = active.State.V.Add(orbitRate.Cross(c.State.R.Sub(active.State.R)))
 		w.stampCraftID(c) // stable identity before the craft enters the slate (ADR 0012)
 		w.Crafts = append(w.Crafts, c)
 		w.SetActiveCraftIdx(len(w.Crafts) - 1)

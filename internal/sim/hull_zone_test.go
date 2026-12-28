@@ -27,6 +27,7 @@ func tugAtStartVessel(t *testing.T, portGapM float64) (*World, int) {
 	portHome := gh.PortPoint(home.State.R, 0)
 	portTug := portHome.Add(gh.Axis.Scale(portGapM))
 	tug.CurrentAttitudeDir = gh.Axis.Scale(-1)
+	Recenter(tug)
 	tug.State.R = portTug.Sub(tug.CurrentAttitudeDir.Scale(gt.Ports[0].OffsetM))
 	tug.State.V = home.State.V
 	w.Clock.WarpIdx = 0
@@ -35,12 +36,12 @@ func tugAtStartVessel(t *testing.T, portGapM float64) (*World, int) {
 
 // The 50 m zone is hull to hull, not stack bottom to stack bottom (review
 // finding 4): at a 0.4 m port gap against the 55.5 m start stack the two
-// anchors are 60 m apart, but the hulls are 0.4 m apart.
+// engine ends are 60 m apart, but the hulls are 0.4 m apart.
 func TestZoneIsHullToHullAtTheStartVesselPort(t *testing.T) {
 	w, _ := tugAtStartVessel(t, 0.4)
 	home, tug := w.Crafts[0], w.ActiveCraft()
-	if d := tug.State.R.Sub(home.State.R).Norm(); d < 55 {
-		t.Fatalf("fixture: anchors only %.1f m apart", d)
+	if d := tug.EngineEnd().Sub(home.EngineEnd()).Norm(); d < 55 {
+		t.Fatalf("fixture: engine ends only %.1f m apart", d)
 	}
 	if !w.activeNearOtherHull() {
 		t.Error("activeNearOtherHull = false at a 0.4 m hull gap (anchors > 50 m apart)")

@@ -54,7 +54,7 @@ func TestStageActiveOnSaturnVPopsBottomStage(t *testing.T) {
 	parentCmd := saturn.CurrentAttitudeDir
 	beforeStageCount := len(saturn.Stages)
 	beforeBottomFuel := saturn.Stages[0].FuelMass
-	beforePos := saturn.State.R
+	beforeEnd := saturn.EngineEnd()
 	beforeVel := saturn.State.V
 
 	newActive, jettIdx, err := w.StageActive(0)
@@ -92,7 +92,7 @@ func TestStageActiveOnSaturnVPopsBottomStage(t *testing.T) {
 	// active craft so checkDocking doesn't immediately re-fuse the
 	// pair. Position offset must exceed DockingDistM (50 m); velocity
 	// offset must exceed DockingVMS (0.1 m/s).
-	posDelta := jett.State.R.Sub(beforePos).Norm()
+	posDelta := jett.EngineEnd().Sub(beforeEnd).Norm()
 	if posDelta <= 50 {
 		t.Errorf("jettisoned position offset = %.1f m, want > 50 m (outside DockingDistM)", posDelta)
 	}

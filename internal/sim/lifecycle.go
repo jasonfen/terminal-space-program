@@ -65,7 +65,7 @@ func maybeDeployParachute(c *spacecraft.Spacecraft) bool {
 	if c.ChuteState != spacecraft.ChuteArmed || c.Primary.Atmosphere == nil {
 		return false
 	}
-	if c.State.R.Norm()-c.Primary.RadiusMeters() <= ChuteOpenAltM {
+	if c.State.R.Norm()-groundRadius(c) <= ChuteOpenAltM { // the forecast's own test
 		c.ChuteState = spacecraft.ChuteDeployed
 		return true
 	}
@@ -132,7 +132,7 @@ func contactSpeedMps(c *spacecraft.Spacecraft, r, v orbital.Vec3) float64 {
 // would crash on contact by speed: the same speed and comparison as
 // classifySurfaceArrival, so the chip can never disagree with the crash.
 func ContactSpeedCrashes(c *spacecraft.Spacecraft) bool {
-	return c.State.R.Norm()-c.Primary.RadiusMeters() <= ContactZoneAltM &&
+	return c.Altitude() <= ContactZoneAltM &&
 		contactSpeedMps(c, c.State.R, c.State.V) >= CrashVCritMps
 }
 
@@ -143,7 +143,7 @@ func NoseOutsideContactTol(c *spacecraft.Spacecraft) bool {
 	rMag := c.State.R.Norm()
 	nose := c.CurrentAttitudeDir
 	if rMag == 0 || nose.Norm() == 0 || c.ChuteState == spacecraft.ChuteDeployed ||
-		rMag-c.Primary.RadiusMeters() > ContactZoneAltM {
+		c.Altitude() > ContactZoneAltM {
 		return false
 	}
 	return nose.Scale(1/nose.Norm()).Dot(c.State.R.Scale(1/rMag)) < CrashNoseTol
@@ -239,7 +239,7 @@ func classifySurfaceArrival(
 // Caller is responsible for stopping the sub-step loop after
 // invocation (the clamped state is already on c.State).
 func (w *World) applySurfaceArrival(c *spacecraft.Spacecraft, clamped physics.StateVector, outcome surfaceArrivalOutcome, lat, lon float64) {
-	c.State = clamped
+	c.State, c.Com = clamped, spacecraft.ComOffset{Set: true} // the engine end, on the surface
 	if c.Landing == nil || !c.Landing.Engaged {
 		c.LZClaim = spacecraft.LZClaim{} // landed or crashed: the claim is spent (ADR 0068 decision 5)
 	} // an engaged autopilot spends it in landingEnded, after its flash reads it

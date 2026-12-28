@@ -543,7 +543,7 @@ func TestCenterlineHullsLeaveTheCrossVisible(t *testing.T) {
 	v, out := renderSplit(t, w)
 	stepOf(t, v, 4)
 	st, _ := w.ProximityState()
-	if math.Abs(math.Abs(st.MisalignUpDeg)-2) > 0.2 || math.Abs(st.OffAxisUpM-1) > 1e-6 {
+	if math.Abs(math.Abs(st.MisalignUpDeg)-2) > 0.2 || math.Abs(st.OffAxisUpM-1) > 2e-6 { // the ghost's frame stands at its engine end, 2 m along the orbit: 3e-7 rad over 3 m
 		t.Fatalf("fixture lean %.2f deg, lateral %.2f m up, want 2 and 1", st.MisalignUpDeg, st.OffAxisUpM)
 	}
 	crossUpM := 1.0 + math.Copysign(0.25, st.MisalignUpDeg)

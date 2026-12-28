@@ -284,8 +284,8 @@ func TestReleaseSIVBLeavesCSMAndLMDockedAndNothingJumps(t *testing.T) {
 				sivbK = k
 			}
 		}
-		csmAt := c.State.R.Add(to3(lay[csmK].Bottom.U, lay[csmK].Bottom.L))
-		sivbAt := c.State.R.Add(to3(lay[sivbK].Bottom.U+lay[sivbK].Axis.U*dockPortTipInsetM, lay[sivbK].Bottom.L+lay[sivbK].Axis.L*dockPortTipInsetM))
+		csmAt := c.EngineEnd().Add(to3(lay[csmK].Bottom.U, lay[csmK].Bottom.L))
+		sivbAt := c.EngineEnd().Add(to3(lay[sivbK].Bottom.U+lay[sivbK].Axis.U*dockPortTipInsetM, lay[sivbK].Bottom.L+lay[sivbK].Axis.L*dockPortTipInsetM))
 		m0, p0 := 0.0, orbital.Vec3{}
 		for _, v := range w.Crafts {
 			m0 += v.TotalMass()
@@ -319,11 +319,11 @@ func TestReleaseSIVBLeavesCSMAndLMDockedAndNothingJumps(t *testing.T) {
 				csmK2 = k
 			}
 		}
-		csmNow := c.State.R.Add(to3(lay2[csmK2].Bottom.U, lay2[csmK2].Bottom.L))
+		csmNow := c.EngineEnd().Add(to3(lay2[csmK2].Bottom.U, lay2[csmK2].Bottom.L))
 		if d := csmNow.Sub(csmAt).Norm(); d > 1e-6 {
 			t.Errorf("CSM flown %v: the CSM block moved %.6f m", csmFlown, d)
 		}
-		if d := sivb.State.R.Sub(sivbAt).Norm(); d > 1e-6 {
+		if d := sivb.EngineEnd().Sub(sivbAt).Norm(); d > 1e-6 {
 			t.Errorf("CSM flown %v: the S-IVB starts %.6f m from where it was drawn", csmFlown, d)
 		}
 		m1, p1 := 0.0, orbital.Vec3{}

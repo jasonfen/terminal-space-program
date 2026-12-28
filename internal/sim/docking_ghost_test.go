@@ -22,10 +22,10 @@ func asGhost(v *spacecraft.Spacecraft, owner string, id uint64) Ghost {
 	g := VesselPortGeometry(v)
 	gh := Ghost{
 		Owner: owner, CraftID: id, Name: v.Name, PrimaryID: v.Primary.ID,
-		RelPos: v.State.R, Vel: v.State.V,
+		RelPos: v.EngineEnd(), Vel: v.State.V,
 		Attitude: g.Axis, NoseM: g.NoseM, WidthM: g.WidthM,
 	}
-	for _, p := range g.Ports {
+	for _, p := range ReportPorts(v) {
 		gh.Ports = append(gh.Ports, GhostPort{OffsetM: p.OffsetM, Name: p.Name})
 	}
 	return gh

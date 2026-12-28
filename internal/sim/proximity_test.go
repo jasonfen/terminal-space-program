@@ -636,6 +636,7 @@ func TestProximityStateDockedCompositeAnchorsOnSeam(t *testing.T) {
 	c := w.ActiveCraft()
 	// The seam's gap centre: the lower hull's nose edge, half a gap on.
 	wantOff := PortGeometryOf(c.Stages[:1], c.CurrentAttitudeDir).NoseM - dockPortTipInsetM + 0.3
+	wantOff -= c.Com.U // measured from the center of mass (#1176)
 	if !near(st.SeamOffsetM, wantOff, 1e-9) {
 		t.Errorf("SeamOffsetM = %g, want %g", st.SeamOffsetM, wantOff)
 	}

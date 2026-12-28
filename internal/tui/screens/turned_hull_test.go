@@ -419,8 +419,8 @@ func matedStation(t *testing.T, mates ...spacecraft.DockMate) *spacecraft.Spacec
 		m := mates[i]
 		comps = append(comps, spacecraft.DockedComponent{Name: "V", Stages: []spacecraft.Stage{tug}, Mate: &m})
 	}
-	c := &spacecraft.Spacecraft{DockedComponents: comps, CurrentAttitudeDir: orbital.Vec3{Y: 1}}
-	c.State.R, c.State.V = orbital.Vec3{X: 1}, orbital.Vec3{Y: -1} // the sim's side-a direction is then +X
+	c := &spacecraft.Spacecraft{DockedComponents: comps, CurrentAttitudeDir: orbital.Vec3{Y: 1}, Com: spacecraft.ComOffset{Set: true}} // State.R at the engine end
+	c.State.R, c.State.V = orbital.Vec3{X: 1}, orbital.Vec3{Y: -1}                                                                     // the sim's side-a direction is then +X
 	for _, k := range comps {
 		c.Stages = append(c.Stages, k.Stages...)
 	}
