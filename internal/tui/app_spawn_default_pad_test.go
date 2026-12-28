@@ -13,7 +13,7 @@ import (
 
 // openLaunchpadSpawn opens the spawn form through the real 'n' handler and
 // selects the launchpad the way a player does (step 2, down to Start, arrow
-// left: orbit -> launchpad).
+// right: orbit -> launchpad).
 func openLaunchpadSpawn(t *testing.T, scenario *sim.StartScenario) *App {
 	t.Helper()
 	a, err := New(scenario)
@@ -26,7 +26,7 @@ func openLaunchpadSpawn(t *testing.T, scenario *sim.StartScenario) *App {
 	}
 	pressMsg(a, keytest.Code(tea.KeyEnter))
 	pressMsg(a, keytest.Code(tea.KeyDown))
-	pressMsg(a, keytest.Code(tea.KeyLeft))
+	pressMsg(a, keytest.Code(tea.KeyRight))
 	if !a.spawn.SelectedLaunchpad() {
 		t.Fatalf("setup: form did not reach LAUNCHPAD mode")
 	}
