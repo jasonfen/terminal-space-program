@@ -532,10 +532,28 @@ func (w *World) RecoveryCutIn(c *spacecraft.Spacecraft) (secs float64, ok bool) 
 // RecoveryLandingWorks is whether a landing works from the stage's state now: a
 // plan has closed and the latest solve did not lose it, or the three-engine plan
 // stands. The badge reads DRY T- (the tank's clock) while it does not (ADR 0071
-// decision 6). It reads solver state; it solves nothing.
+// decision 6), nor under the floor, whatever plan still stands. It reads solver
+// state; it solves nothing.
 func (w *World) RecoveryLandingWorks(c *spacecraft.Spacecraft) bool {
 	rt := w.recRT[c.ID] // a nil map reads as absent
-	return rt != nil && ((rt.haveCut && !rt.lost) || rt.three.have)
+	return rt != nil && ((rt.haveCut && !rt.lost) || rt.three.have) && c.Stages[0].FuelMass >= recoveryFloorKg
+}
+
+// recoveryFloorKg is the least any cutoff leaves (the reserve is this and the
+// landing burn's own propellant): a tank under it can no longer land.
+const recoveryFloorKg = BoostbackFuelMarginKg + RecoveryPadKg
+
+var errUnderReserve = errors.New("under the landing reserve")
+
+// noWayHomeWhy is the latest refusal, or the bare fact while a plan still stands.
+func (rt *recoveryRuntime) noWayHomeWhy() error {
+	switch {
+	case rt.lost && rt.lostErr != nil:
+		return rt.lostErr
+	case !rt.seenFeasible && !rt.three.have && rt.noPlanErr != nil:
+		return rt.noPlanErr
+	}
+	return errUnderReserve
 }
 
 // noWayHomeFlash is decision 6's one Event Flash: in the words N refuses with, once.
@@ -894,11 +912,10 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 			rt.nextSolve = now.Add(time.Duration(math.Max(recoveryRetrySec, recoveryMinSec*tickWarp) * float64(time.Second)))
 		}
 	}
-	// A climb no plan has closed on (#992's flat climb): the tank can no longer land
-	// once it holds less than the margin plus the pad, the least any cutoff leaves
-	// (the reserve is that and the landing burn's own propellant).
-	if !rt.seenFeasible && !rt.three.have && st.FuelMass < BoostbackFuelMarginKg+RecoveryPadKg {
-		w.noWayHomeFlash(c, rt, rt.noPlanErr)
+	// No plan ever closed (#992's flat climb), one was lost, or one stands on a line
+	// that falls slower than the tank drains (#1039): no landing works from here.
+	if st.FuelMass < recoveryFloorKg {
+		w.noWayHomeFlash(c, rt, rt.noWayHomeWhy())
 	}
 	if near() {
 		// a ship typed far out gains slack while the stage gains speed, and its plan opens

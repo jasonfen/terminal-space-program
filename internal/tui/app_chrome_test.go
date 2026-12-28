@@ -14,6 +14,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -739,5 +740,25 @@ func TestPausedOpenPageIsDrawnOnce(t *testing.T) {
 	a.View()
 	if a.help.Head.Clock == "stale" {
 		t.Error("a moved clock did not redraw the page")
+	}
+}
+
+// #1005: over ssh the terminal answers after the first frame is drawn, and only a
+// full redraw moves the cells already on screen to 24-bit color. The first report
+// and a repeat redraw nothing.
+func TestColorUpgradeRedrawsOnce(t *testing.T) {
+	testStateDirs(t)
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, tc := range []struct {
+		p    colorprofile.Profile
+		want bool
+	}{{colorprofile.ANSI256, false}, {colorprofile.ANSI256, false}, {colorprofile.TrueColor, true}, {colorprofile.TrueColor, false}} {
+		_, cmd := a.Update(tea.ColorProfileMsg{Profile: tc.p})
+		if got := cmd != nil && cmd() == tea.ClearScreen(); got != tc.want {
+			t.Errorf("report %d (%v): redraw %v, want %v", i, tc.p, got, tc.want)
+		}
 	}
 }

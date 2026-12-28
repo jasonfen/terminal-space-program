@@ -102,9 +102,9 @@ not draw them itself: Cascadia Mono, Iosevka and JuliaMono do. Through `mosh`
 the octants are dropped on a Mac client and on older Linux servers (use
 solid coarse there).
 
-Over ssh (a game on another machine, or a `--serve` guest), the game draws in
-full 24-bit colour only if your terminal's `COLORTERM` reaches the far end;
-otherwise it drops to 256 colours and planet textures band. Add
+Over ssh, the game asks your terminal whether it draws 24-bit colour, and most
+modern ones answer. If yours does not and its `COLORTERM` does not reach the far
+end, the game drops to 256 colours and planet textures band. Add
 `SendEnv COLORTERM` to `~/.ssh/config`, or in Ghostty set
 `shell-integration-features = ssh-env`. A plain sshd also needs
 `AcceptEnv COLORTERM`; `--serve` takes it as is.
