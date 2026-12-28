@@ -67,7 +67,7 @@ func (w *World) RaiseRefusal(idx int, altM float64) error {
 		return errors.New("raise: thrust too high for a spiral")
 	}
 	mu := c.Primary.GravitationalParameter()
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	if el.E >= 1 || el.A <= 0 || el.E > raiseMaxEcc+1e-9 {
 		return errors.New("raise: orbit not round")
 	}
@@ -118,7 +118,7 @@ func (w *World) StopRaise(idx int) bool {
 }
 
 func orbitalA(c *spacecraft.Spacecraft) float64 {
-	return orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter()).A
+	return orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, c.Primary.GravitationalParameter()).A
 }
 
 // advanceRaise runs craft c's raise for one tick and reports whether it
@@ -138,7 +138,7 @@ func (w *World) advanceRaise(c *spacecraft.Spacecraft, simDelta time.Duration) b
 		}
 		o.Started = true
 		if lead := o.StartAt.Sub(w.Clock.SimTime.Add(-simDelta)).Seconds(); lead > 0 {
-			if canKeplerStepState(c.State, c.Primary.GravitationalParameter(), c.Primary) {
+			if canKeplerStepState(c.State, c.Primary.GravitationalParameter(), c.Primary, comRel(c).Norm()) {
 				w.keplerStepWithSOICheck(c, time.Duration(lead*float64(time.Second)))
 			}
 			secs -= lead
@@ -352,7 +352,7 @@ func (w *World) SpreadPlan(batchID uint64, altM float64) (SpreadSchedule, error)
 		if c.Primary.ID != first.Primary.ID {
 			return SpreadSchedule{}, errors.New("spread: not on one orbit")
 		}
-		hs[i] = c.State.R.Cross(c.State.V).Unit()
+		hs[i] = OrbitState(c).R.Cross(OrbitState(c).V).Unit()
 	}
 	nh := medianNormal(hs)
 	for i := range idxs {
@@ -369,7 +369,7 @@ func (w *World) SpreadPlan(batchID uint64, altM float64) (SpreadSchedule, error)
 	ae := first.Primary.RadiusMeters() + altM
 	ne, ve := math.Sqrt(mu/(ae*ae*ae)), math.Sqrt(mu/ae)
 	// In-plane angle measured from the first member's place, in the direction of motion.
-	xh := first.State.R.Sub(nh.Scale(first.State.R.Dot(nh))).Unit()
+	xh := OrbitState(first).R.Sub(nh.Scale(OrbitState(first).R.Dot(nh))).Unit()
 	yh := nh.Cross(xh)
 
 	type mem struct {
@@ -392,7 +392,7 @@ func (w *World) SpreadPlan(batchID uint64, altM float64) (SpreadSchedule, error)
 		vk := math.Sqrt(mu / ak)
 		aEff := dv / dur.Seconds()
 		theta := math.Abs(math.Pow(vk, 4)-math.Pow(ve, 4)) / (4 * aEff * mu)
-		lam := math.Atan2(c.State.R.Dot(yh), c.State.R.Dot(xh))
+		lam := math.Atan2(OrbitState(c).R.Dot(yh), OrbitState(c).R.Dot(xh))
 		ms[i] = mem{ix: ix, dur: dur, dv: dv, prop: prop,
 			psi0: modTwoPi(lam + theta - ne*dur.Seconds()),
 			rate: math.Sqrt(mu/(ak*ak*ak)) - ne}

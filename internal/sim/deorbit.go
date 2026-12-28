@@ -176,12 +176,12 @@ func brakeStopsFrom(c *spacecraft.Spacecraft, h float64) bool {
 	mu, rp := c.Primary.GravitationalParameter(), c.Primary.RadiusMeters()
 	r := rp + h
 	rPeri := rp - 5000
-	st := c.State
-	st.R = c.State.R.Unit().Scale(r)
-	st.V = c.State.R.Cross(c.State.V).Unit().Cross(st.R.Unit()).Scale(math.Sqrt(2 * mu * rPeri / (r * (r + rPeri))))
+	st := OrbitState(c)
+	st.R = OrbitState(c).R.Unit().Scale(r)
+	st.V = OrbitState(c).R.Cross(OrbitState(c).V).Unit().Cross(st.R.Unit()).Scale(math.Sqrt(2 * mu * rPeri / (r * (r + rPeri))))
 	st.M = c.TotalMass()
 	v := *c
-	v.State = st
+	v.SetCenterState(st)
 	sf, _, ok := stopPointFor(&v, 2*time.Hour) // half a lap of the coast ellipse
 	return ok && math.Acos(math.Max(-1, math.Min(1, st.R.Unit().Dot(sf.R.Unit()))))/rad >= DeorbitAheadDeg
 }
@@ -193,7 +193,7 @@ func brakeTooLow(c *spacecraft.Spacecraft) *DeorbitBrakeTooLowError {
 	if c == nil || !canBrakeAtSite(c) {
 		return nil
 	}
-	h0 := c.State.R.Norm() - c.Primary.RadiusMeters()
+	h0 := OrbitState(c).R.Norm() - c.Primary.RadiusMeters()
 	if brakeStopsFrom(c, h0) {
 		return nil
 	}
@@ -370,7 +370,7 @@ func afterBurnCraft(c *spacecraft.Spacecraft, s physics.StateVector) *spacecraft
 	if burned := c.TotalMass() - s.M; burned > 0 {
 		v.BurnFuel(burned)
 	}
-	v.State = s
+	v.SetCenterState(s)
 	if landingDrop(&v) {
 		// N drops these once the burn is done: the fall flies the landing stage
 		v.Stages = v.Stages[len(v.Stages)-1:]
@@ -405,7 +405,7 @@ func stopPointForOn(v *spacecraft.Spacecraft, horizon time.Duration) (sf stopFor
 	if !ground {
 		return stopForecast{}, false, false
 	}
-	start, lead := v.State, 0.0
+	start, lead := OrbitState(v), 0.0
 	if hasCue {
 		start, lead = cue.State, cue.InSec
 	}
@@ -688,8 +688,8 @@ func (w *World) planDeorbitOntoSite() (*DeorbitPlan, error) {
 		return nil, ErrDeorbitNoEngine
 	}
 	mu := c.Primary.GravitationalParameter()
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
-	if mu <= 0 || el.E >= 1 || el.A <= 0 || c.State.R.Norm() <= c.Primary.RadiusMeters() {
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
+	if mu <= 0 || el.E >= 1 || el.A <= 0 || OrbitState(c).R.Norm() <= c.Primary.RadiusMeters() {
 		return nil, ErrDeorbitNoOrbit
 	}
 	if _, found := PredictImpact(c, DescentPredictHorizon); found {
@@ -705,11 +705,11 @@ func (w *World) planDeorbitOntoSite() (*DeorbitPlan, error) {
 	w.drawNavError(c, true)
 	lat, lon = w.computerSiteLatLon(c, lat, lon)
 	now := w.Clock.SimTime
-	hHat := c.State.R.Cross(c.State.V).Unit()
+	hHat := OrbitState(c).R.Cross(OrbitState(c).V).Unit()
 	period := 2 * math.Pi * math.Sqrt(el.A*el.A*el.A/mu)
 	at := func(s float64) time.Time { return now.Add(time.Duration(s * float64(time.Second))) }
 	ahead := func(s float64) float64 { // degrees the site leads the vessel along the plane, minus the aim
-		st, ok := physics.KeplerStep(c.State, mu, s)
+		st, ok := physics.KeplerStep(OrbitState(c), mu, s)
 		if !ok {
 			return math.NaN()
 		}
@@ -754,7 +754,7 @@ func (w *World) planDeorbitOntoSite() (*DeorbitPlan, error) {
 		return nil, w.deorbitOffTrack(c, lat, lon, hHat, offDeg)
 	}
 
-	st0, ok := physics.KeplerStep(c.State, mu, sBurn)
+	st0, ok := physics.KeplerStep(OrbitState(c), mu, sBurn)
 	if !ok {
 		return nil, ErrDeorbitNoSolution
 	}
@@ -1011,16 +1011,16 @@ func (w *World) deorbitKey(c *spacecraft.Spacecraft, n spacecraft.ManeuverNode, 
 		// the planned stop is the Kepler orbit's, so key on its constants, not
 		// on where the vessel is along it
 		mu := c.Primary.GravitationalParameter()
-		k.energy = qz(c.State.V.Dot(c.State.V)/2-mu/c.State.R.Norm(), 200)
-		k.h = qz(c.State.R.Cross(c.State.V).Norm(), 200)
+		k.energy = qz(OrbitState(c).V.Dot(OrbitState(c).V)/2-mu/OrbitState(c).R.Norm(), 200)
+		k.h = qz(OrbitState(c).R.Cross(OrbitState(c).V).Norm(), 200)
 		k.dv = qz(n.DV, 1e-3)
 		k.dir = [3]int64{qz(n.BurnDirUnit.X, 1e-6), qz(n.BurnDirUnit.Y, 1e-6), qz(n.BurnDirUnit.Z, 1e-6)}
 		return k
 	}
 	k.bucket = w.Clock.SimTime.UnixNano() / int64(time.Second)
 	k.midBurn = StackMidBurn(c)
-	k.r = [3]int64{qz(c.State.R.X, 25), qz(c.State.R.Y, 25), qz(c.State.R.Z, 25)}
-	k.v = [3]int64{qz(c.State.V.X, 0.5), qz(c.State.V.Y, 0.5), qz(c.State.V.Z, 0.5)}
+	k.r = [3]int64{qz(OrbitState(c).R.X, 25), qz(OrbitState(c).R.Y, 25), qz(OrbitState(c).R.Z, 25)}
+	k.v = [3]int64{qz(OrbitState(c).V.X, 0.5), qz(OrbitState(c).V.Y, 0.5), qz(OrbitState(c).V.Z, 0.5)}
 	return k
 }
 
@@ -1045,7 +1045,7 @@ func (w *World) computePlannedAim(c *spacecraft.Spacecraft, n spacecraft.Maneuve
 	if tS.Before(now) {
 		tS = now
 	}
-	st0, ok := physics.KeplerStep(c.State, mu, tS.Sub(now).Seconds())
+	st0, ok := physics.KeplerStep(OrbitState(c), mu, tS.Sub(now).Seconds())
 	if !ok {
 		return aimPoint{}, false
 	}
@@ -1071,7 +1071,7 @@ func (w *World) liveAim(c *spacecraft.Spacecraft) (aimPoint, bool) {
 	sf, _, ok := stopPointFor(c, deorbitHorizon)
 	if ok {
 		now := w.Clock.SimTime
-		pt = aimPoint{R: sf.R, originR: c.State.R, at: now.Add(sf.After), origin: now}
+		pt = aimPoint{R: sf.R, originR: OrbitState(c).R, at: now.Add(sf.After), origin: now}
 	}
 	w.deorbitCache = deorbitCache{has: true, key: key, pt: pt, ok: ok}
 	return pt, ok
@@ -1100,7 +1100,7 @@ func (w *World) planBoostback(c *spacecraft.Spacecraft, lat, lon float64, name s
 	now := w.Clock.SimTime
 	lead := boostbackLead(c)
 	tS := now.Add(time.Duration(lead * float64(time.Second)))
-	st0, ok := physics.KeplerStep(c.State, mu, lead)
+	st0, ok := physics.KeplerStep(OrbitState(c), mu, lead)
 	if !ok {
 		return nil, nil
 	}

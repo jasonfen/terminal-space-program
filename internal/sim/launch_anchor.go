@@ -71,7 +71,7 @@ func LaunchAnchorPhi(c *spacecraft.Spacecraft, el orbital.Elements, ok bool) (ph
 	// in both branches (ok=true uses the same elements the caller
 	// already validated; ok=false needs its own derivation because the
 	// caller skipped past the perifocal path).
-	pe := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	pe := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	if pe.E >= 1 || pe.A <= 0 || math.IsNaN(pe.A) || math.IsInf(pe.A, 0) {
 		return 0, false
 	}

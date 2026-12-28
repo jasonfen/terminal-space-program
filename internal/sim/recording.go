@@ -294,7 +294,7 @@ func recApsides(c *spacecraft.Spacecraft) (apo, peri, incDeg float64, ok bool) {
 	if c.Landed || c.Crashed || c.Altitude() < 1 {
 		return 0, 0, 0, false
 	}
-	el := orbital.ElementsFromStateInFrame(c.State.R, c.State.V, c.Primary.GravitationalParameter(), orbital.ReferenceFrameForPrimary(c.Primary))
+	el := orbital.ElementsFromStateInFrame(OrbitState(c).R, OrbitState(c).V, c.Primary.GravitationalParameter(), orbital.ReferenceFrameForPrimary(c.Primary))
 	if el.E >= 1 || el.A <= 0 {
 		return 0, 0, 0, false
 	}
@@ -368,7 +368,7 @@ func recordApproach(c *spacecraft.Spacecraft, rT, vT orbital.Vec3, sharesPrimary
 	// The search flies both on c's primary, so it runs only for a target sharing it.
 	if sharesPrimary {
 		mu := c.Primary.GravitationalParameter()
-		tca, d, _, err := planner.NextClosestApproach(orbital.Vec3State{R: c.State.R, V: c.State.V},
+		tca, d, _, err := planner.NextClosestApproach(orbital.Vec3State{R: OrbitState(c).R, V: OrbitState(c).V},
 			orbital.Vec3State{R: rT, V: vT}, c.Primary, mu, recordCloseHorizonSec)
 		switch {
 		case err != nil:
@@ -378,7 +378,7 @@ func recordApproach(c *spacecraft.Spacecraft, rT, vT orbital.Vec3, sharesPrimary
 			row.CloseM, row.TCA = d, time.Duration(tca*float64(time.Second))
 		}
 		if n, ok := targetPlaneNormalRelativeTo(c.Primary, rT, vT); ok {
-			h := c.State.R.Cross(c.State.V)
+			h := OrbitState(c).R.Cross(OrbitState(c).V)
 			if hn, nn := h.Norm(), n.Norm(); hn > 0 && nn > 0 {
 				a := math.Acos(math.Max(-1, math.Min(1, h.Dot(n)/(hn*nn)))) * 180 / math.Pi
 				row.DInclDeg = math.Min(a, 180-a) // the TARGET box's Δincl

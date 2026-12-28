@@ -317,6 +317,7 @@ func rendezvousBeyondFourHourWorld(t *testing.T) (*World, orbital.Vec3State, orb
 	}
 	w.Crafts = append(w.Crafts, b)
 	w.ActiveCraftIdx = 0
+	pointMasses(w)
 	w.SetTargetCraft(1)
 
 	stateA := orbital.Vec3State{R: a.State.R, V: a.State.V}

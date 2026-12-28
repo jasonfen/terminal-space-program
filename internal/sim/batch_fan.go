@@ -141,7 +141,7 @@ func (w *World) stampBatch(c *spacecraft.Spacecraft, restored []*spacecraft.Spac
 	w.NextCraftID++
 	var until time.Time
 	if w.Clock != nil {
-		if T := orbitalPeriod(c.State, c.Primary.GravitationalParameter()); !math.IsInf(T, 0) {
+		if T := orbitalPeriod(OrbitState(c), c.Primary.GravitationalParameter()); !math.IsInf(T, 0) {
 			until = w.Clock.SimTime.Add(time.Duration(T * float64(time.Second)))
 		}
 	}

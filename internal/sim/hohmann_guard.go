@@ -113,5 +113,5 @@ func (w *World) HohmannDepartureWarning(targetIdx int) string {
 	p0 := w.BodyPositionAt(target, now).Sub(w.BodyPositionAt(c.Primary, now))
 	p1 := w.BodyPositionAt(target, now.Add(dt)).Sub(w.BodyPositionAt(c.Primary, now.Add(dt)))
 	nTarget := p0.Cross(p1)
-	return hohmannGuardDetail(c.State.R, c.State.V, mu, nTarget, hohmannEccTol, hohmannInclTolDeg)
+	return hohmannGuardDetail(OrbitState(c).R, OrbitState(c).V, mu, nTarget, hohmannEccTol, hohmannInclTolDeg)
 }

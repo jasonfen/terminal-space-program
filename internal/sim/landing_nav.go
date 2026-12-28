@@ -116,7 +116,7 @@ func computerOffset(c *spacecraft.Spacecraft) (along, across float64) {
 // computer's offset, along the same axes apStopErr reads.
 func computerSitePoint(c *spacecraft.Spacecraft, siteR orbital.Vec3) orbital.Vec3 {
 	al, ac := computerOffset(c)
-	n := apTrackNormal(c, c.State)
+	n := apTrackNormal(c, OrbitState(c))
 	if (al == 0 && ac == 0) || n.Norm() == 0 {
 		return siteR
 	}

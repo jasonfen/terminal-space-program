@@ -748,7 +748,8 @@ func NewWorld() (*World, error) {
 		w.Focus = Focus{Kind: FocusCraft}
 	}
 	w.EnsureCraftIDs() // stamp the initial craft + prime NextCraftID (ADR 0012)
-	w.EnsureNodeIDs()  // prime NextNodeID (ADR 0016); the seed craft has no nodes yet
+	w.initOnCircle(w.ActiveCraft())
+	w.EnsureNodeIDs() // prime NextNodeID (ADR 0016); the seed craft has no nodes yet
 	return w, nil
 }
 
@@ -1354,7 +1355,7 @@ func (w *World) missionEvalContext() missions.EvalContext {
 		PrimaryRadiusM:     c.Primary.RadiusMeters(),
 		PrimaryMu:          c.Primary.GravitationalParameter(),
 		PrimaryOrbitFloorM: OrbitFloorForCraft(c),
-		State:              c.State,
+		State:              OrbitState(c),
 		SimTime:            w.Clock.SimTime,
 		Landed:             c.Landed,
 		SurfaceLatDeg:      lat,
@@ -1883,7 +1884,7 @@ func (w *World) clampedWarp() float64 {
 		}
 	}
 	mu := w.ActiveCraft().Primary.GravitationalParameter()
-	period := orbitalPeriod(w.ActiveCraft().State, mu)
+	period := orbitalPeriod(OrbitState(w.ActiveCraft()), mu)
 	if math.IsInf(period, 0) || math.IsNaN(period) || period <= 0 {
 		return selected
 	}
@@ -2056,15 +2057,15 @@ func timeToRadius(c *spacecraft.Spacecraft, R float64) (float64, bool) {
 		return 0, false
 	}
 	mu := c.Primary.GravitationalParameter()
-	r := c.State.R.Norm()
+	r := OrbitState(c).R.Norm()
 	if mu <= 0 || R <= 0 || r <= R {
 		return 0, false
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	if el.Periapsis() >= R {
 		return 0, false
 	}
-	climb := c.State.V.Dot(c.State.R) / r
+	climb := OrbitState(c).V.Dot(OrbitState(c).R) / r
 	if el.E >= 1 {
 		if climb >= 0 {
 			return 0, false
@@ -2076,7 +2077,7 @@ func timeToRadius(c *spacecraft.Spacecraft, R float64) (float64, bool) {
 	p := el.A * (1 - el.E*el.E)
 	cosNu := math.Max(-1, math.Min(1, (p/R-1)/el.E))
 	nuHit := 2*math.Pi - math.Acos(cosNu)
-	nu := orbital.TrueAnomalyFromState(c.State.R, c.State.V, mu, el)
+	nu := orbital.TrueAnomalyFromState(OrbitState(c).R, OrbitState(c).V, mu, el)
 	t := orbital.TimeToTrueAnomaly(nu, nuHit, el.A, el.E, mu)
 	return t, t >= 0 && !math.IsNaN(t)
 }
@@ -2193,12 +2194,8 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 	if noNose {
 		from = engineEnd // the first nose snaps; nothing turned
 	}
-	c.State.R = c.State.R.Add(from)
-	defer func() {
-		if !c.Landed && !c.Crashed { // a surface arrival already set the engine end
-			c.State.R = c.State.R.Sub(engineEnd)
-		}
-	}()
+	back := c.RideCenter(from)
+	defer back(engineEnd)
 
 	// Warp-lock fast path: analytic Kepler propagation in chunks small
 	// enough that the craft can't outrun any other body's SOI per
@@ -2547,7 +2544,7 @@ func (w *World) attitudeContext(c *spacecraft.Spacecraft) (mode spacecraft.BurnM
 		// (owner + remote id) against the ghost slate each tick.
 		rT, vT, ok = w.nodeTargetRelState(c.ActiveBurn.TargetGhostOwner, c.ActiveBurn.TargetCraftID, c.Primary)
 	} else {
-		rT, vT, ok = w.TargetStateRelativeToActivePrimary()
+		rT, vT, ok = w.TargetOrbitRelative()
 	}
 	// ADR 0053 slice C: the PORT-frame modes also need the target's nose
 	// direction. A target without a port (or a ghost, which has no known
@@ -2813,7 +2810,7 @@ func (w *World) canKeplerStep(c *spacecraft.Spacecraft, simDelta time.Duration) 
 	if base <= 0 || simDelta.Seconds() <= base {
 		return false
 	}
-	if canKeplerStepState(c.State, c.Primary.GravitationalParameter(), c.Primary) {
+	if canKeplerStepState(OrbitState(c), c.Primary.GravitationalParameter(), c.Primary, comRel(c).Norm()) {
 		return true
 	}
 	// A coast whose path dips into the air is exact (no drag above the
@@ -2835,7 +2832,10 @@ func (w *World) canKeplerStep(c *spacecraft.Spacecraft, simDelta time.Duration) 
 //   - v0.11.4-followup: periapsis sits above the surface — an impactor
 //     would Kepler-step straight through an airless body, since only the
 //     sub-step loop's ClampToSurface knows about surface contact.
-func canKeplerStepState(s physics.StateVector, mu float64, primary bodies.CelestialBody) bool {
+//
+// hull is how far the engine end can hang under s (the center of mass, #1176):
+// a path that passes within it of the surface is left to the sub-step loop.
+func canKeplerStepState(s physics.StateVector, mu float64, primary bodies.CelestialBody, hull float64) bool {
 	if mu <= 0 {
 		return false
 	}
@@ -2847,7 +2847,7 @@ func canKeplerStepState(s physics.StateVector, mu float64, primary bodies.Celest
 	if atm := primary.Atmosphere; atm != nil && periAlt < atm.CutoffAltitude {
 		return false
 	}
-	if periAlt < 0 {
+	if periAlt < hull {
 		return false
 	}
 	return true
@@ -2935,7 +2935,7 @@ func (w *World) chunkedSOIStep(c *spacecraft.Spacecraft, secs float64, step func
 		if el := orbital.ElementsFromState(c.State.R, c.State.V, mu); el.E < 1 && el.A > 0 {
 			periAlt := el.A*(1-el.E) - c.Primary.RadiusMeters()
 			// An air body's path still short of the cutoff is exact (canKeplerStep).
-			if tAir, inAir := airEntryIn(c); periAlt < 0 && !(inAir && tAir > 2*secs) {
+			if tAir, inAir := airEntryIn(c); periAlt < comRel(c).Norm() && !(inAir && tAir > 2*secs) {
 				c.State = entryState
 				c.Primary = entryPrimary
 				return false

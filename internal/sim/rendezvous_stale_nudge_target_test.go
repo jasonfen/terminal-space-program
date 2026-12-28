@@ -29,6 +29,7 @@ func rendezvousThreeCraftWorld(t *testing.T) *World {
 	// (spawn.go SetActiveCraftIdx); restore it to the original craft
 	// (idx 0) so this fixture's "active=0, A=1, B=2" shape holds.
 	w.ActiveCraftIdx = 0
+	pointMasses(w) // the third vessel too
 	a := w.Crafts[1]
 	b := w.Crafts[2]
 	b.State.R = a.State.R

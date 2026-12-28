@@ -222,7 +222,7 @@ func ascentFinishedForGood(c *spacecraft.Spacecraft) bool {
 	if atm := c.Primary.Atmosphere; atm != nil {
 		clearAltM = atm.CutoffAltitude
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	if el.E >= 1 || el.A <= 0 {
 		// Hyperbolic/degenerate: go by current altitude instead of
 		// periapsis (shouldShowLaunchHUD's exact reasoning).

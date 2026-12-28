@@ -351,16 +351,17 @@ func buildJettisonedCraft(stages []spacecraft.Stage, parent *spacecraft.Spacecra
 		c.LaunchLatDeg = parent.LaunchLatDeg
 		c.LaunchLonDeg = parent.LaunchLonDeg
 		c.HasLaunchSite = parent.HasLaunchSite
-		c.State = parent.State
+		c.State = engineState(parent)
 	} else {
 		// Retrograde unit vector — points opposite the active craft's
 		// orbital velocity. Falls back to anti-radial when velocity is
 		// degenerate (sub-orbital craft at apex or stationary), then to
 		// -X if both R and V are zero (defensive; shouldn't happen for
 		// a real spawn).
-		retrograde := retrogradeUnit(parent.State.V, parent.State.R)
+		from := engineState(parent)
+		retrograde := retrogradeUnit(from.V, from.R)
 		c.State = physics.StateVector{
-			R: parent.State.R.Add(retrograde.Scale(stagingSeparationM)),
+			R: from.R.Add(retrograde.Scale(stagingSeparationM)),
 			V: parent.State.V.Add(retrograde.Scale(stagingPushVMS)),
 			// Mass set via SyncFields + TotalMass below.
 		}

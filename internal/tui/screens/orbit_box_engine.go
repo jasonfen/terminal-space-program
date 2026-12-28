@@ -428,7 +428,7 @@ func (v *OrbitView) vesselRaiseBadge(c *spacecraft.Spacecraft) string {
 func (v *OrbitView) engineRaiseLine(w *sim.World, c *spacecraft.Spacecraft) string {
 	o := c.Raise
 	mu := c.Primary.GravitationalParameter()
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(sim.OrbitState(c).R, sim.OrbitState(c).V, mu)
 	nowAlt := el.A - c.Primary.RadiusMeters()
 	verb := "raise"
 	if o.TargetAltM < nowAlt {

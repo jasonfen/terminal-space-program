@@ -723,8 +723,13 @@ func (w *World) ProximityDriftPath(horizon time.Duration) ([]ProximityDriftPoint
 		return nil, false
 	}
 
-	craftState := c.State
-	targetState := physics.StateVector{R: rT, V: vT}
+	// Both fly their centers of mass (#1176); the drawn points stay between
+	// the engine ends the markers sit on.
+	craftState := OrbitState(c)
+	rTo, _, _ := w.TargetOrbitRelative()
+	targetState := physics.StateVector{R: rTo, V: vT}
+	// Held in the LVLH frame: a held nose turns with it.
+	off := frame0.ToFrame(craftState.R.Sub(c.State.R).Sub(rTo.Sub(rT)))
 	craftBC := c.EffectiveBallisticCoefficient()
 	const targetBC = 0.0
 
@@ -749,7 +754,7 @@ func (w *World) ProximityDriftPath(horizon time.Duration) ([]ProximityDriftPoint
 	}
 
 	points := make([]ProximityDriftPoint, 0, proximityDriftSamples+2)
-	points = append(points, ProximityDriftPoint{Local: frame0.ToFrame(craftState.R.Sub(rT))})
+	points = append(points, ProximityDriftPoint{Local: frame0.ToFrame(c.State.R.Sub(rT))})
 
 	elapsed := 0.0
 	for i := 0; i < steps; i++ {
@@ -768,7 +773,7 @@ func (w *World) ProximityDriftPath(horizon time.Duration) ([]ProximityDriftPoint
 		}
 		points = append(points, ProximityDriftPoint{
 			T:     time.Duration(elapsed * float64(time.Second)),
-			Local: frame.ToFrame(craftState.R.Sub(targetState.R)),
+			Local: frame.ToFrame(craftState.R.Sub(targetState.R)).Sub(off),
 		})
 	}
 	if len(points) < 2 {
@@ -808,7 +813,7 @@ func (w *World) LandingStopArc() (LandingArc, bool) {
 	if _, _, ground := w.surfaceTargetLatLon(c); !ground {
 		return LandingArc{}, false
 	}
-	start, lead, pitch, throttle, fromCue := c.State, 0.0, 0.0, brakeThrottle(c), false
+	start, lead, pitch, throttle, fromCue := OrbitState(c), 0.0, 0.0, brakeThrottle(c), false
 	if ap := c.Landing; ap != nil && ap.Engaged && ap.Phase != spacecraft.PhaseCoast {
 		// the arc it is flying: its lean AND the throttle it has trimmed to (a
 		// plan's stop has no margin to spare, 0.90 and 0.91 end on different sides)

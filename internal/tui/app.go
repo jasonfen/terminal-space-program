@@ -5637,7 +5637,7 @@ func (a *App) doRefinePlan() {
 
 // orbitalSemiMajor is craft c's semi-major axis about its primary, metres.
 func orbitalSemiMajor(c *spacecraft.Spacecraft) float64 {
-	return orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter()).A
+	return orbital.ElementsFromState(sim.OrbitState(c).R, sim.OrbitState(c).V, c.Primary.GravitationalParameter()).A
 }
 
 // handleMarksCardKey routes a key while the `y` card is up.

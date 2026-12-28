@@ -209,7 +209,8 @@ func snapshotWorld(w *sim.World) ([]craftKey, []CraftState) {
 		onGround := c.Landed || c.Crashed
 		var el orbital.Elements
 		if !onGround {
-			el = orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+			o := sim.OrbitState(c) // the engine end circles the center of mass (#1176)
+			el = orbital.ElementsFromState(o.R, o.V, c.Primary.GravitationalParameter())
 		}
 		keys = append(keys, craftKey{
 			id:      c.ID,

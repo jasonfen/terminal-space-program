@@ -236,7 +236,7 @@ func (w *World) landingCueInOn(c *spacecraft.Spacecraft) (in time.Duration, grou
 	burning := c.ActiveBurn != nil
 	// a burn nobody read the cue through (a planted one owns the engine) changes
 	// the orbit: a cached no-path answer is stale the moment the energy moves
-	energy := qz(c.State.V.Dot(c.State.V)/2-c.Primary.GravitationalParameter()/c.State.R.Norm(), 200)
+	energy := qz(OrbitState(c).V.Dot(OrbitState(c).V)/2-c.Primary.GravitationalParameter()/OrbitState(c).R.Norm(), 200)
 	if !rt.checked || rt.burning != burning || !now.Before(rt.nextCheck) || (!rt.ground && rt.energy != energy) {
 		rt.checked, rt.burning, rt.energy = true, burning, energy
 		cue, g, ok := burnAtCue(c, deorbitHorizon, brakeThrottle(c), deorbitRefineIters)
@@ -429,7 +429,7 @@ func (w *World) engageLandingAutopilot(c *spacecraft.Spacecraft) error {
 	}
 	c.Landing = ap
 	if ap.Phase == spacecraft.PhaseFinal && ap.TrackN.Norm() == 0 {
-		ap.TrackN = apTrackNormal(c, c.State) // a hover has no brake light to fix the aim's plane; zero drift leaves it unset
+		ap.TrackN = apTrackNormal(c, OrbitState(c)) // a hover has no brake light to fix the aim's plane; zero drift leaves it unset
 	}
 	if ap.Phase != spacecraft.PhaseFinal && !boostback {
 		if err := w.apReachTest(c, lat, lon); err != nil {
@@ -541,7 +541,7 @@ func (w *World) planDeorbitAndEngage() (plan *DeorbitPlan, err error) {
 // steering authority of the aim. No descent yet (a circular orbit awaiting N)
 // is not a refusal: the autopilot waits.
 func (w *World) apReachTest(c *spacecraft.Spacecraft, lat, lon float64) error {
-	start, lead := c.State, 0.0
+	start, lead := OrbitState(c), 0.0
 	if c.ManualBurn == nil {
 		cue, ground, ok := burnAtCue(c, deorbitHorizon, brakeThrottle(c), deorbitRefineIters)
 		if !ground {
@@ -709,7 +709,7 @@ func (w *World) tickLandingAutopilotOn(c *spacecraft.Spacecraft) {
 			}
 			ap.Phase = spacecraft.PhaseBrake
 			ap.TrackN, ap.StopSpanM, ap.PitchUpRad = orbital.Vec3{}, 0, 0
-			ap.TrackN = apTrackNormal(c, c.State)
+			ap.TrackN = apTrackNormal(c, OrbitState(c))
 		} else {
 			if landingNodePending(c) {
 				return // N's burns come first: the fall to brake is the one after them (a boostback's pre-burn cue is not it)
@@ -723,7 +723,7 @@ func (w *World) tickLandingAutopilotOn(c *spacecraft.Spacecraft) {
 			}
 			ap.Phase = spacecraft.PhaseBrake
 			ap.TrackN, ap.StopSpanM, ap.PitchUpRad = orbital.Vec3{}, 0, 0
-			ap.TrackN = apTrackNormal(c, c.State)
+			ap.TrackN = apTrackNormal(c, OrbitState(c))
 			w.apSetThrottle(c, brakeThrottle(c))
 			c.ManualBurn = &spacecraft.ManualBurn{StartTime: w.Clock.SimTime}
 			c.DryOrder = false
@@ -786,13 +786,13 @@ type apForecast struct {
 }
 
 func (w *World) apForecast(c *spacecraft.Spacecraft, lat, lon, theta, pitchUp float64) apForecast {
-	pred, ok := predictPoweredStopTraced(c.State, c, apStopHorizon, theta, pitchUp, landingStopTrim(c), nil)
+	pred, ok := predictPoweredStopTraced(OrbitState(c), c, apStopHorizon, theta, pitchUp, landingStopTrim(c), nil)
 	if !ok || pred.StopR.Norm() == 0 || (pred.Outcome != StopStopped && pred.Outcome != StopCrashed) {
 		return apForecast{}
 	}
 	tStop := w.Clock.SimTime.Add(time.Duration(pred.ElapsedSec * float64(time.Second)))
-	along, cross := w.apStopErr(c, lat, lon, c.State, pred.StopR, tStop)
-	return apForecast{along, cross, pred.MarginM, math.Max(pred.StopR.Sub(c.State.R).Norm(), apMinStopLenM), true}
+	along, cross := w.apStopErr(c, lat, lon, OrbitState(c), pred.StopR, tStop)
+	return apForecast{along, cross, pred.MarginM, math.Max(pred.StopR.Sub(OrbitState(c).R).Norm(), apMinStopLenM), true}
 }
 
 // apBrake is the brake and approach law: thrust along surface-retrograde with
@@ -811,7 +811,7 @@ func (w *World) apBrake(c *spacecraft.Spacecraft, ap *spacecraft.LandingAutopilo
 	psi := ap.PitchUpRad
 	dir := f.retro()
 	if ap.TrackN.Norm() == 0 { // a reload mid-brake: the plane is not saved
-		ap.TrackN = apTrackNormal(c, c.State)
+		ap.TrackN = apTrackNormal(c, OrbitState(c))
 	}
 	if ap.StopSpanM == 0 {
 		ap.StopSpanM = math.Max(w.apForecast(c, lat, lon, theta, psi).span, apMinStopLenM)
@@ -929,7 +929,7 @@ func (w *World) apAimError(c *spacecraft.Spacecraft, f apFrame, lat, lon float64
 	aimHat := siteVec(c, lat, lon, w.Clock.SimTime)
 	aim := aimHat.Scale(c.Primary.RadiusMeters())
 	var tHat, rHat orbital.Vec3
-	if n := apTrackNormal(c, c.State); n.Norm() != 0 {
+	if n := apTrackNormal(c, OrbitState(c)); n.Norm() != 0 {
 		tHat = n.Cross(aimHat).Unit()
 		rHat = tHat.Cross(aimHat)
 		ap := c.Landing

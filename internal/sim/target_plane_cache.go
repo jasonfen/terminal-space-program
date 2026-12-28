@@ -44,8 +44,8 @@ const (
 )
 
 func orbitInvariants(c *spacecraft.Spacecraft, mu float64) (h, e orbital.Vec3) {
-	h = c.State.R.Cross(c.State.V)
-	e = c.State.V.Cross(h).Scale(1 / mu).Sub(c.State.R.Scale(1 / c.State.R.Norm()))
+	h = OrbitState(c).R.Cross(OrbitState(c).V)
+	e = OrbitState(c).V.Cross(h).Scale(1 / mu).Sub(OrbitState(c).R.Scale(1 / OrbitState(c).R.Norm()))
 	return h, e
 }
 
@@ -66,7 +66,7 @@ func (k *planeCrossingCache) matches(c *spacecraft.Spacecraft, h, e, n orbital.V
 func (w *World) planeCrossings(c *spacecraft.Spacecraft, nTarget orbital.Vec3) planeCrossingResult {
 	mu := c.Primary.GravitationalParameter()
 	var h, e orbital.Vec3
-	usable := mu > 0 && c.State.R.Norm() > 0
+	usable := mu > 0 && OrbitState(c).R.Norm() > 0
 	if usable {
 		h, e = orbitInvariants(c, mu)
 		if w.tpnCache.matches(c, h, e, nTarget) {
@@ -77,8 +77,8 @@ func (w *World) planeCrossings(c *spacecraft.Spacecraft, nTarget orbital.Vec3) p
 	var r planeCrossingResult
 	planeFrame := orbital.FrameFromNormal(nTarget)
 	stateTF := orbital.Vec3State{
-		R: planeFrame.FromWorld(c.State.R),
-		V: planeFrame.FromWorld(c.State.V),
+		R: planeFrame.FromWorld(OrbitState(c).R),
+		V: planeFrame.FromWorld(OrbitState(c).V),
 	}
 	tAN := orbital.TimeToNodeCrossing(stateTF, mu, true)
 	tDN := orbital.TimeToNodeCrossing(stateTF, mu, false)

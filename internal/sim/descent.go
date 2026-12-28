@@ -209,8 +209,13 @@ func forwardBallisticPathSampled(c *spacecraft.Spacecraft, horizon time.Duration
 	if radius <= 0 || mu <= 0 || total <= 0 {
 		return ballisticForecast{}, false
 	}
-	state := c.State
-	if r := state.R.Norm(); r <= radius || math.IsNaN(r) {
+	// #1176: the path is the center of mass's; the engine end, hull below it
+	// on an upright vessel, meets the ground. What is drawn is the engine end.
+	state := OrbitState(c)
+	hull := comHeight(c)
+	contact := radius + hull
+	drawn := func(r orbital.Vec3) orbital.Vec3 { return r.Sub(r.Unit().Scale(hull)) }
+	if r := state.R.Norm(); r <= contact || math.IsNaN(r) {
 		return ballisticForecast{}, false
 	}
 	bc := c.EffectiveBallisticCoefficient()
@@ -245,8 +250,8 @@ func forwardBallisticPathSampled(c *spacecraft.Spacecraft, horizon time.Duration
 	}
 
 	path := make([]orbital.Vec3, 0, impactPathSamples+2)
-	path = append(path, state.R)
-	ground := append(make([]orbital.Vec3, 0, impactPathSamples+2), state.R)
+	path = append(path, drawn(state.R))
+	ground := append(make([]orbital.Vec3, 0, impactPathSamples+2), drawn(state.R))
 	samples := make([]ballisticSample, 0, impactPathSamples+2)
 	samples = append(samples, ballisticSample{state: state, elapsedSec: 0})
 	elapsed, weight := 0.0, 0.0
@@ -269,8 +274,8 @@ func forwardBallisticPathSampled(c *spacecraft.Spacecraft, horizon time.Duration
 		} else {
 			state = predictStep(state, mu, h, primary, stepBC)
 		}
-		if state.R.Norm() < radius {
-			hit, tau := refineSurfaceCrossing(pre, mu, h, primary, stepBC, radius)
+		if state.R.Norm() < contact {
+			hit, tau := refineSurfaceCrossing(pre, mu, h, primary, stepBC, contact)
 			if dense && (elapsed > samples[len(samples)-1].elapsedSec || len(samples) < 2) { // a fall inside its first step still has a start to light from
 				// the last state above the ground: a fall shorter than one cadence still has a cue to search
 				samples = append(samples, ballisticSample{state: pre, elapsedSec: elapsed})
@@ -300,8 +305,8 @@ func forwardBallisticPathSampled(c *spacecraft.Spacecraft, horizon time.Duration
 		weight += h / dt
 		if weight >= float64(sampleEvery) {
 			weight -= float64(sampleEvery)
-			path = append(path, state.R)
-			ground = append(ground, unspin(state.R, primary, elapsed))
+			path = append(path, drawn(state.R))
+			ground = append(ground, unspin(drawn(state.R), primary, elapsed))
 			samples = append(samples, ballisticSample{state: state, elapsedSec: elapsed})
 		}
 	}
@@ -692,7 +697,7 @@ func PredictPoweredStop(c *spacecraft.Spacecraft, horizon time.Duration) (Powere
 	if c == nil {
 		return PoweredStopPrediction{}, false
 	}
-	return predictPoweredStopFrom(c.State, c, horizon)
+	return predictPoweredStopFrom(OrbitState(c), c, horizon)
 }
 
 // predictPoweredStopFrom is PredictPoweredStop generalised to an
@@ -738,6 +743,12 @@ func predictPoweredStopTraced(state physics.StateVector, c *spacecraft.Spacecraf
 	if radius <= 0 || mu <= 0 || total <= 0 {
 		return PoweredStopPrediction{}, false
 	}
+	// #1176: state is the center of mass; radius from here on is where it
+	// stands when the engine end is on the ground, so margins read the engine
+	// end's height. Positions handed back are the engine end's.
+	hull := comHeight(c)
+	radius += hull
+	drawn := func(r orbital.Vec3) orbital.Vec3 { return r.Sub(r.Unit().Scale(hull)) }
 	if r := state.R.Norm(); r <= radius || math.IsNaN(r) {
 		return PoweredStopPrediction{}, false
 	}
@@ -783,7 +794,7 @@ func predictPoweredStopTraced(state physics.StateVector, c *spacecraft.Spacecraf
 	elapsed := 0.0
 	dvUsed := 0.0
 	if trace != nil {
-		*trace = append(*trace, stopSample{state.R, 0})
+		*trace = append(*trace, stopSample{drawn(state.R), 0})
 	}
 
 	for i := 0; i < steps; i++ {
@@ -808,7 +819,7 @@ func predictPoweredStopTraced(state physics.StateVector, c *spacecraft.Spacecraf
 		massKg -= burned
 		dvUsed += (thrustFull / massSnap) * stepDt
 		if trace != nil {
-			*trace = append(*trace, stopSample{state.R, elapsed})
+			*trace = append(*trace, stopSample{drawn(state.R), elapsed})
 		}
 
 		if !crossedGround && state.R.Norm() < radius {
@@ -832,7 +843,7 @@ func predictPoweredStopTraced(state physics.StateVector, c *spacecraft.Spacecraf
 				Outcome:        outcome,
 				MarginM:        stopState.R.Norm() - radius,
 				ImpactSpeedMps: impactSpeed,
-				StopR:          stopState.R,
+				StopR:          drawn(stopState.R),
 				ElapsedSec:     elapsed - stepDt + tau,
 				DVUsedMps:      dvUsed,
 				FuelLeftKg:     fuelKg,
@@ -954,7 +965,7 @@ func burnAtCue(c *spacecraft.Spacecraft, horizon time.Duration, throttle float64
 		return BurnAtCue{}, false, false
 	}
 	impactFound = fc.ImpactFound
-	radius := c.Primary.RadiusMeters()
+	radius := c.Primary.RadiusMeters() + comHeight(c) // the cue's altitude is the engine end's
 
 	safeAt := func(s ballisticSample) bool {
 		remaining := horizon - time.Duration(s.elapsedSec*float64(time.Second))
@@ -1313,7 +1324,8 @@ func oneBurnFuelLeft(start physics.StateVector, c *spacecraft.Spacecraft, aim or
 
 func oneBurnRun(start physics.StateVector, c *spacecraft.Spacecraft, aim *orbital.Vec3) (contact orbital.Vec3, elapsed, left float64, ok bool) {
 	primary := c.Primary
-	radius, mu := primary.RadiusMeters(), primary.GravitationalParameter()
+	hull := comHeight(c) // #1176: start is the center of mass
+	radius, mu := primary.RadiusMeters()+hull, primary.GravitationalParameter()
 	bc := c.EffectiveBallisticCoefficient()
 	if c.WorksChute() {
 		bc = c.BareBallisticCoefficient()
@@ -1331,7 +1343,7 @@ func oneBurnRun(start physics.StateVector, c *spacecraft.Spacecraft, aim *orbita
 	for i := 0; i < 8000 && fuel > 0; i++ {
 		alt := st.R.Norm() - radius
 		if alt <= 0.05 {
-			return st.R, float64(i) * dt, fuel, true
+			return st.R.Sub(st.R.Unit().Scale(hull)), float64(i) * dt, fuel, true
 		}
 		up := st.R.Unit()
 		vRel := physics.AirRelativeVelocity(st.R, st.V, primary)

@@ -24,6 +24,7 @@ func proximityPairWorld(t *testing.T, relPos, relVel orbital.Vec3) *World {
 		t.Fatalf("expected 2 vessels after spawn, got %d", len(w.Crafts))
 	}
 	w.ActiveCraftIdx = 0
+	pointMasses(w)
 	active := w.ActiveCraft()
 	// Put the sister exactly relPos/relVel away from the active vessel,
 	// in the same primary-relative frame.
@@ -357,6 +358,7 @@ func coCircularProximityWorld(t *testing.T, deltaTheta float64) (*World, float64
 		t.Fatalf("expected 2 vessels after spawn, got %d", len(w.Crafts))
 	}
 	w.ActiveCraftIdx = 0
+	pointMasses(w)
 	active := w.ActiveCraft()
 	tgtR, tgtV := active.State.R, active.State.V
 	w.Crafts[1].Primary = active.Primary
@@ -441,6 +443,7 @@ func TestProximityDriftPathMatchesAnalyticDifferentRadii(t *testing.T) {
 		t.Fatalf("expected 2 vessels after spawn, got %d", len(w.Crafts))
 	}
 	w.ActiveCraftIdx = 0
+	pointMasses(w)
 	active := w.ActiveCraft()
 	tgtR, tgtV := active.State.R, active.State.V
 	w.Crafts[1].Primary = active.Primary

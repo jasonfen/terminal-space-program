@@ -84,7 +84,7 @@ func predictMaxSubStep(period float64) float64 {
 // stay the caller's job: the sub-step loop's FindPrimary/Rebase runs
 // against each step's output regardless of which propagator produced it.
 func predictStep(state physics.StateVector, mu, dt float64, primary bodies.CelestialBody, bc float64) physics.StateVector {
-	if canKeplerStepState(state, mu, primary) || clearOfTheAir(state, dt, primary) {
+	if canKeplerStepState(state, mu, primary, 0) || clearOfTheAir(state, dt, primary) {
 		if next, ok := physics.KeplerStep(state, mu, dt); ok {
 			return next
 		}
@@ -320,7 +320,7 @@ type soiEntry struct {
 // sub-steps no longer than the cap. Kepler-eligible states pass
 // through — the analytic step is exact at any dt.
 func predictStepTuned(state physics.StateVector, mu, dt float64, primary bodies.CelestialBody, bc float64, tu predictTuning) physics.StateVector {
-	if tu.HyperbolicDtCap > 0 && dt > tu.HyperbolicDtCap && !canKeplerStepState(state, mu, primary) {
+	if tu.HyperbolicDtCap > 0 && dt > tu.HyperbolicDtCap && !canKeplerStepState(state, mu, primary, 0) {
 		n := int(math.Ceil(dt / tu.HyperbolicDtCap))
 		sub := dt / float64(n)
 		for i := 0; i < n; i++ {

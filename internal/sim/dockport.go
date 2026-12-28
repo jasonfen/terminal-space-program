@@ -51,8 +51,7 @@ const (
 // StackRows is the composed sprite's total height in rows, taper and
 // separator rows included: the same count launchStackLayout produces.
 func StackRows(stages []spacecraft.Stage) int {
-	rows := 0
-	sideTop := 0
+	rows, sideTop := 0, 0
 	for i, s := range stages {
 		if s.LaunchSpriteRowsPx <= 0 {
 			continue

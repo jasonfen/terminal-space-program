@@ -26,6 +26,7 @@ func rendezvousTwoCraftWorld(t *testing.T) *World {
 		t.Fatalf("expected 2 crafts after spawn, got %d", len(w.Crafts))
 	}
 	w.ActiveCraftIdx = 0
+	pointMasses(w)
 	w.SetTargetCraft(1)
 	return w
 }

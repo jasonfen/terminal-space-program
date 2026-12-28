@@ -84,7 +84,7 @@ func (w *World) siteRelays(primaryID string) []siteRelay {
 			!c.Controllable || c.Crashed || c.Primary.ID != primaryID {
 			continue
 		}
-		r := siteRelay{key: fmt.Sprint(c.ID), rangeM: c.AntennaRangeM, state: c.State}
+		r := siteRelay{key: fmt.Sprint(c.ID), rangeM: c.AntennaRangeM, state: OrbitState(c)}
 		if c.Landed {
 			if body == nil {
 				continue

@@ -428,7 +428,8 @@ func (w *World) nodeTargetRelState(owner string, craftID uint64, primary bodies.
 	if !ok || tc.Primary.ID != primary.ID {
 		return orbital.Vec3{}, orbital.Vec3{}, false
 	}
-	return tc.State.R, tc.State.V, true
+	st := OrbitState(tc)
+	return st.R, st.V, true
 }
 
 // TargetRelState is the exported door onto nodeTargetRelState for
@@ -542,6 +543,19 @@ func (w *World) CraftInertialVelocity(c *spacecraft.Spacecraft) orbital.Vec3 {
 		return orbital.Vec3{}
 	}
 	return w.bodyInertialVelocity(c.Primary).Add(c.State.V)
+}
+
+// TargetOrbitRelative is TargetStateRelativeToActivePrimary with a local
+// target's position at its center of mass (#1176): what a planner pairs with
+// OrbitState of the active vessel. A ghost reports only its engine end.
+func (w *World) TargetOrbitRelative() (rT, vT orbital.Vec3, ok bool) {
+	rT, vT, ok = w.TargetStateRelativeToActivePrimary()
+	if ok && w.Target.Kind == TargetCraft {
+		if t, _, found := w.craftByID(w.Target.CraftID); found {
+			rT = rT.Add(OrbitState(t).R.Sub(t.State.R))
+		}
+	}
+	return rT, vT, ok
 }
 
 // TargetStateRelativeToActivePrimary returns the target craft's state
@@ -742,8 +756,8 @@ func (w *World) TargetLeadAngleDeg() (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	a := c.State.R
-	h := a.Cross(c.State.V)
+	a := OrbitState(c).R
+	h := a.Cross(OrbitState(c).V)
 	hNorm := h.Norm()
 	if hNorm == 0 || a.Norm() == 0 {
 		return 0, false // degenerate orbit (e.g. radial fall) — no defined plane
@@ -825,7 +839,7 @@ func (w *World) TargetPlaneNormal() (orbital.Vec3, bool) {
 	if c == nil || !w.TargetSharesActivePrimary() {
 		return orbital.Vec3{}, false
 	}
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+	rT, vT, ok := w.TargetOrbitRelative()
 	if !ok {
 		return orbital.Vec3{}, false
 	}
@@ -886,7 +900,7 @@ func (w *World) TargetPlaneNodePositions() (anPos, dnPos orbital.Vec3, hasAN, ha
 		if !w.TargetSharesActivePrimary() {
 			return orbital.Vec3{}, orbital.Vec3{}, false, false
 		}
-		rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+		rT, vT, ok := w.TargetOrbitRelative()
 		if !ok {
 			return orbital.Vec3{}, orbital.Vec3{}, false, false
 		}

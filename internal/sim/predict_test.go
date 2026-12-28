@@ -457,7 +457,9 @@ func TestWarpLockPreservesCircularOrbit(t *testing.T) {
 	}
 
 	mu := w.ActiveCraft().Primary.GravitationalParameter()
-	startEl := orbital.ElementsFromState(w.ActiveCraft().State.R, w.ActiveCraft().State.V, mu)
+	// The orbit is the center of mass's; the engine end circles it (#1176).
+	start := OrbitState(w.ActiveCraft())
+	startEl := orbital.ElementsFromState(start.R, start.V, mu)
 
 	// Run 600 ticks ≈ 10 real-time seconds at the default 50 ms base
 	// step → 600 × 0.5 s × 10000× = ~50 simulated days. That covers
@@ -467,7 +469,8 @@ func TestWarpLockPreservesCircularOrbit(t *testing.T) {
 		w.Tick()
 	}
 
-	endEl := orbital.ElementsFromState(w.ActiveCraft().State.R, w.ActiveCraft().State.V, mu)
+	end := OrbitState(w.ActiveCraft())
+	endEl := orbital.ElementsFromState(end.R, end.V, mu)
 
 	// Semimajor axis must be conserved (analytic Kepler is exact).
 	if relErr := math.Abs(endEl.A-startEl.A) / startEl.A; relErr > 1e-9 {

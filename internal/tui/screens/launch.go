@@ -1138,7 +1138,7 @@ func (v *LaunchView) drawTargetOrbitPath(w *sim.World, craft *spacecraft.Spacecr
 	if !ok || tgt == nil || tgt == craft || tgt.Landed || tgt.Primary.ID != craft.Primary.ID {
 		return
 	}
-	el := orbital.ElementsFromState(tgt.State.R, tgt.State.V, tgt.Primary.GravitationalParameter())
+	el := orbital.ElementsFromState(sim.OrbitState(tgt).R, sim.OrbitState(tgt).V, tgt.Primary.GravitationalParameter())
 	scale := v.canvas.Scale()
 	if !(el.A > 0) || el.E >= 1 || math.IsNaN(el.A) || math.IsInf(el.A, 0) || el.Apoapsis()*scale < minOrbitPixels {
 		return
@@ -1162,7 +1162,7 @@ func (v *LaunchView) drawOrbitPath(craft *spacecraft.Spacecraft, bodyCentre orbi
 		return
 	}
 	mu := craft.Primary.GravitationalParameter()
-	el := orbital.ElementsFromState(craft.State.R, craft.State.V, mu)
+	el := orbital.ElementsFromState(sim.OrbitState(craft).R, sim.OrbitState(craft).V, mu)
 	scale := v.canvas.Scale()
 	if !(el.A > 0) || math.IsNaN(el.A) || math.IsInf(el.A, 0) || el.Apoapsis()*scale < minOrbitPixels {
 		return

@@ -348,7 +348,7 @@ func (v *OrbitView) navigationApPeCells(w *sim.World, c *spacecraft.Spacecraft) 
 		peCell = v.theme.Warning.Render(peCell)
 	}
 	if orbital.ApsisDefined(el.E) {
-		st := orbital.Vec3State{R: c.State.R, V: c.State.V}
+		st := orbital.Vec3State{R: sim.OrbitState(c).R, V: sim.OrbitState(c).V}
 		if tta := orbital.TimeToApoapsis(st, mu); tta >= 0 {
 			apCell += " " + readout.Countdown(secondsToDuration(tta)) + " " + v.apsisButton(w, true)
 		}

@@ -107,10 +107,10 @@ func (w *World) LiveSOIPass() (SOIPass, bool) {
 	if c == nil || c.Landed {
 		return SOIPass{}, false
 	}
-	if p, ok := w.soiPassFromState(c.State, c.Primary, w.Clock.SimTime, math.Inf(1)); ok {
+	if p, ok := w.soiPassFromState(OrbitState(c), c.Primary, w.Clock.SimTime, math.Inf(1)); ok {
 		return p, true
 	}
-	return w.inSOIEscapePass(c.State, c.Primary, w.Clock.SimTime, math.Inf(1))
+	return w.inSOIEscapePass(OrbitState(c), c.Primary, w.Clock.SimTime, math.Inf(1))
 }
 
 // CounterfactualSOIPass is the dual-arc "no-burn" pass (ADR 0019 D): the
@@ -130,13 +130,13 @@ func (w *World) CounterfactualSOIPass() (SOIPass, bool) {
 			return SOIPass{}, false
 		}
 	}
-	if p, ok := w.soiPassFromState(c.State, c.Primary, w.Clock.SimTime, maxHorizon); ok {
+	if p, ok := w.soiPassFromState(OrbitState(c), c.Primary, w.Clock.SimTime, maxHorizon); ok {
 		return p, true
 	}
 	// In-SOI residence fallback (#157), node-capped like the sibling scan:
 	// with a capture burn planted the dim no-burn arc shows the escape the
 	// craft flies if it doesn't fire, truncated at the node.
-	return w.inSOIEscapePass(c.State, c.Primary, w.Clock.SimTime, maxHorizon)
+	return w.inSOIEscapePass(OrbitState(c), c.Primary, w.Clock.SimTime, maxHorizon)
 }
 
 // PlannedSOIPass is the dual-arc "planned" pass (ADR 0019 D, bright path):

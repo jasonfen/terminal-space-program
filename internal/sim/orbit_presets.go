@@ -108,11 +108,11 @@ func (w *World) presetLast(primary bodies.CelestialBody, p OrbitPreset) *spacecr
 		if c.Primary.ID != primary.ID || c.SystemIdx != w.SystemIdx {
 			continue
 		}
-		el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+		el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 		if el.E >= 1 || math.Abs(el.A-p.AM) > 0.01*p.AM || math.Abs(el.E-p.E) > 0.02 {
 			continue
 		}
-		h := c.State.R.Cross(c.State.V).Unit()
+		h := OrbitState(c).R.Cross(OrbitState(c).V).Unit()
 		if math.Acos(math.Max(-1, math.Min(1, h.Dot(want)))) > 2*math.Pi/180 {
 			continue
 		}

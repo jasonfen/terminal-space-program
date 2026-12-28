@@ -101,7 +101,7 @@ func (w *World) RecommendRendezvousLadder(place planner.RendezvousOrbit) (planne
 	if targetPrimary.EnglishName != active.Primary.EnglishName {
 		return planner.RendezvousLadder{}, ErrRendezvousDifferentPrimaries
 	}
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+	rT, vT, ok := w.TargetOrbitRelative()
 	if !ok {
 		return planner.RendezvousLadder{}, ErrRendezvousNoTarget
 	}
@@ -110,7 +110,7 @@ func (w *World) RecommendRendezvousLadder(place planner.RendezvousOrbit) (planne
 		return planner.RendezvousLadder{}, ErrRendezvousNoTarget
 	}
 
-	stateA := orbital.Vec3State{R: active.State.R, V: active.State.V}
+	stateA := orbital.Vec3State{R: OrbitState(active).R, V: OrbitState(active).V}
 	stateB := orbital.Vec3State{R: rT, V: vT}
 	moverRemainingDV := w.rendezvousMoverRemainingDV(place, active)
 
@@ -224,7 +224,7 @@ func (w *World) PlanRendezvousFromLadder(place planner.RendezvousOrbit, ladder p
 	}
 
 	mu := active.Primary.GravitationalParameter()
-	moverAtTrigger, mok := physics.KeplerStep(active.State, mu, untilBurn.Seconds())
+	moverAtTrigger, mok := physics.KeplerStep(OrbitState(active), mu, untilBurn.Seconds())
 	if !mok {
 		return nil, ErrRendezvousNoImprovement
 	}

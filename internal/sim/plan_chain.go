@@ -86,7 +86,7 @@ func (w *World) PlanChainWalks() int { return w.planChain.solves }
 // (nodeBurnState reads the live engine: thrust and Isp change with the
 // active stage, mass rides in State.M; #666).
 func (w *World) planChainKey(c *spacecraft.Spacecraft) string {
-	return fmt.Sprintf("%p|%d|%d|%v|%s|%v|%v|%v", c, w.SystemIdx, w.Clock.SimTime.UnixNano(), c.State, c.Primary.ID, c.Nodes, c.Thrust, c.Isp)
+	return fmt.Sprintf("%p|%d|%d|%v|%s|%v|%v|%v", c, w.SystemIdx, w.Clock.SimTime.UnixNano(), OrbitState(c), c.Primary.ID, c.Nodes, c.Thrust, c.Isp)
 }
 
 // walkPlantedChain walks the active craft's resolved planted nodes in
@@ -114,7 +114,7 @@ func (w *World) walkPlantedChain(visit func(planChainStep) bool) {
 
 func (w *World) computePlanChain(c *spacecraft.Spacecraft) []planChainStep {
 	var steps []planChainStep
-	state := c.State
+	state := OrbitState(c)
 	primary := c.Primary
 	clock := w.Clock.SimTime
 	for i, n := range c.Nodes {

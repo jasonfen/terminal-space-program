@@ -84,7 +84,7 @@ func orbitPeriodSec(c *spacecraft.Spacecraft) float64 {
 // periodBurnDVLeft is the Δv burn ab still owes to reach its EndPeriodSec,
 // never negative: 0 ends the burn.
 func periodBurnDVLeft(c *spacecraft.Spacecraft, ab *ActiveBurn, mu float64) float64 {
-	left := speedForPeriod(mu, c.State.R.Norm(), ab.EndPeriodSec) - c.State.V.Norm()
+	left := speedForPeriod(mu, OrbitState(c).R.Norm(), ab.EndPeriodSec) - OrbitState(c).V.Norm()
 	if ab.Mode == spacecraft.BurnRetrograde {
 		left = -left
 	}
@@ -99,13 +99,13 @@ func periodBurnDVLeft(c *spacecraft.Spacecraft, ab *ActiveBurn, mu float64) floa
 func (w *World) comsatRing(c *spacecraft.Spacecraft) (released int, periodSec float64) {
 	own := orbitPeriodSec(c)
 	periodSec = own
-	h := c.State.R.Cross(c.State.V)
+	h := OrbitState(c).R.Cross(OrbitState(c).V)
 	for _, k := range w.Crafts {
 		if k == nil || c.ID == 0 || k.DeployedBy != c.ID || k.Landed || k.Crashed || k.Primary.ID != c.Primary.ID || orbitalA(k) <= 0 {
 			continue
 		}
 		p := orbitPeriodSec(k)
-		if math.Abs(p/own-1) > spacingRingTol || planeOffDeg(h, k.State.R.Cross(k.State.V)) > spreadPlaneTolDeg {
+		if math.Abs(p/own-1) > spacingRingTol || planeOffDeg(h, OrbitState(k).R.Cross(OrbitState(k).V)) > spreadPlaneTolDeg {
 			continue
 		}
 		if released == 0 {
@@ -144,7 +144,7 @@ func (w *World) ComsatSpacing(satellites int) (SpacingList, error) {
 		return SpacingList{}, errors.New("spacing: second burn still to come")
 	}
 	mu := c.Primary.GravitationalParameter()
-	if el := orbital.ElementsFromState(c.State.R, c.State.V, mu); el.A <= 0 || el.E > spacingMaxEcc+spacingEqualSlack {
+	if el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu); el.A <= 0 || el.E > spacingMaxEcc+spacingEqualSlack {
 		return SpacingList{}, errors.New("spacing: orbit not round: circularize [C] first")
 	}
 	if !w.canCommand(c) {
@@ -210,8 +210,8 @@ func (w *World) PlanComsatSpacing(satellites, laps int) error {
 	c := w.ActiveCraft()
 	mu := c.Primary.GravitationalParameter()
 	est := c.BurnTimeForDV(row.DV / 2)
-	lead := max(spacingLead, w.rendezvousLeadBuffer(c, c.State.V)+est/2)
-	at, ok := physics.KeplerStep(c.State, mu, lead.Seconds())
+	lead := max(spacingLead, w.rendezvousLeadBuffer(c, OrbitState(c).V)+est/2)
+	at, ok := physics.KeplerStep(OrbitState(c), mu, lead.Seconds())
 	if !ok {
 		return errors.New("spacing: orbit not round: circularize [C] first")
 	}

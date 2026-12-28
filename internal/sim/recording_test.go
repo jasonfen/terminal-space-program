@@ -842,6 +842,7 @@ func TestTargetColumnsReadTheRendezvous(t *testing.T) {
 	if r := w.rowFor(c, ""); r.Target != "" {
 		t.Fatalf("no target: Target = %q, want empty", r.Target)
 	}
+	pointMasses(w)
 	k := c.State.R.Cross(c.State.V)
 	k = k.Scale(1 / k.Norm())
 	ang := 10 * math.Pi / 180

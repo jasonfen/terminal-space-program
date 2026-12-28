@@ -157,7 +157,7 @@ func (v *OrbitView) targetBodyCells(w *sim.World, c *spacecraft.Spacecraft) (str
 
 	mu := c.Primary.GravitationalParameter()
 	frame := orbital.ReferenceFrameForPrimary(c.Primary)
-	ro := orbital.OrbitReadoutInFrame(c.State.R, c.State.V, mu, frame)
+	ro := orbital.OrbitReadoutInFrame(sim.OrbitState(c).R, sim.OrbitState(c).V, mu, frame)
 	if !ro.Hyperbolic {
 		if nCraft, ok := craftOrbitNormalForRelativeIncl(c); ok {
 			nTarget := orbital.OrbitNormalWorld(b)
@@ -220,7 +220,7 @@ func (v *OrbitView) targetCraftCells(w *sim.World, c *spacecraft.Spacecraft) (st
 	if craftHasOrbit(tc) {
 		tMu := tc.Primary.GravitationalParameter()
 		tFrame := orbital.ReferenceFrameForPrimary(tc.Primary)
-		tEl := orbital.ElementsFromStateInFrame(tc.State.R, tc.State.V, tMu, tFrame)
+		tEl := orbital.ElementsFromStateInFrame(sim.OrbitState(tc).R, sim.OrbitState(tc).V, tMu, tFrame)
 		if tEl.A > 0 && !math.IsNaN(tEl.A) && !math.IsInf(tEl.A, 0) {
 			tPrimaryR := tc.Primary.RadiusMeters()
 			tPeriAlt := tEl.Periapsis() - tPrimaryR
@@ -352,11 +352,11 @@ func (v *OrbitView) targetGhostCells(w *sim.World, c *spacecraft.Spacecraft) (st
 // before these values are used: each reads the dash placeholder when
 // the prediction isn't available.
 func (v *OrbitView) closestApproachCells(w *sim.World, c *spacecraft.Spacecraft) (tcaV, approachV string) {
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+	rT, vT, ok := w.TargetOrbitRelative()
 	if !ok {
 		return "—", "—"
 	}
-	active := orbital.Vec3State{R: c.State.R, V: c.State.V}
+	active := orbital.Vec3State{R: sim.OrbitState(c).R, V: sim.OrbitState(c).V}
 	target := orbital.Vec3State{R: rT, V: vT}
 	mu := c.Primary.GravitationalParameter()
 	tCA, distCA, _, err := planner.NextClosestApproach(active, target, c.Primary, mu, closestApproachHorizonSec)

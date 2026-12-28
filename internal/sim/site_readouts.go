@@ -106,7 +106,7 @@ func (w *World) NextTargetPass() (SitePass, bool) {
 	if !ok {
 		return SitePass{}, false
 	}
-	return NextSitePass(c.Primary, c.State.R, c.State.V, lat, lon, w.Clock.SimTime)
+	return NextSitePass(c.Primary, OrbitState(c).R, OrbitState(c).V, lat, lon, w.Clock.SimTime)
 }
 
 // surfaceTargetLatLon is the aimed surface point on the active vessel's primary:
@@ -179,7 +179,7 @@ func (w *World) LandBesideReading() (LandBeside, bool) {
 	}
 	imp, found := w.cachedImpact(c)
 	if !found {
-		if p, ok := NextSitePass(c.Primary, c.State.R, c.State.V, siteLat, siteLon, w.Clock.SimTime); ok {
+		if p, ok := NextSitePass(c.Primary, OrbitState(c).R, OrbitState(c).V, siteLat, siteLon, w.Clock.SimTime); ok {
 			lb.PassOK, lb.PassT, lb.PassCrossM = true, time.Duration(p.T*float64(time.Second)), p.CrossM
 		}
 		return lb, true
@@ -230,8 +230,8 @@ func impactCacheTrusted(c *spacecraft.Spacecraft) bool {
 		return true
 	}
 	mu := c.Primary.GravitationalParameter()
-	h := c.State.R.Cross(c.State.V).Norm()
-	e := math.Sqrt(math.Max(0, 1+2*(c.State.V.Dot(c.State.V)/2-mu/c.State.R.Norm())*h*h/(mu*mu)))
+	h := OrbitState(c).R.Cross(OrbitState(c).V).Norm()
+	e := math.Sqrt(math.Max(0, 1+2*(OrbitState(c).V.Dot(OrbitState(c).V)/2-mu/OrbitState(c).R.Norm())*h*h/(mu*mu)))
 	return h*h/(mu*(1+e)) > c.Primary.RadiusMeters()+atm.CutoffAltitude
 }
 
@@ -245,10 +245,10 @@ func (w *World) cachedImpact(c *spacecraft.Spacecraft) (ImpactPrediction, bool) 
 		return w.solveImpact(c)
 	}
 	mu := c.Primary.GravitationalParameter()
-	h := c.State.R.Cross(c.State.V)
+	h := OrbitState(c).R.Cross(OrbitState(c).V)
 	k := impactCacheKey{
 		craftID: int64(c.ID), primary: c.Primary.ID, bc: qz(c.EffectiveBallisticCoefficient(), 1e-3),
-		energy: qz(c.State.V.Dot(c.State.V)/2-mu/c.State.R.Norm(), 20),
+		energy: qz(OrbitState(c).V.Dot(OrbitState(c).V)/2-mu/OrbitState(c).R.Norm(), 20),
 		h:      [3]int64{qz(h.X, 200), qz(h.Y, 200), qz(h.Z, 200)},
 	}
 	now := w.Clock.SimTime

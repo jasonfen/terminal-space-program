@@ -609,7 +609,7 @@ func (w *World) recoverySlack(c *spacecraft.Spacecraft, fuel, warm float64, risi
 func (w *World) recoverySlackAt(c *spacecraft.Spacecraft, thr, fuel, warm float64, rising bool, coast, probeAhead float64) (slack, dv float64, risen bool, err error) {
 	st := c.Stages[0]
 	st.FuelMass = fuel
-	if thr > 0 && c.Stages[0].LandingThrottle > 0 && c.Stages[0].LandingThrottle < thr && heavyAfterBoostback(buildJettisonedCraft([]spacecraft.Stage{st}, c), c.State, probeAhead) {
+	if thr > 0 && c.Stages[0].LandingThrottle > 0 && c.Stages[0].LandingThrottle < thr && heavyAfterBoostback(buildJettisonedCraft([]spacecraft.Stage{st}, c), OrbitState(c), probeAhead) {
 		return 0, 0, rising, errRecoveryHeavy
 	}
 	if thr > 0 {
@@ -627,13 +627,13 @@ func (w *World) recoverySlackAt(c *spacecraft.Spacecraft, thr, fuel, warm float6
 	if recoveryTooHeavy(b) {
 		return 0, 0, rising, errRecoveryHeavy
 	}
-	w.recoverySolves++ // the solve itself, not the weight test
-	b.State = c.State
+	w.recoverySolves++       // the solve itself, not the weight test
+	b.State = engineState(c) // the stage's engine end is the stack's; its center is its own (#1176)
 	b.State.M = b.TotalMass()
 	mu := b.Primary.GravitationalParameter()
 	lead := boostbackLead(b) + coast
 	tS := w.Clock.SimTime.Add(time.Duration(lead * float64(time.Second)))
-	st0, ok := physics.KeplerStep(b.State, mu, lead)
+	st0, ok := physics.KeplerStep(OrbitState(b), mu, lead)
 	if !ok {
 		return 0, 0, rising, ErrBoostbackNoSolution
 	}
@@ -678,7 +678,7 @@ func (w *World) recoverySlackAuto(c *spacecraft.Spacecraft, fuel float64, rt *re
 		mu := b.Primary.GravitationalParameter()
 		lead := boostbackLead(b) + RecoveryStageGraceS
 		tS := w.Clock.SimTime.Add(time.Duration(lead * float64(time.Second)))
-		st0, ok := physics.KeplerStep(b.State, mu, lead)
+		st0, ok := physics.KeplerStep(OrbitState(b), mu, lead)
 		if !ok {
 			lastErr = ErrBoostbackNoSolution
 			continue

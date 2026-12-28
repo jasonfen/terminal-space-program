@@ -145,7 +145,7 @@ func (w *World) LaunchWindow() (LaunchWindow, bool) {
 	if omega.Norm() == 0 {
 		return LaunchWindow{}, false
 	}
-	if !orbital.PlaneNormalOK(c.State.R.Cross(c.State.V), omega.Norm(), c.Primary.RadiusMeters()) {
+	if !orbital.PlaneNormalOK(OrbitState(c).R.Cross(OrbitState(c).V), omega.Norm(), c.Primary.RadiusMeters()) {
 		return LaunchWindow{}, false
 	}
 	lat, lon := c.SurfaceLatLon()
@@ -345,7 +345,7 @@ func (w *World) LaunchWindowLeadDeg(lw LaunchWindow) (float64, bool) {
 		return 0, false
 	}
 	c := w.ActiveCraft()
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+	rT, vT, ok := w.TargetOrbitRelative()
 	if c == nil || !ok {
 		return 0, false
 	}

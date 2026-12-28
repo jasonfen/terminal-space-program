@@ -407,7 +407,7 @@ func ApsisEventUndefined(c *spacecraft.Spacecraft, ev TriggerEvent) bool {
 	if mu == 0 {
 		return false
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	return el.E < 1 && !orbital.ApsisDefined(el.E)
 }
 
@@ -423,8 +423,8 @@ func (w *World) resolveEventNodesFor(c *spacecraft.Spacecraft) {
 	// scalars but we pass the rotated state for consistency.
 	frame := orbital.ReferenceFrameForPrimary(c.Primary)
 	state := orbital.Vec3State{
-		R: frame.FromWorld(c.State.R),
-		V: frame.FromWorld(c.State.V),
+		R: frame.FromWorld(OrbitState(c).R),
+		V: frame.FromWorld(OrbitState(c).V),
 	}
 	resolvedAny := false
 	for i := range c.Nodes {
@@ -459,8 +459,8 @@ func (w *World) resolveEventNodesFor(c *spacecraft.Spacecraft) {
 			if tc.Primary.ID != c.Primary.ID {
 				continue
 			}
-			active := orbital.Vec3State{R: c.State.R, V: c.State.V}
-			target := orbital.Vec3State{R: tc.State.R, V: tc.State.V}
+			active := orbital.Vec3State{R: OrbitState(c).R, V: OrbitState(c).V}
+			target := orbital.Vec3State{R: OrbitState(tc).R, V: OrbitState(tc).V}
 			// 4 hours horizon — same as the HUD readout. If the
 			// encounter is farther than that, the resolver retries
 			// next tick (planner returns the in-horizon minimum
@@ -559,7 +559,7 @@ func (w *World) planTransfer(targetIdx int, leadFloor float64) (*planner.Transfe
 	// stale combined/split comparison.
 	w.LastTransfer = TransferComparison{}
 
-	rPark := w.ActiveCraft().State.R.Norm()
+	rPark := OrbitState(w.ActiveCraft()).R.Norm()
 	rCapture := target.RadiusMeters() + 200e3
 	muDestination := target.GravitationalParameter()
 
@@ -577,7 +577,7 @@ func (w *World) planTransfer(targetIdx int, leadFloor float64) (*planner.Transfe
 		c := w.ActiveCraft()
 		muShared := c.Primary.GravitationalParameter()
 		rArrival := target.SemimajorAxisMeters()
-		craftAngle := math.Atan2(c.State.R.Y, c.State.R.X)
+		craftAngle := math.Atan2(OrbitState(c).R.Y, OrbitState(c).R.X)
 		// Target's position in its parent's frame == craft's primary
 		// here, since target.ParentID == craft.Primary.ID.
 		targetAngle := primaryFrameAngle(w, target)
@@ -641,7 +641,7 @@ func (w *World) planTransfer(targetIdx int, leadFloor float64) (*planner.Transfe
 		// seed; the plane change is added at the apoapsis (now on the node
 		// line, so its rotation maps the craft's plane onto the target's).
 		var planeChangeDv, planeChangeTheta float64
-		depState, depOK := physics.KeplerStep(c.State, muShared, splitWait)
+		depState, depOK := physics.KeplerStep(OrbitState(c), muShared, splitWait)
 		if nCraftHat, nTargetHat, ok := w.craftTargetPlaneNormals(c, target); ok && depOK {
 			planeChangeDv, planeChangeTheta = splitPlaneChangeAtApoapsis(
 				depState, nCraftHat, nTargetHat, muShared, rPark, rArrival)
@@ -669,7 +669,7 @@ func (w *World) planTransfer(targetIdx int, leadFloor float64) (*planner.Transfe
 			// Size the fixed-direction burn for the finite burn it is flown as
 			// (#666). After the capture refinement, which reads the plan's
 			// impulsive post-burn orbit.
-			if depState, ok := physics.KeplerStep(c.State, muShared, plan.Departure.OffsetTime.Seconds()); ok {
+			if depState, ok := physics.KeplerStep(OrbitState(c), muShared, plan.Departure.OffsetTime.Seconds()); ok {
 				if err := refineFusedDeparture(&plan, depState, muShared, mass, thrust, c.Isp); err != nil {
 					return nil, err
 				}
@@ -829,7 +829,7 @@ func (w *World) planTransfer(targetIdx int, leadFloor float64) (*planner.Transfe
 		minLead := c.BurnTimeForDV(dvEstimate).Seconds() / 2
 		plan, err := planner.PlanMoonEscape(
 			muMoon, muParent,
-			c.State.R, c.State.V,
+			OrbitState(c).R, OrbitState(c).V,
 			moonR, moonV,
 			rSOI, rTargetPeri,
 			minLead, moon.ID, target.ID,
@@ -952,8 +952,8 @@ func (w *World) RefinePlan() (correctionDv, arrivalDv float64, err error) {
 	muSun := primary.GravitationalParameter()
 
 	// Craft's heliocentric state now.
-	vCraftHelio := w.bodyInertialVelocity(w.ActiveCraft().Primary).Add(w.ActiveCraft().State.V)
-	rCraftHelio := w.BodyPosition(w.ActiveCraft().Primary).Add(w.ActiveCraft().State.R)
+	vCraftHelio := w.bodyInertialVelocity(w.ActiveCraft().Primary).Add(OrbitState(w.ActiveCraft()).V)
+	rCraftHelio := w.BodyPosition(w.ActiveCraft().Primary).Add(OrbitState(w.ActiveCraft()).R)
 
 	// Target's heliocentric state at arrival time.
 	arrEph := w.bodyEphemeris(target)
@@ -1058,7 +1058,7 @@ func (w *World) PlanTransferAt(targetIdx int, depDay, tofDay float64, opts Trans
 
 	primary := sys.Bodies[0]
 	muSun := primary.GravitationalParameter()
-	rPark := w.ActiveCraft().State.R.Norm()
+	rPark := OrbitState(w.ActiveCraft()).R.Norm()
 	muDep := w.ActiveCraft().Primary.GravitationalParameter()
 	rCapture := target.RadiusMeters() + 200e3
 	muArr := target.GravitationalParameter()
@@ -1188,12 +1188,12 @@ func (w *World) IterateBurnDV(mode spacecraft.BurnMode, dvGuess float64) (float6
 
 	// Compute the impulsive post-burn elements to extract the implicit
 	// target — what the projected-orbit preview already shows.
-	dirUnit := spacecraft.DirectionUnit(mode, c.State.R, c.State.V)
+	dirUnit := spacecraft.DirectionUnit(mode, OrbitState(c).R, OrbitState(c).V)
 	if dirUnit.Norm() == 0 {
 		return dvGuess, nil
 	}
-	postV := c.State.V.Add(dirUnit.Scale(dvGuess))
-	impulsiveEl := orbital.ElementsFromState(c.State.R, postV, mu)
+	postV := OrbitState(c).V.Add(dirUnit.Scale(dvGuess))
+	impulsiveEl := orbital.ElementsFromState(OrbitState(c).R, postV, mu)
 
 	var residual planner.ResidualFn
 	switch mode {
@@ -1216,7 +1216,7 @@ func (w *World) IterateBurnDV(mode spacecraft.BurnMode, dvGuess float64) (float6
 	const tolMeters = 1000.0
 	const maxIter = 8
 	refined, _, err := planner.IterateForTarget(
-		c.State, mu, c.Thrust, c.Isp, dvGuess,
+		OrbitState(c), mu, c.Thrust, c.Isp, dvGuess,
 		direction, residual, tolMeters, maxIter,
 	)
 	if err != nil {
@@ -1257,8 +1257,8 @@ func (w *World) PlanInclinationChange(targetIncl float64) (*planner.InclinationP
 	primary := w.ActiveCraft().Primary
 	frame := orbital.ReferenceFrameForPrimary(primary)
 	state := orbital.Vec3State{
-		R: frame.FromWorld(w.ActiveCraft().State.R),
-		V: frame.FromWorld(w.ActiveCraft().State.V),
+		R: frame.FromWorld(OrbitState(w.ActiveCraft()).R),
+		V: frame.FromWorld(OrbitState(w.ActiveCraft()).V),
 	}
 	plan, err := planner.PlanInclinationChange(state, mu, targetIncl, primary.ID)
 	if err != nil {
@@ -1322,8 +1322,8 @@ func (w *World) PlanPlaneMatch(targetIdx int) (*planner.InclinationPlan, error) 
 	// in a frame whose Z axis is the target's orbit normal.
 	planeFrame := orbital.FrameFromNormal(nTarget)
 	stateTF := orbital.Vec3State{
-		R: planeFrame.FromWorld(c.State.R),
-		V: planeFrame.FromWorld(c.State.V),
+		R: planeFrame.FromWorld(OrbitState(c).R),
+		V: planeFrame.FromWorld(OrbitState(c).V),
 	}
 	tAN := orbital.TimeToNodeCrossing(stateTF, mu, true)
 	tDN := orbital.TimeToNodeCrossing(stateTF, mu, false)
@@ -1428,7 +1428,7 @@ func (w *World) PlanVesselPlaneMatch() (*planner.InclinationPlan, error) {
 	if targetPrimary.EnglishName != c.Primary.EnglishName {
 		return nil, ErrRendezvousDifferentPrimaries
 	}
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+	rT, vT, ok := w.TargetOrbitRelative()
 	if !ok {
 		return nil, ErrRendezvousNoTarget
 	}
@@ -1450,8 +1450,8 @@ func (w *World) PlanVesselPlaneMatch() (*planner.InclinationPlan, error) {
 	// normal. Identical shape to PlanPlaneMatch's body-target case.
 	planeFrame := orbital.FrameFromNormal(nTarget)
 	stateTF := orbital.Vec3State{
-		R: planeFrame.FromWorld(c.State.R),
-		V: planeFrame.FromWorld(c.State.V),
+		R: planeFrame.FromWorld(OrbitState(c).R),
+		V: planeFrame.FromWorld(OrbitState(c).V),
 	}
 	tAN := orbital.TimeToNodeCrossing(stateTF, mu, true)
 	tDN := orbital.TimeToNodeCrossing(stateTF, mu, false)
@@ -1518,7 +1518,7 @@ func circularizePoint(c *spacecraft.Spacecraft, low bool) (altM, dv float64, err
 	if mu <= 0 {
 		return 0, 0, ErrCircularizeBadOrbit
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	if el.A == 0 || math.IsNaN(el.A) || math.IsNaN(el.E) || (!low && (el.E >= 1 || el.A <= 0)) {
 		return 0, 0, ErrCircularizeBadOrbit
 	}
@@ -1656,7 +1656,7 @@ func (w *World) CircularizeOptions() (CircularizeCard, error) {
 	if mu <= 0 {
 		return CircularizeCard{}, ErrCircularizeBadOrbit
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	var card CircularizeCard
 	card.Flyby = el.E >= 1
 	R := c.Primary.RadiusMeters()
@@ -1704,7 +1704,7 @@ func (w *World) CircularizeOptions() (CircularizeCard, error) {
 func (w *World) timeToApsis(c *spacecraft.Spacecraft, ev TriggerEvent) float64 {
 	mu := c.Primary.GravitationalParameter()
 	frame := orbital.ReferenceFrameForPrimary(c.Primary)
-	st := orbital.Vec3State{R: frame.FromWorld(c.State.R), V: frame.FromWorld(c.State.V)}
+	st := orbital.Vec3State{R: frame.FromWorld(OrbitState(c).R), V: frame.FromWorld(OrbitState(c).V)}
 	return timeToApsisIn(st, mu, ev)
 }
 
@@ -1759,7 +1759,7 @@ func (w *World) PorkchopGrid(targetIdx int, depDays, tofDays []float64, opts Tra
 
 	primary := sys.Bodies[0]
 	muSun := primary.GravitationalParameter()
-	rPark := w.ActiveCraft().State.R.Norm()
+	rPark := OrbitState(w.ActiveCraft()).R.Norm()
 	muDep := w.ActiveCraft().Primary.GravitationalParameter()
 	rCapture := target.RadiusMeters() + 200e3
 	muArr := target.GravitationalParameter()
@@ -1905,7 +1905,7 @@ func (w *World) craftTargetPlaneNormals(c *spacecraft.Spacecraft, target bodies.
 	p0 := w.BodyPositionAt(target, now).Sub(w.BodyPositionAt(primary, now))
 	p1 := w.BodyPositionAt(target, now.Add(dt)).Sub(w.BodyPositionAt(primary, now.Add(dt)))
 	nTarget := p0.Cross(p1)
-	nCraft := c.State.R.Cross(c.State.V)
+	nCraft := OrbitState(c).R.Cross(OrbitState(c).V)
 	if nTarget.Norm() == 0 || nCraft.Norm() == 0 {
 		return orbital.Vec3{}, orbital.Vec3{}, false
 	}
@@ -2075,7 +2075,7 @@ func (w *World) splitNodePhasing(c *spacecraft.Spacecraft, target bodies.Celesti
 
 		// Craft's next pass through the departure point (circular parking
 		// orbit, prograde about nCraftHat).
-		tDepFirst := wrapTau(signedAngleAbout(c.State.R, depHat, nCraftHat)) / nCraft
+		tDepFirst := wrapTau(signedAngleAbout(OrbitState(c).R, depHat, nCraftHat)) / nCraft
 
 		// Target's next arrival at the node, then the soonest later pass
 		// whose implied departure (arrival − coast) clears minLead.
@@ -2642,7 +2642,7 @@ func (w *World) fusedIntraPrimaryDeparture(seed planner.TransferPlan, muShared f
 	if tof <= 0 {
 		return planner.TransferPlan{}, transferError("fused: non-positive transfer time")
 	}
-	depState, ok := physics.KeplerStep(c.State, muShared, waitTime.Seconds())
+	depState, ok := physics.KeplerStep(OrbitState(c), muShared, waitTime.Seconds())
 	if !ok {
 		return planner.TransferPlan{}, transferError("fused: vessel parking orbit not elliptic")
 	}
@@ -2749,7 +2749,7 @@ func (w *World) refineCombinedCapture(plan *planner.TransferPlan, c *spacecraft.
 	if plan.Departure.DV == 0 || plan.TransferDt <= 0 {
 		return
 	}
-	depState, ok := physics.KeplerStep(c.State, muShared, plan.Departure.OffsetTime.Seconds())
+	depState, ok := physics.KeplerStep(OrbitState(c), muShared, plan.Departure.OffsetTime.Seconds())
 	if !ok {
 		return
 	}
@@ -2930,13 +2930,13 @@ func (w *World) PredictedTargetApproach() (TargetApproach, bool) {
 	if horizon > 0 {
 		horizon *= 1.2
 	} else {
-		period := orbitalPeriod(c.State, c.Primary.GravitationalParameter())
+		period := orbitalPeriod(OrbitState(c), c.Primary.GravitationalParameter())
 		if period <= 0 || math.IsNaN(period) || math.IsInf(period, 0) {
 			return TargetApproach{}, false
 		}
 		horizon = 3 * period
 	}
-	if enc, ok := w.scanTargetEncounter(c.State, c.Primary, target, now, horizon); ok {
+	if enc, ok := w.scanTargetEncounter(OrbitState(c), c.Primary, target, now, horizon); ok {
 		cands = append(cands, enc)
 	}
 	// Planted-but-not-yet-departed plan: scan the post-burn legs so the
@@ -3641,7 +3641,7 @@ const nodeLeadSlack = 1.25
 // frame is not reachable from where the vessel is (a capture node planted
 // in a body the path has not entered) the current frame is used, as before.
 func (w *World) heldIgnitionDir(c *spacecraft.Spacecraft, n spacecraft.ManeuverNode) orbital.Vec3 {
-	st, primary := w.stateInPlannedFrame(c.State, c.Primary, n.PrimaryID, w.Clock.SimTime)
+	st, primary := w.stateInPlannedFrame(OrbitState(c), c.Primary, n.PrimaryID, w.Clock.SimTime)
 	if dt := n.TriggerTime.Sub(w.Clock.SimTime).Seconds(); dt != 0 {
 		if at, ok := physics.KeplerStep(st, primary.GravitationalParameter(), dt); ok {
 			st = at
@@ -3757,7 +3757,7 @@ func (w *World) NodePrimaryRelativePosition(n ManeuverNode) (orbital.Vec3, bodie
 	}
 	dt := n.TriggerTime.Sub(w.Clock.SimTime).Seconds()
 	if dt <= 0 {
-		return c.State.R, c.Primary
+		return OrbitState(c).R, c.Primary
 	}
 	state, primary := w.propagateCraftWithPrimary(dt)
 	return state.R, primary
@@ -3781,7 +3781,7 @@ func (w *World) PostBurnState(n ManeuverNode) (physics.StateVector, string) {
 	var primaryID string
 	primary := w.ActiveCraft().Primary
 	if dt <= 0 {
-		state = w.ActiveCraft().State
+		state = OrbitState(w.ActiveCraft())
 	} else {
 		state, primary = w.propagateCraftWithPrimary(dt)
 	}
@@ -3831,7 +3831,7 @@ func (w *World) postBurnStateWithTarget(n ManeuverNode, rT, vT orbital.Vec3) (ph
 	var primaryID string
 	primary := w.ActiveCraft().Primary
 	if dt <= 0 {
-		state = w.ActiveCraft().State
+		state = OrbitState(w.ActiveCraft())
 	} else {
 		state, primary = w.propagateCraftWithPrimary(dt)
 	}
@@ -4030,7 +4030,7 @@ func (w *World) PredictedLegs() []PredictedLeg {
 	if w.ActiveCraft() == nil || len(w.ActiveCraft().Nodes) == 0 || w.ActiveCraft().ActiveBurn != nil {
 		return nil
 	}
-	state := w.ActiveCraft().State
+	state := OrbitState(w.ActiveCraft())
 	primary := w.ActiveCraft().Primary
 	clock := w.Clock.SimTime
 	systems := w.Systems
@@ -4122,7 +4122,7 @@ func (w *World) PreviewBurnState(mode spacecraft.BurnMode, dv float64, duration 
 	if w.ActiveCraft() == nil {
 		return physics.StateVector{}, bodies.CelestialBody{}, false
 	}
-	state := w.ActiveCraft().State
+	state := OrbitState(w.ActiveCraft())
 	primary := w.ActiveCraft().Primary
 
 	if event != TriggerAbsolute {
@@ -4148,7 +4148,7 @@ func (w *World) PreviewBurnState(mode spacecraft.BurnMode, dv float64, duration 
 			// Plant-time binding kicks in at PlanNode; at preview the
 			// player is still picking a target, so the live
 			// World.Target is what matches their intent.
-			rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+			rT, vT, ok := w.TargetOrbitRelative()
 			if !ok {
 				return physics.StateVector{}, bodies.CelestialBody{}, false
 			}
@@ -4185,7 +4185,7 @@ func (w *World) PreviewBurnState(mode spacecraft.BurnMode, dv float64, duration 
 	targetMode := spacecraft.IsTargetRelativeMode(mode)
 	if targetMode {
 		var ok bool
-		rT, vT, ok = w.TargetStateRelativeToActivePrimary()
+		rT, vT, ok = w.TargetOrbitRelative()
 		if !ok {
 			return state, primary, true
 		}
@@ -4317,7 +4317,7 @@ func (w *World) propagateCraft(dt float64) physics.StateVector {
 // the frame at dt — callers add BodyPosition(primary) to convert state.R
 // into inertial coords.
 func (w *World) propagateCraftWithPrimary(dt float64) (physics.StateVector, bodies.CelestialBody) {
-	return w.propagateStateWithPrimary(w.ActiveCraft().State, w.ActiveCraft().Primary, w.Clock.SimTime, dt)
+	return w.propagateStateWithPrimary(OrbitState(w.ActiveCraft()), w.ActiveCraft().Primary, w.Clock.SimTime, dt)
 }
 
 // propagateStateWithPrimary is the same SOI-aware integrator but

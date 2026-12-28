@@ -7,6 +7,7 @@ package sim
 
 import (
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
+	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
@@ -71,3 +72,33 @@ func bodyToWorld(c *spacecraft.Spacecraft, p v2) orbital.Vec3 {
 
 // comRel is the vector from State.R to the center of mass.
 func comRel(c *spacecraft.Spacecraft) orbital.Vec3 { return bodyToWorld(c, comPlane(c)) }
+
+// OrbitState is c's state on its orbit: R at the center of mass, the point
+// that follows the orbit. Everything that computes an orbit, a coast, a
+// forecast or a planned burn starts here; a height above the ground reads
+// State.R, the engine end. Safe anywhere, inside the tick included.
+func OrbitState(c *spacecraft.Spacecraft) physics.StateVector {
+	s := c.State
+	if !c.Centred() && !c.Landed && !c.Crashed {
+		s.R = s.R.Add(comRel(c))
+	}
+	return s
+}
+
+// engineState is OrbitState's counterpart: R at the engine end.
+func engineState(c *spacecraft.Spacecraft) physics.StateVector {
+	s := c.State
+	if c.Centred() && !c.Landed && !c.Crashed {
+		s.R = s.R.Sub(comRel(c))
+	}
+	return s
+}
+
+// comHeight is how far the center of mass stands above the engine end of a
+// vessel upright on its engine: what a forecast adds to the ground.
+func comHeight(c *spacecraft.Spacecraft) float64 {
+	if c.CurrentAttitudeDir.Norm() == 0 {
+		return 0
+	}
+	return comPlane(c).U
+}

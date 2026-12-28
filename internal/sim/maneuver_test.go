@@ -1120,6 +1120,17 @@ func TestPlanTransferIntraPrimaryHohmannForMoon(t *testing.T) {
 	}
 }
 
+// pointMasses keeps every vessel's orbit and takes its nose off, so State is
+// the orbit state (#1176): for fixtures whose closed forms or matched orbits
+// are about points.
+func pointMasses(w *World) *World {
+	for _, c := range w.Crafts {
+		c.State = OrbitState(c)
+		c.CurrentAttitudeDir = orbital.Vec3{}
+	}
+	return w
+}
+
 func mustWorld(t *testing.T) *World {
 	t.Helper()
 	w, err := NewWorld()

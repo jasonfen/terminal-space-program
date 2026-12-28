@@ -199,16 +199,16 @@ func (w *World) apsisRelease(apo bool) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	mu := c.Primary.GravitationalParameter()
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 	if !orbital.ApsisDefined(el.E) {
 		return time.Time{}, false
 	}
 	// On a path into the ground only an apoapsis still being climbed to
 	// comes before the impact.
-	if el.Periapsis() < c.Primary.RadiusMeters() && (!apo || c.State.V.Dot(c.State.R) <= 0) {
+	if el.Periapsis() < c.Primary.RadiusMeters() && (!apo || OrbitState(c).V.Dot(OrbitState(c).R) <= 0) {
 		return time.Time{}, false
 	}
-	st := orbital.Vec3State{R: c.State.R, V: c.State.V}
+	st := orbital.Vec3State{R: OrbitState(c).R, V: OrbitState(c).V}
 	tt := orbital.TimeToPeriapsis(st, mu)
 	if apo {
 		tt = orbital.TimeToApoapsis(st, mu)

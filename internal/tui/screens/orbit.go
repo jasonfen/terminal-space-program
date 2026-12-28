@@ -816,11 +816,11 @@ func (v *OrbitView) ProjectToOrbit(w *sim.World, screenCol, screenRow int) (time
 		return 0, false
 	}
 	mu := w.ActiveCraft().Primary.GravitationalParameter()
-	el := orbital.ElementsFromState(w.ActiveCraft().State.R, w.ActiveCraft().State.V, mu)
+	el := orbital.ElementsFromState(sim.OrbitState(w.ActiveCraft()).R, sim.OrbitState(w.ActiveCraft()).V, mu)
 	if el.A <= 0 || el.E >= 1 || math.IsNaN(el.A) || math.IsInf(el.A, 0) {
 		return 0, false
 	}
-	currentNu := orbital.TrueAnomalyFromState(w.ActiveCraft().State.R, w.ActiveCraft().State.V, mu, el)
+	currentNu := orbital.TrueAnomalyFromState(sim.OrbitState(w.ActiveCraft()).R, sim.OrbitState(w.ActiveCraft()).V, mu, el)
 	primaryPos := w.BodyPosition(w.ActiveCraft().Primary)
 
 	clickCanvasCol := screenCol - 1 // strip border / title offsets
@@ -1349,7 +1349,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 	if w.CraftVisibleHere() {
 		c := w.ActiveCraft()
 		muCraft := c.Primary.GravitationalParameter()
-		el := orbital.ElementsFromState(c.State.R, c.State.V, muCraft)
+		el := orbital.ElementsFromState(sim.OrbitState(c).R, sim.OrbitState(c).V, muCraft)
 		primaryPos := w.BodyPosition(c.Primary)
 		scale := v.canvas.Scale()
 		// #375: a Landed craft's (R, ω×R) state resolves to a valid-
@@ -1483,7 +1483,7 @@ func (v *OrbitView) Render(w *sim.World, selectedIdx int, totalCols, totalRows i
 			if v.surfaceVesselHidden(w, i, other) {
 				continue
 			}
-			otherEl := orbital.ElementsFromState(other.State.R, other.State.V, other.Primary.GravitationalParameter())
+			otherEl := orbital.ElementsFromState(sim.OrbitState(other).R, sim.OrbitState(other).V, other.Primary.GravitationalParameter())
 			// #375: same craftHasOrbit exclusion as the active vessel above
 			// — every other landed vessel on the map loses its needle too.
 			otherOrbitVisible := craftHasOrbit(other) && otherEl.A > 0 && !math.IsNaN(otherEl.A) && !math.IsInf(otherEl.A, 0) && otherEl.Apoapsis()*scale >= minOrbitPixels
@@ -3015,7 +3015,7 @@ func isSubOrbitalClimb(c *spacecraft.Spacecraft) bool {
 	if mu == 0 {
 		return false
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(sim.OrbitState(c).R, sim.OrbitState(c).V, mu)
 	periAlt := el.Periapsis() - c.Primary.RadiusMeters()
 	return periAlt < 0
 }
@@ -3159,7 +3159,7 @@ func activeCraftElements(w *sim.World) (orbital.Elements, bool) {
 	if mu <= 0 {
 		return orbital.Elements{}, false
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+	el := orbital.ElementsFromState(sim.OrbitState(c).R, sim.OrbitState(c).V, mu)
 	if el.A <= 0 || el.E >= 1 || math.IsNaN(el.A) || math.IsInf(el.A, 0) {
 		return orbital.Elements{}, false
 	}

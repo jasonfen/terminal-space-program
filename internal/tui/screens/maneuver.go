@@ -751,8 +751,8 @@ func (m *Maneuver) Render(w *sim.World, cols, rows int) string {
 
 	c := w.ActiveCraft()
 	mu := c.Primary.GravitationalParameter()
-	currentEl := orbital.ElementsFromState(c.State.R, c.State.V, mu)
-	m.canvas.FitTo(math.Max(currentEl.Apoapsis(), c.State.R.Norm()) * 1.1)
+	currentEl := orbital.ElementsFromState(sim.OrbitState(c).R, sim.OrbitState(c).V, mu)
+	m.canvas.FitTo(math.Max(currentEl.Apoapsis(), sim.OrbitState(c).R.Norm()) * 1.1)
 
 	// v0.6.3 disk-render + v0.6.4 side-view occlusion: draw the
 	// primary FIRST so the orbit + shadow + craft cluster can skip
@@ -783,7 +783,7 @@ func (m *Maneuver) Render(w *sim.World, cols, rows int) string {
 	// frame is the wrong one for them.
 	if tc, _, ok := w.ResolveTargetCraft(); ok {
 		if tc.Primary.ID == c.Primary.ID {
-			tEl := orbital.ElementsFromState(tc.State.R, tc.State.V, mu)
+			tEl := orbital.ElementsFromState(sim.OrbitState(tc).R, sim.OrbitState(tc).V, mu)
 			tOrbitVisible := tEl.A > 0 && !math.IsNaN(tEl.A) && !math.IsInf(tEl.A, 0)
 			if tOrbitVisible {
 				// Still Real class — the TARGET green is a colour swap,
@@ -991,11 +991,11 @@ func (m *Maneuver) projection(w *sim.World, c *spacecraft.Spacecraft, dv float64
 	// an orbit with no apsides names no point, the node will not fire, so
 	// the preview draws no burn either.
 	if sim.ApsisEventUndefined(c, event) {
-		return plannerProjection{state: c.State, primary: c.Primary}
+		return plannerProjection{state: sim.OrbitState(c), primary: c.Primary}
 	}
 	state, primary, ok := w.PreviewBurnState(mode, dv, dur, event)
 	if !ok {
-		dir := spacecraft.DirectionUnit(mode, c.State.R, c.State.V)
+		dir := spacecraft.DirectionUnit(mode, sim.OrbitState(c).R, sim.OrbitState(c).V)
 		state = physics.StateVector{R: c.State.R, V: c.State.V.Add(dir.Scale(dv)), M: c.State.M}
 		primary = c.Primary
 	}

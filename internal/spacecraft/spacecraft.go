@@ -269,6 +269,11 @@ type Spacecraft struct {
 	// load starts at zero until the first tick) and never persisted.
 	AttitudeRate orbital.Vec3 `json:"-"`
 
+	// centred is set while State.R holds the center of mass instead of the
+	// engine end (#1176). Only RideCenter and SetCenterState set it, so
+	// whoever asks for the orbit state never adds the offset twice.
+	centred bool
+
 	// SlewRateDegPerSec (v0.10.0+) caps attitude angular rate in
 	// **sim-time** (deg/s, integrated against the warp-scaled tick).
 	// Zero => DefaultSlewRateDegPerSec. Set from the loadout at
@@ -937,3 +942,24 @@ func DefaultRCSLoadout(dryMass float64) (monoprop, capacity, thrust, isp float64
 	monoprop = capacity // ship full
 	return
 }
+
+// RideCenter shifts State.R from the engine end onto the center of mass, from
+// away, for one integration. The returned func shifts it back, to away (the
+// offset after the turn); a surface arrival has already set the engine end.
+func (s *Spacecraft) RideCenter(from orbital.Vec3) (back func(to orbital.Vec3)) {
+	s.State.R = s.State.R.Add(from)
+	s.centred = true
+	return func(to orbital.Vec3) {
+		s.centred = false
+		if !s.Landed && !s.Crashed {
+			s.State.R = s.State.R.Sub(to)
+		}
+	}
+}
+
+// SetCenterState gives a forecast's copy of a vessel a state whose R is the
+// center of mass (#1176).
+func (s *Spacecraft) SetCenterState(st physics.StateVector) { s.State, s.centred = st, true }
+
+// Centred reports that State.R is the center of mass.
+func (s *Spacecraft) Centred() bool { return s.centred }

@@ -69,7 +69,7 @@ func (w *World) AscentRefusal() error {
 	if atm != nil {
 		safeR += atm.CutoffAltitude
 	}
-	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, c.Primary.GravitationalParameter())
 	if el.A*(1-el.E) > safeR { // true for a hyperbola too: A<0, E>1
 		return ErrAscentOrbit
 	}
@@ -107,7 +107,7 @@ func (w *World) AscentDefaultAltM() float64 {
 		return 0
 	}
 	if w.Target.Kind == TargetCraft || w.Target.Kind == TargetGhost {
-		if r, v, ok := w.TargetStateRelativeToActivePrimary(); ok {
+		if r, v, ok := w.TargetOrbitRelative(); ok {
 			el := orbital.ElementsFromState(r, v, c.Primary.GravitationalParameter())
 			if alt := el.A - c.Primary.RadiusMeters(); el.E < 1 && alt > 0 {
 				return alt
@@ -142,7 +142,7 @@ func ascentPlaneNow(c *spacecraft.Spacecraft) orbital.Vec3 {
 			return h.Unit()
 		}
 	}
-	return c.State.R.Cross(c.State.V).Unit()
+	return OrbitState(c).R.Cross(OrbitState(c).V).Unit()
 }
 
 // planeHeadingIncl reads plane normal n as the compass bearing flown at the
@@ -312,10 +312,10 @@ func ascentAtCutoff(c *spacecraft.Spacecraft, ap *spacecraft.AscentAutopilot, s 
 // one, then straight up or down.
 func ascentTerminal(c *spacecraft.Spacecraft, rp, vtWant, acc, grav float64) {
 	ap := c.Ascent
-	up := c.State.R.Unit()
+	up := OrbitState(c).R.Unit()
 	tHat := ap.Normal.Cross(up).Unit()
-	vr, vt := c.State.V.Dot(up), c.State.V.Dot(tHat)
-	vrWant := clampF((rp-c.State.R.Norm())/ascentClimbSec, -ascentClimbMax, ascentClimbMax)
+	vr, vt := OrbitState(c).V.Dot(up), OrbitState(c).V.Dot(tHat)
+	vrWant := clampF((rp-OrbitState(c).R.Norm())/ascentClimbSec, -ascentClimbMax, ascentClimbMax)
 	sinP := clampF(((vrWant-vr)/ascentNullSec+grav)/acc, -1, 1)
 	cosP := math.Sqrt(1 - sinP*sinP)
 	switch {
@@ -406,23 +406,23 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 		return
 	}
 	mu := c.Primary.GravitationalParameter()
-	r := c.State.R.Norm()
-	up := c.State.R.Unit()
+	r := OrbitState(c).R.Norm()
+	up := OrbitState(c).R.Unit()
 	tHat := ap.Normal.Cross(up).Unit() // prograde level direction in the held plane
 	nHat := up.Cross(tHat)
-	vr, vt := c.State.V.Dot(up), c.State.V.Dot(tHat)
+	vr, vt := OrbitState(c).V.Dot(up), OrbitState(c).V.Dot(tHat)
 	_, ra, vtWant := ascentAim(c, ap.TargetAltM)
 	acc := thrust / mass
 	grav := mu/(r*r) - vt*vt/r
 	// The speed made, or on an escape path, with no orbit to cut on: no time to
 	// go is left to fit a profile over, so steer the vertical speed itself.
-	if el := orbital.ElementsFromState(c.State.R, c.State.V, mu); !ap.Terminal && !ap.Rising && (vt > vtWant+ascentSpeedDead || el.E >= 1) {
+	if el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu); !ap.Terminal && !ap.Rising && (vt > vtWant+ascentSpeedDead || el.E >= 1) {
 		ap.Terminal, ap.Settle = true, w.Clock.SimTime.Add(ascentSettle)
 	}
 	rp, _, _ := ascentAim(c, ap.TargetAltM)
 	if ap.Terminal {
 		rp, _, vtWant = ascentTerminalAim(c, ap.TargetAltM)
-		el := orbital.ElementsFromState(c.State.R, c.State.V, mu)
+		el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, mu)
 		ap.Over = el.E >= 1 || el.A*(1+el.E) > ra
 		ap.Settled = !w.Clock.SimTime.Before(ap.Settle)
 		ascentTerminal(c, rp, vtWant, acc, grav)
@@ -455,7 +455,7 @@ func (w *World) ascentSteer(c *spacecraft.Spacecraft) {
 	cosP := math.Sqrt(1 - sinP*sinP)
 
 	fit := math.Max(T, ascentFreezeSec)
-	y, vy := c.State.R.Dot(ap.Normal), c.State.V.Dot(ap.Normal)
+	y, vy := OrbitState(c).R.Dot(ap.Normal), OrbitState(c).V.Dot(ap.Normal)
 	ay, _ := ascentLinear(-y-vy*fit, -vy, fit)
 	maxY := ascentMaxYawSin
 	if ap.Air {
@@ -580,7 +580,7 @@ func (w *World) ascentFirstCutoff(c *spacecraft.Spacecraft) {
 	ap := c.Ascent
 	ap.Cut, ap.Coast = false, true
 	w.queueRaiseEvent(c, "cutoff  %s", apsidesText(c))
-	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, c.Primary.GravitationalParameter())
 	if el.E < 1 && el.Apoapsis()-el.Periapsis() <= ascentRoundM {
 		c.Ascent = nil
 		return
@@ -654,7 +654,7 @@ func AscentHoldLabel(c *spacecraft.Spacecraft) string {
 
 // apsidesText is an orbit as "200 x 403 km": low point, then high point.
 func apsidesText(c *spacecraft.Spacecraft) string {
-	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+	el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, c.Primary.GravitationalParameter())
 	r := c.Primary.RadiusMeters()
 	if el.E >= 1 || el.A <= 0 {
 		return fmt.Sprintf("%.0f x escape", (el.A*(1-el.E)-r)/1000)
@@ -679,7 +679,7 @@ func (w *World) AscentStatuses() []AscentStatus {
 		if c == nil || c == active || !c.Ascent.Flying() { // decision 8: gone at first cutoff
 			continue
 		}
-		el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+		el := orbital.ElementsFromState(OrbitState(c).R, OrbitState(c).V, c.Primary.GravitationalParameter())
 		r := c.Primary.RadiusMeters()
 		out = append(out, AscentStatus{
 			Name: c.Name, TargetAltM: c.Ascent.TargetAltM, AltM: c.Altitude(), SpeedMps: c.State.V.Norm(),

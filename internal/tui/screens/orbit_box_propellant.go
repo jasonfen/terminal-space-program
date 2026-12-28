@@ -161,7 +161,7 @@ func craftLiveElements(c *spacecraft.Spacecraft) (el orbital.Elements, apoAltM, 
 	}
 	mu := c.Primary.GravitationalParameter()
 	frame := orbital.ReferenceFrameForPrimary(c.Primary)
-	el = orbital.ElementsFromStateInFrame(c.State.R, c.State.V, mu, frame)
+	el = orbital.ElementsFromStateInFrame(sim.OrbitState(c).R, sim.OrbitState(c).V, mu, frame)
 	if math.IsNaN(el.A) || math.IsInf(el.A, 0) || el.A <= 0 || el.E >= 1 {
 		return el, 0, 0, false
 	}

@@ -285,3 +285,19 @@ func TestLandedStaysPutAndLiftoffAndTouchdownDoNotJump(t *testing.T) {
 		}
 	}
 }
+
+// Inside the tick State.R is already the center of mass, so asking for the
+// orbit state there must not add the offset a second time.
+func TestOrbitStateIsTheSameInsideAndOutsideTheTick(t *testing.T) {
+	_, c := orbiter(t, "Falcon-9", spacecraft.BurnPrograde)
+	out := OrbitState(c)
+	if d := out.R.Sub(c.State.R).Norm(); d < 10 {
+		t.Fatalf("center of mass %.3f m from the engine end: nothing to double", d)
+	}
+	back := c.RideCenter(comRel(c))
+	in := OrbitState(c)
+	back(comRel(c))
+	if d := in.R.Sub(out.R).Norm(); d > 1e-6 {
+		t.Errorf("orbit state moved %.3f m inside the tick", d)
+	}
+}

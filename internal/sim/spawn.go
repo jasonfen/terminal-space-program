@@ -266,12 +266,11 @@ func (w *World) SpawnCraft(spec SpawnSpec) (*spacecraft.Spacecraft, error) {
 		// minute. The port rel speed then reads the gap times the orbit rate
 		// (about 0.028 m/s at 25 m), which falls as the gap closes.
 		spawnR := active.State.R.Add(axis.Scale(noseEdge(active.Stages, DockSeams(active)) + alongsidePortGapM + noseEdge(c.Stages, nil)))
-		orbitRate := active.State.R.Cross(active.State.V).Scale(1 / active.State.R.Dot(active.State.R))
-		c.State = physics.StateVector{
-			R: spawnR,
-			V: active.State.V.Add(orbitRate.Cross(spawnR.Sub(active.State.R))),
-			M: c.TotalMass(),
-		}
+		own := OrbitState(active)
+		orbitRate := own.R.Cross(own.V).Scale(1 / own.R.Dot(own.R))
+		c.State = physics.StateVector{R: spawnR, V: own.V, M: c.TotalMass()}
+		// The frame carries the centers of mass, not the engine ends (#1176).
+		c.State.V = own.V.Add(orbitRate.Cross(OrbitState(c).R.Sub(own.R)))
 		w.stampCraftID(c) // stable identity before the craft enters the slate (ADR 0012)
 		w.Crafts = append(w.Crafts, c)
 		w.SetActiveCraftIdx(len(w.Crafts) - 1)
@@ -443,8 +442,18 @@ func (w *World) SpawnCraft(spec SpawnSpec) (*spacecraft.Spacecraft, error) {
 	w.SetActiveCraftIdx(len(w.Crafts) - 1)
 	w.StopManualBurn()
 	w.focusNewCraft()
-	w.initCraftAttitude(c)
+	w.initOnCircle(c)
 	return c, nil
+}
+
+// initOnCircle points a vessel just placed on a circular orbit and aims its
+// velocity so the orbit its center of mass flies is the circle (#1176). The
+// engine end stays where it was placed.
+func (w *World) initOnCircle(c *spacecraft.Spacecraft) {
+	w.initCraftAttitude(c)
+	own := OrbitState(c)
+	n := c.State.R.Cross(c.State.V).Unit()
+	c.State.V = n.Cross(own.R.Unit()).Scale(math.Sqrt(c.Primary.GravitationalParameter() / own.R.Norm()))
 }
 
 // focusNewCraft centers the orbit camera on the just-spawned (now active)

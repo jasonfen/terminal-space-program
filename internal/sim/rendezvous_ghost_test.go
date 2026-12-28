@@ -187,8 +187,9 @@ func TestNodeTargetRelState_GhostAndCraftAndStale(t *testing.T) {
 	if !ok {
 		t.Fatal("local craft ref did not resolve")
 	}
-	if rT != sister.State.R || vT != sister.State.V {
-		t.Errorf("local ref state = (%v,%v), want (%v,%v)", rT, vT, sister.State.R, sister.State.V)
+	want := OrbitState(sister) // a node flies the orbit: the center of mass (#1176)
+	if rT != want.R || vT != want.V {
+		t.Errorf("local ref state = (%v,%v), want (%v,%v)", rT, vT, want.R, want.V)
 	}
 
 	// Ghost ref at a known primary-relative state.

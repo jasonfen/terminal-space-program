@@ -337,7 +337,7 @@ func (w *World) RendezvousCommitWithPlan() (RendezvousPlan, bool) {
 	if primary, pok := w.rendezvousTargetPrimary(); !pok || primary.ID != active.Primary.ID {
 		return RendezvousPlan{}, false
 	}
-	rT, vT, rok := w.TargetStateRelativeToActivePrimary()
+	rT, vT, rok := w.TargetOrbitRelative()
 	if !rok {
 		return RendezvousPlan{}, false
 	}
@@ -423,7 +423,7 @@ func (w *World) RendezvousCommit() (tau time.Time, ca float64, ok bool) {
 // path calls THIS, never RendezvousCommit.
 func (w *World) rendezvousCommitCurrentCourse(active *spacecraft.Spacecraft, rT, vT orbital.Vec3, mu float64) (time.Time, float64, bool) {
 	tCA, distCA, _, err := planner.NextClosestApproach(
-		orbital.Vec3State{R: active.State.R, V: active.State.V},
+		orbital.Vec3State{R: OrbitState(active).R, V: OrbitState(active).V},
 		orbital.Vec3State{R: rT, V: vT},
 		active.Primary, mu, rendezvousCommitHorizonSec)
 	if err != nil || tCA <= 0 {
@@ -558,7 +558,7 @@ func (w *World) rendezvousNextWaypoint(partner *CoWarpPeer) (tau time.Time, ca f
 	active := w.ActiveCraft()
 	if w.Target.Kind == TargetGhost && w.Target.GhostOwner == partner.Owner && active != nil {
 		if primary, pok := w.rendezvousTargetPrimary(); pok && primary.ID == active.Primary.ID {
-			if rT, vT, rok := w.TargetStateRelativeToActivePrimary(); rok {
+			if rT, vT, rok := w.TargetOrbitRelative(); rok {
 				mu := active.Primary.GravitationalParameter()
 				if mu > 0 {
 					if t, c, cok := w.rendezvousCommitCurrentCourse(active, rT, vT, mu); cok && t.After(floor) {
@@ -581,7 +581,7 @@ func (w *World) rendezvousNextWaypoint(partner *CoWarpPeer) (tau time.Time, ca f
 			continue
 		}
 		tCA, distCA, _, err := planner.NextClosestApproach(
-			orbital.Vec3State{R: active.State.R, V: active.State.V},
+			orbital.Vec3State{R: OrbitState(active).R, V: OrbitState(active).V},
 			orbital.Vec3State{R: c.R, V: c.V},
 			active.Primary, mu, rendezvousCommitHorizonSec)
 		if err != nil || tCA <= 0 {
@@ -631,11 +631,11 @@ func (w *World) rendezvousTargetPrimary() (bodies.CelestialBody, bool) {
 // relative state comes from TargetStateRelativeToActivePrimary which
 // already resolves both.
 func (w *World) computeRendezvousAdvisory(active *spacecraft.Spacecraft, targetPrimary bodies.CelestialBody) (planner.RendezvousAdvisory, bool) {
-	rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+	rT, vT, ok := w.TargetOrbitRelative()
 	if !ok {
 		return planner.RendezvousAdvisory{}, false
 	}
-	stateA := orbital.Vec3State{R: active.State.R, V: active.State.V}
+	stateA := orbital.Vec3State{R: OrbitState(active).R, V: OrbitState(active).V}
 	stateB := orbital.Vec3State{R: rT, V: vT}
 
 	mu := active.Primary.GravitationalParameter()

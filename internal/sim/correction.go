@@ -37,7 +37,7 @@ func pendingEntryBurn(c *spacecraft.Spacecraft, now time.Time) entryBurn {
 			continue
 		}
 		start := n.TriggerTime.Sub(now) - n.Duration/2
-		st, ok := physics.KeplerStep(c.State, c.Primary.GravitationalParameter(), math.Max(start.Seconds(), 0))
+		st, ok := physics.KeplerStep(OrbitState(c), c.Primary.GravitationalParameter(), math.Max(start.Seconds(), 0))
 		if !ok {
 			return entryBurn{}
 		}
@@ -55,7 +55,7 @@ func pendingEntryBurn(c *spacecraft.Spacecraft, now time.Time) entryBurn {
 func (w *World) correctionFor(c *spacecraft.Spacecraft, site [2]float64, lead float64) (cp correctionPlan, ok bool) {
 	mu, now := c.Primary.GravitationalParameter(), w.Clock.SimTime
 	tS := now.Add(time.Duration(lead * float64(time.Second)))
-	st0, kok := physics.KeplerStep(c.State, mu, lead)
+	st0, kok := physics.KeplerStep(OrbitState(c), mu, lead)
 	if !kok || c.Isp <= 0 {
 		return cp, false
 	}

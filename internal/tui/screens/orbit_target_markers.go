@@ -65,12 +65,12 @@ func (v *OrbitView) drawClosestApproachMarker(w *sim.World) {
 		posA = p.R
 		posB = posA // unused: a site's end is not drawn (#882)
 	} else {
-		rT, vT, ok := w.TargetStateRelativeToActivePrimary()
+		rT, vT, ok := w.TargetOrbitRelative()
 		if !ok {
 			return
 		}
 		mu := c.Primary.GravitationalParameter()
-		active := orbital.Vec3State{R: c.State.R, V: c.State.V}
+		active := orbital.Vec3State{R: sim.OrbitState(c).R, V: sim.OrbitState(c).V}
 		target := orbital.Vec3State{R: rT, V: vT}
 		var tCA float64
 		var err error

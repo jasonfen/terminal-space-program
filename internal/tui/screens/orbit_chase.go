@@ -332,15 +332,15 @@ func chaseSky(b bodies.CelestialBody, k *chaseCamera) func(d orbital.Vec3) rende
 const chaseNearM = 0.2
 
 func (v *OrbitView) drawChaseOrbit(c *spacecraft.Spacecraft, k *chaseCamera) {
-	r0, h := c.State.R.Norm(), c.State.R.Cross(c.State.V)
+	r0, h := sim.OrbitState(c).R.Norm(), sim.OrbitState(c).R.Cross(sim.OrbitState(c).V)
 	if !craftHasOrbit(c) || h.Norm() == 0 {
 		return
 	}
 	// The conic straight from the state, 1/r = a + b cos t - d sin t, so it
 	// runs through the vessel exactly.
 	a := c.Primary.GravitationalParameter() / h.Dot(h)
-	b, d := 1/r0-a, c.State.V.Dot(c.State.R.Unit())/h.Norm()
-	out := c.State.R.Unit()
+	b, d := 1/r0-a, sim.OrbitState(c).V.Dot(sim.OrbitState(c).R.Unit())/h.Norm()
+	out := sim.OrbitState(c).R.Unit()
 	along := h.Unit().Cross(out)
 	tag := widgets.CellTag{Color: render.ColorCurrentOrbit, OwnLine: true}
 	for _, way := range []float64{1, -1} {

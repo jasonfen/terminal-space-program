@@ -159,6 +159,7 @@ func ascentReserveKg(c *spacecraft.Spacecraft) float64 {
 func (w *World) ascentForecast(c *spacecraft.Spacecraft, a spacecraft.AscentAutopilot) float64 {
 	const dryScore, crashScore = 2 * ascentFailed, 4 * ascentFailed
 	s := *c
+	s.SetCenterState(OrbitState(c)) // the climb flies the center of mass (#1176)
 	s.Ascent, s.ID, s.Landed = &a, 0, false
 	s.Stages = slices.Clone(c.Stages)
 	mu := s.Primary.GravitationalParameter()

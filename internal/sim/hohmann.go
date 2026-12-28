@@ -62,7 +62,7 @@ func (w *World) HohmannPreviewFor(bodyIdx int) HohmannPreview {
 		// shared-primary GM, craft's parent-relative |R|, target's
 		// parent-relative SMA. Phasing is ignored (display-only).
 		mu = w.ActiveCraft().Primary.GravitationalParameter()
-		r1 = w.ActiveCraft().State.R.Norm()
+		r1 = OrbitState(w.ActiveCraft()).R.Norm()
 		r2 = target.SemimajorAxisMeters()
 		warn = w.HohmannDepartureWarning(bodyIdx)
 	case w.ActiveCraft().Primary.ParentID != "" && target.ID == w.ActiveCraft().Primary.ParentID:
