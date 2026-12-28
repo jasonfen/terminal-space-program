@@ -14,6 +14,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/missions"
@@ -135,6 +136,9 @@ type ChatSendMsg struct {
 // screen is active. Screens read from the shared world; they don't
 // mutate it.
 type App struct {
+	// colors is what the terminal draws, as the library last said (#1005).
+	colors colorprofile.Profile
+
 	world  *sim.World
 	theme  Theme
 	keys   Keymap
@@ -678,6 +682,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case coverageLapMsg:
 		a.coverageLapLanded(m)
+		return a, nil
+
+	case tea.ColorProfileMsg:
+		upgraded := a.colors != colorprofile.Unknown && a.colors != m.Profile
+		a.colors = m.Profile
+		if upgraded { // cells already drawn keep the old colors until they change
+			return a, tea.ClearScreen
+		}
 		return a, nil
 
 	case tea.WindowSizeMsg:
