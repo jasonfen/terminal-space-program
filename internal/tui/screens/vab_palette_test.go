@@ -16,13 +16,9 @@ func paletteRowFor(t *testing.T, v *VAB, idx int) string {
 	t.Helper()
 	v.focus = focusPalette
 	v.paletteIdx = idx
-	out := v.Render(140, 40)
-	for _, ln := range strings.Split(out, "\n") {
-		// "││▸ ▼ Name ... │ │VEHICLE": the palette box is the text between
-		// the second and third border runes.
-		parts := strings.Split(ln, "│")
-		if len(parts) > 3 && strings.HasPrefix(parts[2], "▸ ") {
-			return parts[2]
+	for _, r := range paletteBoxRows(t, v) {
+		if strings.HasPrefix(r, "▸ ") {
+			return strings.TrimRight(r, " ")
 		}
 	}
 	t.Fatalf("no palette cursor row rendered for item %d", idx)

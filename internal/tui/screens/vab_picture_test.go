@@ -134,8 +134,9 @@ func TestVABPicture_MarksFocusedStage(t *testing.T) {
 // hints stay on screen.
 func TestVABRender_PictureBoxKeepsKeysAtDesignSize(t *testing.T) {
 	v := partsVAB(t)
+	v.Head.Back = "menu"
 	out := v.Render(140, 38)
-	for _, want := range []string{"PICTURE", "[s] save", "[o] open", "[enter] open part into pieces", "[esc] back"} {
+	for _, want := range []string{"Picture", "[s] save", "[o] open", "[enter] open part into pieces", "[esc] menu"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("140-wide VAB lacks %q", want)
 		}
@@ -145,11 +146,15 @@ func TestVABRender_PictureBoxKeepsKeysAtDesignSize(t *testing.T) {
 	}
 }
 
-// Short terminal: the picture gives way, the keys do not.
-func TestVABRender_ShortTerminalDropsPictureNotKeys(t *testing.T) {
+// Below the picture's own column it stands under the stage list, and a list
+// that fills the page drops it, never the keys.
+func TestVABRender_NarrowFullListDropsPictureNotKeys(t *testing.T) {
 	v := partsVAB(t)
+	for range 8 {
+		v.HandleKey("y")
+	}
 	out := v.Render(100, 30)
-	if strings.Contains(out, "PICTURE") {
+	if strings.Contains(out, "Picture") {
 		t.Error("picture should not squeeze the stage list on a short terminal")
 	}
 	for _, want := range []string{"[s] save", "[o] open"} {

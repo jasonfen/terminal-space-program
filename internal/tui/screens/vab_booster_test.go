@@ -33,7 +33,7 @@ func pressB(v *VAB, i int) {
 }
 
 func header(v *VAB, i int) string {
-	return v.stageHeaderLine(i, v.Stats(), false, false, 120)
+	return strings.Join(v.stageHeaderLines(i, v.Stats(), false, false, 120), "\n")
 }
 
 // An opened SLS carries the catalog mark: tag, Σ and TWR follow it.

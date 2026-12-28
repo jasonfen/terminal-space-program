@@ -17,6 +17,7 @@ import (
 func TestVABFooterWrapsAndKeepsSaveOpenAt104Columns(t *testing.T) {
 	v := NewVAB(Theme{})
 	v.Reset(testVABComps())
+	v.Head.Back = "menu"
 	out := ansi.Strip(v.Render(104, 40))
 
 	for _, ln := range strings.Split(out, "\n") {
@@ -30,29 +31,35 @@ func TestVABFooterWrapsAndKeepsSaveOpenAt104Columns(t *testing.T) {
 	if !strings.Contains(out, "[o] open") {
 		t.Errorf("footer is missing \"[o] open\" at 104 columns:\n%s", out)
 	}
-	if !strings.Contains(out, "[esc] back") {
-		t.Errorf("footer is missing \"[esc] back\" at 104 columns:\n%s", out)
+	if !strings.Contains(out, "[esc] menu") {
+		t.Errorf("footer is missing \"[esc] menu\" at 104 columns:\n%s", out)
 	}
 }
 
-// TestVABFooterFitsOnOneRowWhenWide confirms the wrap is a real word-wrap,
-// not an unconditional split: at a comfortably wide terminal all three footer
-// hint rows stay on one physical line each (3 lines total), matching the
-// pre-#373 layout (GK Q4 made it three rows, in plain words).
-func TestVABFooterFitsOnOneRowWhenWide(t *testing.T) {
+// TestVABKeyLinesAtDesignSize: at 140x40 every build key is listed, on three
+// key lines at the foot of the page (ADR 0082).
+func TestVABKeyLinesAtDesignSize(t *testing.T) {
 	v := NewVAB(Theme{})
 	v.Reset(testVABComps())
-	out := v.Render(160, 40)
-	lines := strings.Split(out, "\n")
-
-	footerRows := 0
-	for _, ln := range lines {
-		if strings.Contains(ln, "[tab] other column") || strings.Contains(ln, "[+/-] count") || strings.Contains(ln, "[c] drops") {
-			footerRows++
+	v.Head.Back = "menu"
+	v.Head.Status = "a flash"
+	lines := strings.Split(ansi.Strip(v.Render(140, 40)), "\n")
+	foot := strings.Join(lines[len(lines)-3:], "\n")
+	if !strings.Contains(lines[len(lines)-5], "a flash") {
+		t.Errorf("the status line is not over the key lines: %q", lines[len(lines)-5])
+	}
+	for _, ln := range lines[len(lines)-3:] {
+		if !strings.HasPrefix(ln, "    [") {
+			t.Errorf("key line not at the page margin: %q", ln)
 		}
 	}
-	if footerRows != 3 {
-		t.Errorf("got %d footer key-hint rows at width 160, want 3 (one per hint row):\n%s", footerRows, out)
+	for _, k := range v.buildKeys() {
+		if want := "[" + k.key + "] " + k.act; !strings.Contains(foot, want) {
+			t.Errorf("the three key lines lack %q:\n%s", want, foot)
+		}
+	}
+	if above := lines[len(lines)-4]; strings.Contains(above, "[") {
+		t.Errorf("a fourth key line: %q", above)
 	}
 }
 

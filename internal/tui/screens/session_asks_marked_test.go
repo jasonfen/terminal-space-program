@@ -47,6 +47,9 @@ func TestRosterAskingKeysAreMarked(t *testing.T) {
 				t.Errorf("ask row missing %q: %q", want, row)
 			}
 		}
+		if !strings.HasPrefix(ansi.Strip(row), "    asks") {
+			t.Errorf("asks row is not level with the key line: %q", ansi.Strip(row))
+		}
 		if got := strings.TrimSpace(strings.Trim(strings.TrimSpace(ansi.Strip(row)), "│")); got != "asks first:  [d] disconnect  [x] kick (new invite to return)  [F4] restart server  [h] stop hosting" {
 			t.Errorf("host ask row = %q", got)
 		}
