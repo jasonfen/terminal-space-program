@@ -153,6 +153,7 @@ func dockPair(t *testing.T, own, tgt []string, offsetFromTgtPort orbital.Vec3, o
 	for _, id := range tgt {
 		b.Stages = append(b.Stages, stageOf(t, id))
 	}
+	a.Com, b.Com = spacecraft.ComOffset{}, spacecraft.ComOffset{} // new stacks: read their own centers of mass
 	// Target keeps its spawn state; its nose points along-track so the
 	// port face's up is radial and right is cross-track.
 	b.State = a.State
