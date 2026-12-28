@@ -27,11 +27,11 @@ func TestNudgeLaunchZoomFirstPlusFromAutoPins(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SpawnCraft: %v", err)
 	}
-	w.LaunchZoom = 0
+	w.ActiveCraft().LaunchZoom = 0
 	w.NudgeLaunchZoom(+1, 100.0)
 	want := 100.0 * 0.8
-	if math.Abs(w.LaunchZoom-want) > 1e-9 {
-		t.Errorf("LaunchZoom = %g, want %g", w.LaunchZoom, want)
+	if math.Abs(w.ActiveCraft().LaunchZoom-want) > 1e-9 {
+		t.Errorf("LaunchZoom = %g, want %g", w.ActiveCraft().LaunchZoom, want)
 	}
 }
 
@@ -51,11 +51,11 @@ func TestNudgeLaunchZoomPlusMinusReciprocals(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SpawnCraft: %v", err)
 	}
-	w.LaunchZoom = 50.0
+	w.ActiveCraft().LaunchZoom = 50.0
 	w.NudgeLaunchZoom(+1, 0)
 	w.NudgeLaunchZoom(-1, 0)
-	if math.Abs(w.LaunchZoom-50.0) > 1e-9 {
-		t.Errorf("after +/-: LaunchZoom = %g, want 50.0", w.LaunchZoom)
+	if math.Abs(w.ActiveCraft().LaunchZoom-50.0) > 1e-9 {
+		t.Errorf("after +/-: LaunchZoom = %g, want 50.0", w.ActiveCraft().LaunchZoom)
 	}
 }
 
@@ -74,11 +74,11 @@ func TestNudgeLaunchZoomStopsAtTheClosest(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SpawnCraft: %v", err)
 	}
-	w.LaunchZoom = 0.3
+	w.ActiveCraft().LaunchZoom = 0.3
 	for _, want := range []float64{0.24, 0.2, 0.2} {
 		w.NudgeLaunchZoom(+1, 0)
-		if math.Abs(w.LaunchZoom-want) > 1e-9 {
-			t.Errorf("LaunchZoom = %g, want %g", w.LaunchZoom, want)
+		if math.Abs(w.ActiveCraft().LaunchZoom-want) > 1e-9 {
+			t.Errorf("LaunchZoom = %g, want %g", w.ActiveCraft().LaunchZoom, want)
 		}
 	}
 }
@@ -128,9 +128,5 @@ func TestNudgeLaunchZoomNoActiveCraft(t *testing.T) {
 	// the no-active-craft path.
 	w.Crafts = nil
 	w.ActiveCraftIdx = 0
-	w.LaunchZoom = 0
-	w.NudgeLaunchZoom(+1, 100.0)
-	if w.LaunchZoom != 0 {
-		t.Errorf("no craft: LaunchZoom = %g, want 0 (no-op)", w.LaunchZoom)
-	}
+	w.NudgeLaunchZoom(+1, 100.0) // must not panic
 }

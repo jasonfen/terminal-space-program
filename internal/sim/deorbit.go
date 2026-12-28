@@ -121,6 +121,13 @@ func landingStackRefusal(c *spacecraft.Spacecraft) error {
 		if drop >= len(c.DockedComponents[0].Stages) {
 			return ErrDeorbitUndock
 		}
+	case !c.CanSoftLand && !c.HasParachute && !landingDrop(c):
+		// a lander further up, under a pod: the bottom stage would crash with it (#1201)
+		for _, s := range c.Stages[1:] {
+			if s.CanSoftLand {
+				return fmt.Errorf("drop the %s first (space)", c.Stages[0].Name)
+			}
+		}
 	}
 	return nil
 }

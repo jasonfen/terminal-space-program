@@ -111,8 +111,7 @@ func TestToggleLaunchViewAlwaysLeaves(t *testing.T) {
 
 // TestToggleLaunchViewEntrySeedsFreshSession: entering via the toggle
 // resets the session-scoped state exactly like the auto-route path
-// (routeToLaunchView) does — LaunchZoom back to 0 (auto/altitude-driven,
-// the entry-scale Framing Event), MaxQ/trail cleared — proving the
+// (routeToLaunchView) does: MaxQ/trail cleared, the vessel's zoom kept, proving the
 // manual jump and the auto-route land on an identical session.
 func TestToggleLaunchViewEntrySeedsFreshSession(t *testing.T) {
 	w, err := NewWorld()
@@ -122,15 +121,15 @@ func TestToggleLaunchViewEntrySeedsFreshSession(t *testing.T) {
 	if _, err := w.SpawnCraft(SpawnSpec{AltitudeM: 400e3}); err != nil {
 		t.Fatalf("SpawnCraft: %v", err)
 	}
-	w.LaunchZoom = 42.0
+	w.ActiveCraft().LaunchZoom = 42.0
 	w.LaunchMaxQ = 99.0
 	w.LaunchTrail = []TrailPoint{{LatDeg: 1, LonDeg: 2, AltM: 3}}
 
 	if entered, refusal := w.ToggleLaunchView(); !entered || refusal != "" {
 		t.Fatalf("enter: entered=%v refusal=%q", entered, refusal)
 	}
-	if w.LaunchZoom != 0 {
-		t.Errorf("LaunchZoom = %v, want 0 (auto/altitude-driven entry scale)", w.LaunchZoom)
+	if w.ActiveCraft().LaunchZoom != 42 {
+		t.Errorf("LaunchZoom = %v, want the vessel's own 42 kept", w.ActiveCraft().LaunchZoom)
 	}
 	if w.LaunchMaxQ == 99.0 {
 		t.Error("LaunchMaxQ unchanged from pollution, want reset by entry")

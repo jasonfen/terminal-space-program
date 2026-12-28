@@ -46,11 +46,11 @@ func TestToggleLaunchViewEntryScaleIsAltitudeDerived(t *testing.T) {
 	lowScale := v.CurrentScale(lowW)
 	highScale := v.CurrentScale(highW)
 
-	if lowW.LaunchZoom != 0 {
-		t.Errorf("low-altitude LaunchZoom = %v, want 0 (auto — the entry Framing Event derives the scale live)", lowW.LaunchZoom)
+	if lowW.ActiveCraft().LaunchZoom != 0 {
+		t.Errorf("low-altitude LaunchZoom = %v, want 0 (auto — the entry Framing Event derives the scale live)", lowW.ActiveCraft().LaunchZoom)
 	}
-	if highW.LaunchZoom != 0 {
-		t.Errorf("high-altitude LaunchZoom = %v, want 0 (auto)", highW.LaunchZoom)
+	if highW.ActiveCraft().LaunchZoom != 0 {
+		t.Errorf("high-altitude LaunchZoom = %v, want 0 (auto)", highW.ActiveCraft().LaunchZoom)
 	}
 	if wantLow := launchAutoScale(lowW.ActiveCraft().Altitude(), v.canvas.Rows()); lowScale != wantLow {
 		t.Errorf("low-altitude scale = %v, want %v (launchAutoScale at the pad's altitude)", lowScale, wantLow)

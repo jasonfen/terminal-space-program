@@ -273,7 +273,7 @@ type World struct {
 	// PrevViewMode because PrevViewMode's zero value (ViewFollow)
 	// collides with "no session" — the boolean is the unambiguous
 	// signal that session-scoped state (PrevViewMode, LaunchT0,
-	// LaunchMaxQ, LaunchTrail, LaunchZoom) is meaningful. Per-session
+	// LaunchMaxQ, LaunchTrail) is meaningful. Per-session
 	// UI state; not persisted (a reload re-routes naturally if the
 	// active craft is Landed).
 	LaunchSessionActive bool
@@ -311,13 +311,6 @@ type World struct {
 	// 1 s sim-time cadence. Cleared by the route handler at session
 	// open and by the switch-end release / hand-off. Not persisted.
 	LaunchTrail []TrailPoint
-
-	// LaunchZoom is the player's `+/-` zoom override for the chase-cam
-	// scene. 0 means auto-altitude-driven scale; non-zero pins the
-	// scale until session end (manual `v` cycle, switch-end, hand-off,
-	// or next route). Multiplicative ×0.8 per `+`, ×1.25 per `-`. Not
-	// persisted.
-	LaunchZoom float64
 
 	// lastActiveCraft + wasActiveLanded are per-tick shadows owned by
 	// the ViewLaunch state machine (internal/sim/view_launch.go).
