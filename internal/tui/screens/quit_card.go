@@ -1,5 +1,7 @@
 package screens
 
+import "strings"
+
 // The quit card (Jason 2026-10-05: "when I press q, can a quit menu showing
 // the save before quitting? option selections display instead of putting
 // the options down in the bottom of the screen?"). It replaces the #474
@@ -20,14 +22,19 @@ const QuitCardW = CardW
 // NewQuitCard returns the quit prompt, opening on the row that keeps the
 // flight. A multiplayer guest has no "without saving": their flight is written
 // on the way out whatever they choose, so their card offers quit and stay only.
-func NewQuitCard(th Theme, guest bool) *Card {
+// unsavedDesign adds that the VAB's edits go: neither save holds them.
+func NewQuitCard(th Theme, guest, unsavedDesign bool) *Card {
+	note := ""
+	if unsavedDesign {
+		note = "discards the unsaved VAB edits"
+	}
 	if guest {
-		return NewCard(th, "Quit?", "Your flight saves automatically.", []CardRow{
+		return NewCard(th, "Quit?", strings.TrimSpace("Your flight saves automatically.\n"+note), []CardRow{
 			{ID: QuitRowSave, Label: "quit", Key: "y", Letters: []string{"y", "Y"}},
 			{ID: QuitRowStay, Label: "stay", Key: "esc", Letters: []string{"esc"}},
 		}, 0)
 	}
-	return NewCard(th, "Quit?", "", []CardRow{
+	return NewCard(th, "Quit?", note, []CardRow{
 		{ID: QuitRowSave, Label: "Save and quit", Key: "y", Letters: []string{"y", "Y"}},
 		{ID: QuitRowNoSave, Label: "Quit without saving", Key: "n", Letters: []string{"n", "N"}},
 		{ID: QuitRowStay, Label: "Back", Key: "esc", Letters: []string{"esc"}},

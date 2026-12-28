@@ -16,6 +16,18 @@ import (
 // (handled here, like SpawnCraft) so its keys never fall through to the
 // orbit flight controls.
 func (v *VAB) HandleKey(key string) VABAction {
+	if v.lose != nil {
+		id, done := v.answerCard(key)
+		if !done {
+			return VABActionNone
+		}
+		act := v.lose
+		v.lose, v.card = nil, nil
+		if id != rowDiscard {
+			return VABActionNone
+		}
+		return act()
+	}
 	switch v.mode {
 	case vabModeNaming:
 		return v.handleNamingKey(key)
@@ -35,7 +47,7 @@ func (v *VAB) HandleKey(key string) VABAction {
 func (v *VAB) handleBuildKey(key string) VABAction {
 	switch key {
 	case "esc":
-		return VABActionCancel
+		return v.orAskDiscard("Leave the VAB?", "leave", func() VABAction { return VABActionCancel })
 	// ←/→ (and h/l for vim parity) edit the focused vehicle row — swap its
 	// component within kind (ADR 0032 §3). They no longer switch columns.
 	case "left", "h":
@@ -226,7 +238,7 @@ func (v *VAB) saveDesign() {
 	if err := spacecraft.SaveDesign(v.toDesign()); err != nil {
 		v.flash = "save failed: " + err.Error()
 	} else {
-		v.openID = slugifyDesign(v.name)
+		v.openID, v.clean = slugifyDesign(v.name), v.stackKey()
 		v.flash = fmt.Sprintf("saved design %q", v.name)
 	}
 	v.mode = vabModeBuild
@@ -281,15 +293,8 @@ func (v *VAB) handleLoadKey(key string) VABAction {
 	case "down":
 		v.loadStep(+1, true)
 	case "enter":
-		if v.loadIdx >= 0 && v.loadIdx < len(v.designs) {
-			v.loadDesign(v.designs[v.loadIdx])
-			v.flash = fmt.Sprintf("loaded %q", v.name)
-		} else if sa, ok := v.loadedSubRow(); ok {
-			v.loadSubassembly(sa)
-			v.flash = fmt.Sprintf("loaded %q", sa.Name())
-		} else if d, ok := v.loadedBuiltInRow(); ok {
-			v.loadBuiltIn(d)
-			v.flash = fmt.Sprintf("loaded %q", d.Name())
+		if v.loadIdx >= 0 && v.loadIdx < n {
+			return v.orAskDiscard(fmt.Sprintf("Open %q?", v.loadName(v.loadIdx)), "open", v.openRow)
 		}
 	case "x":
 		if _, builtIn := v.loadedBuiltInRow(); builtIn {
@@ -298,6 +303,33 @@ func (v *VAB) handleLoadKey(key string) VABAction {
 			v.raiseDelete()
 		}
 	}
+	return VABActionNone
+}
+
+// openRow loads the `o` list's highlighted row.
+func (v *VAB) openRow() VABAction {
+	name := v.loadName(v.loadIdx)
+	if sa, ok := v.loadedSubRow(); ok {
+		v.loadSubassembly(sa)
+	} else if d, ok := v.loadedBuiltInRow(); ok {
+		v.loadBuiltIn(d)
+	} else {
+		v.loadDesign(v.designs[v.loadIdx])
+	}
+	v.flash = fmt.Sprintf("loaded %q", name)
+	return VABActionNone
+}
+
+// orAskDiscard runs act, asking first when it would lose unsaved edits.
+func (v *VAB) orAskDiscard(title, verb string, act func() VABAction) VABAction {
+	if !v.Unsaved() {
+		return act()
+	}
+	v.lose = act
+	v.card = NewCard(v.theme, title, "discards the unsaved edits", []CardRow{
+		{ID: rowDiscard, Label: verb, Key: "y", Letters: []string{"y", "Y"}},
+		{ID: rowDesignOut, Label: "keep editing", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
+	}, 1)
 	return VABActionNone
 }
 
@@ -389,6 +421,7 @@ const (
 	rowDesignDelete = "delete"
 	rowDesignOut    = "out"
 	rowSubReplace   = "replace"
+	rowDiscard      = "discard"
 )
 
 // raiseDelete opens the delete card on the highlighted design or subassembly
@@ -411,7 +444,7 @@ func (v *VAB) raiseDelete() {
 // ActiveCard is the ask on screen, or nil. The App composites it over the
 // dimmed screen and routes clicks to it.
 func (v *VAB) ActiveCard() *Card {
-	if (v.mode == vabModeLoad && v.confirmDelete) || ((v.mode == vabModeSavingSub || v.mode == vabModeNaming) && v.subAsk) {
+	if v.lose != nil || (v.mode == vabModeLoad && v.confirmDelete) || ((v.mode == vabModeSavingSub || v.mode == vabModeNaming) && v.subAsk) {
 		return v.card
 	}
 	return nil
@@ -616,6 +649,9 @@ func (v *VAB) saveSubassembly() {
 		v.flash = "save failed: " + err.Error()
 	} else {
 		v.flash = fmt.Sprintf("saved subassembly %q", name)
+		if v.subFrom == 0 { // the whole vehicle
+			v.clean = v.stackKey()
+		}
 		v.buildPalette()
 	}
 	v.mode = vabModeBuild

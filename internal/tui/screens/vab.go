@@ -54,6 +54,10 @@ type VAB struct {
 	// openID is the ID of the saved design being edited, "" for a new one:
 	// saving over it does not ask, saving over another does.
 	openID string
+	// clean is the stack (stackKey) as last opened, saved or reset; lose is what
+	// the discard card does on yes, non-nil exactly while that card is up.
+	clean string
+	lose  func() VABAction
 
 	// subs is every subassembly (shipped, then the player's), subByID by ID;
 	// the palette's `· subassembly ·` section and the stage names a released
@@ -188,7 +192,7 @@ func (v *VAB) Reset(comps map[string]spacecraft.Component) {
 	v.paletteIdx = 0
 	v.find = ""
 	v.loadedSub = nil
-	v.subAsk, v.card = false, nil
+	v.subAsk, v.card, v.lose = false, nil, nil
 	v.focus = focusStack // vehicle-primary: common edits happen in the vehicle column (ADR 0032 §2)
 	v.mode = vabModeBuild
 	v.name, v.openID = "", ""
@@ -204,6 +208,7 @@ func (v *VAB) Reset(comps map[string]spacecraft.Component) {
 	// moment the screen opens.
 	v.newStage()
 	v.flash = ""
+	v.clean = v.stackKey()
 }
 
 // vabPartTiers is the palette order of the catalog-part sections (ADR 0056 §1).
@@ -865,6 +870,20 @@ func (v *VAB) loadDesign(d spacecraft.Design) {
 	v.focus = focusStack // a loaded vehicle becomes the active column
 	v.focusStageInStack(v.stageIdx)
 	v.mode = vabModeBuild
+	v.clean = v.stackKey()
+}
+
+// stackKey is the stack as text, to compare two states of it.
+func (v *VAB) stackKey() string { return fmt.Sprintf("%+v", v.stages) }
+
+// Unsaved reports that the stack holds parts and edits no save has.
+func (v *VAB) Unsaved() bool {
+	for i := range v.stages {
+		if !v.isEmptyComposed(i) {
+			return v.stackKey() != v.clean
+		}
+	}
+	return false
 }
 
 // loadBuiltIn opens a catalog loadout as an unsaved starting point: its stages

@@ -2851,7 +2851,8 @@ func (a *App) cardOrigin(cardW, cardH int) (x, y int) {
 // (persistMiddleware writes their flight on session unwind no matter how the
 // App exits), so their card offers only quit and stay, never a "no".
 func (a *App) armQuit() {
-	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil), (*App).answerQuit)
+	inVAB := a.active == screenVAB || (a.active == screenHelp && a.helpFromSet && a.helpFrom == screenVAB)
+	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil, inVAB && a.vab.Unsaved()), (*App).answerQuit)
 }
 
 // answerQuit answers the quit card (#1241). Save and quit autosaves into the

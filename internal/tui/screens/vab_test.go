@@ -327,3 +327,72 @@ func TestVABSaveOverAnotherDesignAsks(t *testing.T) {
 		t.Error("y did not replace it")
 	}
 }
+
+// Leaving the VAB or opening another design asks once when it would lose
+// edits, and not when there is nothing to lose.
+func TestVABAsksBeforeLosingEdits(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	fresh := func(edit func()) {
+		v.Reset(testVABComps())
+		edit()
+	}
+	add := func() { v.addComponentToCurrent("eng") }
+	save := func() {
+		v.HandleKey("s")
+		v.name = "Kept"
+		v.HandleKey("enter")
+	}
+	for name, edit := range map[string]func(){
+		"empty":            func() {},
+		"only empty stage": v.newStage,
+		"saved":            func() { add(); save() },
+		"put back":         func() { add(); save(); v.newStage(); v.removeStageAt(1) },
+		"opened":           func() { v.HandleKey("o"); v.HandleKey("enter") },
+		"saved whole as subassembly": func() {
+			add()
+			v.stageIdx = 0
+			v.HandleKey("S")
+			v.subName = "Block"
+			v.HandleKey("enter")
+		},
+	} {
+		if name == "opened" {
+			fresh(func() { add(); save() })
+		}
+		fresh(edit)
+		if act := v.HandleKey("esc"); act != VABActionCancel || v.ActiveCard() != nil {
+			t.Errorf("%s: esc asked (card %v) or did not leave", name, v.ActiveCard() != nil)
+		}
+		_ = spacecraft.DeleteDesign("kept")
+		_ = spacecraft.DeleteSubassembly("block")
+	}
+
+	fresh(func() { add(); save(); v.newStage(); add() })
+	edited := v.stackKey()
+	for _, out := range []string{"enter", "n", "esc"} { // the card opens on the way out
+		if act := v.HandleKey("esc"); act != VABActionNone || v.ActiveCard() == nil {
+			t.Fatal("esc with unsaved edits did not ask")
+		}
+		if act := v.HandleKey(out); act != VABActionNone || v.ActiveCard() != nil || v.stackKey() != edited {
+			t.Errorf("%s did not keep the edits", out)
+		}
+	}
+	v.HandleKey("o")
+	if v.HandleKey("enter"); v.ActiveCard() == nil || v.stackKey() != edited {
+		t.Fatal("opening a design over unsaved edits did not ask")
+	}
+	if v.HandleKey("n"); v.mode != vabModeLoad || v.stackKey() != edited {
+		t.Error("n did not go back to the list with the edits kept")
+	}
+	v.HandleKey("enter")
+	if v.HandleKey("y"); v.ActiveCard() != nil || v.stackKey() == edited || v.Unsaved() || v.name != "Kept" {
+		t.Error("y did not open the design")
+	}
+	v.newStage()
+	add()
+	v.HandleKey("esc")
+	if act := v.HandleKey("y"); act != VABActionCancel || v.ActiveCard() != nil {
+		t.Error("y did not leave")
+	}
+}

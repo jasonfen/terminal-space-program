@@ -336,3 +336,34 @@ func TestQuitCardAnswersTheTypedLetterUnderQWERTZ(t *testing.T) {
 		t.Error("y did not save and quit")
 	}
 }
+
+// Neither save on the quit card holds the VAB's edits, so the card says they
+// go, from the VAB and from F1 over it, and only then.
+func TestQuitCardNamesUnsavedVABEdits(t *testing.T) {
+	a := helpTestApp(t)
+	press(a, "esc")
+	press(a, "b")
+	says := func() bool {
+		a.Update(keytest.Code('c', tea.ModCtrl))
+		s := strings.Contains(a.View().Content, "discards the unsaved VAB edits")
+		press(a, "esc")
+		return s
+	}
+	if says() {
+		t.Error("an empty VAB has nothing to lose")
+	}
+	press(a, "right")
+	if !says() {
+		t.Error("the quit card does not say the VAB edits go")
+	}
+	a.Update(keytest.Code(tea.KeyF1))
+	if a.active != screenHelp || !says() {
+		t.Error("nor from F1 over the VAB")
+	}
+	press(a, "esc")
+	press(a, "esc")
+	press(a, "y")
+	if a.active == screenVAB || says() {
+		t.Error("still said after leaving the VAB")
+	}
+}
