@@ -285,7 +285,7 @@ func TestVABBHelpAndControlsRows(t *testing.T) {
 	var rows [][2]string
 	for _, s := range helpSections {
 		if s.header == "VEHICLE ASSEMBLY (VAB)" {
-			rows = s.rows
+			rows = s.rows()
 		}
 	}
 	found := false

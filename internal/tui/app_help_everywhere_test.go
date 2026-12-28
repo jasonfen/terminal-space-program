@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
@@ -302,5 +303,44 @@ func TestQuestionMarkOpensHelpOnTheFormsPage(t *testing.T) {
 	press(a, "?")
 	if a.active != screenHelp || !strings.Contains(ansi.Strip(a.View().Content), "    SPAWN FORM ") {
 		t.Fatalf("? on the spawn form: active=%v", a.active)
+	}
+}
+
+// #1243: while the `/` find is open every key is text, and F1 from a form still
+// comes back to it with nothing lost.
+func TestF1FindTakesTextAndReturnsToTheForm(t *testing.T) {
+	a := helpTestApp(t)
+	a.layout = keylayout.QWERTZ
+	press(a, "n")
+	press(a, "enter")
+	press(a, "down")
+	press(a, "down")
+	press(a, "6")
+	a.Update(f1())
+	press(a, "/")
+	typeText(a, "z?`/1")
+	if v := ansi.Strip(a.View().Content); a.active != screenHelp || !strings.Contains(v, "find: z?`/1▏") {
+		t.Fatalf("keys in the find were acted on (active=%v):\n%s", a.active, v)
+	}
+	a.Update(f1())
+	if a.active != screenSpawn || !a.spawn.CapturingText() {
+		t.Fatalf("F1 from the find: active=%v", a.active)
+	}
+	a.Update(f1())
+	press(a, "/")
+	typeText(a, "esc")
+	for i, want := range []string{"[esc] results", "find: esc▏", "[esc / F1] back to where you were"} {
+		if i == 0 {
+			press(a, "enter")
+		} else {
+			press(a, "esc")
+		}
+		if v := ansi.Strip(a.View().Content); a.active != screenHelp || !strings.Contains(v, want) {
+			t.Fatalf("step %d lacks %q (active=%v):\n%s", i, want, a.active, v)
+		}
+	}
+	press(a, "esc")
+	if a.active != screenSpawn || !a.spawn.CapturingText() {
+		t.Fatalf("esc did not return to the form: active=%v", a.active)
 	}
 }

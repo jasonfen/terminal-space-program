@@ -67,7 +67,7 @@ func TestHelpPlayerTextHasNoEmDashInTouchedStrings(t *testing.T) {
 		t.Errorf("help title has an em dash: %q", first)
 	}
 	for _, s := range helpSections {
-		for _, r := range s.rows {
+		for _, r := range s.rows() {
 			if strings.HasPrefix(r[0], "shift+") && strings.Contains(r[1], "—") {
 				t.Errorf("pan row %q has an em dash: %q", r[0], r[1])
 			}
@@ -82,7 +82,7 @@ func TestHelpPlayerTextHasNoEmDashInTouchedStrings(t *testing.T) {
 // node row's remaining Δv) and keep 700 km as the Flight School finish line.
 func TestHelpFirstFlightByHandRowIsTrueAtItsMoment(t *testing.T) {
 	var row string
-	for _, r := range firstFlight[0].rows {
+	for _, r := range firstFlight[0].rows() {
 		if r[0] == "b" {
 			row = r[1]
 		}

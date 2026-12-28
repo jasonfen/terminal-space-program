@@ -252,6 +252,15 @@ func main() {
 	model := serve.WrapHost(app, srv, servePort)
 
 	p := tea.NewProgram(model)
+	// ssh seldom forwards COLORTERM: ask the terminal itself (#1005). The library
+	// moves to 24-bit color on a yes and stays as it was on silence.
+	if os.Getenv("COLORTERM") == "" {
+		go func() {
+			p.Send(tea.RequestCapability("RGB")())
+			p.Send(tea.RequestCapability("Tc")())
+			p.Send(tea.ClearScreen()) // a terminal that does not know the question may print it
+		}()
+	}
 	final, runErr := p.Run()
 	// Recover any listener — the one --serve started, or one [h] started
 	// mid-session — from the final model (value-receiver wrapper carries

@@ -14,7 +14,7 @@ func TestChromeRulesAreInF1AndControlsDoc(t *testing.T) {
 	var f1 strings.Builder
 	for _, sec := range helpSections {
 		f1.WriteString(sec.header + "\n")
-		for _, row := range sec.rows {
+		for _, row := range sec.rows() {
 			f1.WriteString(row[0] + " " + row[1] + "\n")
 		}
 	}

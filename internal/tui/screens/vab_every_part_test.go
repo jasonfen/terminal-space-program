@@ -349,7 +349,7 @@ func TestVABFindAndSectionRowsInF1AndDocs(t *testing.T) {
 			if sec.header != "VEHICLE ASSEMBLY (VAB)" {
 				continue
 			}
-			for _, r := range sec.rows {
+			for _, r := range sec.rows() {
 				if r[0] == tok {
 					return r[1]
 				}

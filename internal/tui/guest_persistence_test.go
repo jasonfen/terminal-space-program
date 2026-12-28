@@ -22,7 +22,7 @@ func TestGuestPersistenceRedirectsAutosave(t *testing.T) {
 	var sunk int
 	a.SetGuestPersistence(func(w *sim.World) error { sunk++; return nil })
 
-	a.autosave() // the quit-path write
+	a.persistNow() // the quit-path write
 	if sunk != 1 {
 		t.Errorf("quit autosave: sink calls = %d, want 1", sunk)
 	}

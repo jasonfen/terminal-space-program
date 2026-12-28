@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -127,18 +128,19 @@ func TestQuitPromptEscReturnsExactlyWhereYouWere(t *testing.T) {
 	}
 }
 
-// TestQuitPromptYesSkipsPausedWorld (#474 follow-up) — the on-quit
-// write had no paused-world guard, unlike maybeAutosave's periodic
-// lane, so repeated quits from a frozen sim could fill all three ring
-// slots with identical snapshots and evict a state worth keeping.
-// [y] against a paused world must now skip the write.
-func TestQuitPromptYesSkipsPausedWorld(t *testing.T) {
+// Save and quit on a paused flight saves it, still paused: an earlier guard
+// skipped the write and the flight was lost.
+func TestQuitPromptYesSavesPausedWorld(t *testing.T) {
 	dir := testStateDirs(t)
 	a, err := New(nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.world.Clock.Paused = true
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	a.Update(keyRunes("0"))
+	if !a.world.Clock.Paused {
+		t.Fatal("setup: 0 did not pause")
+	}
 
 	a.Update(keytest.Code('c', tea.ModCtrl))
 	_, cmd := a.Update(keyRunes("y"))
@@ -146,8 +148,15 @@ func TestQuitPromptYesSkipsPausedWorld(t *testing.T) {
 	if !isQuitCmd(cmd) {
 		t.Fatal("[y] did not quit")
 	}
-	if files := savesDirFiles(t, dir); len(files) != 0 {
-		t.Fatalf("[y] wrote a paused world into the ring: %v", files)
+	if files := savesDirFiles(t, dir); len(files) != 1 || files[0] != "autosave-1.json" {
+		t.Fatalf("saves dir = %v, want exactly [autosave-1.json]", files)
+	}
+	w, err := save.LoadID("autosave-1.json")
+	if err != nil {
+		t.Fatalf("LoadID: %v", err)
+	}
+	if !w.Clock.Paused {
+		t.Error("the save is not paused, the flight was")
 	}
 }
 

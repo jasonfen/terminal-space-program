@@ -50,7 +50,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `i` | Body info screen, opening on the body you are in the SOI of. There `←`/`→` step the body (`h`/`l` too); flight keys do nothing there or on the mission ladder |",
 		"| `☠` | a wreck: where a vessel crashed",
 		"| `⊗` | impact: where a path meets the ground, on the map and in the surface view; the path stops there |",
-		"| `dim / red` | a dimmed marker is on the path without your burn; a red ⊗ (surface view) is a fall the stop burn cannot arrest |",
+		"| `dim / red` | dim ▲ ▼ are your target's; any other dimmed marker is on the path without your burn; a red ⊗ (surface view) is a fall you cannot stop, or can stop but not land from |",
 		// ADR 0066 S9: the COVERAGE notice follows the target; the overlay row.
 		"| `COVERAGE` | The notice for the site or landed vessel you aimed at, or for the lunar coverage rung",
 		"tinted green where the ground is linked this instant (`F7` or `F3` `c` switches it off)",

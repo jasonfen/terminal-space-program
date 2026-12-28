@@ -376,13 +376,13 @@ func TestVABSeamRowAndDRowNameYAndU(t *testing.T) {
 	if strings.Contains(col, "Undock to release") {
 		t.Error("old seam label still rendered")
 	}
-	const want = "payload from here up: this stage and all above become a payload, released with [Y] (deploy one) or [U] (undock all)"
+	const want = "payload from here up: this stage and above become a payload; [Y] deploys one, [U] undocks all"
 	var got string
 	for _, s := range helpSections {
 		if s.header != "VEHICLE ASSEMBLY (VAB)" {
 			continue
 		}
-		for _, r := range s.rows {
+		for _, r := range s.rows() {
 			if r[0] == "d" {
 				got = r[1]
 			}
@@ -405,7 +405,7 @@ func TestVABAddAndCopyRowsDescribeNewBehaviour(t *testing.T) {
 	rows := map[string]string{}
 	for _, s := range helpSections {
 		if s.header == "VEHICLE ASSEMBLY (VAB)" {
-			for _, r := range s.rows {
+			for _, r := range s.rows() {
 				rows[r[0]] = r[1]
 			}
 		}
