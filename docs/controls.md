@@ -373,7 +373,7 @@ slowly and straight, and the last half metre closes by itself.
   `misalign:` rows, each with a `(need < ...)` reminder while you are inside
   50 m and that term fails; `misalign:` is the angle between the two axes,
   zero whenever the noses are parallel however far off the line you sit.
-  `lateral:` splits the miss into up/down and left/right across the port.
+  `lateral:` splits the miss into up/down and left/right across the port (`↑` `↓` `◂` `▸`).
   `hold:` names the attitude you are holding, as GUIDANCE's `hold:` row does. The port line and the Centerline ring go solid green when the gate
   holds. The 50 m ring is where the close picture starts, no longer a dock.
 - **The Centerline scope.** At 140x40 a framed panel in the Proximity view's
@@ -610,7 +610,7 @@ Only the rows that apply are shown. `F1` here opens the SPAWN FORM help page and
 | `RECOVER` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |
 | `Esc` | Back one step, every pick kept; on the vessel step, leave without spawning |
 | `f` | Vessel step: show every system's vessels / only this system's |
-| `a` / `x` / `d` | Stack step: add the picked part / remove the top stage / cycle the dock seam (`←` / `→` pick the part) |
+| `a` / `x` / `d` | Stack step: add the picked part / remove the top stage / cycle the dock seam, the nose payload (`←` / `→` pick the part) |
 
 - **Vessels** are grouped by category and filtered to the current system's
   scale class by default; `f` on the vessel step toggles the filter to show every
