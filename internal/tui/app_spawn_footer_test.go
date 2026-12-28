@@ -101,29 +101,29 @@ func TestSpawnRequestMatchesTheOneScreenForm(t *testing.T) {
 		keys         []string
 		want         string
 	}{
-		// step 2 opens on Body; "down" is Start, "left" from orbit is the pad,
+		// step 2 opens on Body; "down" is Start, "right" from orbit is the pad,
 		// and two more "down" are the first Recover row.
-		{"pad", "Cargo Dragon", keys("down left"),
+		{"pad", "Cargo Dragon", keys("down right"),
 			`load="Falcon-9-Cargo-Dragon" design="" stages=[] nose=[]` + std + ` along=false pad=true` + cape + `[{Mode:1 ShipKm:0}]`},
-		{"drone ship auto", "Cargo Dragon", keys("down left down down right"),
+		{"drone ship auto", "Cargo Dragon", keys("down right down down right"),
 			`load="Falcon-9-Cargo-Dragon" design="" stages=[] nose=[]` + std + ` along=false pad=true` + cape + `[{Mode:2 ShipKm:0}]`},
-		{"drone ship typed", "Cargo Dragon", keys("down left down down right 2 5 0 enter"),
+		{"drone ship typed", "Cargo Dragon", keys("down right down down right 2 5 0 enter"),
 			`load="Falcon-9-Cargo-Dragon" design="" stages=[] nose=[]` + std + ` along=false pad=true` + cape + `[{Mode:2 ShipKm:250}]`},
-		{"Falcon Heavy", "Falcon Heavy", keys("down left"),
+		{"Falcon Heavy", "Falcon Heavy", keys("down right"),
 			`load="Falcon-Heavy" design="" stages=[] nose=[]` + std + ` along=false pad=true` + cape + `[{Mode:1 ShipKm:0} {Mode:2 ShipKm:0}]`},
-		{"Falcon Heavy mixed", "Falcon Heavy", keys("down left down down right down right"),
+		{"Falcon Heavy mixed", "Falcon Heavy", keys("down right down down right down right"),
 			`load="Falcon-Heavy" design="" stages=[] nose=[]` + std + ` along=false pad=true` + cape + `[{Mode:2 ShipKm:250} {Mode:0 ShipKm:0}]`},
 		{"typed orbit", "Apollo TLI", keys("right down down 4 4 0 0 enter down 2 8 . 5 enter down right"),
 			`load="Apollo-TLI" design="" stages=[] nose=[] body="mars" alt=4.4e+06 preset="-" incl=28.5 retro=true along=false pad=false` + cape + `[]`},
 		{"frozen ellipse", "Apollo TLI", keys("right right right right right right down down " + strings.Repeat("right ", 20)),
 			`load="Apollo-TLI" design="" stages=[] nose=[] body="moon" alt=1.7409272e+07 preset="frozen ellipse" incl=51.6 retro=false along=false pad=false` + cape + `[]`},
-		{"alongside", "Falcon 9", keys("down right"),
+		{"alongside", "Falcon 9", keys("down left"),
 			`load="Falcon-9" design="" stages=[] nose=[]` + std + ` along=true pad=false` + cape + `[]`},
 		{"custom", "Custom", keys("a right a right a d enter"),
 			`load="" design="" stages=[S-IC/130000/2.16e+06 SRBs/198000/1.27e+06 F9-S1/22200/411000] nose=[1]` + std + ` along=false pad=false` + cape + `[]`},
 		{"saved design", "Probe Hopper", nil,
 			`load="" design="d1" stages=[] nose=[]` + std + ` along=false pad=false` + cape + `[]`},
-		{"saved design, pad", "Probe Hopper", keys("down left"),
+		{"saved design, pad", "Probe Hopper", keys("down right"),
 			`load="" design="d1" stages=[] nose=[]` + std + ` along=false pad=true` + cape + `[]`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

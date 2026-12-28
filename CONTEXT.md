@@ -1641,7 +1641,7 @@ Body at altitude 0, co-rotating with the ground. Distinct from the
 default *orbital* spawn (drops the Vessel into a circular orbit at
 altitude) and the *alongside* spawn (clones the active Vessel's state
 with a small offset for docking practice). Selected from the spawn
-form's Start row (circular orbit / alongside / launchpad).
+form's Start row (circular orbit / launchpad / alongside).
 
 Side effects of a Launchpad spawn, all baked into the spawn path:
 
