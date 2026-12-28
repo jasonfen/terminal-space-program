@@ -227,7 +227,7 @@ var helpSections = []helpSection{
 			{"N", "deorbit to target site: 90% brake (rsv 10%), engage Site+ as auto; falling one-engine stage: boostback"},
 			{"B", "plant the same deorbit burn only, nothing engaged, your hold kept; it fires itself"},
 			{"K", "close on target vessel: plant nudge, or open the Rendezvous Planner if too far in phase"},
-			{"R", "refine plan (re-Lambert the arrival); also works inside the planner"},
+			{"R", "on the coast to a body: burn back to the planned arrival, arrival burn re-sized; also in the planner"},
 		}},
 		{"PORKCHOP", [][2]string{
 			{"P", "porkchop plot to your TARGET planet; also works inside the planner"},
