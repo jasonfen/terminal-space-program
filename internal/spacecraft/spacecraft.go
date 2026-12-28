@@ -264,8 +264,8 @@ type Spacecraft struct {
 	// AttitudeRate (ADR 0055 slice 0) is the nose's inertial angular
 	// velocity in rad/s, world axes, measured by the sim from the slew it
 	// applied this tick. It is what makes a port point's velocity more than
-	// State.V: a stack pivots about its bottom (State.R), so its port point
-	// moves at State.V + AttitudeRate x (axis * portOffset). Transient (a
+	// State.V: a stack pivots about its center of mass (#1176), so its port
+	// point moves at State.V + AttitudeRate x (port - center). Transient (a
 	// load starts at zero until the first tick) and never persisted.
 	AttitudeRate orbital.Vec3 `json:"-"`
 

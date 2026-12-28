@@ -51,7 +51,8 @@ const (
 // StackRows is the composed sprite's total height in rows, taper and
 // separator rows included: the same count launchStackLayout produces.
 func StackRows(stages []spacecraft.Stage) int {
-	rows, sideTop := 0, 0
+	rows := 0
+	sideTop := 0
 	for i, s := range stages {
 		if s.LaunchSpriteRowsPx <= 0 {
 			continue
@@ -237,6 +238,9 @@ type PortGeometry struct {
 	// empty, and the chip says the port is in use rather than that there is
 	// none.
 	PortsInUse bool
+	// Com is the center of mass in the (U, L) plane the vessel turns about
+	// (#1176). Zero on the ground and on a ghost: the pivot is the position.
+	Com v2
 	// Known is false when the attitude is uninitialised, so the axis, and
 	// everything measured against it, cannot be trusted.
 	Known bool
@@ -269,6 +273,11 @@ func (g PortGeometry) PortDir(i int) orbital.Vec3 {
 func (g PortGeometry) PortRel(i int) orbital.Vec3 {
 	p := g.Ports[i]
 	return g.Axis.Scale(p.OffsetM).Add(g.Side.Scale(p.LateralM))
+}
+
+// ComRel is the vector from the vessel position to its pivot.
+func (g PortGeometry) ComRel() orbital.Vec3 {
+	return g.Axis.Scale(g.Com.U).Add(g.Side.Scale(g.Com.L))
 }
 
 // PortPoint is the world position of port i of a vessel whose position is r.
@@ -411,10 +420,12 @@ func VesselPortGeometry(c *spacecraft.Spacecraft) PortGeometry {
 	seams := DockSeams(c)
 	g := portGeometryOf(c.Stages, c.CurrentAttitudeDir, SideDir(c.CurrentAttitudeDir, c.State.R, c.State.V), seams...)
 	g.Aimed = c.PortAim
+	var lay []BlockPlace
 	if len(seams) > 0 {
 		inUse := len(g.Ports) > 0 // the top stage's port, as before
 		g.Ports = nil
-		if lay, ok := DockLayout(c); ok {
+		var ok bool
+		if lay, ok = DockLayout(c); ok {
 			g.Ports = freeDockPorts(c, lay)
 			if g.Known {
 				for _, b := range lay {
@@ -425,6 +436,9 @@ func VesselPortGeometry(c *spacecraft.Spacecraft) PortGeometry {
 			}
 		}
 		g.PortsInUse = inUse && len(g.Ports) == 0
+	}
+	if !c.Landed && !c.Crashed {
+		g.Com = comPlaneOf(c, lay)
 	}
 	return g
 }

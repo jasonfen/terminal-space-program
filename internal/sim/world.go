@@ -2175,6 +2175,13 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 	// stepThrust / the navball read commanded directly in that mode).
 	// ADR 0053 decision 5: the docking magnet owns the nose of the vessel
 	// it is pulling, so the slew is suspended for it.
+	// #1176: the turn is about the center of mass. The offset is read once, in
+	// the body plane, so propellant burned this tick never moves the hull:
+	// from here to the return State.R is the center of mass, carried through
+	// whichever integrator runs, then set back to the engine end.
+	com := comPlane(c)
+	noNose := c.CurrentAttitudeDir.Norm() == 0
+	from := bodyToWorld(c, com)
 	if !w.InstantSAS && !w.dockMagnetPulls(c) && !w.ghostMagnetPulls(c) {
 		before := c.CurrentAttitudeDir.Unit()
 		c.SlewToward(w.slewTargetFor(c), secs)
@@ -2182,6 +2189,16 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 	} else {
 		c.AttitudeRate = orbital.Vec3{}
 	}
+	engineEnd := bodyToWorld(c, com)
+	if noNose {
+		from = engineEnd // the first nose snaps; nothing turned
+	}
+	c.State.R = c.State.R.Add(from)
+	defer func() {
+		if !c.Landed && !c.Crashed { // a surface arrival already set the engine end
+			c.State.R = c.State.R.Sub(engineEnd)
+		}
+	}()
 
 	// Warp-lock fast path: analytic Kepler propagation in chunks small
 	// enough that the craft can't outrun any other body's SOI per
@@ -2299,9 +2316,12 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 		// predicate runs here (not inside physics.ClampToSurface) so
 		// the physics package stays predicate-free and the sub-craft-
 		// point inverse projection has access to the live sim clock.
-		if clamped, hit := physics.ClampToSurface(c.State, c.Primary); hit {
-			outcome, lat, lon := classifySurfaceArrival(c, c.State.R, c.State.V, clock.Add(stepDur)) // contact is at the END of this sub-step
-			impactMS := physics.AirRelativeVelocity(c.State.R, c.State.V, c.Primary).Norm()          // vs the ground, not the spin
+		// The engine end meets the ground, not the center of mass (#1176).
+		bottom := c.State
+		bottom.R = bottom.R.Sub(engineEnd)
+		if clamped, hit := physics.ClampToSurface(bottom, c.Primary); hit {
+			outcome, lat, lon := classifySurfaceArrival(c, bottom.R, bottom.V, clock.Add(stepDur)) // contact is at the END of this sub-step
+			impactMS := physics.AirRelativeVelocity(bottom.R, bottom.V, c.Primary).Norm()          // vs the ground, not the spin
 			w.applySurfaceArrival(c, clamped, outcome, lat, lon)
 			w.recordSurface(c, impactMS, lat, lon)
 			// The Landed/Crashed early returns above skip the burn
