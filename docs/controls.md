@@ -321,7 +321,7 @@ refuse in one phrase.
 | `B` | Plant the deorbit burn only: the same one retro node, footer line and refusals as `N` (same targeted site), with nothing engaged. Your hold, the navball and the throttle stay as they are, and the burn fires itself. Off orbit it plants the boostback and its entry burn. Hand procedure: `t`, `B`, `;` to `[SITE]`, `q`, coast, then `b` at the brake cue |
 | `K` | Close in on a target vessel. Close and near-matched → plants a small nudge directly, using the closest-approach numbers in the target readout. Too far apart in phase → opens the [Rendezvous Planner](#rendezvous-planner-k) instead of refusing. Your planes differ → names `I` instead of planting anything. Needs a vessel target sharing your planet |
 | `P` | [Porkchop plot](#porkchop-plot-p) to your `t` target planet. Refuses with no target, a vessel target, or a body in your own system (your planet, its moons, or the planet your moon orbits): those are `H` trips |
-| `R` | Refine the plan: recompute the transfer from where you are now and update the arrival |
+| `R` | Refine the plan: on the coast to a body, plant a correction that brings you back to the capture height at the planned arrival, and re-size the arrival burn. The correction can point any way, lights once the vessel has had time to turn, and replaces a plane change still ahead. Before the departure burn is flown it refuses (`departure burn not flown`), and on the way to another planet it waits until you leave the SOI you departed from (`still in Earth's SOI`) |
 
 ### Vessels, staging, and docking
 

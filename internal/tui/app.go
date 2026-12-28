@@ -5613,7 +5613,7 @@ func (a *App) doRefinePlan() {
 	}
 	corr, arr, err := a.world.RefinePlan()
 	if err != nil {
-		a.flash(fmt.Sprintf("refine failed: %v", err))
+		a.refuse("refine", err.Error())
 	} else {
 		a.flash(fmt.Sprintf("refined — correction %.1f m/s, arrival %.1f m/s", corr, arr))
 	}

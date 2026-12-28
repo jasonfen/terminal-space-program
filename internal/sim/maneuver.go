@@ -872,156 +872,107 @@ func (w *World) planTransfer(targetIdx int, leadFloor float64) (*planner.Transfe
 	return &plan, nil
 }
 
-// HasRefinablePlan reports whether RefinePlan has a pending arrival
-// node to work with — the same "latest arrival node with time left on
-// the clock" search RefinePlan itself does, but read-only. Used by the
-// maneuver planner's QUICK PLANS block (#428 / ADR 0047) to dim `[R]`
-// with a reason up front instead of letting the player discover the
-// identical "no planted transfer" refusal only after pressing it.
+// HasRefinablePlan reports whether RefinePlan would run. Used by the planner's
+// QUICK PLANS block to dim [R].
 func (w *World) HasRefinablePlan() bool {
-	if w.ActiveCraft() == nil {
-		return false
-	}
-	now := w.Clock.SimTime
-	for i := len(w.ActiveCraft().Nodes) - 1; i >= 0; i-- {
-		n := w.ActiveCraft().Nodes[i]
-		if n.PrimaryID != "" && n.PrimaryID != w.ActiveCraft().Primary.ID {
-			return n.TriggerTime.Sub(now).Seconds() > 0
-		}
-	}
-	return false
+	_, _, err := w.refinableArrival()
+	return err == nil
 }
 
-// RefinePlan re-runs a heliocentric Lambert from the craft's current
-// state to the destination body at the pending arrival node's
-// TriggerTime, plants a mid-course correction burn at the current
-// sim-time for Δv = |v1_lambert − v_craft_heliocentric|, and replaces
-// the arrival node's Δv with |v2_lambert − v_target_heliocentric| via
-// CaptureBurnDeltaV. Closes the porkchop / PlanTransfer loop by giving
-// the player a way to correct drift during a coast.
-//
-// Returns (correctionDv, refinedArrivalDv, error). err != nil if no
-// pending arrival node exists (PlanTransfer / PlanTransferAt hasn't
-// been called, or arrival already fired) or Lambert fails to converge.
-//
-// The correction burn's mode (prograde vs retrograde) is picked by the
-// sign of (v1_lambert − v_craft) · v_craft: aligned → prograde, else
-// retrograde. This is a scalar approximation — full vector mid-course
-// correction would need a new burn mode; for v0.4.1 scalar-along-
-// velocity corrections are sufficient to close small drifts.
-func (w *World) RefinePlan() (correctionDv, arrivalDv float64, err error) {
-	if w.ActiveCraft() == nil {
-		return 0, 0, errNoCraftForTransfer
+// refinableArrival finds the arrival burn RefinePlan re-solves: the latest
+// pending node framed on another body. It refuses until every burn before the
+// arrival is flown, a pending plane change excepted (the correction replaces
+// it), and until the vessel orbits the body the target orbits: inside the
+// departure planet's SOI the solve would ignore that planet's gravity.
+func (w *World) refinableArrival() (arrIdx int, target bodies.CelestialBody, err error) {
+	c := w.ActiveCraft()
+	if c == nil {
+		return -1, target, errNoCraftForTransfer
 	}
-	// Find the latest pending "arrival" node — one whose PrimaryID
-	// identifies a non-home body. PlanTransfer / PlanTransferAt plants
-	// arrival with PrimaryID = target.ID.
-	arrIdx := -1
-	for i := len(w.ActiveCraft().Nodes) - 1; i >= 0; i-- {
-		n := w.ActiveCraft().Nodes[i]
-		if n.PrimaryID != "" && n.PrimaryID != w.ActiveCraft().Primary.ID {
+	arrIdx = -1
+	for i := len(c.Nodes) - 1; i >= 0; i-- {
+		if n := c.Nodes[i]; n.PrimaryID != "" && n.PrimaryID != c.Primary.ID {
 			arrIdx = i
 			break
 		}
 	}
-	if arrIdx < 0 {
-		return 0, 0, errNoRefineTarget
+	if arrIdx < 0 || !c.Nodes[arrIdx].TriggerTime.After(w.Clock.SimTime) {
+		return -1, target, errNoRefineTarget
 	}
-	arrNode := w.ActiveCraft().Nodes[arrIdx]
 	sys := w.System()
-	var target bodies.CelestialBody
-	targetFound := false
-	for _, b := range sys.Bodies {
-		if b.ID == arrNode.PrimaryID {
-			target = b
-			targetFound = true
-			break
+	body := sys.FindBody(c.Nodes[arrIdx].PrimaryID)
+	if body == nil {
+		return -1, target, errNoRefineTarget
+	}
+	if c.ActiveBurn != nil {
+		return -1, target, errRefineBeforeDeparture
+	}
+	for _, n := range c.Nodes[:arrIdx] {
+		if n.PrimaryID != body.ID && n.Mode != spacecraft.BurnPlaneChange {
+			return -1, target, errRefineBeforeDeparture
 		}
 	}
-	if !targetFound {
-		return 0, 0, errNoRefineTarget
+	if parent := sys.ParentOf(*body); parent == nil || parent.ID != c.Primary.ID {
+		return -1, target, transferError("still in " + c.Primary.EnglishName + "'s SOI")
 	}
+	return arrIdx, *body, nil
+}
 
+// RefinePlan corrects a coast that has drifted: it re-solves the transfer from
+// the vessel's current state to the capture radius at the pending arrival,
+// around the body the vessel and the target both orbit (#1247). It plants the
+// correction as a BurnVector (the Δv points any way, not just along the
+// velocity), lit once the vessel has had time to turn to it, drops a plane
+// change still ahead, whose work the correction does, and re-sizes and
+// re-times the arrival burn. Nothing changes on an error.
+func (w *World) RefinePlan() (correctionDv, arrivalDv float64, err error) {
+	arrIdx, target, err := w.refinableArrival()
+	if err != nil {
+		return 0, 0, err
+	}
+	c := w.ActiveCraft()
 	now := w.Clock.SimTime
-	tof := arrNode.TriggerTime.Sub(now).Seconds()
-	if tof <= 0 {
-		return 0, 0, errNoRefineTarget
+	arrNode := c.Nodes[arrIdx]
+	mu := c.Primary.GravitationalParameter()
+	planned := arrNode.TriggerTime.Sub(now)
+
+	// Two passes. The first gives the burn's direction and length, so the second
+	// can leave time to turn and centre the burn. It also gives how much sooner
+	// than the solved epoch the target's gravity brings the closest approach, so
+	// the second keeps the planned time.
+	lead, pull := time.Second, time.Duration(0)
+	var plan planner.TransferPlan
+	for range 2 {
+		seed := planner.TransferPlan{TransferDt: planned + pull - lead}
+		seed.Departure.OffsetTime = lead
+		plan, err = w.fusedIntraPrimaryDeparture(seed, mu, target,
+			target.GravitationalParameter(), target.RadiusMeters()+200e3, true)
+		if err != nil {
+			return 0, 0, err
+		}
+		solved := plan.Arrival.OffsetTime
+		w.refineCombinedCapture(&plan, c, mu, target)
+		pull = solved - plan.Arrival.OffsetTime
+		lead = w.rendezvousLeadBuffer(c, plan.Departure.BurnDir) + c.BurnTimeForDV(plan.Departure.DV)/2
 	}
 
-	primary := sys.Bodies[0]
-	muSun := primary.GravitationalParameter()
-
-	// Craft's heliocentric state now.
-	vCraftHelio := w.bodyInertialVelocity(w.ActiveCraft().Primary).Add(w.ActiveCraft().State.V)
-	rCraftHelio := w.BodyPosition(w.ActiveCraft().Primary).Add(w.ActiveCraft().State.R)
-
-	// Target's heliocentric state at arrival time.
-	arrEph := w.bodyEphemeris(target)
-	rArr, vArrBody := arrEph(float64(arrNode.TriggerTime.Unix()))
-
-	// Prograde branch — matches PlanLambertTransfer's default
-	// (callers haven't requested a retrograde refinement yet).
-	v1, v2, err := planner.LambertSolve(rCraftHelio, rArr, tof, muSun, false)
-	if err != nil {
-		return 0, 0, err
+	arrNode.TriggerTime = now.Add(plan.Arrival.OffsetTime)
+	arrNode.DV = plan.Arrival.DV
+	arrNode.Duration = c.BurnTimeForDV(plan.Arrival.DV)
+	c.Nodes[arrIdx] = arrNode
+	kept := c.Nodes[:0]
+	for i, n := range c.Nodes {
+		if i < arrIdx && n.Mode == spacecraft.BurnPlaneChange && n.PrimaryID != target.ID {
+			continue
+		}
+		kept = append(kept, n)
 	}
-
-	// Correction burn: Δv to transition craft from v_current to v1.
-	dvVec := v1.Sub(vCraftHelio)
-	correctionDv = dvVec.Norm()
-	alignment := dvVec.X*vCraftHelio.X + dvVec.Y*vCraftHelio.Y + dvVec.Z*vCraftHelio.Z
-	correctionMode := spacecraft.BurnPrograde
-	if alignment < 0 {
-		correctionMode = spacecraft.BurnRetrograde
+	c.Nodes = kept
+	sortNodes(c.Nodes)
+	if plan.Departure.DV > 0 {
+		w.PlanNode(transferNodeToManeuver(plan.Departure, now, c))
 	}
-
-	// Arrival burn: updated Δv based on refined Lambert v2.
-	vInfArr := v2.Sub(vArrBody).Norm()
-	muDest := target.GravitationalParameter()
-	rCapture := target.RadiusMeters() + 200e3
-	arrivalDv, err = planner.CaptureBurnDeltaV(vInfArr, muDest, rCapture)
-	if err != nil {
-		return 0, 0, err
-	}
-
-	// Rebuild the arrival node in place with refined Δv. Update it by the
-	// index the reverse scan selected, *before* planting the correction —
-	// PlanNode re-sorts the slice, and re-finding the node by
-	// (TriggerTime, PrimaryID) afterward could rewrite the wrong one when
-	// two arrival nodes share that key (a double-plant to the same body
-	// at a coinciding arrival time; GH #88 finding #5). arrIdx is still
-	// valid here: nothing has mutated Nodes since the scan.
-	w.ActiveCraft().Nodes[arrIdx] = ManeuverNode{
-		// Carry the existing node's stable ID across the in-place rebuild
-		// (ADR 0016) — this refines the same logical arrival burn, so its
-		// identity must survive or a frozen Auto-Warp target would go stale.
-		ID:          w.ActiveCraft().Nodes[arrIdx].ID,
-		TriggerTime: arrNode.TriggerTime,
-		Mode:        arrNode.Mode,
-		DV:          arrivalDv,
-		Duration:    w.ActiveCraft().BurnTimeForDV(arrivalDv),
-		PrimaryID:   arrNode.PrimaryID,
-	}
-
-	// Plant the correction burn at now (tiny offset to avoid firing the
-	// same tick it lands if executeDueNodes has already run). v0.6.5:
-	// duration via the rocket-equation form so it matches the
-	// transferNodeToManeuver path. PlanNode re-sorts the slice, which
-	// also re-orders the refined arrival if its new duration shifted its
-	// BurnStart; when there's no correction burn, sort explicitly to
-	// preserve that invariant.
-	if correctionDv > 0 {
-		w.PlanNode(ManeuverNode{
-			TriggerTime: now.Add(time.Second),
-			Mode:        correctionMode,
-			DV:          correctionDv,
-			Duration:    w.ActiveCraft().BurnTimeForDV(correctionDv),
-			PrimaryID:   w.ActiveCraft().Primary.ID,
-		})
-	} else {
-		sortNodes(w.ActiveCraft().Nodes)
-	}
-	return correctionDv, arrivalDv, nil
+	return plan.Departure.DV, plan.Arrival.DV, nil
 }
 
 // PlanTransferAt constructs a Lambert-based transfer for a specific
@@ -2870,18 +2821,46 @@ func (w *World) scanTargetEncounter(state physics.StateVector, primary, target b
 	if !propagable {
 		return TargetApproach{}, false
 	}
+	encounter := func(tEntry float64) (TargetApproach, bool) {
+		stEntry, k := physics.KeplerStep(state, mu, tEntry)
+		if !k {
+			return TargetApproach{}, false
+		}
+		entryClock := fromClock.Add(time.Duration(tEntry * float64(time.Second)))
+		rp, tPeri, periRel, relEl, okp := w.targetPerilune(stEntry, primary, target, entryClock)
+		return TargetApproach{Dist: rp, TCA: tEntry + tPeri, EntersSOI: true, PeriluneRel: periRel, HasPeriluneRel: periRel != (orbital.Vec3{}), RelEl: relEl, HasRelEl: true}, okp
+	}
 	if tEntry >= 0 {
-		if stEntry, k := physics.KeplerStep(state, mu, tEntry); k {
-			entryClock := fromClock.Add(time.Duration(tEntry * float64(time.Second)))
-			if rp, tPeri, periRel, relEl, okp := w.targetPerilune(stEntry, primary, target, entryClock); okp {
-				return TargetApproach{Dist: rp, TCA: tEntry + tPeri, EntersSOI: true, PeriluneRel: periRel, HasPeriluneRel: periRel != (orbital.Vec3{}), RelEl: relEl, HasRelEl: true}, true
+		if enc, ok := encounter(tEntry); ok {
+			return enc, true
+		}
+	}
+	// On a long coast the samples can step over the SOI, or land in it only
+	// past the closest approach: look again around the closest sample.
+	if step := horizon / n; minD < soi+step*state.V.Norm() {
+		from := math.Max(0, minTime-step)
+		for i := 0; i <= 100; i++ {
+			dt := from + 2*step*float64(i)/100
+			st, k := physics.KeplerStep(state, mu, dt)
+			if !k {
+				continue
+			}
+			tt := fromClock.Add(time.Duration(dt * float64(time.Second)))
+			d := st.R.Sub(w.bodyPosRelTo(target, primary, tt)).Norm()
+			if d < minD {
+				minD, minTime = d, dt
+			}
+			if d < soi {
+				if enc, ok := encounter(dt); ok {
+					return enc, true
+				}
+				tEntry = dt
 			}
 		}
-		// SOI entry but the relative hyperbola was degenerate — report the
-		// primary-frame minimum, still flagged as an encounter.
-		return TargetApproach{Dist: minD, TCA: minTime, EntersSOI: true}, true
 	}
-	return TargetApproach{Dist: minD, TCA: minTime, EntersSOI: false}, true
+	// Either no SOI entry, or a degenerate relative hyperbola: report the
+	// primary-frame minimum, flagged as an encounter in the second case.
+	return TargetApproach{Dist: minD, TCA: minTime, EntersSOI: tEntry >= 0}, true
 }
 
 // PredictedTargetApproach returns the active craft's closest approach to its
@@ -3098,6 +3077,7 @@ var (
 	// refineMissLimit). Facts only; no remedy text.
 	errDepartureBurnShort    = transferError("departure burn does not reach the aimed apoapsis")
 	errNoRefineTarget        = transferError("no pending transfer to refine")
+	errRefineBeforeDeparture = transferError("departure burn not flown")
 	errSamePrimaryUseHohmann = transferError("target shares vessel's primary — use [H] auto-Hohmann instead of porkchop")
 
 	// errPlaneMatchDegenerateTarget: PlanVesselPlaneMatch (ADR 0045 S4,
