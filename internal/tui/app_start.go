@@ -101,7 +101,8 @@ func (a *App) startChoose(action screens.StartAction) (tea.Model, tea.Cmd) {
 		a.settingsScreen.Reset()
 		a.active = screenSettings
 	case screens.StartHelp:
-		a.openHelpHere()
+		a.help.ResetScroll() // the index, as the pause menu's row opens it
+		a.active = screenHelp
 	case screens.StartQuit:
 		// Nothing is unsaved, so nothing is asked.
 		a.world.CloseRecording()

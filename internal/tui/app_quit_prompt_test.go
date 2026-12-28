@@ -1,10 +1,14 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -252,5 +256,83 @@ func TestGuestQuitPromptHasNoDecline(t *testing.T) {
 	}
 	if !wrote {
 		t.Fatal("[y] did not write through the guest sink")
+	}
+}
+
+// Save and quit that cannot write keeps the game open and says why. A guest
+// leaves all the same: their card has no way to quit without saving.
+func TestSaveAndQuitStaysWhenTheWriteFails(t *testing.T) {
+	for _, guest := range []bool{false, true} {
+		testStateDirs(t)
+		a, err := New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if guest {
+			a.guestSave = func(*sim.World) error { return os.ErrPermission }
+		} else {
+			dir := mustSavesDir(t)
+			if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dir, []byte("in the way"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		a.Update(keytest.Code('c', tea.ModCtrl))
+		_, cmd := a.Update(keyRunes("y"))
+		if said := strings.Contains(a.statusMsg, "autosave failed"); isQuitCmd(cmd) != guest || said == guest {
+			t.Errorf("guest %v: quit %v, status %q", guest, isQuitCmd(cmd), a.statusMsg)
+		}
+	}
+}
+
+// The planner's hold is not a pause: quitting from it, from help over it or
+// from the boss shell over it saves a running flight.
+func TestSaveAndQuitFromThePlannerSavesARunningFlight(t *testing.T) {
+	for _, over := range []string{"", "F1", "`"} {
+		testStateDirs(t)
+		a, err := New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+		a.Update(keyRunes("m"))
+		if a.active != screenManeuver || !a.world.Clock.Paused {
+			t.Fatalf("setup: m left screen %v paused %v", a.active, a.world.Clock.Paused)
+		}
+		switch over {
+		case "F1":
+			a.Update(keytest.Code(tea.KeyF1))
+		case "`":
+			a.Update(keyRunes(over))
+		}
+		a.Update(keytest.Code('c', tea.ModCtrl))
+		a.Update(keyRunes("y"))
+		w, err := save.LoadID("autosave-1.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w.Clock.Paused {
+			t.Errorf("over the planner %q: the save is paused", over)
+		}
+	}
+}
+
+// Under QWERTZ a card answers the letter it shows: the key that types y, not
+// the one at y's QWERTY place.
+func TestQuitCardAnswersTheTypedLetterUnderQWERTZ(t *testing.T) {
+	testStateDirs(t)
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.layout = keylayout.QWERTZ
+	a.Update(keytest.Code('c', tea.ModCtrl))
+	if _, cmd := a.Update(keyRunes("z")); isQuitCmd(cmd) || !cardKindUp(a, cardQuit) {
+		t.Error("z answered the card")
+	}
+	if _, cmd := a.Update(keyRunes("y")); !isQuitCmd(cmd) {
+		t.Error("y did not save and quit")
 	}
 }

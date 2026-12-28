@@ -182,6 +182,15 @@ func (v *VAB) moveCursor(step int) {
 }
 
 func (v *VAB) handleNamingKey(key string) VABAction {
+	if v.subAsk {
+		if id, done := v.answerCard(key); done {
+			v.subAsk, v.card = false, nil
+			if id == rowSubReplace {
+				v.saveDesign()
+			}
+		}
+		return VABActionNone
+	}
 	switch key {
 	case "esc":
 		v.mode = vabModeBuild
@@ -190,12 +199,16 @@ func (v *VAB) handleNamingKey(key string) VABAction {
 			v.flash = "name can't be empty"
 			return VABActionNone
 		}
-		if err := spacecraft.SaveDesign(v.toDesign()); err != nil {
-			v.flash = "save failed: " + err.Error()
-		} else {
-			v.flash = fmt.Sprintf("saved design %q", v.name)
+		// Saving the design you opened over itself is an edit; another one's
+		// name asks, as S does for a subassembly.
+		id := slugifyDesign(v.name)
+		v.refreshDesigns()
+		if i := slices.IndexFunc(v.designs, func(d spacecraft.Design) bool { return d.ID() == id }); i >= 0 && id != v.openID {
+			v.flash = ""
+			v.askReplace(v.designs[i].Name(), "")
+			return VABActionNone
 		}
-		v.mode = vabModeBuild
+		v.saveDesign()
 	case "backspace":
 		if r := []rune(v.name); len(r) > 0 {
 			v.name = string(r[:len(r)-1])
@@ -207,6 +220,25 @@ func (v *VAB) handleNamingKey(key string) VABAction {
 		}
 	}
 	return VABActionNone
+}
+
+func (v *VAB) saveDesign() {
+	if err := spacecraft.SaveDesign(v.toDesign()); err != nil {
+		v.flash = "save failed: " + err.Error()
+	} else {
+		v.openID = slugifyDesign(v.name)
+		v.flash = fmt.Sprintf("saved design %q", v.name)
+	}
+	v.mode = vabModeBuild
+}
+
+// askReplace raises the card for saving under a name that is taken.
+func (v *VAB) askReplace(name, note string) {
+	v.subAsk = true
+	v.card = NewCard(v.theme, fmt.Sprintf("replace %q?", name), note, []CardRow{
+		{ID: rowSubReplace, Label: "replace", Key: "y", Letters: []string{"y", "Y"}},
+		{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
+	}, 1)
 }
 
 func (v *VAB) handleLoadKey(key string) VABAction {
@@ -349,7 +381,7 @@ func (v *VAB) loadedSubRow() (spacecraft.Subassembly, bool) {
 // 10.4).
 func (v *VAB) loadSubassembly(sa spacecraft.Subassembly) {
 	v.loadDesign(sa.Design)
-	v.name = ""
+	v.name, v.openID = "", ""
 	v.loadedSub = &loadedSubassembly{name: sa.Name(), role: sa.Role()}
 }
 
@@ -379,7 +411,7 @@ func (v *VAB) raiseDelete() {
 // ActiveCard is the ask on screen, or nil. The App composites it over the
 // dimmed screen and routes clicks to it.
 func (v *VAB) ActiveCard() *Card {
-	if (v.mode == vabModeLoad && v.confirmDelete) || (v.mode == vabModeSavingSub && v.subAsk) {
+	if (v.mode == vabModeLoad && v.confirmDelete) || ((v.mode == vabModeSavingSub || v.mode == vabModeNaming) && v.subAsk) {
 		return v.card
 	}
 	return nil
@@ -558,11 +590,7 @@ func (v *VAB) handleSubKey(key string) VABAction {
 			if old.Shipped() {
 				note = fmt.Sprintf("replaces the built-in %q", old.Name())
 			}
-			v.subAsk = true
-			v.card = NewCard(v.theme, fmt.Sprintf("replace %q?", old.Name()), note, []CardRow{
-				{ID: rowSubReplace, Label: "replace", Key: "y", Letters: []string{"y", "Y"}},
-				{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
-			}, 1)
+			v.askReplace(old.Name(), note)
 			return VABActionNone
 		}
 		v.saveSubassembly()

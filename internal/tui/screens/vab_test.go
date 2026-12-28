@@ -287,3 +287,43 @@ func indexOf(s, sub string) int {
 	}
 	return -1
 }
+
+// Saving under a name another design has asks first (capitals and
+// punctuation ignored); saving the design you have open does not.
+func TestVABSaveOverAnotherDesignAsks(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	save := func(name string) {
+		v.handleBuildKey("s")
+		v.name = name
+		v.handleNamingKey("enter")
+	}
+	parts := func() int {
+		v.refreshDesigns()
+		if len(v.designs) != 1 {
+			t.Fatalf("%d designs, want 1", len(v.designs))
+		}
+		return len(v.designs[0].Loadout.Parts)
+	}
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	save("Test One")
+	v.newStage()
+	v.addComponentToCurrent("eng2")
+	if save("Test One"); v.ActiveCard() != nil || parts() != 2 {
+		t.Fatalf("saving the open design again: card %v, %d stages", v.ActiveCard() != nil, parts())
+	}
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	save("test one")
+	if v.ActiveCard() == nil || parts() != 2 {
+		t.Fatalf("another design's name: card %v, %d stages on disk", v.ActiveCard() != nil, parts())
+	}
+	if v.handleNamingKey("enter"); v.ActiveCard() != nil || parts() != 2 || v.mode != vabModeNaming {
+		t.Fatal("enter on the card did not keep the other design and the name box")
+	}
+	v.handleNamingKey("enter")
+	if v.handleNamingKey("y"); parts() != 1 || v.mode != vabModeBuild {
+		t.Error("y did not replace it")
+	}
+}
