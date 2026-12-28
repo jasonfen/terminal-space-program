@@ -503,6 +503,9 @@ func TestStartMenuLetters(t *testing.T) {
 		if a.Update(keyRunes(c.key)); a.active != c.screen {
 			t.Errorf("%s opened screen %v, want %v", c.key, a.active, c.screen)
 		}
+		if out := startScreen(a); c.key == "h" && !strings.Contains(out, "Your first flight") {
+			t.Errorf("Help did not open the index:\n%s", out)
+		}
 	}
 	if _, cmd := startApp(t).Update(keyRunes("q")); cmd == nil {
 		t.Error("q did not quit")

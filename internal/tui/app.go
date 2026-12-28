@@ -57,6 +57,9 @@ func (a *App) dropStaleAsks() {
 		if a.orbitView.CircularizePickerOpen() {
 			a.orbitView.CloseCircularizePicker()
 		}
+		if a.orbitView.RendezvousPickerOpen() {
+			a.orbitView.CloseRendezvousPicker()
+		}
 	}
 	if a.card == nil || !a.card.stamped {
 		return
@@ -891,6 +894,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return a, nil
 		}
+		// The small flight cards have no rows to click, and hold the keys: a
+		// click must not work the screen under them.
+		if a.flightCardUp() {
+			return a, nil
+		}
 		switch a.active {
 		case screenOrbit:
 			// #456 fix: while ViewLaunch is showing, the Menu/Missions/
@@ -1103,7 +1111,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Skipped while a screen is capturing literal text (the boss shell,
 		// a Saves name input) — a QWERTZ player typing there wants their
 		// real keycaps, not a transposed rune (finding 3).
-		if !a.capturingText() {
+		// Skipped under a card too: it answers the letter it shows.
+		if !a.capturingText() && a.card == nil && a.screenCard() == nil {
 			m = normalizeKey(a.layout, m)
 		}
 		// ctrl+c bypasses everything else (standard interrupt
@@ -2842,7 +2851,8 @@ func (a *App) cardOrigin(cardW, cardH int) (x, y int) {
 // (persistMiddleware writes their flight on session unwind no matter how the
 // App exits), so their card offers only quit and stay, never a "no".
 func (a *App) armQuit() {
-	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil), (*App).answerQuit)
+	inVAB := a.active == screenVAB || (a.active == screenHelp && a.helpFromSet && a.helpFrom == screenVAB)
+	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil, inVAB && a.vab.Unsaved()), (*App).answerQuit)
 }
 
 // answerQuit answers the quit card (#1241). Save and quit autosaves into the
@@ -2852,21 +2862,13 @@ func (a *App) armQuit() {
 func (a *App) answerQuit(id string) (tea.Model, tea.Cmd) {
 	switch id {
 	case screens.QuitRowSave:
-		// The Saves browser freezes the clock while it's up (finding 4);
-		// that freeze is transient UI state, not a gameplay pause, so
-		// don't let a quit-from-browser persist Paused=true into the
-		// autosave — restore the pre-open state first so the reloaded
-		// session resumes exactly as it was running.
-		if a.active == screenSaves {
-			a.world.Clock.Paused = a.savesPrevPaused
+		// Paused or not: the row says save. A write that fails keeps the game
+		// open and says so; Quit without saving is still there. A guest's card
+		// has no such row, and the host writes their flight when they leave.
+		if err := a.persistNow(); err != nil && a.guestSave == nil {
+			a.flashAutosaveFailed(err)
+			return a, nil
 		}
-		// Likewise the pause menu's own hold (B11 / G9 Q6): quitting from
-		// the menu must save the flight as it was running, not as a frozen
-		// world.
-		if a.menuHeld {
-			a.world.Clock.Paused = a.menuPrevPaused
-		}
-		a.persistNow() // paused or not: the row says save (errors have no surface left to show on)
 		a.world.CloseRecording()
 		return a, tea.Quit
 	case screens.QuitRowNoSave:
@@ -3304,19 +3306,13 @@ func (a *App) persistNow() error {
 	if a.atStart {
 		return nil
 	}
-	// The pause menu's hold is UI state, not a gameplay pause: persist the
-	// clock as the player left it, so a restart mid-menu does not come back
-	// frozen (B11 / G9 Q6).
-	if a.menuHeld {
-		held := a.world.Clock.Paused
-		a.world.Clock.Paused = a.menuPrevPaused
-		defer func() { a.world.Clock.Paused = held }()
-	}
 	write := save.WriteAutosave
 	if a.guestSave != nil {
 		write = a.guestSave
 	}
-	if err := write(a.world); err != nil {
+	var err error
+	a.withFlightClock(func() { err = write(a.world) })
+	if err != nil {
 		return err
 	}
 	if a.onPersisted != nil {
@@ -4187,24 +4183,37 @@ func (a *App) applySavesCommand(cmd screens.SavesCommand) (tea.Model, tea.Cmd) {
 	return a, nil
 }
 
-// withFlightClock runs fn with Clock.Paused set to what the player was
-// flying with BEFORE the pause menu and the Saves screen took their holds
-// (menuPrevPaused, then savesPrevPaused), and puts the holds back after. A
-// save written from the Saves screen thus loads as it was flying; one made
-// while the player had really paused still loads paused. Same rule as the
-// quit-autosave path.
+// withFlightClock runs fn with Clock.Paused as the player is flying it, not as
+// a screen holds it, and puts the hold back after. A save written while a menu
+// is up thus loads as it was flying; one made while the player had really
+// paused still loads paused.
 func (a *App) withFlightClock(fn func()) {
 	held := a.world.Clock.Paused
-	flying := held
-	if a.active == screenSaves {
-		flying = a.savesPrevPaused
-	}
-	if a.menuHeld {
-		flying = a.menuPrevPaused
-	}
-	a.world.Clock.Paused = flying
+	a.world.Clock.Paused = a.flightPaused()
 	defer func() { a.world.Clock.Paused = held }()
 	fn()
+}
+
+// flightPaused is Clock.Paused without the hold of the pause menu, the Saves
+// screen, the boss key or the planner (which always runs on when it closes).
+func (a *App) flightPaused() bool {
+	if a.menuHeld {
+		return a.menuPrevPaused
+	}
+	screen, paused := a.active, a.world.Clock.Paused
+	if screen == screenBoss {
+		screen, paused = a.bossReturnScreen, a.bossPrevPaused
+	}
+	if screen == screenHelp && a.helpFromSet {
+		screen = a.helpFrom
+	}
+	switch screen {
+	case screenSaves:
+		return a.savesPrevPaused
+	case screenManeuver:
+		return false
+	}
+	return paused
 }
 
 // brakeRendezvousPair / releaseRendezvousBrake give the warp keys their
@@ -4698,6 +4707,7 @@ func (a *App) handlePlanRendezvousKey() {
 		// summoned is actually visible.
 		a.active = screenOrbit
 		a.orbitView.OpenRendezvousPicker(out.Place, out.Ladder, out.LadderErr)
+		a.altStamp = a.currentAskContext()
 		// G4 Q1b (#418): reading rows at coasting warp lets the burn epoch
 		// run away, so the picker drops to 1x. Rows burn ~5 min out; [G]
 		// after Enter auto-warps to the burn.
@@ -5072,6 +5082,13 @@ func (a *App) screenCard() *screens.Card {
 		return cs.ActiveCard()
 	}
 	return nil
+}
+
+// flightCardUp reports a small card over the flight that takes the keys: the
+// target and surface marks cards, the altitude box and the three pickers.
+func (a *App) flightCardUp() bool {
+	return a.targetMenuOpen || a.marksCardOpen || a.altBox.CapturingText() ||
+		a.orbitView.RendezvousPickerOpen() || a.orbitView.SpacingPickerOpen() || a.orbitView.CircularizePickerOpen()
 }
 
 // screensTheme is the theme the screens package takes, built from the

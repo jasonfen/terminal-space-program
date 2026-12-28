@@ -366,7 +366,7 @@ var helpSections = []helpSection{
 			{"enter (Δv box)", "keep the typed Σ Δv goal; esc cancels"},
 			{"enter (S card)", "keep the name and save the subassembly; ←/→ payload or stage; a taken name asks first"},
 			{"/ (design list)", "find: type part of a name; enter loads the highlighted row, esc clears"},
-			{"enter (design list)", "load the highlighted design, subassembly or built-in vessel; esc closes the list"},
+			{"enter (design list)", "load a design, subassembly or built-in vessel (unsaved edits: asks first); esc closes it"},
 			{"x (design list)", "delete a design or subassembly: a card asks first; built-in vessels can't be deleted"},
 		}},
 	}},

@@ -71,6 +71,9 @@ func TestDisplayTokenThrottle(t *testing.T) {
 	if got := DisplayToken(QWERTZ, "Z / X"); got != "Y / X" {
 		t.Errorf("DisplayToken(QWERTZ, %q) = %q, want %q", "Z / X", got, "Y / X")
 	}
+	if got := DisplayToken(QWERTZ, "y (any screen)"); got != "z (any screen)" {
+		t.Errorf("DisplayToken(QWERTZ) swapped inside a word: %q", got)
+	}
 	// Tokens without y/z are untouched.
 	if got := DisplayToken(QWERTZ, "shift+↑ / ↓"); got != "shift+↑ / ↓" {
 		t.Errorf("DisplayToken(QWERTZ) altered an unrelated token: %q", got)

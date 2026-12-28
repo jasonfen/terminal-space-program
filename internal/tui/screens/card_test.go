@@ -145,17 +145,17 @@ func TestCardCursorRowIsPrimary(t *testing.T) {
 
 func TestQuitCardRows(t *testing.T) {
 	th := sessionTheme()
-	out := ansi.Strip(NewQuitCard(th, false).Render())
+	out := ansi.Strip(NewQuitCard(th, false, false).Render())
 	for _, w := range []string{"Quit?", "▸ Save and quit", "Quit without saving", "Back"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("host quit card lacks %q:\n%s", w, out)
 		}
 	}
-	guest := ansi.Strip(NewQuitCard(th, true).Render())
+	guest := ansi.Strip(NewQuitCard(th, true, false).Render())
 	if strings.Contains(guest, "without saving") || !strings.Contains(guest, "Your flight saves automatically.") {
 		t.Errorf("guest quit card:\n%s", guest)
 	}
-	if _, ok := NewQuitCard(th, true).Letter("n"); ok {
+	if _, ok := NewQuitCard(th, true, false).Letter("n"); ok {
 		t.Error("n answers a guest's quit card")
 	}
 }

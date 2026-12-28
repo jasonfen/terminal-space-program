@@ -409,3 +409,32 @@ func yesFromWayOut(t *testing.T, a *App) {
 	}
 	a.Update(keyRunes("y"))
 }
+
+// A click with a small flight card up does not work the title row under it.
+func TestClicksDoNotPassUnderTheSmallFlightCards(t *testing.T) {
+	for _, k := range []string{"", "t", "F3", "alt+l", "K"} {
+		a := rendezvousPickerPhaseMismatchApp(t)
+		a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+		a.View()
+		x := 0
+		for x < 140 && !a.orbitView.HitMenuButton(x, 0) {
+			x++
+		}
+		switch k {
+		case "F3":
+			a.Update(keytest.Code(tea.KeyF3))
+		case "alt+l":
+			a.Update(keytest.Code('l', tea.ModAlt))
+		case "":
+		default:
+			a.Update(keyRunes(k))
+		}
+		if up := a.flightCardUp(); up != (k != "") {
+			t.Fatalf("setup: %q card up = %v", k, up)
+		}
+		mouseClick(a, x, 0)
+		if opened := a.active == screenMenu; opened != (k == "") {
+			t.Errorf("%q: click on [Menu] opened the pause menu = %v", k, opened)
+		}
+	}
+}

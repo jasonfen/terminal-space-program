@@ -339,3 +339,21 @@ func TestRendezvousPickerArrowKeysLeaveNoResidualPan(t *testing.T) {
 		t.Errorf("view differs after a full lap of Left presses (residual camera pan?)\n--- before ---\n%s\n--- after ---\n%s", before, after)
 	}
 }
+
+// F1 over the picker closes it: the keys belong to the page on screen.
+func TestHelpClosesTheRendezvousPicker(t *testing.T) {
+	a := rendezvousPickerPhaseMismatchApp(t)
+	a.Update(keyRunes("K"))
+	if !a.orbitView.RendezvousPickerOpen() {
+		t.Fatal("setup: K did not open the picker")
+	}
+	a.Update(sim.TickMsg(time.Now()))
+	if !a.orbitView.RendezvousPickerOpen() {
+		t.Fatal("a tick closed the picker")
+	}
+	a.Update(keytest.Code(tea.KeyF1))
+	a.Update(keytest.Code(tea.KeyDown))
+	if a.orbitView.RendezvousPickerOpen() || a.active != screenHelp {
+		t.Errorf("picker open %v, screen %v", a.orbitView.RendezvousPickerOpen(), a.active)
+	}
+}
