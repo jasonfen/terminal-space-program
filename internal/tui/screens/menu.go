@@ -191,14 +191,9 @@ func (m *Menu) Render() string {
 	for i, r := range m.rows() {
 		cursor := "  "
 		label := padCells(r.label, 20)
-		if r.action == MenuActionNewVessel {
-			label = actionStyle.Render(label) // makes something new
-		}
 		if i == m.cursor {
 			cursor = m.theme.Primary.Render("▸") + " "
-			if r.action != MenuActionNewVessel {
-				label = m.theme.Primary.Render(label)
-			}
+			label = m.theme.Primary.Render(label)
 		}
 		// Rows are full-width click targets inside the card; rows 0 (top
 		// edge), 1 (title) and 2 (blank) precede the first item.
