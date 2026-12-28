@@ -110,7 +110,7 @@ nfpms:
     homepage: "https://github.com/jasonfen/terminal-space-program"
     description: "Terminal-native orbital-mechanics rocket simulator (KSP in your terminal)"
     maintainer: "jasonfen <https://github.com/jasonfen>"
-    license: MIT
+    license: AGPL-3.0-only
     formats:
       - deb
       - rpm
@@ -126,7 +126,7 @@ scoops:
     directory: bucket
     homepage: "https://github.com/jasonfen/terminal-space-program"
     description: "Terminal-native orbital-mechanics rocket simulator (KSP in your terminal)"
-    license: MIT
+    license: AGPL-3.0-only
     commit_msg_template: "scoop: update {{ .ProjectName }} to {{ .Tag }}"
     repository:
       owner: jasonfen

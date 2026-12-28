@@ -291,7 +291,12 @@ load. The format is in the [command-line reference](docs/cli.md#custom-vehicles)
 
 ## Credits and license
 
-MIT. See [LICENSE](LICENSE).
+[AGPL-3.0](LICENSE) (`AGPL-3.0-only`), copyright 2026 jasonfen. You can play, change
+and share the game. If you give a changed version to others, or let others play on
+a server that runs one, offer them its source under the same license. Fixes and
+features are welcome back here: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Releases up to v0.77.2 are under the MIT license and stay that way.
 
 The visual foundation was lifted (with MIT attribution) from
 [furan917/go-solar-system](https://github.com/furan917/go-solar-system). See
