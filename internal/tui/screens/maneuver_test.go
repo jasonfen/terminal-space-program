@@ -303,26 +303,26 @@ func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
 		t.Fatalf("NewWorld: %v", err)
 	}
 	m := NewManeuver(Theme{})
-	// Wide enough that the reason text isn't wrapped.
-	out := m.Render(w, 260, 40, 0)
-	if !strings.Contains(out, "Quick plans") {
+	out := stripANSI(m.Render(w, 140, 40, 0))
+	_, block, ok := strings.Cut(out, "Quick plans")
+	if !ok {
 		t.Fatalf("Quick plans header missing:\n%s", out)
 	}
-	for _, key := range []string{"[H]", "[I]", "[C]", "[K]", "[N]", "[P]", "[R]"} {
-		if !strings.Contains(out, key) {
-			t.Errorf("QUICK PLANS block missing %s:\n%s", key, out)
+	// One row each at the Design Size; the fresh world's stack and lack of a
+	// target refuse five of them.
+	rows := strings.Split(block, "\n")[1:]
+	for i, want := range []string{
+		"[H] transfer to body  no target",
+		"[I] plane match",
+		"[C] circularize",
+		"[K] close on vessel   needs a vessel target",
+		"[N] deorbit to site   drop the S-IVB",
+		"[P] porkchop plot     no target",
+		"[R] refine plan       no planted transfer",
+	} {
+		if !strings.HasSuffix(strings.TrimRight(rows[i], " "), "  "+want) {
+			t.Errorf("quick plan row %d = %q, want %q", i, rows[i], want)
 		}
-	}
-	// A fresh world has no target — H and P must
-	// show their reasons.
-	if !strings.Contains(out, "no target, press t to aim at a body") {
-		t.Errorf("H's no-target reason missing:\n%s", out)
-	}
-	if !strings.Contains(out, "no target, press t to aim at a planet") {
-		t.Errorf("P's no-target reason missing:\n%s", out)
-	}
-	if !strings.Contains(out, "deorbit onto target site") || !strings.Contains(out, "drop the S-IVB, then transpose (D)") {
-		t.Errorf("N's row or its refusal on the start stack missing:\n%s", out)
 	}
 }
 
@@ -376,7 +376,7 @@ func TestManeuverOmitsMissionReminderForChallenges(t *testing.T) {
 }
 
 // TestManeuverNarrowRowsWrap (#428, ADR 0082): a row too long for the panel
-// wraps; nothing is cut with "…". The quick plan's whole reason and a long
+// wraps; nothing is cut with "…". A quick plan's reason and a long
 // mission step are both there at the Playable Floor width.
 func TestManeuverNarrowRowsWrap(t *testing.T) {
 	w, err := sim.NewWorld()
@@ -405,7 +405,7 @@ func TestManeuverNarrowRowsWrap(t *testing.T) {
 		}
 	}
 	text := strings.Join(panel, " ")
-	for _, want := range []string{longLabel, "no target, press t to aim at a body"} {
+	for _, want := range []string{longLabel, "needs a vessel target"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("panel (width %d) lost %q:\n%s", formPanelWidth(104), want, out)
 		}

@@ -1152,7 +1152,7 @@ does not refuse).
 The block in the planner listing the one-key planners (`H` transfer,
 `I` plane match, `C` circularize, `K` rendezvous, `P` porkchop, `R`
 refine) that are legal right now, each dimmed with its reason when its
-precondition isn't met ("[K] close on target vessel", "needs a vessel target" on the line below).
+precondition isn't met ("[K] close on vessel   needs a vessel target"; the key itself gives the full reason).
 Pressing the key inside the planner does exactly what it does on the
 map. The planner is the one screen that knows every way to plan a Burn.
 _Avoid_: Auto-planners (bare), Shortcuts, Macros.

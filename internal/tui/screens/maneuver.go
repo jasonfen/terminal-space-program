@@ -1234,16 +1234,17 @@ func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, 
 		}
 	}
 
-	// The one-key planners (ADR 0047 §4 / #428), legal now or dim with the
-	// whole reason under them. app.go runs the key; these are its guards.
+	// The one-key planners (ADR 0047 §4 / #428), one row each: legal now, or dim
+	// with the first part of the reason, which the key itself gives in full.
+	// app.go runs the key; these are its guards.
 	add(m.theme.Dim.Render("Quick plans"))
 	for _, q := range quickPlanRows(w, selectedBody) {
-		row := fmt.Sprintf("  [%s] %s", q.key, q.label)
 		if q.ok {
-			add(row)
-		} else {
-			add(m.theme.Dim.Render(row), m.theme.Dim.Render("      "+q.reason))
+			add(fmt.Sprintf("  [%s] %s", q.key, q.label))
+			continue
 		}
+		reason, _, _ := strings.Cut(q.reason, ", ")
+		add(m.theme.Dim.Render(fmt.Sprintf("  [%s] %-16s  %s", q.key, q.label, reason)))
 	}
 	// PROJECTED ORBIT (Plan Cursor, ADR 0047 §1 / #428): always the
 	// orbit AFTER the node under the cursor, never a leftover draft
@@ -1341,7 +1342,7 @@ func quickPlanRows(w *sim.World, selectedBody int) []quickPlanRow {
 	visible := w.CraftVisibleHere()
 	rows := make([]quickPlanRow, 0, 7)
 
-	h := quickPlanRow{key: "H", label: "transfer to target body"}
+	h := quickPlanRow{key: "H", label: "transfer to body"}
 	switch {
 	case !visible:
 		h.reason = "vessel not in this system"
@@ -1370,7 +1371,7 @@ func quickPlanRows(w *sim.World, selectedBody int) []quickPlanRow {
 	}
 	rows = append(rows, circ)
 
-	k := quickPlanRow{key: "K", label: "close on target vessel"}
+	k := quickPlanRow{key: "K", label: "close on vessel"}
 	_, _, hasCraftTarget := w.ResolveTargetCraft()
 	switch {
 	case !visible:
@@ -1382,7 +1383,7 @@ func quickPlanRows(w *sim.World, selectedBody int) []quickPlanRow {
 	}
 	rows = append(rows, k)
 
-	n := quickPlanRow{key: "N", label: "deorbit onto target site"}
+	n := quickPlanRow{key: "N", label: "deorbit to site"}
 	switch {
 	case !visible:
 		n.reason = "vessel not in this system"
