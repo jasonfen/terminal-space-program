@@ -364,7 +364,7 @@ func TestScaleBarOnTheLaunchView(t *testing.T) {
 			t.Errorf("%dx%d pad: bar %d cells = %s, canvas %.1f", sz[0], sz[1], pad.cells, pad.label, got)
 		}
 		// Pinned zoom (the +/- path): a 50 m/px chase cam reads a bigger bar.
-		w.LaunchZoom = 50
+		w.ActiveCraft().LaunchZoom = 50
 		far, ok := findScaleBar(v.Render(w, sz[0], sz[1]))
 		if !ok || far.metres <= pad.metres {
 			t.Fatalf("%dx%d: zoomed out the bar went %q -> %q, want bigger", sz[0], sz[1], pad.label, far.label)

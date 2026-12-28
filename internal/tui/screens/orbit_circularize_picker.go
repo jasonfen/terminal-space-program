@@ -92,3 +92,14 @@ func OrbitReadyCue(c *spacecraft.Spacecraft) bool {
 	_, apoAltM, _, ok := craftLiveElements(c)
 	return ok && apoAltM > sim.OrbitFloorForCraft(c)
 }
+
+// CircularizeAtOnce reports whether C plants the high-point burn without the
+// card: on the climb, that is wherever the cue is lit, and in the launch view
+// until the low point clears the orbit floor.
+func CircularizeAtOnce(c *spacecraft.Spacecraft, launchView bool) bool {
+	if OrbitReadyCue(c) {
+		return true
+	}
+	_, _, periAltM, ok := craftLiveElements(c)
+	return launchView && ok && periAltM < sim.OrbitFloorForCraft(c)
+}

@@ -1169,13 +1169,27 @@ func TestCCardPicksHighOrLowPoint(t *testing.T) {
 	}
 }
 
-// On the launch screen C plants the high point at once, no card.
-func TestCOnLaunchViewPlantsHighPointAtOnce(t *testing.T) {
-	a, c := circApp(t, 200e3, 600e3, false)
-	a.world.ViewMode = sim.ViewLaunch
-	a.Update(keyRunes("C"))
-	if a.orbitView.CircularizePickerOpen() || len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextApo {
-		t.Errorf("launch view C: card %v nodes %+v", a.orbitView.CircularizePickerOpen(), c.Nodes)
+// In the launch view C plants the high point at once on the climb. Once the low
+// point is at the orbit floor it asks, as on the map, and the card is drawn there.
+func TestCInLaunchViewAsksOnceInOrbit(t *testing.T) {
+	floor := func() float64 { _, c := circApp(t, 200e3, 600e3, false); return sim.OrbitFloorForCraft(c) }()
+	for _, tc := range []struct {
+		peri float64
+		card bool
+	}{{-50e3, false}, {floor - 1e3, false}, {floor + 1, true}, {200e3, true}} {
+		a, c := circApp(t, tc.peri, 600e3, false)
+		if tc.peri < 0 { // on the way up, not under the ground: the same orbit at its high point
+			mu, rp, ra := c.Primary.GravitationalParameter(), c.Primary.RadiusMeters()+tc.peri, c.Primary.RadiusMeters()+600e3
+			c.State.R, c.State.V = c.State.R.Unit().Scale(ra), c.State.V.Unit().Scale(math.Sqrt(mu*(2/ra-2/(rp+ra))))
+		}
+		a.world.ViewMode = sim.ViewLaunch
+		a.Update(keyRunes("C"))
+		if open := a.orbitView.CircularizePickerOpen(); open != tc.card || (len(c.Nodes) == 1) == tc.card {
+			t.Errorf("low point %.0f km: card %v, %d nodes, want card %v", tc.peri/1000, open, len(c.Nodes), tc.card)
+		}
+		if view := ansi.Strip(a.View().Content); strings.Contains(view, "high point  600 km") != tc.card {
+			t.Errorf("low point %.0f km: card drawn %v in the launch view, want %v", tc.peri/1000, !tc.card, tc.card)
+		}
 	}
 }
 

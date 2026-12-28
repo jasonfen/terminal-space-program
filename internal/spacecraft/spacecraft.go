@@ -522,6 +522,10 @@ type Spacecraft struct {
 	// vessel was in the V chase-cam; switching back re-enters V. Transient:
 	// deliberately not in the save or relay wire.
 	LeftInLaunchView bool
+	// LaunchZoom is the player's +/- zoom on this vessel in the launch view, in
+	// metres a dot; 0 is automatic, by altitude. Kept while the vessel lives,
+	// through leaving the view and switching away. Not saved (#1135).
+	LaunchZoom float64
 }
 
 // DockedComponent is a snapshot of one pre-dock craft identity

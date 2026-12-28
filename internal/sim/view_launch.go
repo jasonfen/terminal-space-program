@@ -133,7 +133,6 @@ func (w *World) handleActiveCraftSwitch(newActive *spacecraft.Spacecraft) {
 		w.LaunchMaxQ = 0
 		w.LaunchMaxQAltM = 0
 		w.LaunchTrail = w.LaunchTrail[:0]
-		w.LaunchZoom = 0
 	case !inSession && newLanded && newOnPad:
 		// Fresh inline session: player switched onto a fresh
 		// launchpad-spawned vessel while not in a session. The
@@ -174,7 +173,6 @@ func (w *World) releaseLaunchSession() {
 	w.LaunchMaxQ = 0
 	w.LaunchMaxQAltM = 0
 	w.LaunchTrail = w.LaunchTrail[:0]
-	w.LaunchZoom = 0
 }
 
 // ToggleLaunchView is the launch/surface jump key's whole behaviour
@@ -252,23 +250,24 @@ const LaunchClosestMPerDot = 0.2
 // sim. Floor: LaunchClosestMPerDot. No-op when there's no active craft.
 // v0.11.0+ Slice 1.
 func (w *World) NudgeLaunchZoom(dir int, currentAutoScale float64) {
-	if w.ActiveCraft() == nil || dir == 0 {
+	c := w.ActiveCraft()
+	if c == nil || dir == 0 {
 		return
 	}
-	if w.LaunchZoom <= 0 {
+	if c.LaunchZoom <= 0 {
 		if currentAutoScale > 0 {
-			w.LaunchZoom = currentAutoScale
+			c.LaunchZoom = currentAutoScale
 		} else {
-			w.LaunchZoom = 1.0
+			c.LaunchZoom = 1.0
 		}
 	}
 	if dir > 0 {
-		w.LaunchZoom *= 0.8
+		c.LaunchZoom *= 0.8
 	} else {
-		w.LaunchZoom *= 1.25
+		c.LaunchZoom *= 1.25
 	}
-	if w.LaunchZoom < LaunchClosestMPerDot {
-		w.LaunchZoom = LaunchClosestMPerDot
+	if c.LaunchZoom < LaunchClosestMPerDot {
+		c.LaunchZoom = LaunchClosestMPerDot
 	}
 }
 
@@ -277,7 +276,7 @@ func (w *World) NudgeLaunchZoom(dir int, currentAutoScale float64) {
 // later restore it, sets the sentinel, switches ViewMode, and seeds
 // the rest of the session-scoped state: stamps LaunchT0 to current
 // sim-time (HUD T+ anchor), zeroes LaunchMaxQ, clears the breadcrumb
-// trail, resets LaunchZoom to auto. Idempotent guard lives in the
+// trail. The zoom is the vessel's own and stays. Idempotent guard lives in the
 // caller (tickLaunchView checks !LaunchSessionActive).
 //
 // PrevViewMode is captured through baseProjection, so it always holds a
@@ -311,7 +310,6 @@ func (w *World) routeToLaunchView() {
 	w.LaunchMaxQ = 0
 	w.LaunchMaxQAltM = 0
 	w.LaunchTrail = w.LaunchTrail[:0]
-	w.LaunchZoom = 0
 }
 
 // MissionElapsed is the active vessel's time since its liftoff (T+), which a
