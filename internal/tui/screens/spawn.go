@@ -29,7 +29,7 @@ type SpawnCraft struct {
 	loadoutIdx   int
 	find         findLine               // step 1's `/` find
 	systemName   string                 // set by Reset; names the default launch pad
-	posMode      spawnPosMode           // v0.9.2+: tri-state — orbit / alongside / launchpad
+	posMode      spawnPosMode           // v0.9.2+: tri-state — orbit / launchpad / alongside
 	parentBodies []bodies.CelestialBody // populated by Reset
 	parentIdx    int
 
@@ -177,8 +177,8 @@ type spawnPosMode int
 
 const (
 	posOrbit     spawnPosMode = iota // pre-v0.8.3 default — circular orbit
-	posAlongside                     // v0.8.3+ — 25 m port to port ahead of the active vessel (ADR 0053)
 	posLaunchpad                     // v0.9.2+ — surface co-rotating, altitude 0
+	posAlongside                     // v0.8.3+ — 25 m port to port ahead of the active vessel (ADR 0053)
 )
 
 // The ALTITUDE field (ADR 0044 / S4) is a typed number of whole
