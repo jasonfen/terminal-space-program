@@ -53,6 +53,7 @@ func integrateLanded(w *World, c *spacecraft.Spacecraft, simDelta time.Duration)
 	lat, lon := c.SurfaceLatLon()
 	c.State.R, c.State.V = surfacePointState(c.Primary, lat, lon, w.Clock.SimTime)
 	c.State.M = c.TotalMass()
+	Recenter(c) // on the ground: no offset
 
 	// v0.10.0: a landed craft is rigidly bolted to the pad pointing
 	// per its AttitudeMode; as it co-rotates with the body its nose
@@ -156,7 +157,9 @@ func (w *World) canLiftOff(c *spacecraft.Spacecraft) bool {
 // the zero of the Flight Recorder's T+ clock; a soft-landed craft (OnPad
 // already false) lifting again stamps nothing.
 func (w *World) leavePad(c *spacecraft.Spacecraft) {
+	Recenter(c) // State.R is the surface point; from here on it is the center of mass
 	c.Landed = false
+	Recenter(c)
 	if c.OnPad {
 		c.OnPad = false
 		c.LiftoffSimTime = w.Clock.SimTime

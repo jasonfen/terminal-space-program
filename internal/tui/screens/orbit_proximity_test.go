@@ -927,6 +927,7 @@ func TestProximityHullPositionsMatchLVLHAnchors(t *testing.T) {
 	big := []spacecraft.Stage{{LaunchSpriteRowsPx: 400, LaunchSpriteWidthPx: 4, Color: "#112233"}}
 	active.Stages = big
 	w.Crafts[1].Stages = big
+	active.Com, w.Crafts[1].Com = spacecraft.ComOffset{}, spacecraft.ComOffset{}
 
 	v := newProximityTestView(t, 104, 24)
 	v.Render(w, 0, 104, 24)
@@ -1105,7 +1106,7 @@ func proxHullCanvas(t *testing.T, stages []spacecraft.Stage, pxPerM float64) (*O
 	v.canvas.SetScale(pxPerM)
 	v.canvas.Center(orbital.Vec3{})
 	shown := false
-	if !v.drawProximityHull(&shown, &spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: orbital.Vec3{Y: 1}}, orbital.Vec3{}) {
+	if !v.drawProximityHull(&shown, &spacecraft.Spacecraft{Stages: stages, CurrentAttitudeDir: orbital.Vec3{Y: 1}, Com: spacecraft.ComOffset{Set: true}}, orbital.Vec3{}) { // State.R at the engine end
 		t.Fatal("drawProximityHull refused the stack")
 	}
 	px, py, _ := v.canvas.Project(orbital.Vec3{})
@@ -1268,6 +1269,8 @@ func TestUndockReleasesPieceWhereTheSeamDrewIt(t *testing.T) {
 		}
 		axis := comp.CurrentAttitudeDir.Unit()
 		h := buildTurnedHull(comp)
+		base, _ := sim.HullBase(comp)
+		h.shift(-base, 0) // read from the stack's engine end, the lead's
 		joint := h.rounds[len(h.rounds)-1]
 		if joint.color != dockSeamColor() {
 			t.Fatalf("%s: the last piece is %s, want the joint", c.name, joint.color)
@@ -1286,7 +1289,7 @@ func TestUndockReleasesPieceWhereTheSeamDrewIt(t *testing.T) {
 			t.Fatalf("%s: undock failed", c.name)
 		}
 		lead, rel := w.Crafts[0], w.Crafts[1]
-		at := rel.State.R.Sub(lead.State.R).Dot(axis) // the released piece's anchor along the stack
+		at := rel.EngineEnd().Sub(lead.EngineEnd()).Dot(axis) // the released piece's anchor along the stack
 		relLen := sim.PortGeometryOf(rel.Stages, rel.CurrentAttitudeDir).NoseM
 		// The piece points back down the stack: its hull runs from its anchor's
 		// half-row inset down to the anchor less its length plus the inset.
@@ -1338,8 +1341,8 @@ func boxScene(t *testing.T, own, tgt string, off orbital.Vec3, zoom float64) (*O
 	v.userZoom = zoom
 	v.Render(w, 0, DesignWidth, DesignHeight)
 	st, _ := w.ProximityState()
-	tp := hullProbe(v, st, st.TargetWorld, w.Crafts[1].CurrentAttitudeDir)
-	op := hullProbe(v, st, st.CraftWorld, w.ActiveCraft().CurrentAttitudeDir)
+	tp := hullProbe(v, st, st.Target.EngineEnd(st.TargetWorld), w.Crafts[1].CurrentAttitudeDir)
+	op := hullProbe(v, st, st.Own.EngineEnd(st.CraftWorld), w.ActiveCraft().CurrentAttitudeDir)
 	return v, w, st, tp, op
 }
 
@@ -1364,7 +1367,7 @@ func TestProximityHullBoxOnlyBeyondTheRadiiSum(t *testing.T) {
 		{"60 m deep: box, no range gate", orbital.Vec3{Z: 60}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			v, _, st, tp, _ := boxScene(t, "dragon-crew", "dragon-cargo", c.off, 6)
+			v, _, st, tp, _ := boxScene(t, "dragon-crew", "dragon-cargo", c.off, 4) // the entry fit starts closer than the engine ends did, so 4 is the old 6
 			if !v.proxTargetSpriteShown {
 				t.Fatal("setup: the target hull must clear the sprite switch")
 			}
@@ -1402,7 +1405,7 @@ func TestProximityHullBoxIsADottedOutlineInTargetGreen(t *testing.T) {
 	}
 	dark := 0
 	for i := 1; i < 40; i++ {
-		px, py, _ := v.canvas.Project(st.TargetWorld.Add(along.Scale(tail + (head-tail)*float64(i)/40)).Add(across.Scale(u)))
+		px, py, _ := v.canvas.Project(st.Target.EngineEnd(st.TargetWorld).Add(along.Scale(tail + (head-tail)*float64(i)/40)).Add(across.Scale(u)))
 		if !v.canvas.SubPixelSet(px, py) {
 			dark++
 		}
@@ -1680,7 +1683,7 @@ func TestProximityEveryDockSeamShowsFromTheFirstViewIn(t *testing.T) {
 				t.Fatalf("setup: %d joints with %d visitors", len(seams), i)
 			}
 			for k, sm := range seams {
-				at := st.CraftWorld.Add(st.Own.Axis.Scale(sm.PointU)).Add(st.Own.Side.Scale(sm.PointL))
+				at := st.Own.EngineEnd(st.CraftWorld).Add(st.Own.Axis.Scale(sm.PointU)).Add(st.Own.Side.Scale(sm.PointL))
 				col, row, on := v.canvasCell(at)
 				if !on {
 					continue // zoomed past it
@@ -1834,7 +1837,7 @@ func TestDockedViewIsCentredOnTheNewestSeam(t *testing.T) {
 		sx, sy := stackDirScreen(st.Own.Axis, basis)
 		along := basis.X.Scale(sx).Add(basis.Y.Scale(sy))
 		across := basis.X.Scale(st.Own.Side.Dot(basis.X)).Add(basis.Y.Scale(st.Own.Side.Dot(basis.Y))).Unit()
-		joint := st.CraftWorld.Add(along.Scale(s.PointU)).Add(across.Scale(s.PointL))
+		joint := st.Own.EngineEnd(st.CraftWorld).Add(along.Scale(s.PointU)).Add(across.Scale(s.PointL))
 		d := proximityGateRingCentre(st).Sub(joint).Norm()
 		if d > 0.5 { // the straight chain (equal case) is 0.00 m
 			t.Errorf("%s: the docked view is centred %.2f m from the newest joint", tc.name, d)

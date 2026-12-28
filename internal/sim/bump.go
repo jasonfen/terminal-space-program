@@ -69,20 +69,21 @@ func bumpKey(a, b *spacecraft.Spacecraft) [2]uint64 {
 }
 
 // hullSegment is a vessel's hull as the axis segment from the tail of the
-// bottom row to the drawn nose, plus its width. State.R is the bottom of
-// the stack (dockport.go), and a hull spans -half a row to L - half a row
+// bottom row to the drawn nose, plus its width. The stack is laid out from its
+// engine end (dockport.go), and a hull spans -half a row to L - half a row
 // along the axis.
 func hullSegment(c *spacecraft.Spacecraft) (p0, p1 orbital.Vec3, width float64, ok bool) {
 	return hullSegmentOf(c.State.R, VesselPortGeometry(c))
 }
 
-// hullSegmentOf is hullSegment for a hull given as a position (the stack
-// bottom) and its derived geometry, so a ghost's reported hull and the
+// hullSegmentOf is hullSegment for a hull given as a position and its derived
+// geometry, so a ghost's reported hull and the
 // Proximity scene read the same segment.
 func hullSegmentOf(r orbital.Vec3, g PortGeometry) (p0, p1 orbital.Vec3, width float64, ok bool) {
 	if !g.Known || g.NoseM <= 0 {
 		return orbital.Vec3{}, orbital.Vec3{}, 0, false
 	}
+	r = g.EngineEnd(r)
 	p0 = r.Sub(g.Axis.Scale(dockPortTipInsetM))
 	p1 = r.Add(g.Axis.Scale(g.NoseM - dockPortTipInsetM))
 	return p0, p1, g.WidthM, true
@@ -203,8 +204,8 @@ func segPairGap(a, b hullSeg) float64 {
 }
 
 // HullDistanceM is the gap between two hulls' SURFACES: how far apart the
-// vessels ARE, as opposed to how far apart their anchors are (State.R is the
-// BOTTOM of a stack, so a 55 m stack's nose is 55 m from its anchor; ADR 0053
+// vessels ARE, as opposed to how far apart their anchors are (State.R is
+// inside a stack, so a 55 m stack's nose is tens of metres from it; ADR 0053
 // decision 8's "inside 50 m" is a statement about the hulls, review finding
 // 4). It is the one measure behind every "near another hull" rule: the warp
 // cap, the bump scan, the Proximity ring, the need reminders and the chip's

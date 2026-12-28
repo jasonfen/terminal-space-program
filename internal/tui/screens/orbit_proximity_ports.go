@@ -375,6 +375,7 @@ func (v *OrbitView) drawProximityHullBox(shown *bool, heightCells float64, ancho
 	sx, sy := stackDirScreen(attitude, basis)
 	along := attitude.Unit() // as long as the camera sees it
 	across := basis.X.Scale(-sy).Add(basis.Y.Scale(sx))
+	anchor = pg.EngineEnd(anchor)
 	tail := -sim.DockPortTipInsetM()
 	head, half := pg.NoseM+tail, pg.WidthM/2
 	corner := func(a, u float64) orbital.Vec3 {

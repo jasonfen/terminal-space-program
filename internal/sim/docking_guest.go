@@ -112,7 +112,7 @@ func (w *World) UndockGuest(compositeIdx int, guestOwner string, guestCraftID ui
 	// Rebuild the guest craft from its first component's identity + the
 	// peeled live stages, at the composite's current state. restoreComponentCraft
 	// backfills a command source + syncs the flat mirrors from Stages[0].
-	restored := w.restoreComponentCraft(c, guestComps[0], payloadStages, c.State.R, c.State.V)
+	restored := w.restoreComponentCraft(c, guestComps[0], payloadStages, c.EngineEnd(), c.State.V)
 	restored.ID = guestCraftID // return home with the same stable identity
 	if len(guestComps) > 1 {
 		// A multi-part guest keeps its parts and its own mate tree: re-root at its first
@@ -138,6 +138,8 @@ func (w *World) UndockGuest(compositeIdx int, guestOwner string, guestCraftID ui
 	}
 	c.SyncFields()
 	c.State.M = c.TotalMass()
+	Recenter(c)
+	Recenter(restored) // its mates are on: the engine end stays
 	return restored, true
 }
 
@@ -165,7 +167,7 @@ func (w *World) ReleaseGuestOnlyStack(idx int, guestCraftID uint64) (*spacecraft
 		return nil, false
 	}
 	c := w.Crafts[idx]
-	restored := w.restoreComponentCraft(c, c.DockedComponents[0], append([]spacecraft.Stage(nil), c.Stages...), c.State.R, c.State.V)
+	restored := w.restoreComponentCraft(c, c.DockedComponents[0], append([]spacecraft.Stage(nil), c.Stages...), c.EngineEnd(), c.State.V)
 	restored.ID = guestCraftID
 	if len(c.DockedComponents) > 1 {
 		restored.DockedComponents = append([]spacecraft.DockedComponent(nil), c.DockedComponents...)

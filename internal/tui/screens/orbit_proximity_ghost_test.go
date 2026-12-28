@@ -24,11 +24,11 @@ func ghostOf(w *sim.World, v *spacecraft.Spacecraft) sim.Ghost {
 	g := sim.VesselPortGeometry(v)
 	gh := sim.Ghost{
 		Owner: proxGhostOwner, CraftID: 9, Handle: "pal", Name: v.Name, PrimaryID: v.Primary.ID,
-		RelPos: v.State.R, Vel: v.State.V,
-		Pos:      w.BodyPosition(v.Primary).Add(v.State.R),
+		RelPos: v.EngineEnd(), Vel: v.State.V,
+		Pos:      w.BodyPosition(v.Primary).Add(v.EngineEnd()),
 		Attitude: g.Axis, NoseM: g.NoseM, WidthM: g.WidthM,
 	}
-	for _, p := range g.Ports {
+	for _, p := range sim.ReportPorts(v) {
 		gh.Ports = append(gh.Ports, sim.GhostPort{OffsetM: p.OffsetM, Name: p.Name})
 	}
 	return gh

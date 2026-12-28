@@ -224,7 +224,7 @@ func snapshotWorld(w *sim.World) ([]craftKey, []CraftState) {
 			Glyph:   c.Glyph,
 			System:  system,
 			Primary: c.Primary.ID,
-			R:       c.State.R,
+			R:       c.EngineEnd(), // #1176: a report carries the engine end, V the center of mass's
 			V:       c.State.V,
 			Landed:  onGround,
 

@@ -42,7 +42,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 		Isp:                c.Isp,
 		Thrust:             c.Thrust,
 		PrimaryID:          c.Primary.ID,
-		R:                  vec3From(c.State.R),
+		R:                  vec3From(c.EngineEnd()), // #1176: a save carries the engine end
 		V:                  vec3From(c.State.V),
 		M:                  c.State.M,
 		Monoprop:           c.Monoprop,
@@ -413,6 +413,7 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 	// fix) records components that still claim the dropped stages; trim them
 	// so the loaded composite tiles its stack.
 	c.ReconcileDockedComponents()
+	sim.PlaceEngineEnd(c, c.State.R) // #1176: wc.R is the engine end; the stack and nose are complete here
 	// v0.8.1+: per-craft Nodes / ActiveBurn loaded directly from each Craft
 	// entry.
 	for _, n := range wc.Nodes {

@@ -132,7 +132,7 @@ func (w *World) undockSplit(idx int, batch bool) bool {
 		} else {
 			stages = w.legacyComponentStages(c, comp, totalCapFuel, totalCapMono)
 		}
-		r, v, att := c.State.R, c.State.V, c.CurrentAttitudeDir
+		r, v, att := c.EngineEnd(), c.State.V, c.CurrentAttitudeDir
 		if i > 0 {
 			// Where this component's bottom row was drawn: the composite
 			// sprite reflects it, so its row 0 sits at the TOP of its block.
@@ -158,6 +158,7 @@ func (w *World) undockSplit(idx int, batch bool) bool {
 				s.CurrentAttitudeDir = axis
 			}
 		}
+		PlaceEngineEnd(s, r)
 		restored = append(restored, s)
 	}
 
@@ -355,7 +356,8 @@ func progradeUnit(c *spacecraft.Spacecraft) orbital.Vec3 {
 }
 
 // restoreComponentCraft synthesizes a standalone *Spacecraft from a docked
-// component and the LIVE stages peeled off the composite, placed at (r, v).
+// component and the LIVE stages peeled off the composite, its engine end at r
+// and its velocity v. A caller that gives it a nose or mates places it again.
 // Shared by Undock (releases every component) and Deploy (pops the top
 // payload). v0.23 / ADR 0028.
 //
@@ -388,6 +390,7 @@ func (w *World) restoreComponentCraft(c *spacecraft.Spacecraft, comp spacecraft.
 	spacecraft.EnsureCommandSource(s)
 	s.SyncFields()
 	s.State.M = s.TotalMass()
+	PlaceEngineEnd(s, r)
 	return s
 }
 
@@ -473,7 +476,7 @@ func (w *World) Deploy(idx int) bool {
 
 	radialOut := radialOutUnit(c)
 	released := w.restoreComponentCraft(c, top, payloadStages,
-		c.State.R.Add(radialOut.Scale(deploySeparationM)),
+		c.EngineEnd().Add(radialOut.Scale(deploySeparationM)),
 		c.State.V.Add(radialOut.Scale(deployPushVMS)))
 	// Unique slate name (Relay Comsat-1, -2, …) so a constellation of identical
 	// payloads stays distinguishable in target-cycle / HUD — every other spawn
@@ -492,6 +495,7 @@ func (w *World) Deploy(idx int) bool {
 	}
 	c.SyncFields()
 	c.State.M = c.TotalMass()
+	Recenter(c)
 
 	w.Crafts = append(w.Crafts, released)
 	// The carrier keeps flying — no SetActiveCraftIdx, no StopManualBurn:
@@ -826,7 +830,7 @@ func (w *World) fuseComposite(lead, drop int) (*spacecraft.Spacecraft, int, bool
 }
 
 // fuseCompositeAt is fuseComposite with the composite's position chosen:
-// atCentroid=false keeps the LEAD's State.R (ADR 0053 "Settled here" item 1:
+// atCentroid=false keeps the LEAD's engine end (ADR 0053 "Settled here" item 1:
 // the hulls stay where they were, no jump to a mass centroid a stack length
 // away), the rule both the local dock and the cross-player guest dock
 // (DockGuestCraft) follow; true is the legacy mass-weighted centroid, kept
@@ -1001,6 +1005,7 @@ func (w *World) fuseCompositeWith(lead, drop int, atCentroid bool, pc *portChoic
 	// ADR 0063 §4: the drop's block starts here, whichever vessel led.
 	composite.NewestSeam = len(leadComps)
 	composite.DockedComponents = matedComponents(leadComps, dropComps, pc)
+	Recenter(&composite) // the lead's hull stays, the position moves to the pair's center of mass
 
 	w.Crafts[lead] = &composite
 	// Player ends up on the composite regardless of which slot they were

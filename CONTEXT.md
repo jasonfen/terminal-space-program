@@ -2063,8 +2063,8 @@ debris stages, not latched. Three terms, all required on the same tick:
 
 - **Port range**: port to port within 0.5 m.
 - **Docking Velocity**: relative speed under 0.1 m/s, read at the ports: the
-  velocity of each port point (the stack bottom's velocity plus the
-  attitude-rate term, since a stack pivots about its bottom), the same
+  velocity of each port point (the vessel's velocity plus the
+  attitude-rate term, since a stack pivots about its center of mass), the same
   number as the chip's `rel speed:` and `closing:` and the Proximity ring.
 - **Alignment**: the two noses within 4° of pointing at each other, read on
   the chip as `misalign:` (see **Misalign**); the lateral miss across the

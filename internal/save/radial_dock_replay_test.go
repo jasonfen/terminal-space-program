@@ -15,6 +15,10 @@ import (
 // and the hulls used to touch 0.5 m before the port, bumping at 11:27:53 at
 // 0.012 m/s, with the 0.5 m dock gate not yet holding. Now the approach does
 // not bump (the aim is not saved, radial 2 was inferred from the recording).
+// One pulse is added to the recording, in at 11:24:20: the station turns at
+// 8.2e-4 rad/s, and about its center of mass instead of its engine end (#1176)
+// its side port came at the tug 4 mm/s slower, which left the recorded flight
+// 2.3 m short at 11:28.
 // Redundant with: none.
 func TestReplayOfTheRadialDockFlightDoesNotBump(t *testing.T) {
 	type pulse struct {
@@ -22,7 +26,7 @@ func TestReplayOfTheRadialDockFlightDoesNotBump(t *testing.T) {
 		m  spacecraft.BurnMode
 	}
 	up, l, r, in, out := spacecraft.BurnPortUp, spacecraft.BurnPortLeft, spacecraft.BurnPortRight, spacecraft.BurnPortIn, spacecraft.BurnPortOut
-	ps := []pulse{{"11:19:06", up}, {"11:20:49", r}, {"11:21:28", up}, {"11:24:41", up}, {"11:25:26", out}, {"11:25:32", out}, {"11:25:45", in}, {"11:26:06", l}, {"11:26:08", l}, {"11:26:31", r}, {"11:26:37", r}, {"11:27:48", l}}
+	ps := []pulse{{"11:19:06", up}, {"11:20:49", r}, {"11:21:28", up}, {"11:24:20", in}, {"11:24:41", up}, {"11:25:26", out}, {"11:25:32", out}, {"11:25:45", in}, {"11:26:06", l}, {"11:26:08", l}, {"11:26:31", r}, {"11:26:37", r}, {"11:27:48", l}}
 	w, err := Load("testdata/radial_dock_playtest_20261203.json")
 	if err != nil {
 		t.Fatal(err)

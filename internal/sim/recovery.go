@@ -627,7 +627,7 @@ func (w *World) recoverySlack(c *spacecraft.Spacecraft, fuel, warm float64, risi
 func (w *World) recoverySlackAt(c *spacecraft.Spacecraft, thr, fuel, warm float64, rising bool, coast, probeAhead float64) (slack, dv float64, risen bool, err error) {
 	st := c.Stages[0]
 	st.FuelMass = fuel
-	if thr > 0 && c.Stages[0].LandingThrottle > 0 && c.Stages[0].LandingThrottle < thr && heavyAfterBoostback(buildJettisonedCraft([]spacecraft.Stage{st}, c), c.State, probeAhead) {
+	if thr > 0 && c.Stages[0].LandingThrottle > 0 && c.Stages[0].LandingThrottle < thr && heavyAfterBoostback(buildJettisonedCraft([]spacecraft.Stage{st}, c, c.EngineEnd()), c.State, probeAhead) {
 		return 0, 0, rising, errRecoveryHeavy
 	}
 	if thr > 0 {
@@ -641,12 +641,13 @@ func (w *World) recoverySlackAt(c *spacecraft.Spacecraft, thr, fuel, warm float6
 	if !ok {
 		return 0, 0, rising, ErrDeorbitNoSite
 	}
-	b := buildJettisonedCraft([]spacecraft.Stage{st}, c)
+	b := buildJettisonedCraft([]spacecraft.Stage{st}, c, c.EngineEnd())
 	if recoveryTooHeavy(b) {
 		return 0, 0, rising, errRecoveryHeavy
 	}
 	w.recoverySolves++ // the solve itself, not the weight test
 	b.State = c.State
+	PlaceEngineEnd(b, c.EngineEnd())
 	b.State.M = b.TotalMass()
 	mu := b.Primary.GravitationalParameter()
 	lead := boostbackLead(b) + coast
@@ -687,7 +688,7 @@ func (w *World) recoverySlackAuto(c *spacecraft.Spacecraft, fuel float64, rt *re
 			}
 			st.LandingThrottle = thr
 		}
-		b := buildJettisonedCraft([]spacecraft.Stage{st}, c)
+		b := buildJettisonedCraft([]spacecraft.Stage{st}, c, c.EngineEnd())
 		if recoveryTooHeavy(b) {
 			continue
 		}

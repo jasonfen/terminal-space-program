@@ -1027,7 +1027,8 @@ func TestOneBurnProfileAtTheContactSpeed(t *testing.T) {
 			t.Fatal(err)
 		}
 		up := c.State.R.Unit()
-		c.State.R = up.Scale(c.Primary.RadiusMeters() + 100)
+		c.CurrentAttitudeDir = up
+		PlaceEngineEnd(c, up.Scale(c.Primary.RadiusMeters()+100))
 		c.State.V = up.Scale(-tc.down).Add(physics.AtmosphereOmega(c.Primary).Cross(c.State.R))
 		lat, lon, _, _ := w.apTarget(c)
 		f := apFrameOf(c)
@@ -1045,6 +1046,7 @@ func dragonFromOrbit(t *testing.T, body string, altM float64) (*World, *spacecra
 	w, c := entryWorld(t, "", body, "Dragon", altM, true)
 	c.Stages = c.Stages[len(c.Stages)-1:]
 	c.SyncFields()
+	Recenter(c) // before N plans from this state
 	return w, c
 }
 
