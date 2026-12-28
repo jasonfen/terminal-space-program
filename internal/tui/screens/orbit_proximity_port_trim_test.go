@@ -85,7 +85,7 @@ func TestHelpDockingArrowsRowQuotesTheSteps(t *testing.T) {
 	var rows [][2]string
 	for _, s := range helpSections {
 		if strings.HasPrefix(s.header, "DOCKING") {
-			rows = s.rows
+			rows = s.rows()
 		}
 	}
 	var text string

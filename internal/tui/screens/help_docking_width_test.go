@@ -14,11 +14,11 @@ func TestHelpDockingPageIsFifteenRowsWithCenterline(t *testing.T) {
 			page = s
 		}
 	}
-	if len(page.rows) != 15 {
-		t.Errorf("DOCKING page has %d rows, want 15", len(page.rows))
+	if len(page.rows()) != 15 {
+		t.Errorf("DOCKING page has %d rows, want 15", len(page.rows()))
 	}
 	found := false
-	for _, r := range page.rows {
+	for _, r := range page.rows() {
 		found = found || r[0] == "centerline"
 	}
 	if !found {

@@ -229,7 +229,7 @@ func TestSpawnFormArrowsRowNamesFrozenEllipse(t *testing.T) {
 	// Its own row, not a tail on the first: F1 truncates a row to the width,
 	// and at the 140x40 Design Size the tail would be cut off.
 	const want = "frozen ellipse (1,748 x 17,409 km, 57°, 30 h); spawns slot a fifth of a lap apart"
-	if !strings.Contains(f1, "← / → at the Moon one step past the ceiling is the "+want) {
+	if !strings.Contains(f1, "← / → at the Moon one step past the ceiling: "+want) {
 		t.Error("F1 SPAWN FORM page lacks the Moon row")
 	}
 	if !strings.Contains(string(doc), "| `←` / `→` at the Moon | One step past the ceiling is the "+want+" |") {
@@ -254,8 +254,8 @@ func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 		"q (SITE) in SITE: guidance nose (Site+ brake), up in final; throttle stays yours; arrows trim; N flies it all",
 		"arrows (Site+ auto) under N: ←/→ aim short/long, ↑/↓ left/right; 1 km, 250 m inside 50 km, 25 m inside 5 km; alt ≤10 m; | clears",
 		"reset pitch trim and heading trim to 0 (in PORT, the port-face trims; Site+ auto: the aim)",
-		"e (SITE) in SITE: hold straight up (Site−), no guidance; under N, e sinks",
-		"e / q (Site+ auto) under N, approach and final: e sinks 1 m/s slower, q faster; z x Z X take the throttle",
+		"e (SITE) in SITE: hold straight up (Site−), no guidance; under N e sinks in approach and final, else ends N",
+		"e / q (Site+ auto) under N, approach and final: e sinks 1 m/s slower, q faster (booster: e ends N); z x Z X throttle",
 		"q e w s a d (rcs) in SITE with RCS armed: pulse fwd / back, up / down, left / right; refused under N, free under q",
 		"r engine: main / rcs; a Dragon also has superdraco (landing burn, N uses it either way)",
 		"alt+e / alt+q under Site+ auto, approach and final: the same sink steps, 0.3 m/s a press",
@@ -345,12 +345,19 @@ func TestHelpSpaceRowSaysNothingAtADockingJoint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	doc, err := os.ReadFile("../../../docs/controls.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// #1225 moved the joint rule off the one-line F1 row.
+	if want := "Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`"; !strings.Contains(string(doc), want) {
+		t.Errorf("docs/controls.md lacks %q", want)
+	}
 	// the other F1 rows ADR 0074 changed read help.go for the same reason
 	for _, want := range []string{
-		"never parts docked vessels (U does): there it does nothing, says nothing, and the box shows no [space]",
 		"stations; HALO has four; not launchers, stages, comsats",
 		"a docked stack keeps its free ports; a loaded carrier has none; [t] picks one; the title counts +3 docked",
-		"S-IVB alone; friend's: you free theirs",
+		"or S-IVB only; on a friend's stack U frees your vessel",
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("help.go lacks %q", want)

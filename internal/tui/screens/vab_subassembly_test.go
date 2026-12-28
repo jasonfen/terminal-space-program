@@ -506,7 +506,7 @@ func TestVABSubassemblyRowsInF1AndDocs(t *testing.T) {
 	rows := map[string]string{}
 	for _, sec := range helpSections {
 		if sec.header == "VEHICLE ASSEMBLY (VAB)" {
-			for _, r := range sec.rows {
+			for _, r := range sec.rows() {
 				rows[r[0]] = r[1]
 			}
 		}
@@ -533,7 +533,7 @@ func TestVABBuiltInRowsInF1AndDocs(t *testing.T) {
 	rows := map[string]string{}
 	for _, sec := range helpSections {
 		if sec.header == "VEHICLE ASSEMBLY (VAB)" {
-			for _, r := range sec.rows {
+			for _, r := range sec.rows() {
 				rows[r[0]] = r[1]
 			}
 		}
