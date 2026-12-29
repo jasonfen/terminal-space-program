@@ -40,6 +40,8 @@ type SavesScreen struct {
 	// fromNaming: the overwrite card came from typing a taken name, so its
 	// way out goes back to the name box.
 	fromNaming bool
+	// suggested is set while the name box holds an untouched suggestion.
+	suggested bool
 
 	// input is the shared name-entry field (Save-As + rename), the
 	// same bubbles/textinput the maneuver form uses.
@@ -246,6 +248,10 @@ func (sc *SavesScreen) HandleKey(msg tea.KeyPressMsg) SavesCommand {
 			}
 			return SavesCommand{Kind: SavesActionRename, ID: sc.pendingID, Name: name}
 		default:
+			if sc.suggested && msg.Text != "" {
+				sc.input.SetValue("") // typing replaces the suggestion
+			}
+			sc.suggested = false
 			var cmd tea.Cmd
 			sc.input, cmd = sc.input.Update(msg)
 			_ = cmd // cursor-blink command dropped — static cursor is fine here
@@ -458,9 +464,11 @@ func (sc *SavesScreen) cardPicked(row int) SavesCommand {
 }
 
 // beginNaming enters a name-entry state with the input prefilled and
-// focused, cursor at the end so typing appends.
+// focused, cursor at the end. Typing adds to a name being renamed and
+// replaces a new save's suggestion.
 func (sc *SavesScreen) beginNaming(state savesState, prefill string) {
 	sc.state = state
+	sc.suggested = state == savesStateNameNew
 	st := sc.input.Styles()
 	st.Focused.Text = lipgloss.NewStyle()
 	if state == savesStateNameNew {

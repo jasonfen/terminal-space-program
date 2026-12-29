@@ -696,3 +696,27 @@ func TestManeuverPlannerFollowsLook(t *testing.T) {
 		}
 	}
 }
+
+// TestManeuverNumberBoxesTakeNumbersOnly: Δv takes digits and one point,
+// throttle digits only.
+func TestManeuverNumberBoxesTakeNumbersOnly(t *testing.T) {
+	m := NewManeuver(Theme{})
+	for _, box := range []struct {
+		focus int
+		want  string
+	}{{2, "12.5"}, {3, "125"}} {
+		m.focus = box.focus
+		m.applyFocus()
+		in := &m.dvInput
+		if box.focus == 3 {
+			in = &m.throttleInput
+		}
+		in.SetValue("")
+		for _, k := range []string{"m", "1", "n", "2", ".", "5", ".", "-", "R"} {
+			m.HandleKey(keyRunes(k), nil)
+		}
+		if got := in.Value(); got != box.want {
+			t.Errorf("box %d = %q, want %q", box.focus, got, box.want)
+		}
+	}
+}

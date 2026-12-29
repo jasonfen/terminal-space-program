@@ -645,3 +645,37 @@ func TestSavesNewRowStandsOut(t *testing.T) {
 		t.Errorf("the name is not typed in the New save row's place\n%s", out)
 	}
 }
+
+// TestSavesTypingReplacesSuggestedName: the first character typed replaces a
+// new save's suggested name; after an edit key it adds to it, and a rename
+// always adds to the old name.
+func TestSavesTypingReplacesSuggestedName(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		keys []tea.KeyPressMsg
+		want string
+	}{
+		{"typed", []tea.KeyPressMsg{keyRunes("m"), keyRunes("o")}, "mo"},
+		{"edited first", []tea.KeyPressMsg{{Code: tea.KeyBackspace}, keyRunes("X")}, "DescenX"},
+	} {
+		sc := NewSavesScreen(savesTheme())
+		sc.Open(SavesModeSave, savesFixture(), "Descent")
+		sc.HandleKey(keyEnter)
+		for _, k := range tc.keys {
+			sc.HandleKey(k)
+		}
+		if got := sc.input.Value(); got != tc.want {
+			t.Errorf("%s: name box = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	sc := NewSavesScreen(savesTheme())
+	sc.Open(SavesModeSave, savesFixture(), "Descent")
+	sc.HandleKey(keyEnter)
+	sc.HandleKey(keyEsc) // leave the suggestion untouched, then rename
+	sc.Open(SavesModeLoad, savesFixture(), "")
+	sc.HandleKey(keyRunes("r"))
+	sc.HandleKey(keyRunes("2"))
+	if got := sc.input.Value(); got != "Apollo run2" {
+		t.Errorf("rename box = %q, want the old name kept", got)
+	}
+}
