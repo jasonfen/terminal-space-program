@@ -108,7 +108,14 @@ func (v *OrbitView) buildNavigationBox(w *sim.World) []string {
 		horizLabel = v.theme.Alert.Render(horizLabel)
 	}
 
-	apPeRow := chipRow2(navigationCols, readout.LabelAp, apCell, readout.LabelPe, peCell)
+	// An Ap cell too wide for its column has already pushed Pe: off the value
+	// column, so the row closes Pe:'s padding: with two countdowns and two plan
+	// arrows the box otherwise reaches the left column at the Design Size.
+	apPeCols := navigationCols
+	if lipgloss.Width(chipRowAt(readout.LabelAp, apCell, apPeCols.value1)) >= apPeCols.label2 {
+		apPeCols.gap2 = 0
+	}
+	apPeRow := chipRow2(apPeCols, readout.LabelAp, apCell, readout.LabelPe, peCell)
 	v.recordApsisButtons(apPeRow)
 	return []string{
 		title,

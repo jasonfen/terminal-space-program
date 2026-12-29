@@ -606,6 +606,9 @@ func (m *Maneuver) HandleKey(msg tea.KeyPressMsg, nodes []sim.ManeuverNode) (tea
 		}
 		return cmd, true
 	}
+	if msg.Text != "" && !m.takesText(msg.Text) {
+		return nil, false
+	}
 	var cmd tea.Cmd
 	switch m.focus {
 	case 2:
@@ -717,6 +720,15 @@ func (m *Maneuver) parsedThrottle() float64 {
 		return 1
 	}
 	return t
+}
+
+// takesText reports whether the focused number box takes the typed text:
+// digits, and for Δv one decimal point.
+func (m *Maneuver) takesText(s string) bool {
+	if s == "." {
+		return m.focus == 2 && !strings.Contains(m.dvInput.Value(), ".")
+	}
+	return strings.Trim(s, "0123456789") == ""
 }
 
 func (m *Maneuver) parsedDV() float64 {

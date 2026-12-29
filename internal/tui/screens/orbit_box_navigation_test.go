@@ -16,6 +16,7 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/physics"
+	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -294,6 +295,59 @@ func TestNavigationBoxWidthAtDesignSizeWithPlan(t *testing.T) {
 	assertNoChipRectOverlaps(t, v.chipRects)
 	if !strings.Contains(out, "node:") {
 		t.Errorf("ENGINE's node: row missing/clobbered once NAVIGATION carries a wide plan:\n%s", out)
+	}
+}
+
+// TestNavigationBoxClearOfLeftColumnOnMoonCoast: at the Design Size, on the
+// coast after the default flight's departure burn, the Ap/Pe row carries two
+// countdowns and two plan arrows and must still leave the left column a gap.
+func TestNavigationBoxClearOfLeftColumnOnMoonCoast(t *testing.T) {
+	w, err := sim.NewWorld()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.OpenFreshGame()
+	moon := -1
+	for i, b := range w.System().Bodies {
+		if b.ID == "moon" {
+			moon = i
+		}
+	}
+	w.SetTargetBody(moon)
+	if _, err := w.PlanTransfer(moon); err != nil {
+		t.Fatal(err)
+	}
+	c := w.ActiveCraft()
+	n := len(c.Nodes)
+	w.EngageAutoWarp()
+	for i := 0; i < 2_000_000 && (len(c.Nodes) == n || c.ActiveBurn != nil); i++ {
+		w.Tick()
+	}
+	if len(c.Nodes) != n-1 || c.ActiveBurn != nil {
+		t.Fatal("departure burn never finished")
+	}
+
+	v := NewOrbitView(launchThemeForTest())
+	v.Resize(DesignWidth, DesignHeight)
+	v.Render(w, 0, DesignWidth, DesignHeight)
+	row := v.buildNavigationBox(w)[apsisButtonNavRow]
+	if strings.Count(row, "→") != 2 || strings.Count(row, "T-") != 2 {
+		t.Fatalf("not the long row this test is about: %q", row)
+	}
+	var nav *chipRect
+	for i := range v.chipRects {
+		if v.chipRects[i].id == settings.ChipNavigation {
+			nav = &v.chipRects[i]
+		}
+	}
+	if nav == nil {
+		t.Fatal("no NAVIGATION box")
+	}
+	for _, r := range v.chipRects {
+		// Two cells spare: each countdown can grow one ("T-10d02h").
+		if r.colStart < nav.colStart && r.rowStart <= nav.rowEnd && nav.rowStart <= r.rowEnd && nav.colStart-r.colEnd <= 3 {
+			t.Errorf("NAVIGATION starts at %d, %v ends at %d: %q", nav.colStart, r.id, r.colEnd, row)
+		}
 	}
 }
 
