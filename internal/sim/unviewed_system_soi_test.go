@@ -50,7 +50,7 @@ func TestUnviewedSystemVesselSeesMoons(t *testing.T) {
 	})
 	t.Run("kepler", func(t *testing.T) {
 		w, c := unviewedCursorWorld(t)
-		w.keplerStepWithSOICheck(c, time.Second)
+		w.keplerStepWithSOICheck(c, w.Clock.SimTime, time.Second)
 		if c.Primary.ID != "cursor" {
 			t.Errorf("primary = %q, want cursor", c.Primary.ID)
 		}
