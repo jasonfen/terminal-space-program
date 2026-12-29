@@ -4,27 +4,28 @@ Newest first. One headline per release, then the concrete changes and the issues
 
 ### v1.0.0
 
-Every menu is new, a long vessel turns about its center of mass, and the game is now under the AGPL-3.0 license (PRs `#1220` to `#1257`; closes `#618`, `#1039`, `#1130`, `#1135`, `#1176`, `#1199`, `#1202`, `#1225`, `#1241`, `#1243`, `#1247`; tag `v1.0.0`). Save schema 30: a v0.77 build cannot open saves this one writes; this build opens v0.77 saves.
+Every menu is new, a long vessel turns about its center of mass, and the game is now under the AGPL-3.0 license (PRs `#1220` to `#1258`; closes `#618`, `#1039`, `#1130`, `#1135`, `#1176`, `#1199`, `#1202`, `#1225`, `#1241`, `#1243`, `#1247`; tag `v1.0.0`). Save schema 30: a v0.77 build cannot open saves this one writes; this build opens v0.77 saves.
 
 - **License**: AGPL-3.0-only from this release on. Releases up to v0.77.2 stay MIT.
 - **Start menu**: a solo game opens on it. Continue, New flight, Load, Multiplayer, Build a vessel, Settings and Help each have a letter.
 - **Every menu and form has the new look**, with the keys at the foot and the mouse wheel in every list. New vessel takes two steps: the vessel, then where it starts. Settings has sections, and holds the keyboard layout.
 - **Questions ask once.** Quit is one card: save and quit, quit without saving, or back. Other cards open on the way out.
 - **The VAB asks before unsaved edits are lost**, and before a save replaces another design.
+- **Keys are grouped by hand**: the left hand flies, the right hand plans and controls time. `p` opens a menu of every plan, and `H` `I` `C` `N` `B` `K` `P` `R` `L` `alt+l` are now letters in it (`p`, then `h` for a transfer). Moved: nav mode `;` to `tab`, star system to `shift+tab`, warp to burn `G` to `;`, warp to Ap / Pe `alt+g` to `:`, proximity view `o` to `G`, RCS pulse step `p` to `R`, transpose `D` to `I`, end flight `E` to `N`.
 - **`F1` is rewritten**: one line per entry, the readout glossary grouped by box, and `/` finds a word on every page.
 - **A vessel in free flight turns about its center of mass**, which moves as the tanks drain. A turn does not change the orbit.
-- **`R` corrects a coast to the Moon** as well as to a planet, and refuses before the departure burn is flown.
-- **`C` in orbit asks**: circularize at the high point or the low point.
+- **Refine corrects a coast to the Moon** as well as to a planet, and refuses before the departure burn is flown.
+- **Circularize in orbit asks**: circularize at the high point or the low point.
 - **A save reopens in the view and zooms you left it in**, and save and quit keeps a paused flight.
 - **A booster or core that can no longer land always flashes** before its tank runs dry.
 - **`←` `→` keep their direction in a landing** under `q` after the first `↑` or `↓`.
 - **The whole-system camera moves to `alt+v`** (it was `alt+s`), so a missed `alt` no longer turns the vessel.
 - **The planner's burn times count to ignition**, as ENGINE does.
-- **`q` in SITE drops no stages**, and `N` and `B` refuse a lander still on a stage that cannot land.
+- **`q` in SITE drops no stages**, and the landing and deorbit plans refuse a lander still on a stage that cannot land.
 - **A drone ship's deck is drawn at its real 91 m** in the `V` view.
 - **Full color over SSH** when the terminal has it.
 - **Bubble Tea, Lip Gloss, Bubbles and Wish v2** underneath. Terminal commands hidden in displayed text are dropped.
-- **Known issues.** A terminal limited to 256 colors draws Earth's land olive. A Falcon Heavy center core on a steep climb to a drone ship 1,100 km out or more runs dry, after a flash. On the default flight, the `H` plan to the Moon can end in an orbit with a low point of a few km; `C` at the high point raises it. Under `s`, `←` `→` still reverse after the first `↑` or `↓`.
+- **Known issues.** A terminal limited to 256 colors draws Earth's land olive. A Falcon Heavy center core on a steep climb to a drone ship 1,100 km out or more runs dry, after a flash. On the default flight, the transfer plan to the Moon can end in an orbit with a low point of a few km; circularize at the high point raises it. Under `s`, `←` `→` still reverse after the first `↑` or `↓`.
 
 ### v0.77.2
 
