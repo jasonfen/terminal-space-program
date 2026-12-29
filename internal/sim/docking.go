@@ -321,7 +321,7 @@ func (w *World) UndockRefusal(idx int) string {
 	// through the dock ledger (UndockGuest); this local path handles only
 	// same-player composites (every component owned by this World).
 	if StackHasGuest(c) {
-		return "undock: cross-player stack — the guest releases it from their seat"
+		return "undock: cross-player stack, the guest releases it from their seat"
 	}
 	return ""
 }

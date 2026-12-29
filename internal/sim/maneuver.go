@@ -3078,7 +3078,7 @@ var (
 	errDepartureBurnShort    = transferError("departure burn does not reach the aimed apoapsis")
 	errNoRefineTarget        = transferError("no pending transfer to refine")
 	errRefineBeforeDeparture = transferError("departure burn not flown")
-	errSamePrimaryUseHohmann = transferError("target shares vessel's primary — use [H] auto-Hohmann instead of porkchop")
+	errSamePrimaryUseHohmann = transferError("target shares vessel's primary, use [H] auto-Hohmann instead of porkchop")
 
 	// errPlaneMatchDegenerateTarget: PlanVesselPlaneMatch (ADR 0045 S4,
 	// #397) can't derive a target plane from a degenerate relative
@@ -3086,12 +3086,12 @@ var (
 	// coincident with, the active craft). Distinct from
 	// planner.ErrInclinationNoOp, which means the two planes ARE
 	// well-defined and already coincide.
-	errPlaneMatchDegenerateTarget = transferError("target's relative orbit is degenerate — no plane to match")
+	errPlaneMatchDegenerateTarget = transferError("target's relative orbit is degenerate, no plane to match")
 
 	// PlanCircularizeAtApoapsis errors. Exported so app.go's status
 	// flash can switch on them with errors.Is. v0.9.4+.
 	ErrNoCraftForCircularize      = transferError("circularize: no active vessel")
-	ErrCircularizeBelowAtmosphere = transferError("circularize: apoapsis below atmosphere — keep climbing")
+	ErrCircularizeBelowAtmosphere = transferError("circularize: apoapsis below atmosphere, keep climbing")
 	ErrCircularizeBadOrbit        = transferError("circularize: hyperbolic / degenerate orbit")
 	ErrCircularizeBelowGround     = transferError("circularize: low point below the ground")
 	ErrCircularizeRound           = transferError("circularize: already round")

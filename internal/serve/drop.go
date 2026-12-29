@@ -61,16 +61,16 @@ const linePrefix = "terminal-space-program: "
 func (r *dropRecord) line(saved bool) string {
 	switch r.kind {
 	case dropDisconnect:
-		return linePrefix + "disconnected by " + r.actor + " — reconnect any time, " + savedClause(saved, "your progress is saved")
+		return linePrefix + "disconnected by " + r.actor + ", reconnect any time, " + savedClause(saved, "your progress is saved")
 	case dropKick:
 		if r.purge {
-			return linePrefix + "kicked from this session by " + r.actor + " — ask them for a new invite"
+			return linePrefix + "kicked from this session by " + r.actor + ", ask them for a new invite"
 		}
-		return linePrefix + "kicked from this session by " + r.actor + " — ask them for a new invite; " + savedClause(saved, "your vessels are saved")
+		return linePrefix + "kicked from this session by " + r.actor + ", ask them for a new invite; " + savedClause(saved, "your vessels are saved")
 	case dropStopHosting:
-		return linePrefix + r.actor + " stopped hosting — reconnect when they host again; " + savedClause(saved, "your progress is saved")
+		return linePrefix + r.actor + " stopped hosting, reconnect when they host again; " + savedClause(saved, "your progress is saved")
 	case dropRestart:
-		return linePrefix + "server restarting — reconnect in a moment; " + savedClause(saved, "your progress is saved")
+		return linePrefix + "server restarting, reconnect in a moment; " + savedClause(saved, "your progress is saved")
 	}
 	return ""
 }

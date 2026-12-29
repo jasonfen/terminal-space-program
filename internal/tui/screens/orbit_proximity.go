@@ -180,9 +180,9 @@ func (v *OrbitView) renderProximity(w *sim.World, totalCols, totalRows int) stri
 		if st.Docked {
 			who = "docked with " + who
 		}
-		label += " — " + who + "   →+V prograde  ↓" + proximityPrimaryName(w)
+		label += ", " + who + "   →+V prograde  ↓" + proximityPrimaryName(w)
 		if st.Surface {
-			label = "view: Landing — " + who + "   →track  ↑up"
+			label = "view: Landing, " + who + "   →track  ↑up"
 			if c := w.ActiveCraft(); c != nil && c.AttitudeMode == spacecraft.BurnSite {
 				hintStrip = landingSiteHintStripText
 				if c.Landing.Owns() {
@@ -770,7 +770,7 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 	// kind of silent nothing that reads as broken — so say what happened
 	// and which key undoes it.
 	// Bottom left, above the view label: the top left sits under the box.
-	v.canvas.SetCellLabelColored(1, v.canvas.Rows()-3, "your vessel is off frame — [-] zooms out",
+	v.canvas.SetCellLabelColored(1, v.canvas.Rows()-3, "your vessel is off frame: [-] zooms out",
 		v.theme.Warning.GetForeground())
 }
 
@@ -1091,7 +1091,7 @@ func (v *OrbitView) buildProximityHintChip(w *sim.World) []string {
 	// readouts the pilot is actually flying on, and a hint that pushes a
 	// readout off the canvas has cost more than it taught.
 	return []string{
-		v.theme.Primary.Render("CLOSE RANGE") + " — [o] proximity view",
+		v.theme.Primary.Render("CLOSE RANGE") + ", [o] proximity view",
 	}
 }
 

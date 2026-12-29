@@ -180,7 +180,7 @@ func TestRendezvousPaceDeadbandStallsAtHighWarp(t *testing.T) {
 	const maxDeadFraction = 0.05
 	if deadFraction > maxDeadFraction {
 		t.Errorf("A's clock went dead on %d/%d ticks (%.0f%%) from pure report staleness "+
-			"(B never paused, never genuinely diverging) — the #279 stall #395 was meant to kill "+
+			"(B never paused, never genuinely diverging): the #279 stall #395 was meant to kill "+
 			"(want <= %.0f%%)", deadTicks, ticks, deadFraction*100, maxDeadFraction*100)
 	}
 }

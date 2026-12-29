@@ -46,7 +46,7 @@ func TestSpawnFormFlagsDegradedBand(t *testing.T) {
 
 	setAltitude(t, s, 5000)
 	out := wherePage(s, 140)
-	if !strings.Contains(out, "degraded comms band") || !strings.Contains(out, "relays advised") {
+	if !strings.Contains(out, "degraded comms band") || strings.Contains(out, "relays advised") {
 		t.Errorf("a degraded preset must be flagged with the relay advice:\n%s", out)
 	}
 
@@ -199,7 +199,7 @@ func TestSpawnFormNonRelayDegradedBandUnchanged(t *testing.T) {
 	}}
 	setAltitude(t, s, 5000)
 	out := wherePage(s, 140)
-	if !strings.Contains(out, "⚠ degraded comms band") || !strings.Contains(out, "relays advised") {
+	if !strings.Contains(out, "⚠ degraded comms band") || strings.Contains(out, "relays advised") {
 		t.Errorf("an ordinary (non-relay) probe below threshold must keep the original warning:\n%s", out)
 	}
 }
@@ -247,7 +247,7 @@ func TestSpawnFormMixedAntennaResolvesDirectNotRelay(t *testing.T) {
 	}
 	setAltitude(t, s, 5000)
 	out := wherePage(s, 140)
-	if !strings.Contains(out, "⚠ degraded comms band") || !strings.Contains(out, "relays advised") {
+	if !strings.Contains(out, "⚠ degraded comms band") || strings.Contains(out, "relays advised") {
 		t.Errorf("a mixed loadout that resolves to Direct must get the ordinary warning, not the relay-class reframe:\n%s", out)
 	}
 }
@@ -271,7 +271,7 @@ func TestSpawnFormRelayAntennaWithoutCommandSourceIsNotRelayClass(t *testing.T) 
 	}
 	setAltitude(t, s, 5000)
 	out := wherePage(s, 140)
-	if !strings.Contains(out, "⚠ degraded comms band") || !strings.Contains(out, "relays advised") {
+	if !strings.Contains(out, "⚠ degraded comms band") || strings.Contains(out, "relays advised") {
 		t.Errorf("a relay antenna with no command source is not Controllable and must keep the ordinary warning:\n%s", out)
 	}
 }

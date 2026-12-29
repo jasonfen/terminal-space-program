@@ -1407,7 +1407,7 @@ func (s *SpawnCraft) bandWarning() (text string, isWarning bool) {
 		if relayClass {
 			return fmt.Sprintf("coverage from here: ~%d%%", pct), false
 		}
-		return fmt.Sprintf("⚠ degraded comms band, ~%d%% coverage, relays advised", pct), true
+		return fmt.Sprintf("⚠ degraded comms band, ~%d%% coverage", pct), true
 	}
 	return "", false
 }

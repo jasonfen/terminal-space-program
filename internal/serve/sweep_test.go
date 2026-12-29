@@ -205,7 +205,7 @@ func TestReprievedSessionOutlivesTheIdleTimeout(t *testing.T) {
 			close(stopArming)
 			<-arming
 			t.Fatal("a session mid-Commitment was reaped: its partner is left waiting out a " +
-				"coast that will now never complete — the regression the Reprieve exists to prevent")
+				"coast that will now never complete: the regression the Reprieve exists to prevent")
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
@@ -215,7 +215,7 @@ func TestReprievedSessionOutlivesTheIdleTimeout(t *testing.T) {
 	close(stopArming)
 	<-arming
 	waitPresence(t, srv, fp, false, 30*time.Second,
-		"an absent peer with no Commitment left was never reaped — the Reprieve became permanent")
+		"an absent peer with no Commitment left was never reaped: the Reprieve became permanent")
 }
 
 // A session leaves the registry when it ends. Otherwise the registry

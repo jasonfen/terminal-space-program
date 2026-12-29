@@ -414,7 +414,7 @@ func TestQuitFromThePauseMenuStillAutosaves(t *testing.T) {
 // TestSaveFromThePauseMenuLoadsAsFlown (B11 follow-up): the pause menu and
 // the Saves screen both hold the clock while they are up. A save written
 // from there must record the pause state from BEFORE those holds, or every
-// menu save loads frozen. Real key path: menu, Save Game, save as, load it
+// menu save loads frozen. Real key path: menu, Save your game, save as, load it
 // back. A save made while the player had really paused still loads paused.
 func TestSaveFromThePauseMenuLoadsAsFlown(t *testing.T) {
 	for _, wasPaused := range []bool{false, true} {

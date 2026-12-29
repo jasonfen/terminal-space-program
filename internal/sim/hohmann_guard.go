@@ -80,7 +80,7 @@ func hohmannGuardDetail(rC, vC orbital.Vec3, mu float64, nTarget orbital.Vec3, e
 	}
 	return "Hohmann preview is coplanar/circular (" +
 		strings.Join(problems, ", ") +
-		") — [H] plants a plane-aware transfer"
+		"): [H] plants a plane-aware transfer"
 }
 
 // HohmannDepartureWarning returns a non-empty advisory when the

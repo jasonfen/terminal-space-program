@@ -211,7 +211,7 @@ Isp is thrust-weighted, not summed).
 
 **Vehicle Assembly (VAB)**:
 The in-game builder screen (`internal/tui/screens/vab.go`, v0.24 / ADR 0029),
-reached from the pause menu (`Esc → [Build (VAB)]`). The player composes
+reached from the pause menu (`Esc → [Build a vessel]`). The player composes
 **Components** into stages, stacks stages into a vehicle, marks **Dock Seams**
 (N **Nose Payloads**) and fused decouple groups (**Fuse**, player-facing **drops with stage below**, `c`), and reads a live **Δv / TWR /
 mass** line — then saves the result as a **Design**. Like every screen it
@@ -358,7 +358,7 @@ actually authored (10,000,000 km / 500,000 km); the ADR didn't cover the
 other five shipped systems' seven stars, so an unauthored star falls back
 to **10× its own mean radius** as a stand-in until someone authors it. A
 typed spawn altitude outside the band is **clamped and the move is
-stated, both ends, with units** (`raised from 60 km to 175 km — Earth's
+stated, both ends, with units** (`raised from 60 km to 175 km: Earth's
 air reaches 150 km`) — the CLI `--altitude` path prints only this note, so
 it must be self-contained; an airless body reads `25 km is as close as any
 orbit gets` rather than the nonsensical "air reaches 0 km." Never refused,
@@ -3432,7 +3432,7 @@ post-burn **Time of Closest Approach**, the **Arrival Speed**, and the
 full Lambert ideal Δv (always ≥ the recommended scalar — the gap shows
 how much the axis-projection lost). When no useful Nudge exists, the
 advisory returns `Ok=false` with a `Reason` tag the HUD surfaces
-verbatim ("no improvement available", "burn too large — use H/I/m",
+verbatim ("no improvement available", "burn too large: use H/I/m",
 "burn drops periapsis unsafely", "orbit shape mismatch", etc.). HUD
 recompute is sim-time-throttled to
 500 ms per cache hit — at warp the recompute rate naturally tracks

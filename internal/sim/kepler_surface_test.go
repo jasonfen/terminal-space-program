@@ -68,7 +68,7 @@ func TestCanKeplerStepRejectsSubSurfacePeriapsisOnAirlessBody(t *testing.T) {
 
 	if w.canKeplerStep(c, 5*time.Second) {
 		t.Errorf("canKeplerStep returned true on airless-body impactor "+
-			"(periAlt=%.0f m) — analytic propagation would skip the "+
+			"(periAlt=%.0f m): analytic propagation would skip the "+
 			"sub-step loop and pass the craft through the surface", periAlt)
 	}
 }

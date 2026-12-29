@@ -6,7 +6,7 @@ A Kerbal Space Program for your terminal: a real orbital-mechanics rocket
 simulator drawn from real maps in the terminal, played from the keyboard, and
 shipped as a single static Go binary.
 
-<img align="right" width="400" src="media/orbit.webp" alt="Earth, drawn from a real map in solid blocks, turns under 1000x time warp while a vessel goes round its 500 km orbit (v0.76.0)">
+<img align="right" width="400" src="media/orbit.webp" alt="Earth, drawn from a real map in solid blocks, turns under 1000x time warp while a vessel goes round its 500 km orbit">
 
 I love Kerbal Space Program and I love TUI applications, so I married the two
 for whenever I'm bored and have a terminal available.
@@ -54,7 +54,7 @@ Falcon 9) with accurate thrust and fuel loadouts.
 - Staging you manage yourself, boosters that light with their core,
   deployable payloads (a whole Starlink batch releases at once), and a CommNet
   link model.
-- A Vehicle Assembly Building (`Esc → Build (VAB)`) that builds stages from
+- A Vehicle Assembly Building (`Esc → Build a vessel`) that builds stages from
   engines, tanks, command cores, antennas and structure, with a live
   Δv / TWR / mass readout. You can crack open a shipped rocket to tweak it and
   set a Σ Δv target, and your designs appear in the New vessel list next to the
@@ -71,10 +71,11 @@ Falcon 9) with accurate thrust and fuel loadouts.
 
 ## Quick start
 
-You spawn as Apollo TLI-1, an Apollo S-IVB with the Lunar Module and the CSM
-still on top, in a 500 km circular Earth orbit tilted 51.6° to the equator, so
-a launch from the KSC pad can reach it. Press `t` to target the Moon (`T`
-clears it), then `H` to plant a transfer, or fly it all by hand. `F1` shows
+The game opens on a start menu: press `n` for a new flight. You are Apollo
+TLI-1, an Apollo S-IVB with the Lunar Module and the CSM still on top, in a
+500 km circular Earth orbit tilted 51.6° to the equator, so a launch from the
+KSC pad can reach it. Press `t` twice to target the Moon (`T` clears it), then
+`H` to plant a transfer and `G` to warp to it, or fly it all by hand. `F1` shows
 every key in-game. The [controls & flight guide](docs/controls.md) has a tour,
 a launch walkthrough, and the full key list.
 
@@ -221,8 +222,8 @@ Both need Go 1.26 or newer.
 
 ## Command-line flags
 
-By default the game opens with a vessel in low Earth orbit. Flags let you jump
-straight to a different start: a system, a body to orbit or launch from, an
+By default the game opens on the start menu. Flags let you skip it and jump
+straight to a start: a system, a body to orbit or launch from, an
 orbit altitude and inclination, or a named launch site.
 
 ```bash

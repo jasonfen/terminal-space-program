@@ -325,7 +325,7 @@ func TestClickOnACardRowAnswersIt(t *testing.T) {
 
 // TestQuitCardClickDoesNotReachThePauseMenu: raised from the pause menu, the
 // quit card covers it; a click on the quit card's rows must answer the card,
-// never the pause menu's hidden rows (Save Game, Load Game, ...).
+// never the pause menu's hidden rows (Save your game, Load a game, ...).
 func TestQuitCardClickDoesNotReachThePauseMenu(t *testing.T) {
 	fresh := func() *App {
 		testStateDirs(t)

@@ -185,7 +185,7 @@ func validateResetFleet(resetFleet, serveMode, hasScenario bool) error {
 		return fmt.Errorf("--reset-fleet requires --serve (it resets the multiplayer session's fleet at server startup)")
 	}
 	if hasScenario {
-		return fmt.Errorf("--reset-fleet can't be combined with scenario flags — the host's vessel is placed on the reset ring's default slot")
+		return fmt.Errorf("--reset-fleet can't be combined with scenario flags: the host's vessel is placed on the reset ring's default slot")
 	}
 	return nil
 }

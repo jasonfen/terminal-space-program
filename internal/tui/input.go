@@ -88,7 +88,8 @@ type Keymap struct {
 	// FocusReset moved from `g` to alt+g to make room (Jason: "there should
 	// be a reset key for the pan camera function ... make it g, move the
 	// reset to system view alt+g"), then to alt+s when alt+g became the
-	// apsis warp (Jason, 2026-11-03).
+	// apsis warp (Jason, 2026-11-03), then to alt+v: a missed alt on s turned
+	// the vessel retrograde (2026-12-29).
 	PanReset   key.Binding
 	SpawnCraft key.Binding // v0.8.1+: spawn a new craft. Replaced the v0.7.x PlanNode quick-plant default-node debug aid (m/Enter is the proper plant path).
 	// ClearNodes used to live on `N` (the case-collision partner of
@@ -141,11 +142,11 @@ type Keymap struct {
 	// amendment): alt makes any trim fine, so alt+z / alt+x (shift optional) step the
 	// throttle +/-1 % where Z / X step 10 %. Needs the terminal to send
 	// Option as Meta/Alt on macOS (see the F1 and controls.md note).
-	ThrottleUpFine      key.Binding
+	ThrottleUpFine key.Binding
 	// SinkFasterFine / SinkSlowerFine: alt+q / alt+e are the fine (0.3 m/s)
 	// descent-rate steps under an engaged Site+, beside q / e's 1 m/s.
-	SinkFasterFine key.Binding
-	SinkSlowerFine key.Binding
+	SinkFasterFine      key.Binding
+	SinkSlowerFine      key.Binding
 	ThrottleDownFine    key.Binding
 	AttitudePrograde    key.Binding
 	AttitudeRetrograde  key.Binding
@@ -234,7 +235,7 @@ type Keymap struct {
 	CycleTarget key.Binding
 	// SurfaceMarks opens the `y` card (ADR 0066 decision 6).
 	SurfaceMarks key.Binding
-	ClearTarget key.Binding
+	ClearTarget  key.Binding
 
 	// CycleNavMode (v0.9.3+): rotate the SAS reference frame through
 	// Surface → Orbit → Target → Port → Surface (KSP nav-ball mode cycle, Surface first since 2026-10-08).
@@ -466,7 +467,7 @@ func DefaultKeymap() Keymap {
 		Back:            key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
 		FocusNext:       key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "next focus")),
 		FocusPrev:       key.NewBinding(key.WithKeys("F"), key.WithHelp("F", "prev focus")),
-		FocusReset:      key.NewBinding(key.WithKeys("alt+s"), key.WithHelp("alt+s", "focus: system")),
+		FocusReset:      key.NewBinding(key.WithKeys("alt+v"), key.WithHelp("alt+v", "focus: system")),
 		PanReset:        key.NewBinding(key.WithKeys("g"), key.WithHelp("g", "pan: back onto your focus")),
 		SpawnCraft:      key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "open New vessel (loadout / position / inclination)")),
 		ClearNodes:      key.NewBinding(), // v0.8.6: dropped — see ClearNodes field comment.

@@ -77,10 +77,10 @@ func TestScaleBarAppFollowsZoomAndFocusKeys(t *testing.T) {
 			t.Errorf("%dx%d: the bar is gone after [g]", sz[0], sz[1])
 		}
 		before := appBar(a)
-		a.Update(keytest.Alt(keytest.Runes([]rune{'s'})))
+		a.Update(keytest.Alt(keytest.Runes([]rune{'v'})))
 		after := appBar(a)
 		if after == "" || after == before {
-			t.Errorf("%dx%d: [alt+s] (focus: system) left the bar at %q (was %q)", sz[0], sz[1], after, before)
+			t.Errorf("%dx%d: [alt+v] (focus: system) left the bar at %q (was %q)", sz[0], sz[1], after, before)
 		}
 	}
 }

@@ -185,7 +185,7 @@ func TestStageActiveDoesNotImmediatelyReDock(t *testing.T) {
 	w.checkDocking()
 	if len(w.Crafts) != 2 {
 		t.Errorf("post-stage + post-checkDocking slate count: got %d, want 2 "+
-			"(jettisoned stage was re-fused into active — staging separation "+
+			"(jettisoned stage was re-fused into active: staging separation "+
 			"insufficient to clear DockingDistM/DockingVMS gates)",
 			len(w.Crafts))
 	}

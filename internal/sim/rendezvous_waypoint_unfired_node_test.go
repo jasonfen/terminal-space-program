@@ -66,7 +66,7 @@ func TestRendezvousNextWaypointIgnoresUnfiredPlantedNode(t *testing.T) {
 	// because a node got planted — it hasn't FIRED yet.
 	if tau, ca, ok := w.rendezvousNextWaypoint(partner); ok {
 		t.Errorf("rendezvousNextWaypoint derived a waypoint (τ=%v ca=%.0f) from an UNFIRED "+
-			"planted node — a mid-coast waypoint must honor a nudge only once fired (finding 2)",
+			"planted node: a mid-coast waypoint must honor a nudge only once fired (finding 2)",
 			tau, ca)
 	}
 }

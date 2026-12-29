@@ -109,7 +109,7 @@ func TestRendezvousCommitIgnoresNudgePlantedAgainstDifferentPeer(t *testing.T) {
 
 	if tau, ca, ok := w.RendezvousCommit(); ok {
 		t.Fatalf("RendezvousCommit toward B honored a nudge planted against A "+
-			"(stale AdvisoryKey-only match) — committed tau=%v ca=%.3f describing a course "+
+			"(stale AdvisoryKey-only match): committed tau=%v ca=%.3f describing a course "+
 			"that will never be flown toward B", tau, ca)
 	}
 

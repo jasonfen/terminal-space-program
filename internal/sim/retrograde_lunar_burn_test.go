@@ -114,7 +114,7 @@ func TestModestRetrogradeBurnDoesNotReverseLunarOrbit(t *testing.T) {
 	if hAfter <= 0 {
 		t.Errorf("angular-momentum sign flipped after a 300 m/s retrograde burn "+
 			"(h_z %.3e → %.3e): orbit reversed, which is physically impossible "+
-			"at this Δv — frame or direction bug", hBefore, hAfter)
+			"at this Δv: frame or direction bug", hBefore, hAfter)
 	}
 
 	el := orbital.ElementsFromStateInFrame(c.State.R, c.State.V, mu, frame)

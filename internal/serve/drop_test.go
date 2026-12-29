@@ -158,7 +158,7 @@ func TestDisconnectEndsTheGuestSessionCleanlyOverSSH(t *testing.T) {
 	f.admin(screens.SessionCommand{Kind: screens.SessionCmdDisconnect, Fingerprint: f.gfp, Handle: "pilot2"})
 	f.waitGone(t, time.Second, "disconnect")
 
-	want := "terminal-space-program: disconnected by " + hostHandle + " — reconnect any time, your progress is saved"
+	want := "terminal-space-program: disconnected by " + hostHandle + ", reconnect any time, your progress is saved"
 	if got := f.guest.stderr(); !strings.Contains(got, want) {
 		t.Errorf("guest stderr = %q, want it to contain %q", got, want)
 	}
@@ -223,7 +223,7 @@ func TestKickKeepsTheFinalSaveAndTheBurnOverSSH(t *testing.T) {
 	f.admin(screens.SessionCommand{Kind: screens.SessionCmdKick, Fingerprint: gfp, Handle: "pilot2"})
 	f.waitGone(t, time.Second, "kick")
 
-	want := "terminal-space-program: kicked from this session by " + hostHandle + " — ask them for a new invite; your vessels are saved"
+	want := "terminal-space-program: kicked from this session by " + hostHandle + ", ask them for a new invite; your vessels are saved"
 	if got := f.guest.stderr(); !strings.Contains(got, want) {
 		t.Errorf("guest stderr = %q, want it to contain %q", got, want)
 	}
@@ -263,7 +263,7 @@ func TestPurgingDropWritesNoFinalPayload(t *testing.T) {
 	if f.srv.store.HasPayload(f.gfp) {
 		t.Error("a purging drop wrote a final payload, which would resurrect the purged file")
 	}
-	want := "terminal-space-program: kicked from this session by jason — ask them for a new invite"
+	want := "terminal-space-program: kicked from this session by jason, ask them for a new invite"
 	if got := f.guest.stderr(); !strings.Contains(got, want) || strings.Contains(got, "your vessels are saved") {
 		t.Errorf("guest stderr = %q, want the purge wording %q", got, want)
 	}

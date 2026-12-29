@@ -31,7 +31,7 @@ func TestBurnFiredEventFlashesAndClears(t *testing.T) {
 	}}
 	tickAt(a, time.Now())
 
-	const want = "S-IVB-1: node 1 firing — 3054 m/s"
+	const want = "S-IVB-1: node 1 firing, 3054 m/s"
 	if a.statusMsg != want {
 		t.Errorf("statusMsg = %q, want %q", a.statusMsg, want)
 	}
@@ -56,7 +56,7 @@ func TestBurnFinishedEventFlashesAndClears(t *testing.T) {
 	}}
 	tickAt(a, time.Now())
 
-	const want = "S-IVB-1: node 1 burned — 3054 m/s, 2 remaining"
+	const want = "S-IVB-1: node 1 burned, 3054 m/s, 2 remaining"
 	if a.statusMsg != want {
 		t.Errorf("statusMsg = %q, want %q", a.statusMsg, want)
 	}
@@ -84,7 +84,7 @@ func TestTwoBurnFiredEventsSameTickBothVisible(t *testing.T) {
 	}
 	tickAt(a, time.Now())
 
-	const want = "Craft-A: node 1 firing — 111 m/s · Craft-B: node 1 firing — 222 m/s"
+	const want = "Craft-A: node 1 firing, 111 m/s · Craft-B: node 1 firing, 222 m/s"
 	if a.statusMsg != want {
 		t.Errorf("statusMsg = %q, want %q (both events joined into one visible flash)", a.statusMsg, want)
 	}
@@ -111,7 +111,7 @@ func TestBurnFiredAndFinishedSameTickBothVisible(t *testing.T) {
 	}
 	tickAt(a, time.Now())
 
-	const want = "Craft-B: node 1 firing — 500 m/s · Craft-A: node 1 burned — 111 m/s, 0 remaining"
+	const want = "Craft-B: node 1 firing, 500 m/s · Craft-A: node 1 burned, 111 m/s, 0 remaining"
 	if a.statusMsg != want {
 		t.Errorf("statusMsg = %q, want %q (fired then finished, both visible)", a.statusMsg, want)
 	}
@@ -135,7 +135,7 @@ func TestBurnFinishedZeroDVDropsFigureInsteadOfLying(t *testing.T) {
 	}
 	tickAt(a, time.Now())
 
-	const want = "S-IVB-1: node 1 burned — 1 remaining"
+	const want = "S-IVB-1: node 1 burned, 1 remaining"
 	if a.statusMsg != want {
 		t.Errorf("statusMsg = %q, want %q (no fabricated 0 m/s figure)", a.statusMsg, want)
 	}

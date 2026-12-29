@@ -185,7 +185,7 @@ func TestRecommendRendezvousNudge_Refusals(t *testing.T) {
 		// K-burn.
 		{name: "burn too large", chaser: circularStateAtRadius(r, 0, muEarth), target: circularStateAtRadius(20.0e6, math.Pi/4, muEarth),
 			primary: none, horizon: 50000, currentCA: -1,
-			wantReasons: []string{"burn too large — use H/I/m"}, wantDVAbove: maxNudgeDV},
+			wantReasons: []string{"burn too large: use H/I/m"}, wantDVAbove: maxNudgeDV},
 		// Chaser far ahead of the target in the same circular LEO: Lambert
 		// finds a fast "drop and swoop" whose single-axis projection drops
 		// periapsis dramatically (observed live as a 25 km periapsis arc).
@@ -194,7 +194,7 @@ func TestRecommendRendezvousNudge_Refusals(t *testing.T) {
 		// accepted when the DV exceeds it first.
 		{name: "periapsis gate", chaser: circularStateAtRadius(r, 30*math.Pi/180, muEarth), target: circularStateAtRadius(r, 0, muEarth),
 			primary: bodies.CelestialBody{MeanRadius: 6378}, horizon: 10000, currentCA: -1,
-			wantReasons: []string{"burn drops periapsis unsafely", "burn too large — use H/I/m"}},
+			wantReasons: []string{"burn drops periapsis unsafely", "burn too large: use H/I/m"}},
 		// #1075: same geometry, chaser 20 deg ahead: the burn is ~233 m/s, under
 		// the 300 m/s ceiling, so only the orbit-safety gate can refuse it.
 		{name: "periapsis gate under the size limit", chaser: circularStateAtRadius(r, 20*math.Pi/180, muEarth), target: circularStateAtRadius(r, 0, muEarth),

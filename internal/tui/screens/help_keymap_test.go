@@ -38,7 +38,7 @@ func displayKey(raw string) string {
 // project's source of truth for keybindings, so an omission is a decision,
 // not an oversight.
 var unadvertised = map[string]string{
-	"BossKey": "deliberately hidden — advertising the panic key defeats it (see the BossKey comment in input.go)",
+	"BossKey": "deliberately hidden: advertising the panic key defeats it (see the BossKey comment in input.go)",
 }
 
 // unadvertisedAlias lists individual keys that are bound as a convenience

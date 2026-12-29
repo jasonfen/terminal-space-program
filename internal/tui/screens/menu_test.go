@@ -64,8 +64,8 @@ func TestMenuButtonRowsMatchRenderedLines(t *testing.T) {
 		btn   buttonRange
 		label string
 	}{
-		{"save", menuBtn(m, MenuActionSave), "Save Game"},
-		{"load", menuBtn(m, MenuActionLoad), "Load Game"},
+		{"save", menuBtn(m, MenuActionSave), "Save your game"},
+		{"load", menuBtn(m, MenuActionLoad), "Load a game"},
 		{"new vessel", menuBtn(m, MenuActionNewVessel), "New vessel"},
 		{"help", menuBtn(m, MenuActionHelp), "Help"},
 		{"main", menuBtn(m, MenuActionMainMenu), "Main menu"},
@@ -105,8 +105,8 @@ func TestMenuRowsAndTheMainMenuDrop(t *testing.T) {
 	m := NewMenu(Theme{})
 	out := m.Render()
 	at := 0
-	for _, want := range []string{"Main menu", "▸ Save Game", "Load Game", "New vessel", "Missions", "Multiplayer",
-		"Build (VAB)", "Settings", "Help", "Quit"} {
+	for _, want := range []string{"Main menu", "▸ Save your game", "Load a game", "New vessel", "Missions", "Multiplayer",
+		"Build a vessel", "Settings", "Help", "Quit"} {
 		i := strings.Index(out[at:], want)
 		if i < 0 {
 			t.Fatalf("menu lacks %q, or out of order:\n%s", want, out)
@@ -124,8 +124,8 @@ func TestMenuRowsAndTheMainMenuDrop(t *testing.T) {
 	m.NoMainMenu = true
 	m.Reset()
 	out = m.Render()
-	if strings.Contains(out, "Main menu") || !strings.Contains(out, "▸ Save Game") {
-		t.Errorf("Main menu row drawn, or the cursor off Save Game:\n%s", out)
+	if strings.Contains(out, "Main menu") || !strings.Contains(out, "▸ Save your game") {
+		t.Errorf("Main menu row drawn, or the cursor off Save your game:\n%s", out)
 	}
 	if got := m.HandleKey("e"); got != MenuActionNone {
 		t.Errorf("e with no Main menu row = %v", got)
@@ -212,7 +212,7 @@ func TestMenuRendersHighlightAndKeyedFooter(t *testing.T) {
 			marked = append(marked, ln)
 		}
 	}
-	if len(marked) != 1 || !strings.Contains(marked[0], "Load Game") {
+	if len(marked) != 1 || !strings.Contains(marked[0], "Load a game") {
 		t.Errorf("want exactly one ▸ row and it is Load; got %q", marked)
 	}
 	// Every row carries its shortcut letter in a column to the right.

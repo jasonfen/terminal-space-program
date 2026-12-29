@@ -179,7 +179,7 @@ func TestStartAltitudeClampNoteReportsRaise(t *testing.T) {
 	// path this note is the ONLY output telling the player where they
 	// actually launched, so "raised from 60" (no unit, no landed value) is
 	// not good enough.
-	want := "raised from 60 km to 175 km — Earth's air reaches 150 km"
+	want := "raised from 60 km to 175 km: Earth's air reaches 150 km"
 	if note != want {
 		t.Errorf("note = %q, want %q", note, want)
 	}

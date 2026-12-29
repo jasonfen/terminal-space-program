@@ -92,7 +92,7 @@ func TestPlanInclCraftTargetDispatchesVesselPlaneMatch(t *testing.T) {
 	if got := a.world.ActiveCraft().Nodes; len(got) != 1 {
 		t.Fatalf("expected 1 planted node via [I] against a craft target, got %d (statusMsg=%q)", len(got), a.statusMsg)
 	}
-	if a.statusMsg == "" || a.statusMsg == "I targets bodies — for vessels, plan via [m]" {
+	if a.statusMsg == "" || a.statusMsg == "I targets bodies: for vessels, plan via [m]" {
 		t.Errorf("statusMsg = %q, want an inclination-plan flash, not the retired vessel refusal", a.statusMsg)
 	}
 }

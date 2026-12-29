@@ -24,10 +24,10 @@ func TestSessionEventsChipReprieveKinds(t *testing.T) {
 	for _, want := range []string{
 		// Naming what is held is the point: "went quiet" alone tells the
 		// partner nothing about whether their coast survives.
-		"vex went quiet — rendezvous held",
-		"kes went quiet — dock held",
+		"vex went quiet: rendezvous held",
+		"kes went quiet: dock held",
 		"vex is back",
-		"kes's session timed out — they never came back",
+		"kes's session timed out: they never came back",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("session chip missing %q:\n%s", want, joined)
@@ -75,7 +75,7 @@ func TestSessionEventsChipResumed(t *testing.T) {
 		{Kind: sim.SessionEventRendezvousArrived, Handle: "ansi", At: now},
 	}
 	joined := strings.Join(v.buildSessionEventsChip(w), "\n")
-	if !strings.Contains(joined, "resumed — 2h19m ran while you were away") {
+	if !strings.Contains(joined, "resumed: 2h19m ran while you were away") {
 		t.Errorf("resume chip missing or misworded:\n%s", joined)
 	}
 	// The replayed moment rides right behind it, so the elapsed figure has
@@ -108,7 +108,7 @@ func TestResumeChipReportsWhatItLeftOut(t *testing.T) {
 		{Kind: sim.SessionEventResumed, Elapsed: 2 * time.Hour, Detail: "+7 earlier", At: time.Now()},
 	}
 	joined := strings.Join(v.buildSessionEventsChip(w), "\n")
-	if !strings.Contains(joined, "resumed — 2h00m ran while you were away (+7 earlier)") {
+	if !strings.Contains(joined, "resumed: 2h00m ran while you were away (+7 earlier)") {
 		t.Errorf("truncation went unannounced:\n%s", joined)
 	}
 }

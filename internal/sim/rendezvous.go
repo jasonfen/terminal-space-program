@@ -24,7 +24,7 @@ var (
 	// lives on the sentinel itself (not a special case at one call
 	// site) so every caller — [K] rendezvous, [I] plane-match, the
 	// Rendezvous Planner's structural refusal — names the fix for free.
-	ErrRendezvousNoTarget           = transferError("no vessel target — [t] to target it")
+	ErrRendezvousNoTarget           = transferError("no vessel target, [t] to target it")
 	ErrRendezvousDifferentPrimaries = transferError("target around a different primary")
 	ErrRendezvousAlreadyDocked      = transferError("docking gate holds, let the magnet close it")
 	ErrRendezvousNoImprovement      = transferError("no useful nudge in range")
@@ -67,7 +67,7 @@ var (
 // the same actionable words, deliberately with no computed numbers (ADR
 // 0039 §2) — "bring the encounter to you" rather than either coasting
 // toward a slow one or being told nothing at all.
-const rendezvousPhasingCoachMsg = "no encounter on current courses — make a phasing burn (wide prograde or radial) and watch the CA shrink"
+const rendezvousPhasingCoachMsg = "no encounter on current courses: make a phasing burn (wide prograde or radial) and watch the CA shrink"
 
 // rendezvousReasonToErr maps a planner.RendezvousAdvisory's Reason tag
 // (populated when Ok=false) to the sim-layer sentinel PlanRendezvousNudge
@@ -86,7 +86,7 @@ func rendezvousReasonToErr(reason string) error {
 		return ErrRendezvousAlreadyDocked
 	case "orbit shape mismatch":
 		return ErrRendezvousShapeMismatch
-	case "burn too large — use H/I/m":
+	case planner.ReasonBurnTooLarge:
 		return ErrRendezvousBurnTooLarge
 	case "burn drops periapsis unsafely":
 		return ErrRendezvousUnsafePeriapsis

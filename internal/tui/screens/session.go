@@ -266,7 +266,7 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionComm
 			return SessionCommand{Kind: SessionCmdToast, Message: p.Handle + " has no reported position to rendezvous with"}
 		}
 		if p.DeltaT > sim.CoWarpSubspaceTolerance || p.DeltaT < -sim.CoWarpSubspaceTolerance {
-			return SessionCommand{Kind: SessionCmdToast, Message: p.Handle + " is in another subspace — Sync first, then rendezvous"}
+			return SessionCommand{Kind: SessionCmdToast, Message: p.Handle + " is in another subspace: Sync first, then rendezvous"}
 		}
 		g, ok, empty := s.pickGhost(w, p)
 		if empty {
@@ -287,7 +287,7 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionComm
 			return SessionCommand{Kind: SessionCmdToast, Message: p.Handle + " has no reported time to sync to"}
 		}
 		if p.DeltaT <= 0 {
-			return SessionCommand{Kind: SessionCmdToast, Message: p.Handle + " is behind you — they sync to you"}
+			return SessionCommand{Kind: SessionCmdToast, Message: p.Handle + " is behind you: they sync to you"}
 		}
 		return SessionCommand{Kind: SessionCmdSync, Owner: p.Fingerprint, Handle: p.Handle, Time: w.Clock.SimTime.Add(p.DeltaT)}
 	case "i":
@@ -347,7 +347,7 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionComm
 			return toast("only the host can promote or demote admins")
 		}
 		if len(info.Players) <= 1 {
-			return toast("no one to promote yet — invite a player first")
+			return toast("no one to promote yet: invite a player first")
 		}
 		p, ok := s.selectedPlayer(info)
 		if !ok {
@@ -387,7 +387,7 @@ func (s *SessionScreen) HandleKey(w *sim.World, msg tea.KeyPressMsg) SessionComm
 		// confirm below stays as the second line of defense, not the
 		// first.
 		if s.inCraftList {
-			return toast("close the vessel list first — [esc]")
+			return toast("close the vessel list first: [esc]")
 		}
 		if !info.CanAdminister {
 			return toast("only the host or an admin can restart the server")
@@ -527,10 +527,10 @@ func toast(msg string) SessionCommand {
 // "[x] removes a player".
 func (s *SessionScreen) sectionRefusal(what string) (string, bool) {
 	if s.inCraftList {
-		return "close the vessel list first — [esc]", true
+		return "close the vessel list first: [esc]", true
 	}
 	if s.inInvites {
-		return what + " — [tab] back to the roster", true
+		return what + ", [tab] back to the roster", true
 	}
 	return "", false
 }

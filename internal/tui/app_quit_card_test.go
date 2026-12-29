@@ -204,7 +204,7 @@ func TestQuitCardFromThePauseMenuReplacesIt(t *testing.T) {
 	a.Update(keytest.Code(tea.KeyEsc))
 	a.Update(keytest.Runes([]rune{'q'}))
 	out := ansi.Strip(a.View().Content)
-	if strings.Contains(out, "Save Game") || strings.Contains(out, "[esc] fly") {
+	if strings.Contains(out, "Save your game") || strings.Contains(out, "[esc] fly") {
 		t.Errorf("the pause card is still drawn under the quit card:\n%s", out)
 	}
 	_, col := quitCardRows(a.View().Content, "Quit?")
