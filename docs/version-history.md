@@ -4,7 +4,7 @@ Newest first. One headline per release, then the concrete changes and the issues
 
 ### v1.0.0
 
-Every menu is new, a long vessel turns about its center of mass, and the game is now under the AGPL-3.0 license (PRs `#1220` to `#1255`; closes `#618`, `#1039`, `#1130`, `#1135`, `#1176`, `#1199`, `#1202`, `#1225`, `#1241`, `#1243`, `#1247`; tag `v1.0.0`). Save schema 30: a v0.77 build cannot open saves this one writes; this build opens v0.77 saves.
+Every menu is new, a long vessel turns about its center of mass, and the game is now under the AGPL-3.0 license (PRs `#1220` to `#1257`; closes `#618`, `#1039`, `#1130`, `#1135`, `#1176`, `#1199`, `#1202`, `#1225`, `#1241`, `#1243`, `#1247`; tag `v1.0.0`). Save schema 30: a v0.77 build cannot open saves this one writes; this build opens v0.77 saves.
 
 - **License**: AGPL-3.0-only from this release on. Releases up to v0.77.2 stay MIT.
 - **Start menu**: a solo game opens on it. Continue, New flight, Load, Multiplayer, Build a vessel, Settings and Help each have a letter.
@@ -18,12 +18,13 @@ Every menu is new, a long vessel turns about its center of mass, and the game is
 - **A save reopens in the view and zooms you left it in**, and save and quit keeps a paused flight.
 - **A booster or core that can no longer land always flashes** before its tank runs dry.
 - **`←` `→` keep their direction in a landing** under `q` after the first `↑` or `↓`.
+- **The whole-system camera moves to `alt+v`** (it was `alt+s`), so a missed `alt` no longer turns the vessel.
 - **The planner's burn times count to ignition**, as ENGINE does.
 - **`q` in SITE drops no stages**, and `N` and `B` refuse a lander still on a stage that cannot land.
 - **A drone ship's deck is drawn at its real 91 m** in the `V` view.
 - **Full color over SSH** when the terminal has it.
 - **Bubble Tea, Lip Gloss, Bubbles and Wish v2** underneath. Terminal commands hidden in displayed text are dropped.
-- **Known issues.** A terminal limited to 256 colors draws Earth's land olive. A Falcon Heavy center core on a steep climb to a drone ship 1,100 km out or more runs dry, after a flash. A flown S-IVB can reach the Moon with a low point of a few km. Under `s`, `←` `→` still reverse after the first `↑` or `↓`.
+- **Known issues.** A terminal limited to 256 colors draws Earth's land olive. A Falcon Heavy center core on a steep climb to a drone ship 1,100 km out or more runs dry, after a flash. On the default flight, the `H` plan to the Moon can end in an orbit with a low point of a few km; `C` at the high point raises it. Under `s`, `←` `→` still reverse after the first `↑` or `↓`.
 
 ### v0.77.2
 
