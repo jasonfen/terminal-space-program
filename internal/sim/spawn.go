@@ -180,6 +180,20 @@ const DefaultLaunchpadLongitudeEast = -80.604
 // position (or +Y if no offset is meaningful). After spawn the new
 // craft becomes active. v0.8.2+.
 func (w *World) SpawnCraft(spec SpawnSpec) (*spacecraft.Spacecraft, error) {
+	c, err := w.spawnCraft(spec)
+	if err != nil {
+		return nil, err
+	}
+	// In orbit the engine has its vacuum figures now, not a tick later: a burn
+	// planned while paused is sized on them (#1260). A pad vessel cannot plan
+	// one and keeps the catalog figures until it ticks.
+	if !c.Landed {
+		c.SetAmbient(physics.PressureRatio(c.Primary, c.Altitude()))
+	}
+	return c, nil
+}
+
+func (w *World) spawnCraft(spec SpawnSpec) (*spacecraft.Spacecraft, error) {
 	// The active craft is only required by the Alongside path (which
 	// clones its state) and as the *default* parent body. Launchpad and
 	// orbit-at-parent spawns place the craft from the spec alone, so
