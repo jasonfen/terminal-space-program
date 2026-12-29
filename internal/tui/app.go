@@ -2851,8 +2851,7 @@ func (a *App) cardOrigin(cardW, cardH int) (x, y int) {
 // (persistMiddleware writes their flight on session unwind no matter how the
 // App exits), so their card offers only quit and stay, never a "no".
 func (a *App) armQuit() {
-	inVAB := a.active == screenVAB || (a.active == screenHelp && a.helpFromSet && a.helpFrom == screenVAB)
-	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil, inVAB && a.vab.Unsaved()), (*App).answerQuit)
+	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil, a.screenUnder() == screenVAB && a.vab.Unsaved()), (*App).answerQuit)
 }
 
 // answerQuit answers the quit card (#1241). Save and quit autosaves into the
@@ -4194,20 +4193,29 @@ func (a *App) withFlightClock(fn func()) {
 	fn()
 }
 
+// screenUnder is the active screen, seen through the boss key and F1 help.
+func (a *App) screenUnder() screenID {
+	screen := a.active
+	if screen == screenBoss {
+		screen = a.bossReturnScreen
+	}
+	if screen == screenHelp && a.helpFromSet {
+		screen = a.helpFrom
+	}
+	return screen
+}
+
 // flightPaused is Clock.Paused without the hold of the pause menu, the Saves
 // screen, the boss key or the planner (which always runs on when it closes).
 func (a *App) flightPaused() bool {
 	if a.menuHeld {
 		return a.menuPrevPaused
 	}
-	screen, paused := a.active, a.world.Clock.Paused
-	if screen == screenBoss {
-		screen, paused = a.bossReturnScreen, a.bossPrevPaused
+	paused := a.world.Clock.Paused
+	if a.active == screenBoss {
+		paused = a.bossPrevPaused
 	}
-	if screen == screenHelp && a.helpFromSet {
-		screen = a.helpFrom
-	}
-	switch screen {
+	switch a.screenUnder() {
 	case screenSaves:
 		return a.savesPrevPaused
 	case screenManeuver:

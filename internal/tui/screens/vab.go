@@ -2,6 +2,7 @@ package screens
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -873,8 +874,15 @@ func (v *VAB) loadDesign(d spacecraft.Design) {
 	v.clean = v.stackKey()
 }
 
-// stackKey is the stack as text, to compare two states of it.
-func (v *VAB) stackKey() string { return fmt.Sprintf("%+v", v.stages) }
+// stackKey is the stack as text, to compare two states of it. A stage's parts
+// are sorted: + then - on one leaves them in another order, the same stage.
+func (v *VAB) stackKey() string {
+	stages := slices.Clone(v.stages)
+	for i := range stages {
+		stages[i].components = slices.Sorted(slices.Values(stages[i].components))
+	}
+	return fmt.Sprintf("%+v", stages)
+}
 
 // Unsaved reports that the stack holds parts and edits no save has.
 func (v *VAB) Unsaved() bool {
