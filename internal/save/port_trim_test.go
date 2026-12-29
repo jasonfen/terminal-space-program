@@ -23,7 +23,7 @@ func TestPortTrimsAreNotInTheSaveEnvelope(t *testing.T) {
 	if c == nil {
 		t.Fatal("no active craft")
 	}
-	c.PitchTrim = 0.2
+	c.PitchTrim, c.SiteTrimBack = 0.2, true
 	c.PortPitchTrim, c.PortYawTrim = 0.017, -0.035
 	path := filepath.Join(t.TempDir(), "save.json")
 	if err := save.Save(w, path); err != nil {
@@ -43,5 +43,8 @@ func TestPortTrimsAreNotInTheSaveEnvelope(t *testing.T) {
 	}
 	if c2.PitchTrim != 0.2 {
 		t.Errorf("surface PitchTrim = %v after load, want 0.2 (still persisted)", c2.PitchTrim)
+	}
+	if !c2.SiteTrimBack {
+		t.Error("SiteTrimBack lost: ← / → would swap after a load (#1130)")
 	}
 }

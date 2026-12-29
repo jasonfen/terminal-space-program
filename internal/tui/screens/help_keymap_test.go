@@ -270,7 +270,7 @@ func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 		"| trim per mode | Each nav mode keeps its own trim and heading; Surface and Orbit share one pair",
 		"| `q` in Site | The guidance nose hold (`hold: Site+ brake (SITE)`)",
 		"final: straight up, held, no lean",
-		"the arrows trim the nose as on `s`: `←` / `→` lean it 5° (`alt` 1°), the first `↑` / `↓` takes the cross axis from the guidance until `|`",
+		"the arrows trim the nose as on `s`: `←` / `→` lean it 5° (`alt` 1°) and keep their direction after an `↑` / `↓`, the first `↑` / `↓` takes the cross axis from the guidance until `|`",
 		"| `←` `→` `↑` `↓` under `Site+ auto` | Under `N`'s autopilot the arrows move the aim, not the nose:",
 		"1 km a press beyond 50 km, 250 m inside that, 25 m inside 5 km (`alt` 10 m, 2.5 m inside 5 km)",
 		"| `⌖` | the landing view: where the computer is flying to; when it differs from the flag the `⚑` shows only inside 10 km |",

@@ -14,6 +14,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
+	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
 )
 
 func keyMsg(s string) tea.KeyPressMsg {
@@ -116,6 +117,21 @@ func TestManeuverPlannedNodeRowShowsTMinusForFutureNode(t *testing.T) {
 	}
 	if strings.Contains(out, "T+1h") {
 		t.Errorf("future planted node read T+ (the pre-fix, backwards sign):\n%s", out)
+	}
+
+	// #618: a finite burn counts to ignition in the list, in the form that
+	// edits it, and in ENGINE.
+	c.Nodes[0].Duration = c.BurnTimeForDVAt(120, 1)
+	want := readout.Countdown(c.Nodes[0].BurnStart().Sub(w.Clock.SimTime))
+	if want == "T-1h" || c.Nodes[0].Duration < 4*time.Second {
+		t.Fatalf("setup: a %v burn does not tell ignition from its middle", c.Nodes[0].Duration)
+	}
+	if n := strings.Count(m.Render(w, 120, 40), want); n != 1 {
+		t.Errorf("list: %q shown %d times, want 1", want, n)
+	}
+	m.LoadNode(0, c.Nodes[0])
+	if n := strings.Count(m.Render(w, 120, 40), want); n != 2 {
+		t.Errorf("list and form: %q shown %d times, want 2:\n%s", want, n, m.Render(w, 120, 40))
 	}
 }
 

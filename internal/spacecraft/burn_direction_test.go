@@ -734,3 +734,48 @@ func TestSeedHeadingTrim(t *testing.T) {
 		}
 	}
 }
+
+// #1130: under a SITE hold ← moves the nose the same way before and after the
+// first ↑/↓ seeds the heading, flying east or west; other holds keep "back from
+// the heading".
+func TestNudgePitchTrimKeepsItsSenseUnderSite(t *testing.T) {
+	earth := testEarth()
+	for _, tc := range []struct {
+		name  string
+		mode  BurnMode
+		noseE float64 // the hold's east component
+		same  bool
+	}{
+		{"brake flying east", BurnSite, -1, true},
+		{"brake flying west", BurnSite, 1, true},
+		{"surface retrograde flying east", BurnSurfaceRetrograde, -1, false},
+	} {
+		s := &Spacecraft{Primary: earth, AttitudeMode: tc.mode}
+		s.State.R = orbital.Vec3{X: earth.RadiusMeters() + 10e3}
+		axis := render.BodyRotationAxisWorld(earth)
+		east, up, _, _ := localHorizonFrame(s.State.R, orbital.Vec3{X: axis.X, Y: axis.Y, Z: axis.Z})
+		omega := render.BodySpinOmegaWorld(earth)
+		s.State.V = orbital.Vec3{X: omega.X, Y: omega.Y, Z: omega.Z}.Cross(s.State.R).Add(east.Scale(-1000 * tc.noseE))
+		s.SiteDir = east.Scale(tc.noseE)
+		elev := func() float64 { return s.BurnDirection(tc.mode).Unit().Dot(up) }
+		press := func() float64 { a := elev(); s.NudgePitchTrim(-PitchTrimStepRad); return elev() - a }
+		before := press()
+		s.CurrentAttitudeDir = s.BurnDirection(tc.mode)
+		s.SeedHeadingTrim()
+		s.HeadingTrim -= HeadingTrimStepRad
+		after := press()
+		if math.Abs(before) < 1e-3 || math.Abs(after) < 1e-3 || (before*after > 0) != tc.same {
+			t.Errorf("%s: ← moved the nose %+.3f, then %+.3f after ↑; same way = %v, want %v", tc.name, before, after, before*after > 0, tc.same)
+		}
+	}
+	// The turned sense belongs to the SITE pair alone.
+	s := &Spacecraft{Primary: earth, AttitudeMode: BurnSurfaceRetrograde, HeadingTrim: 1, SiteTrimBack: true}
+	if s.NudgePitchTrim(0.1); s.PitchTrim != 0.1 {
+		t.Errorf("another hold took the SITE sense: %v", s.PitchTrim)
+	}
+	s.State.R, s.HeadingTrim = orbital.Vec3{X: earth.RadiusMeters() + 10e3}, 0
+	s.CurrentAttitudeDir = orbital.Vec3{Y: 1}
+	if s.SeedHeadingTrim(); !s.SiteTrimBack {
+		t.Error("a seed under another hold changed the SITE pair's sense")
+	}
+}
