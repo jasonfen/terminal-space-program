@@ -2,6 +2,17 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v1.0.1
+
+The planned Moon flight arrives where it says it will (PRs `#1261` to `#1264`; closes `#635`, `#1260`; tag `v1.0.1`). Save schema 30, unchanged.
+
+- **Warping to the Moon no longer spoils the capture.** At the fastest warp the switch to the Moon's gravity came up to an hour late, and the default flight's capture burn could end in the ground. Every moon and planet had the same fault.
+- **A planned burn delivers all of its Δv.** Some stopped a fraction of a second early, enough to move an S-IVB's Moon pass by 500 km.
+- **A transfer planned while paused, right after New vessel, uses the engine's figures in space**, not at sea level.
+- **New save**: typing replaces the suggested name.
+- **Planner**: the Δv box takes digits and one point, the throttle box digits.
+- **The NAVIGATION box stays clear of the left column** on a planned Moon coast.
+
 ### v1.0.0
 
 Every menu is new, a long vessel turns about its center of mass, and the game is now under the AGPL-3.0 license (PRs `#1220` to `#1258`; closes `#618`, `#1039`, `#1130`, `#1135`, `#1176`, `#1199`, `#1202`, `#1225`, `#1241`, `#1243`, `#1247`; tag `v1.0.0`). Save schema 30: a v0.77 build cannot open saves this one writes; this build opens v0.77 saves.
