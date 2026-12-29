@@ -36,19 +36,19 @@ Falcon 9) with accurate thrust and fuel loadouts.
   Falcon Heavy with the first two Gateway modules or Europa Clipper, plus
   tugs, relays, landers and probes.
 - Hand-flown launches from named sites (KSC, Baikonur and others) in a
-  launch view. On the pad with a target set, `G` warps you to the
+  launch view. On the pad with a target set, `;` warps you to the
   launch window.
 - Maneuver planning: plant and edit burn nodes, plan a Hohmann transfer with
-  inclination change in one key (`H`), use the Lambert and porkchop solvers
+  inclination change in two keys (`p h`), use the Lambert and porkchop solvers
   for trips to other planets, and watch a live preview of the orbit a burn
   will leave you in.
 - SOI pass preview. When your path enters a body's sphere of influence, the
   map draws the pass (entry, perilune, exit) and an SOI PASS readout. `j`
   steps a highlight through everything the map drew and names it; focusing
   the body with `f` fits the camera to the pass.
-- Rendezvous and docking. `K` plans a rendezvous with a target vessel, and
+- Rendezvous and docking. `p k` plans a rendezvous with a target vessel, and
   opens the Rendezvous Planner when you are too far apart in phase for one
-  nudge. The Proximity view (`o`) shows both hulls at true scale for the last
+  nudge. The Proximity view (`G`) shows both hulls at true scale for the last
   kilometres, with a Centerline scope for lining up the ports, and you fly
   the dock port to port.
 - Staging you manage yourself, boosters that light with their core,
@@ -75,7 +75,7 @@ The game opens on a start menu: press `n` for a new flight. You are Apollo
 TLI-1, an Apollo S-IVB with the Lunar Module and the CSM still on top, in a
 500 km circular Earth orbit tilted 51.6° to the equator, so a launch from the
 KSC pad can reach it. Press `t` twice to target the Moon (`T` clears it), then
-`H` to plant a transfer and `G` to warp to it, or fly it all by hand. `F1` shows
+`p h` to plant a transfer and `;` to warp to it, or fly it all by hand. `F1` shows
 every key in-game. The [controls & flight guide](docs/controls.md) has a tour,
 a launch walkthrough, and the full key list.
 

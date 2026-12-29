@@ -38,7 +38,7 @@ import (
 // strip, led by the arrow trims, which work here (ADR 0052 decision 2) but
 // are the first thing a pilot reaching for the arrows to look around would
 // not expect to steer the vessel.
-const proximityHintStripText = "[←→↑↓] trim · [o] map · [F1] help · [t] target · [./,] warp"
+const proximityHintStripText = "[←→↑↓] trim · [G] map · [F1] help · [t] target · [./,] warp"
 
 // proximityFitMarginFrac is how much room past the current range the
 // entry fit leaves. Canvas.FitTo frames a circle of the given radius at
@@ -864,7 +864,7 @@ func (v *OrbitView) buildProximityChip(w *sim.World) []string {
 		return []string{
 			v.theme.Primary.Render("PROXIMITY"),
 			"  " + w.ProximityRefusal(),
-			"  [t] target a vessel · [o] back to the map",
+			"  [t] target a vessel · [G] back to the map",
 		}
 	}
 	if st.Surface {
@@ -1030,7 +1030,7 @@ func (v *OrbitView) buildProximityChipCompact(w *sim.World) []string {
 	if !ok {
 		return []string{
 			v.theme.Primary.Render("PROXIMITY") + "  " + w.ProximityRefusal(),
-			"  [t] target a vessel · [o] back to the map",
+			"  [t] target a vessel · [G] back to the map",
 		}
 	}
 	if st.Surface {
@@ -1091,7 +1091,7 @@ func (v *OrbitView) buildProximityHintChip(w *sim.World) []string {
 	// readouts the pilot is actually flying on, and a hint that pushes a
 	// readout off the canvas has cost more than it taught.
 	return []string{
-		v.theme.Primary.Render("CLOSE RANGE") + ", [o] proximity view",
+		v.theme.Primary.Render("CLOSE RANGE") + ", [G] proximity view",
 	}
 }
 

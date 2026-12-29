@@ -30,8 +30,8 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 	}
 	for _, want := range []string{
 		// ADR 0081: the ascent and the raise key it moved.
-		"| `L` | Ascent (in flight at any height",
-		"| `alt+l` | Orbit altitude, or on a vessel with an ordinary engine",
+		"| `p l` | Ascent (in flight at any height",
+		"| `p o` | Orbit altitude, or on a vessel with an ordinary engine",
 		"| `batch` | U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick |",
 		"a released batch is one row (its nearest member)",
 		// ADR 0066 S2: the target menu rows and the quick start.
@@ -145,7 +145,7 @@ func TestControlsDocNamesApsisWarpButton(t *testing.T) {
 	}
 	for _, want := range []string{
 		"| `»` after `Ap` / `Pe` (NAVIGATION) | Warp to 30 s before that apsis",
-		"| `alt+g` | Warp to 30 s before the nearer apsis",
+		"| `:` | Warp to 30 s before the nearer apsis",
 		"On an open chute `space` cuts it, for good",
 		"| `alt+v` | Reset the camera to the whole system",
 		"| ground | Coasting into the ground (engine off, periapsis below the surface), warp glides down",
@@ -217,7 +217,7 @@ func TestControlsDocNamesCircularizeCard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"[CIRCULARIZE card](#circularize-c)", "### Circularize (`C`)", "high point  none (escape path)", "ends when the orbit is round", "`C` again replaces"} {
+	for _, want := range []string{"[CIRCULARIZE card](#circularize-p-c)", "### Circularize (`p c`)", "high point  none (escape path)", "ends when the orbit is round", "`p c` again replaces"} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("docs/controls.md lacks %q", want)
 		}

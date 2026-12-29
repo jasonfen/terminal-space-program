@@ -1,6 +1,7 @@
 package tui
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"testing"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -44,7 +45,7 @@ func TestSemicolonIntoPortFlashesNavPortAndHoldsNothing(t *testing.T) {
 			w.NavMode = sim.NavTarget
 			a.statusMsg = ""
 			if via == "key" {
-				a.Update(keytest.Runes([]rune{';'}))
+				a.Update(keytest.Code(tea.KeyTab))
 			} else {
 				a.dispatchNavballControl(screens.NavballControlMode)
 			}

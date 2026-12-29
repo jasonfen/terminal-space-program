@@ -139,7 +139,7 @@ func helpScreenCases() []helpScreenCase {
 		{"porkchop", screenPorkchop, "    MANEUVER PLANNING ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			a.world.SetTargetBody(bodyIdx(t, a, "venus"))
-			press(a, "P")
+			pressPlan(a, 'p')
 			if a.active != screenPorkchop {
 				t.Fatalf("setup: P did not open the porkchop (active=%v)", a.active)
 			}

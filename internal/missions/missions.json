@@ -35,7 +35,7 @@
         },
         {
           "name": "Plant a transfer to the Moon",
-          "description": "With the Moon targeted, press [H] to plant a transfer you can afford.",
+          "description": "With the Moon targeted, press [p h] to plant a transfer you can afford.",
           "kind": "event",
           "params": {
             "action": "plan_transfer",
@@ -54,7 +54,7 @@
       "objectives": [
         {
           "name": "Climb above 700 km",
-          "description": "Warp to your burn ([G]) or fire manually ([b]) and raise your altitude past 700 km.",
+          "description": "Warp to your burn ([;]) or fire manually ([b]) and raise your altitude past 700 km.",
           "kind": "reach_altitude",
           "params": { "primary_id": "earth", "min_altitude_m": 700000 }
         }
@@ -99,7 +99,7 @@
         },
         {
           "name": "Plan the circularizing burn",
-          "description": "At ORBIT READY, press [C] to plant the circularizing burn.",
+          "description": "At ORBIT READY, press [p c] to plant the circularizing burn.",
           "kind": "event",
           "params": { "action": "plan_circularize" }
         },
@@ -132,7 +132,7 @@
         },
         {
           "name": "Plant the rendezvous burn",
-          "description": "Press [K] to plant a burn toward it.",
+          "description": "Press [p k] to plant a burn toward it.",
           "kind": "event",
           "params": { "action": "plan_rendezvous" }
         },
@@ -172,7 +172,7 @@
       "objectives": [
         {
           "name": "Enter Luna's SOI",
-          "description": "Target the Moon, plant a transfer ([H]), and coast until the Moon's gravity takes over.",
+          "description": "Target the Moon, plant a transfer ([p h]), and coast until the Moon's gravity takes over.",
           "kind": "soi_flyby",
           "params": { "primary_id": "moon" }
         }
@@ -228,7 +228,7 @@
         },
         {
           "name": "Dock the two vessels",
-          "description": "Target the other vessel ([t]), close in ([K] plants a rendezvous nudge), then fly port to port ([;] reaches the PORT frame): within half a metre, under 0.1 m/s, noses within 4 degrees. The magnet docks you.",
+          "description": "Target the other vessel ([t]), close in ([p k] plants a rendezvous nudge), then fly port to port ([tab] reaches the PORT frame): within half a metre, under 0.1 m/s, noses within 4 degrees. The magnet docks you.",
           "kind": "dock",
           "params": {}
         }
@@ -243,7 +243,7 @@
       "objectives": [
         {
           "name": "Enter Mars' SOI",
-          "description": "Plant an interplanetary transfer to Mars ([t] target Mars, [H]) and coast into its sphere of influence.",
+          "description": "Plant an interplanetary transfer to Mars ([t] target Mars, [p h]) and coast into its sphere of influence.",
           "kind": "soi_flyby",
           "params": { "primary_id": "mars" }
         }

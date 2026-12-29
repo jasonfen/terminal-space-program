@@ -46,7 +46,7 @@ func (b *BodyInfo) Render(w *sim.World, selectedIdx, width, height int) string {
 	if source == "" {
 		source = "embedded"
 	}
-	keys := []keyHint{{"←/→", "prev/next body"}, {"t", "target"}, {"H", "transfer"}, {"P", "porkchop"}, {"esc", b.Head.Back}}
+	keys := []keyHint{{"←/→", "prev/next body"}, {"t", "target"}, {"p", "plan"}, {"esc", b.Head.Back}}
 
 	// A screen too short for the columns drops the blank lines and runs the
 	// moons together.

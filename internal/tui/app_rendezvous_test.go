@@ -243,7 +243,7 @@ func TestToggleAutoWarpInertDuringRendezvousCoast(t *testing.T) {
 
 	// The G key.
 	a.statusMsg = ""
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if w.RendezvousArm == nil {
 		t.Fatal("G cleared the rendezvous arm")
 	}
@@ -281,7 +281,7 @@ func TestToggleAutoWarpStillTogglesPlainAutoWarp(t *testing.T) {
 	}
 	w := a.world
 	w.AutoWarp = &sim.AutoWarpTarget{T: w.Clock.SimTime.Add(time.Hour)}
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if w.AutoWarp != nil {
 		t.Error("G left a plain node-chase Auto-Warp engaged")
 	}

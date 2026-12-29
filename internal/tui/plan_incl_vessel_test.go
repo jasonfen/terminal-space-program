@@ -49,18 +49,18 @@ func TestPlanInclBodyTargetUnchanged(t *testing.T) {
 	// app.go input path (a fresh, identically-constructed world).
 	a, _ := setup(t)
 	a.world.SetTargetBody(moonIdx)
-	pressKey(a, 'I')
+	pressPlan(a, 'i')
 
 	got := a.world.ActiveCraft().Nodes
 	if len(got) != 1 {
-		t.Fatalf("expected 1 planted node via [I], got %d", len(got))
+		t.Fatalf("expected 1 planted node via [p i], got %d", len(got))
 	}
 	if got[0].DV != refPlan.DV || got[0].PlaneChangeRad != refPlan.PlaneChangeRad {
-		t.Errorf("[I]-planted node = {DV:%.6f, PlaneChangeRad:%.6f}, want byte-identical to direct PlanPlaneMatch {DV:%.6f, PlaneChangeRad:%.6f}",
+		t.Errorf("[p i]-planted node = {DV:%.6f, PlaneChangeRad:%.6f}, want byte-identical to direct PlanPlaneMatch {DV:%.6f, PlaneChangeRad:%.6f}",
 			got[0].DV, got[0].PlaneChangeRad, refPlan.DV, refPlan.PlaneChangeRad)
 	}
 	if got[0].TriggerTime != refApp.world.Clock.SimTime.Add(refPlan.OffsetTime) {
-		t.Errorf("[I]-planted TriggerTime = %v, want %v", got[0].TriggerTime, refApp.world.Clock.SimTime.Add(refPlan.OffsetTime))
+		t.Errorf("[p i]-planted TriggerTime = %v, want %v", got[0].TriggerTime, refApp.world.Clock.SimTime.Add(refPlan.OffsetTime))
 	}
 }
 
@@ -87,10 +87,10 @@ func TestPlanInclCraftTargetDispatchesVesselPlaneMatch(t *testing.T) {
 	a.world.SetTargetCraft(1)
 	a.active = screenOrbit
 
-	pressKey(a, 'I')
+	pressPlan(a, 'i')
 
 	if got := a.world.ActiveCraft().Nodes; len(got) != 1 {
-		t.Fatalf("expected 1 planted node via [I] against a craft target, got %d (statusMsg=%q)", len(got), a.statusMsg)
+		t.Fatalf("expected 1 planted node via [p i] against a craft target, got %d (statusMsg=%q)", len(got), a.statusMsg)
 	}
 	if a.statusMsg == "" || a.statusMsg == "I targets bodies: for vessels, plan via [m]" {
 		t.Errorf("statusMsg = %q, want an inclination-plan flash, not the retired vessel refusal", a.statusMsg)

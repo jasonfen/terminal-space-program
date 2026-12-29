@@ -145,7 +145,7 @@ func (w *World) ComsatSpacing(satellites int) (SpacingList, error) {
 	}
 	mu := c.Primary.GravitationalParameter()
 	if el := orbital.ElementsFromState(c.State.R, c.State.V, mu); el.A <= 0 || el.E > spacingMaxEcc+spacingEqualSlack {
-		return SpacingList{}, errors.New("spacing: orbit not round: circularize [C] first")
+		return SpacingList{}, errors.New("spacing: orbit not round: circularize [p c] first")
 	}
 	if !w.canCommand(c) {
 		return SpacingList{}, errors.New("NO SIGNAL")
@@ -213,7 +213,7 @@ func (w *World) PlanComsatSpacing(satellites, laps int) error {
 	lead := max(spacingLead, w.rendezvousLeadBuffer(c, c.State.V)+est/2)
 	at, ok := physics.KeplerStep(c.State, mu, lead.Seconds())
 	if !ok {
-		return errors.New("spacing: orbit not round: circularize [C] first")
+		return errors.New("spacing: orbit not round: circularize [p c] first")
 	}
 	r := at.R.Norm()
 	up := speedForPeriod(mu, r, row.PeriodSec) - at.V.Norm()

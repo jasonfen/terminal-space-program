@@ -928,7 +928,7 @@ func (v *OrbitView) buildVesselDestroyedChip(w *sim.World) []string {
 	}
 	return []string{
 		v.theme.Alert.Render("VESSEL DESTROYED"),
-		"  [E] end flight  [F9] quickload",
+		"  [N] end flight  [F9] quickload",
 	}
 }
 

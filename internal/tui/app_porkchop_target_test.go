@@ -28,7 +28,7 @@ func TestPorkchopOpensForTargetBody(t *testing.T) {
 	a.selectedBody = bodyIdx(t, a, "mars") // cursor elsewhere
 	a.world.SetTargetBody(venus)
 
-	pressKey(a, 'P')
+	pressPlan(a, 'p')
 
 	if a.active != screenPorkchop {
 		t.Fatalf("active = %v, want porkchop (statusMsg %q)", a.active, a.statusMsg)
@@ -47,7 +47,7 @@ func TestPorkchopRefusesVesselTarget(t *testing.T) {
 	a.selectedBody = bodyIdx(t, a, "venus")
 	a.world.Target = sim.Target{Kind: sim.TargetCraft, CraftID: 99}
 
-	pressKey(a, 'P')
+	pressPlan(a, 'p')
 
 	want := "porkchop: target is not a planet, press t"
 	if a.statusMsg != want {
@@ -68,7 +68,7 @@ func TestPorkchopRefusesSameSystemTarget(t *testing.T) {
 		a.active = screenOrbit
 		a.world.SetTargetBody(bodyIdx(t, a, id))
 
-		pressKey(a, 'P')
+		pressPlan(a, 'p')
 
 		want := "porkchop: same system as your orbit, use H"
 		if a.statusMsg != want || a.active != screenOrbit {

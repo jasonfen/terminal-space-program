@@ -47,8 +47,8 @@ func TestVesselDestroyedChipAppearsOnCrashAndSurvivesDeclutter(t *testing.T) {
 	if !strings.Contains(out, "VESSEL DESTROYED") {
 		t.Errorf("a crashed vessel must show VESSEL DESTROYED even with every chip disabled and declutter on:\n%s", out)
 	}
-	if !strings.Contains(out, "[E] end flight") || !strings.Contains(out, "[F9] quickload") {
-		t.Errorf("VESSEL DESTROYED must name both exits ([E] end flight, [F9] quickload):\n%s", out)
+	if !strings.Contains(out, "[N] end flight") || !strings.Contains(out, "[F9] quickload") {
+		t.Errorf("VESSEL DESTROYED must name both exits ([N] end flight, [F9] quickload):\n%s", out)
 	}
 
 	// End Flight clears Crashed → the alert must clear with it (it names

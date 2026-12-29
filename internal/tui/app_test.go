@@ -305,18 +305,18 @@ func TestAutoWarpKeyToggleAndManualCancel(t *testing.T) {
 	})
 
 	// `G` engages.
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if !a.world.AutoWarpEngaged() {
 		t.Fatal("G did not engage Auto-Warp")
 	}
 	// `G` again disengages.
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if a.world.AutoWarpEngaged() {
 		t.Fatal("second G did not disengage Auto-Warp")
 	}
 
 	// Re-engage, then a manual `.` cancels it.
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if !a.world.AutoWarpEngaged() {
 		t.Fatal("re-engage failed")
 	}

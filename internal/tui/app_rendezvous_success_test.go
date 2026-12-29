@@ -7,7 +7,6 @@ import (
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
-	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // rotateAboutAxis rotates v about axis by angle radians (Rodrigues'
@@ -46,7 +45,7 @@ func TestRendezvousNudgeSuccessQuotesArrivalSpeed(t *testing.T) {
 	a.world.ActiveCraftIdx = 0
 	a.world.SetTargetCraft(1)
 
-	a.Update(keytest.Runes([]rune{'K'}))
+	pressPlan(a, 'k')
 
 	if a.statusMsg == "" {
 		t.Fatal("K produced no status message")

@@ -103,7 +103,7 @@ func TestPlanInclinationOnThePadRefusesInPlainWords(t *testing.T) {
 			a.world.SetTargetBody(i)
 		}
 	}
-	pressKey(a, 'I')
+	pressPlan(a, 'i')
 	got := a.statusMsg
 	if strings.Contains(got, "planinclination") || strings.Contains(got, "already at target") {
 		t.Errorf("pad refusal still reads as a no-op: %q", got)
@@ -129,7 +129,7 @@ func TestPlanInclinationNoOpFlashHasNoPackagePrefix(t *testing.T) {
 	}
 	_ = pad
 	a.world.ActiveCraftIdx = idx
-	pressKey(a, 'I')
+	pressPlan(a, 'i')
 	if strings.Contains(a.statusMsg, "planinclination") {
 		t.Errorf("flash repeats the package prefix: %q", a.statusMsg)
 	}

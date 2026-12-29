@@ -18,7 +18,7 @@ func TestControlsDocSaysWhoOwnsTheArrowsInsteadOfTheTrims(t *testing.T) {
 	if strings.Contains(doc, "in every view |") {
 		t.Error(`controls.md still says the arrows trim "in every view" without the modal exceptions`)
 	}
-	i := strings.Index(doc, "### Rendezvous Planner (`K`)")
+	i := strings.Index(doc, "### Rendezvous Planner (`p k`)")
 	j := strings.Index(doc, "### Vehicle Assembly Building")
 	if i < 0 || j < i || !strings.Contains(doc[i:j], "holds the plain arrows") {
 		t.Error("the Rendezvous Planner section does not say it holds the plain arrows (no trims, no pan) while open")

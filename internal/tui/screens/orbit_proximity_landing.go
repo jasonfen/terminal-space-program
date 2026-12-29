@@ -22,10 +22,10 @@ import (
 const (
 	// landingSiteHintStripText is the strip under the Site+ hold (the q nose
 	// hold: the arrows trim there, as on s, so no aim legend).
-	landingSiteHintStripText = "[o] map · [F1] help · [t] target · [./,] warp"
+	landingSiteHintStripText = "[G] map · [F1] help · [t] target · [./,] warp"
 	// landingAimHintStripText is the strip under Site+ auto (N): the arrows move
 	// the aim (ADR 0067 decision 6).
-	landingAimHintStripText = "[←→↑↓] move aim · [|] re-aim · [o] map · [F1] help · [./,] warp"
+	landingAimHintStripText = "[←→↑↓] move aim · [|] re-aim · [G] map · [F1] help · [./,] warp"
 	// landingStopGlyph is where the powered stop ends on the ground.
 	landingStopGlyph = '⊙'
 	// computerSiteGlyph is the computer's landing site (ADR 0067 decision 4).

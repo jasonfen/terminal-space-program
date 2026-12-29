@@ -35,13 +35,13 @@ func climbingApp(t *testing.T) (*App, *spacecraft.Spacecraft) {
 // while it flies asks to stop. In orbit L says so and alt+l is the raise.
 func TestAscentKeyBoxCardAndStop(t *testing.T) {
 	a, _ := starlinkApp(t, 290e3)
-	a.Update(keyRunes("L"))
+	pressPlan(a, 'l')
 	if a.altBox.CapturingText() || a.statusMsg != "ascent: already in orbit" {
 		t.Fatalf("L in orbit: box %v, flash %q", a.altBox.CapturingText(), a.statusMsg)
 	}
 
 	a, c := climbingApp(t)
-	a.Update(keyRunes("L"))
+	pressPlan(a, 'l')
 	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "ascent to:") || !strings.Contains(view, "175") {
 		t.Fatalf("box lacks its label or the Orbit Floor default:\n%s", view)
 	}
@@ -79,7 +79,7 @@ func TestAscentKeyBoxCardAndStop(t *testing.T) {
 	if c.Ascent.Normal == n {
 		t.Error("↑ did not turn the plane")
 	}
-	a.Update(keyRunes("L"))
+	pressPlan(a, 'l')
 	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "Stop the ascent?") || !strings.Contains(view, "▸ keep flying") {
 		t.Fatalf("L while flying:\n%s", view)
 	}
@@ -134,7 +134,7 @@ func TestAscentNoticeAndCutoffFlash(t *testing.T) {
 	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "Ascent coast") {
 		t.Fatalf("no coast hold line:\n%s", view)
 	}
-	a.Update(keyRunes("L"))
+	pressPlan(a, 'l')
 	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "Stop the ascent?") || !strings.Contains(view, "no finishing burn, S-IVB coasts") {
 		t.Fatalf("coast stop card:\n%s", view)
 	}
@@ -150,7 +150,7 @@ func TestAscentFromThePadKeys(t *testing.T) {
 	}
 	a.world.RecomputeCommGraph()
 	c.Throttle = 1
-	a.Update(keyRunes("L"))
+	pressPlan(a, 'l')
 	a.Update(keyType(tea.KeyEnter))
 	a.Update(keyType(tea.KeyEnter))
 	a.Update(sim.TickMsg{})

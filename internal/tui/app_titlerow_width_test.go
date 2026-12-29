@@ -97,7 +97,7 @@ func TestProximityTitleRowNamesTheActiveVessel(t *testing.T) {
 	a.world.ActiveCraft().Name = "Saturn V-1"
 	a.world.SetTargetCraft(1)
 	a.world.ViewMode = sim.ViewTop
-	a.Update(keytest.Runes([]rune{'o'}))
+	a.Update(keytest.Runes([]rune{'G'}))
 	if a.world.ViewMode != sim.ViewProximity {
 		t.Fatalf("not in proximity: %s", a.world.ViewMode)
 	}

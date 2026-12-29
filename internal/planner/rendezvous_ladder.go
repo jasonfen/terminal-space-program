@@ -178,7 +178,7 @@ var (
 	// tool that rotates into the target's plane; named here so the
 	// caller's refusal text can point at it directly, matching K's own
 	// "your planes differ — match theirs [I] first" doctrine.
-	ErrRendezvousPlaneMismatch = errors.New("rendezvous: orbital planes differ, match theirs [I] first")
+	ErrRendezvousPlaneMismatch = errors.New("rendezvous: orbital planes differ, match theirs [p i] first")
 	// ErrRendezvousNoCrossing: the two orbits share no single crossing
 	// point: they never meet (nested or concentric) or coincide (every
 	// point is shared). The caller's remedy is "their orbit" or "your

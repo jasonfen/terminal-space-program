@@ -475,7 +475,7 @@ const minOrbitPixels = 6.0
 // fixed — it never rotates, is never phase-gated by Flight School, and
 // never disappears once Flight School is passed or switched off;
 // step-by-step instruction is the Mission chip's job, not this row's.
-const hintStripText = "[F1] help · [t] target · [m] plan · [n] new vessel · [./,] warp · [tab] system"
+const hintStripText = "[F1] help · [t] target · [p] plan · [n] new vessel · [./,] warp · [tab] nav mode"
 
 // hintStripGap is the blank column count between the end of the
 // "view:"-style label and the start of the Hint Strip, so the strip can

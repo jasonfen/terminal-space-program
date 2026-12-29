@@ -44,7 +44,7 @@ func TestBodyInfoTargetThenTransfer(t *testing.T) {
 	a, mars := bodyInfoApp(t, "mars")
 	pressKey(a, 't')
 	before := len(a.world.ActiveCraft().Nodes)
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	if got := len(a.world.ActiveCraft().Nodes); got <= before {
 		t.Fatalf("H planted no node (nodes %d -> %d, statusMsg %q)", before, got, a.statusMsg)
 	}
@@ -57,7 +57,7 @@ func TestBodyInfoTargetThenTransfer(t *testing.T) {
 func TestBodyInfoTargetThenPorkchop(t *testing.T) {
 	a, mars := bodyInfoApp(t, "mars")
 	pressKey(a, 't')
-	pressKey(a, 'P')
+	pressPlan(a, 'p')
 	if a.active != screenPorkchop {
 		t.Fatalf("active = %v, want porkchop (statusMsg %q)", a.active, a.statusMsg)
 	}
@@ -69,7 +69,7 @@ func TestBodyInfoTargetThenPorkchop(t *testing.T) {
 // P with no target on body info refuses out loud instead of doing nothing.
 func TestBodyInfoPorkchopRefusesWithoutTarget(t *testing.T) {
 	a, _ := bodyInfoApp(t, "mars")
-	pressKey(a, 'P')
+	pressPlan(a, 'p')
 	want := "porkchop: no target, press t to aim at a planet"
 	if a.statusMsg != want || a.active != screenBodyInfo {
 		t.Errorf("statusMsg = %q active = %v, want refusal %q on body info", a.statusMsg, a.active, want)
@@ -154,7 +154,7 @@ func TestBodyInfoFlashKeepsFooter(t *testing.T) {
 	a.width, a.height = 140, 40
 	pressKey(a, 't')
 	v := stripANSIForTest(a.View().Content)
-	for _, want := range []string{"target: Mars", "[t] target · [H] transfer · [P] porkchop"} {
+	for _, want := range []string{"target: Mars", "[t] target · [p] plan"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q", want)
 		}

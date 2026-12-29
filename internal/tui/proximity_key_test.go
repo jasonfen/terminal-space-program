@@ -12,7 +12,7 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
-func pressO(a *App) { a.Update(keytest.Runes([]rune{'o'})) }
+func pressO(a *App) { a.Update(keytest.Runes([]rune{'G'})) }
 
 // TestProximityKeyTogglesAndAnnounces drives the real keyboard dispatch:
 // `o` enters the view and `o` again returns to the map, and BOTH halves

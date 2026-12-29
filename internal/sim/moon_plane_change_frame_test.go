@@ -282,7 +282,7 @@ func TestSplitPlaneChangeBurnsInTheFrameItWasPlannedFor(t *testing.T) {
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
 		if !f.planned {
-			t.Logf("%s: [H] did not plant a split plane change; nothing to check", ep.name)
+			t.Logf("%s: [p h] did not plant a split plane change; nothing to check", ep.name)
 			continue
 		}
 		t.Logf("%s: plane change planted in %s, ignited in %s, ended in %s", ep.name, f.pcPlanned, f.pcBurnFrame, f.pcEndFrame)
@@ -382,7 +382,7 @@ func TestHMoonTransferEndsInAClearLunarOrbit(t *testing.T) {
 	for _, ep := range moonTransferEpochs() {
 		f := flownSplitPC(t, ep)
 		if !f.planned || !f.capFlown {
-			t.Logf("%s: [H] did not plant a split plane change; nothing to check", ep.name)
+			t.Logf("%s: [p h] did not plant a split plane change; nothing to check", ep.name)
 			continue
 		}
 		switch {

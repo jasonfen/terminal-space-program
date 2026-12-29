@@ -102,27 +102,9 @@ type Keymap struct {
 	ClearNodes   key.Binding
 	// PlanMenu (`p`) opens the card that lists every plan.
 	PlanMenu     key.Binding
-	PlanTransfer key.Binding
-	PlanIncl     key.Binding // v0.7.4+: plane rotation toward selected body's inclination (or equatorial when none); ADR 0045 S4 (#397) added a vessel-target mode that matches a craft/ghost's actual plane (RAAN included) instead of a scalar tilt.
-	// PlanCircularize (v0.9.4+) plants a prograde burn at the active
-	// craft's next apoapsis sized to circularise the orbit there. The
-	// "single keystroke for the natural last step of an ascent"
-	// shortcut, mirroring the v0.7.4 `I` plane-match planter.
-	PlanCircularize key.Binding
-	// PlanDeorbit (ADR 0066 decision 21) plants the retro node that stops the
-	// vessel on the targeted site.
-	PlanDeorbit key.Binding
-	// PlanDeorbitOnly (`B`, ADR 0067 P35) plants the same node as `N` and
-	// engages nothing: the hold is left alone and the burn fires itself.
-	PlanDeorbitOnly key.Binding
-	// PlanRendezvous (v0.10.2+) plants the recommended single-burn
-	// nudge that improves closest approach to the current craft
-	// target. Mirrors the H/I/C capital-letter plant-burn family;
-	// reads from World.RecommendedRendezvousBurn (Lambert-and-project
-	// over the 8 velocity-frame axes). No-op without a craft target
-	// or when the advisory reports no useful nudge.
-	PlanRendezvous key.Binding
-	Porkchop       key.Binding
+	// ResolveLadder (`k` inside the Rendezvous Planner) solves every row again
+	// from now.
+	ResolveLadder key.Binding
 	// v0.8.6: Save / Load moved S / L → F5 / F9 to match the KSP
 	// quicksave-quickload muscle memory and to clear the case-
 	// collision with `s` (AttitudeRetrograde) and `l` (NextBody).
@@ -212,15 +194,6 @@ type Keymap struct {
 	// constellation / tug loop). The top-release sibling of Undock, but
 	// Undock switches to the released vessel and Deploy keeps the carrier.
 	Deploy key.Binding
-
-	// Ascent (ADR 0081): type an orbit altitude and the vessel flies the
-	// climb to it; again while it flies: stop.
-	Ascent key.Binding
-
-	// SetOrbitAltitude (ADR 0059 decision 4): order the vessel to a typed
-	// orbit altitude, or stop the raise under way. Free in every flight view.
-	SetOrbitAltitude key.Binding
-
 	// TransferControl (v0.28 S5, ADR 0034 §6): hand a cross-player docked
 	// stack from its owner to the guest, instantly (roles swap; refused
 	// mid-burn). Bound to `J` — free in the keymap and in the uppercase
@@ -454,11 +427,11 @@ func DefaultKeymap() Keymap {
 		PickerUp:    key.NewBinding(key.WithKeys("up"), key.WithHelp("↑", "walk the lap ladder")),
 		PickerDown:  key.NewBinding(key.WithKeys("down"), key.WithHelp("↓", "walk the lap ladder")),
 		// v0.7.3: NextSystem moved s → tab to free `s` for AttitudeRetrograde.
-		NextSystem: key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next system")),
+		NextSystem: key.NewBinding(key.WithKeys("shift+tab"), key.WithHelp("shift+tab", "next system")),
 		WarpUp:     key.NewBinding(key.WithKeys("."), key.WithHelp(".", "warp up")),
 		WarpDown:   key.NewBinding(key.WithKeys(","), key.WithHelp(",", "warp down")),
-		ApsisWarp:  key.NewBinding(key.WithKeys("alt+g"), key.WithHelp("alt+g", "warp to 30 s before the nearer apsis, then the other, then off")),
-		AutoWarp:   key.NewBinding(key.WithKeys("G"), key.WithHelp("G", "auto-warp to next burn, launch window or descent brake cue (30s lead; sets the window heading)")),
+		ApsisWarp:  key.NewBinding(key.WithKeys(":"), key.WithHelp(":", "warp to 30 s before the nearer apsis, then the other, then off")),
+		AutoWarp:   key.NewBinding(key.WithKeys(";"), key.WithHelp(";", "auto-warp to next burn, launch window or descent brake cue (30s lead; sets the window heading)")),
 		CancelWarp: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "cancel warp — drop to 1× (cancels auto-warp)")),
 		// v0.9.1: dropped `space` from Pause; space is now Stage. `0`
 		// alone retains the pause binding (it never collided).
@@ -473,13 +446,7 @@ func DefaultKeymap() Keymap {
 		SpawnCraft:      key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "open New vessel (loadout / position / inclination)")),
 		ClearNodes:      key.NewBinding(), // v0.8.6: dropped — see ClearNodes field comment.
 		PlanMenu:        key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "plan menu")),
-		PlanTransfer:    key.NewBinding(key.WithKeys("H"), key.WithHelp("H", "plant transfer to selected body (plane-aware)")),
-		PlanIncl:        key.NewBinding(key.WithKeys("I"), key.WithHelp("I", "plant plane match (body / vessel / equatorial)")),
-		PlanCircularize: key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "circularize at the high or low point")),
-		PlanDeorbit:     key.NewBinding(key.WithKeys("N"), key.WithHelp("N", "plant deorbit burn onto the targeted site")),
-		PlanDeorbitOnly: key.NewBinding(key.WithKeys("B"), key.WithHelp("B", "plant deorbit burn only (no hold, no autopilot)")),
-		PlanRendezvous:  key.NewBinding(key.WithKeys("K"), key.WithHelp("K", "plant rendezvous nudge to target vessel")),
-		Porkchop:        key.NewBinding(key.WithKeys("P"), key.WithHelp("P", "porkchop plot to target planet")),
+		ResolveLadder:   key.NewBinding(key.WithKeys("k"), key.WithHelp("k", "plant rendezvous nudge to target vessel")),
 		Save:            key.NewBinding(key.WithKeys("f5"), key.WithHelp("F5", "quicksave")),
 		Load:            key.NewBinding(key.WithKeys("f9"), key.WithHelp("F9", "quickload")),
 		CycleView:       key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "cycle view (Follow / Tilted / Top / Right / Bottom / Left / Orbit-flat)")),
@@ -508,15 +475,13 @@ func DefaultKeymap() Keymap {
 		Undock:              key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "undock active composite")),
 		HandOverCargo:       key.NewBinding(key.WithKeys("u"), key.WithHelp("u", "hand over cargo")),
 		ReArmDock:           key.NewBinding(key.WithKeys(screens.ReArmKeyLabel), key.WithHelp(screens.ReArmKeyLabel, "re-arm docking (clear the local re-arm latch)")),
-		Transpose:           key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "transpose (SM → firing core, LM → nose payload)")),
+		Transpose:           key.NewBinding(key.WithKeys("I"), key.WithHelp("I", "transpose (SM → firing core, LM → nose payload)")),
 		Deploy:              key.NewBinding(key.WithKeys("Y"), key.WithHelp("Y", "deploy top payload (keep carrier)")),
-		Ascent:              key.NewBinding(key.WithKeys("L"), key.WithHelp("L", "ascent to orbit")),
-		SetOrbitAltitude:    key.NewBinding(key.WithKeys("alt+l"), key.WithHelp("alt+l", "orbit altitude, or comsat spacing on an ordinary engine")),
 		TransferControl:     key.NewBinding(key.WithKeys("J"), key.WithHelp("J", "transfer control of a cross-player stack")),
 		CycleTarget:         key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "cycle target (body / vessel)")),
 		SurfaceMarks:        key.NewBinding(key.WithKeys("f3"), key.WithHelp("F3", "surface marks filter")),
 		ClearTarget:         key.NewBinding(key.WithKeys("T"), key.WithHelp("T", "clear target")),
-		CycleNavMode:        key.NewBinding(key.WithKeys(";"), key.WithHelp(";", "nav: surface / orbit / target")),
+		CycleNavMode:        key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "nav: surface / orbit / target")),
 		Stage:               key.NewBinding(key.WithKeys(screens.KeySpace), key.WithHelp("space", "decouple bottom stage")),
 
 		AttitudeSurfacePrograde:   key.NewBinding(key.WithKeys("W"), key.WithHelp("W", "attitude: surface prograde")),
@@ -539,9 +504,9 @@ func DefaultKeymap() Keymap {
 		TiltDown:         key.NewBinding(key.WithKeys("<"), key.WithHelp("<", "tilt -5° (ViewTilted)")),
 		YawLeft:          key.NewBinding(key.WithKeys("{"), key.WithHelp("{", "yaw -5° (Follow, ViewTilted)")),
 		YawRight:         key.NewBinding(key.WithKeys("}"), key.WithHelp("}", "yaw +5° (Follow, ViewTilted)")),
-		EndFlight:        key.NewBinding(key.WithKeys("E"), key.WithHelp("E", "end flight (Crashed vessel)")),
+		EndFlight:        key.NewBinding(key.WithKeys("N"), key.WithHelp("N", "end flight (Crashed vessel)")),
 		JumpToLaunchView: key.NewBinding(key.WithKeys("V"), key.WithHelp("V", "launch / surface view on your active vessel (toggles)")),
-		ProximityView:    key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "proximity view — close-range picture of your target (toggles)")),
+		ProximityView:    key.NewBinding(key.WithKeys("G"), key.WithHelp("G", "proximity view — close-range picture of your target (toggles)")),
 		ChaseView:        key.NewBinding(key.WithKeys("f4"), key.WithHelp("F4", "chase view (toggles)")),
 		Declutter:        key.NewBinding(key.WithKeys("f2"), key.WithHelp("F2", "declutter (hide overlays)")),
 		Look:             key.NewBinding(key.WithKeys("f8"), key.WithHelp("F8", "look (dots / solid coarse / solid fine)")),

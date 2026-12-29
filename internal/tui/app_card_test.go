@@ -40,7 +40,7 @@ func flightAsks() []flightAsk {
 	var deployBaseN int
 	return []flightAsk{
 		{
-			name: "end flight", key: keyRunes("E"), title: "End flight for ",
+			name: "end flight", key: keyRunes("N"), title: "End flight for ",
 			act: "remove the wreckage", out: "keep it", open: "keep it",
 			setup: func(t *testing.T) *App {
 				testStateDirs(t)
@@ -55,7 +55,7 @@ func flightAsks() []flightAsk {
 			landed: func(a *App) bool { return a.world.ActiveCraft() == nil },
 		},
 		{
-			name: "transpose", key: keyRunes("D"), title: "Transpose?",
+			name: "transpose", key: keyRunes("I"), title: "Transpose?",
 			act: "transpose", out: "cancel", open: "cancel",
 			setup:  func(t *testing.T) *App { return apolloReadyApp(t) },
 			landed: func(a *App) bool { return a.world.ActiveCraft().Stages[0].Name != "Descent" },
@@ -247,7 +247,7 @@ func TestStrayKeysUnderACardMoveNothing(t *testing.T) {
 	stray := []tea.KeyPressMsg{
 		keyRunes("."), keyRunes(","), keyRunes("z"), keyRunes("x"), keyRunes("w"),
 		keyRunes("~"), keyRunes("`"), keyRunes("m"), keyRunes("O"), keyRunes("i"),
-		keyRunes("e"), keyRunes("D"),
+		keyRunes("e"), keyRunes("I"),
 		keyType(tea.KeyLeft), keyType(tea.KeyRight), keyType(tea.KeyUp), keyType(tea.KeyDown),
 		keyType(tea.KeyLeft, tea.ModShift), keyType(tea.KeyRight, tea.ModShift), keyType(tea.KeyUp, tea.ModShift), keyType(tea.KeyDown, tea.ModShift),
 		keyAlt(tea.KeyLeft), keyAlt(tea.KeyRight), keyAlt(tea.KeyUp), keyAlt(tea.KeyDown),
@@ -412,7 +412,7 @@ func yesFromWayOut(t *testing.T, a *App) {
 
 // A click with a small flight card up does not work the title row under it.
 func TestClicksDoNotPassUnderTheSmallFlightCards(t *testing.T) {
-	for _, k := range []string{"", "t", "F3", "alt+l", "K"} {
+	for _, k := range []string{"", "t", "F3", "p o", "p k"} {
 		a := rendezvousPickerPhaseMismatchApp(t)
 		a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 		a.View()
@@ -423,8 +423,10 @@ func TestClicksDoNotPassUnderTheSmallFlightCards(t *testing.T) {
 		switch k {
 		case "F3":
 			a.Update(keytest.Code(tea.KeyF3))
-		case "alt+l":
-			a.Update(keytest.Code('l', tea.ModAlt))
+		case "p o":
+			pressPlan(a, 'o')
+		case "p k":
+			pressPlan(a, 'k')
 		case "":
 		default:
 			a.Update(keyRunes(k))

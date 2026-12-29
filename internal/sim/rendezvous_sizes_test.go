@@ -200,11 +200,11 @@ func TestRendezvousRefusalsNeverPointAtHohmannForVessels(t *testing.T) {
 		"plane":    ErrRendezvousPlaneMismatch,
 	} {
 		if strings.Contains(err.Error(), "[H") {
-			t.Errorf("%s refusal %q points at [H], a dead end for a vessel target", name, err.Error())
+			t.Errorf("%s refusal %q points at [p h], a dead end for a vessel target", name, err.Error())
 		}
 	}
-	if !strings.Contains(ErrRendezvousShapeMismatch.Error(), "[C]") {
-		t.Errorf("shape refusal %q must point at circularize [C]", ErrRendezvousShapeMismatch.Error())
+	if !strings.Contains(ErrRendezvousShapeMismatch.Error(), "[p c]") {
+		t.Errorf("shape refusal %q must point at circularize [p c]", ErrRendezvousShapeMismatch.Error())
 	}
 }
 

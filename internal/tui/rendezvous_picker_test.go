@@ -99,7 +99,7 @@ func TestPlanRendezvousKey_NearMatched_PlantsDirect_NoPicker(t *testing.T) {
 	a := rendezvousPickerNearMatchedApp(t)
 	c := a.world.ActiveCraft()
 
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 
 	if a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("picker opened on a near-matched close pair — should plant directly")
@@ -119,7 +119,7 @@ func TestPlanRendezvousKey_PhaseMismatch_OpensPicker(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	c := a.world.ActiveCraft()
 
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("expected the picker to open on a phase-mismatched pair, statusMsg=%q", a.statusMsg)
@@ -142,7 +142,7 @@ func TestPlanRendezvousKey_PlaneMismatch_NamesI_PlantsNothing(t *testing.T) {
 	a := rendezvousPickerPlaneMismatchApp(t)
 	c := a.world.ActiveCraft()
 
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 
 	if a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("picker opened on a plane-mismatched pair — must refuse instead")
@@ -150,8 +150,8 @@ func TestPlanRendezvousKey_PlaneMismatch_NamesI_PlantsNothing(t *testing.T) {
 	if len(c.Nodes) != 0 {
 		t.Fatalf("plane-mismatched K must plant nothing, got %d nodes", len(c.Nodes))
 	}
-	if !strings.Contains(a.statusMsg, "[I]") {
-		t.Errorf("statusMsg = %q, want it to name [I]", a.statusMsg)
+	if !strings.Contains(a.statusMsg, "[p i]") {
+		t.Errorf("statusMsg = %q, want it to name [p i]", a.statusMsg)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestPlanRendezvousKey_PlaneMismatch_NamesI_PlantsNothing(t *testing.T) {
 // the Rendezvous Orbit ... ↑/↓ walks the Lap Ladder").
 func TestRendezvousPickerLeftRight_WalksPlace(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
@@ -181,7 +181,7 @@ func TestRendezvousPickerLeftRight_WalksPlace(t *testing.T) {
 
 func TestRendezvousPickerUpDown_WalksRow(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
@@ -211,7 +211,7 @@ func TestRendezvousPickerUpDown_WalksRow(t *testing.T) {
 func TestRendezvousPickerEnter_PlantsExactlyOneNode(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	c := a.world.ActiveCraft()
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
@@ -234,7 +234,7 @@ func TestRendezvousPickerEnter_PlantsExactlyOneNode(t *testing.T) {
 func TestRendezvousPickerEsc_PlantsNothing(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	c := a.world.ActiveCraft()
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
@@ -259,7 +259,7 @@ func TestRendezvousPickerJoinsCapturingText(t *testing.T) {
 		t.Fatalf("capturingText() = true before the picker opens")
 	}
 
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
@@ -279,7 +279,7 @@ func TestRendezvousPickerJoinsCapturingText(t *testing.T) {
 // shell.
 func TestRendezvousPickerBlocksBossKey(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
@@ -319,7 +319,7 @@ func TestRendezvousPickerArrowKeysLeaveNoResidualPan(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.View() // establish the canvas fit (Scale() > 0) — see OrbitView.pan's own guard
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("setup: picker did not open")
 	}
@@ -343,7 +343,7 @@ func TestRendezvousPickerArrowKeysLeaveNoResidualPan(t *testing.T) {
 // F1 over the picker closes it: the keys belong to the page on screen.
 func TestHelpClosesTheRendezvousPicker(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
-	a.Update(keyRunes("K"))
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("setup: K did not open the picker")
 	}

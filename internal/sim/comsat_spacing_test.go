@@ -120,7 +120,7 @@ func TestComsatSpacingRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		e    float64
 		want string
-	}{{0.0099, ""}, {0.01, ""}, {0.0101, "spacing: orbit not round: circularize [C] first"}} {
+	}{{0.0099, ""}, {0.01, ""}, {0.0101, "spacing: orbit not round: circularize [p c] first"}} {
 		c.State = eccentricAt(c, 550e3, tc.e)
 		if got := refusal(w); got != tc.want {
 			t.Errorf("e %v: %q, want %q", tc.e, got, tc.want)
