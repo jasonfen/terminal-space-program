@@ -71,7 +71,7 @@ Either side cancels with `/`, and only with `/`: the manual warp keys and the
 auto-warp toggle (`G` / `[»Burn]`) are inert while the coast runs (it owns the
 rate), so a stray `.` or `G` can't tear the rendezvous down. If the encounter
 drifts off the committed approach mid-coast, a warning chip says so. You arrive
-at closest approach at 1×, already coupled, and slide straight into the final
+at closest approach at 1x, already coupled, and slide straight into the final
 approach.
 
 ### The terminal phase
@@ -79,7 +79,7 @@ approach.
 The agreement doesn't end at arrival. Arriving hands the vessel back so you
 can brake at closest approach, but the two of you stay time-locked through the
 whole terminal phase (the burns, the waiting, the last few hundred metres) so
-nobody has to sit at 1× while the other lines up.
+nobody has to sit at 1x while the other lines up.
 
 In that phase the player who *proposed* the rendezvous flies the pair's clock.
 Whoever joined rides copilot, and can brake the pair (`,`) or release back to
@@ -115,7 +115,7 @@ magnet closes the last half metre.
   approacher's chip reads `capturing`; the other vessel is never moved or
   turned, and ends up docked to the approacher's vessel. Target your friend
   before you close in, so the pull is yours.
-- Both seats run at 1× while you are in the pull, since co-warp takes the
+- Both seats run at 1x while you are in the pull, since co-warp takes the
   slower of the two.
 - If their report carries no hull (an older client), their vessel draws as a
   diamond, reads `port: unknown` and cannot be captured.

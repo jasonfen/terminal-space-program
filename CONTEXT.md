@@ -221,7 +221,7 @@ Since v0.25 / ADR 0032 the editing model is **In-Place Row Editing** (below):
 the screen opens focused on the vehicle column with the cursor on a fresh
 stage's **Placeholder Row**, and common edits happen on the rows without
 visiting the palette.
-_Avoid_: Editor, Configurator (that name belongs to the spawn-form quick stack
+_Avoid_: Editor, Configurator (that name belongs to the New vessel quick stack
 builder — coarser, whole-modules-only, not persistent), Workshop.
 
 **In-Place Row Editing** (v0.25 / ADR 0032):
@@ -282,7 +282,7 @@ Design is **catalog data, not save state** — global across games, no
 save-schema bump — and lives in the **Designs Store**. At spawn it resolves
 against the live catalog into a flyable Loadout (composed Parts aggregated,
 atomic refs resolved, plans carried), so a Design flies identically to a
-built-in Loadout, and the spawn form lists Designs alongside the built-ins
+built-in Loadout, and the New vessel screen lists Designs alongside the built-ins
 (design once, launch many). A first-class noun, distinct from a built-in
 **Loadout**.
 _Avoid_: Loadout (a Design is a *player-saved* vehicle that resolves to its own
@@ -299,7 +299,7 @@ stored under `$XDG_CONFIG_HOME/terminal-space-program/subassemblies/`; seven
 ship (Comsat, Starlink, LM, CSM+LM, Dragon, Cargo Dragon, Orion) as embedded data a user file can replace by ID. A
 released payload block is named after the subassembly (`Comsat-1`), and so is
 a vessel that stages down to exactly a shipped block (`Gateway`, not `PPE`).
-_Avoid_: Design (a whole vehicle the spawn form lists), Part (one catalog
+_Avoid_: Design (a whole vehicle the New vessel screen lists), Part (one catalog
 stage), Module, Block, Kit, Bundle, Sub-assembly (hyphenated).
 
 **Designs Store** (v0.24 / ADR 0029):
@@ -323,7 +323,7 @@ _Avoid_: Template, Preset, Stock design.
 
 **Craft Category** (v0.24 / ADR 0031):
 A display-only, hash-excluded grouping label on a **Loadout** that clusters
-the spawn form's vessel list (step 1) under ~6 non-selectable headers: **Launch
+the New vessel screen's vessel list (step 1) under ~6 non-selectable headers: **Launch
 Vehicles**, **Mission Stacks** (crewed and uncrewed; ADR 0057), **Upper
 Stages**, **Landers & Capsules**, **Tugs & Relays**, **Satellites & Payloads**. A trailing
 **Custom & Designs** group holds the inline stack builder and saved VAB
@@ -335,7 +335,7 @@ Group (ambiguous — use Craft Category when referring to the picker grouping).
 
 **Surface-Launch Gate** (v0.24 / ADR 0031):
 The physics predicate that determines whether `Start = launchpad` is
-offered in the spawn form: the selected craft's bottom stage must achieve
+offered in the New vessel screen: the selected craft's bottom stage must achieve
 **TWR ≥ 1** against the selected parent body's surface gravity. Derived
 dynamically — no stored flag — so the gate is body-aware ("Moon yes, Earth
 no" for a lander), auto-correct for new craft added to the catalog, and
@@ -385,7 +385,7 @@ _Avoid_: mission floor, 200 km floor, `LaunchMissionFloorM` (the
 retired constant).
 
 **Orbit Stops** (ADR 0044):
-The per-body altitudes `←`/`→` walks in the spawn form once the altitude
+The per-body altitudes `←`/`→` walks in the New vessel screen once the altitude
 ladder is gone — **floor, up to two round interior waypoints, synchronous
 (when it lands inside the band), ceiling (when the body has one)** — up to
 five, derived from the body's own numbers rather than authored. The
@@ -408,7 +408,7 @@ A body may offer an **Orbit Preset** past its ceiling (ADR 0065); it is
 not a stop and is authored, not derived.
 
 **Orbit Preset** (ADR 0065):
-An authored orbit a body offers on the spawn form past its Orbit Ceiling:
+An authored orbit a body offers on the New vessel screen past its Orbit Ceiling:
 the full element set (a, e, inclination, argument of periapsis), stepped
 to with `→` from the top **Orbit Stop** and shown by name with its
 perilune x apolune, inclination and period. Authored in
@@ -434,7 +434,7 @@ _Avoid_: ELFO (fine in sources, not in game text), frozen orbit (bare;
 say which), halo (a different orbit family).
 
 **System Filter** / **Show-All Toggle** (v0.24 / ADR 0031):
-The spawn-form mechanism that hides off-**Scale Class** craft by default
+The New vessel mechanism that hides off-**Scale Class** craft by default
 (see **Scale Class**). The filter keys on Scale Class — `real` craft appear
 in Sol (and any future Earth-class system); `stripped-back` craft appear in
 Lumen (and any future stripped-back system). The `[f]` key is the **show-all
@@ -453,7 +453,7 @@ Lander, Token Pod, Nudge Tug, Thread Relay, Heartbeat Keeper, Uplink Relay,
 Relay Node, Endpoint Station, Scalar Probe, Node Carrier ×3, Scan Pack).
 Each vehicle is sized to Lumen's ~3.4 km/s-to-orbit budget and validated by
 a Δv eval test; each part's **Hull diameter** is exactly its real counterpart's (the vessels are the same size as Earth's), the one dimension that is not hand-tuned. Together with the **Kern Stack** they give Lumen a complete,
-flyable fleet visible by default when the spawn form is opened in that
+flyable fleet visible by default when the New vessel screen is opened in that
 system.
 _Avoid_: Lumen analogs (implies copies — these are in-universe vehicles with
 their own names), Kern-named variants (the Kern Stack is one vehicle; the
@@ -1313,7 +1313,7 @@ A coarse size/difficulty tag shared by a System and a Loadout: **real**
 ~3.4 km/s to orbit, modelled on the Kerbal Space Program stock system).
 Purely a classification: the integrator derives all dynamics from a
 Body's mass and radius, so a System needs no Scale Class to work. The
-tag drives the spawn form's **system filter** (v0.24 / ADR 0031) and the
+tag drives the New vessel screen's **system filter** (v0.24 / ADR 0031) and the
 per-craft Δv-to-orbit hint: the spawn picker shows only Loadouts whose
 Scale Class matches the active System's by default, so Sol shows the
 real fleet and Lumen shows the stripped-back fleet. The **System Filter**
@@ -1667,7 +1667,7 @@ surface placements), Ground spawn.
 
 **Launch Site**:
 A (latitude, longitude) pair on a Body that a **Launchpad** spawn
-places the Vessel at. The spawn form ships a preset cycle — default
+places the Vessel at. The New vessel screen ships a preset cycle — default
 is "KSC" (28.6083°N, -80.604°E east of the Body's prime meridian),
 matching Kennedy Space Center's LC-39A. Lumen's default is instead the
 Equator preset, labelled "Kern Space Center" (`sim.LaunchSiteLabel`; the
@@ -1682,7 +1682,7 @@ the clock. A Vessel has a Launch Site only if it was spawned onto a pad
 (or jettisoned from a landed one); a Vessel spawned in orbit has none, and
 the launch view shows no downrange for it.
 
-Currently a UI-layer preset list (the spawn form), not a first-class
+Currently a UI-layer preset list (the New vessel screen), not a first-class
 named entity in the simulation — once spawned, the Vessel carries only
 the resolved `LaunchLatDeg` / `LaunchLonDeg` numbers, not the site
 name.
@@ -2073,7 +2073,7 @@ debris stages, not latched. Three terms, all required on the same tick:
 The **Docking Distance** (50 m) survives as the ring on the Proximity View,
 the Proximity fit floor, the warp-cap zone and every "clear of the pair"
 push; it is no longer a capture distance. The Alongside spawn (the third
-spawn-form Start after orbital and **Launchpad**) places a new
+New vessel Start after orbital and **Launchpad**) places a new
 Vessel 25 m port to port ahead of the active Vessel's nose, pointing back
 at it: a straight, slow approach away from a dock, never inside the gate.
 Same-SOI is a hard prerequisite: two Vessels whose Primary IDs differ do
@@ -2641,7 +2641,7 @@ becomes reliable — ~40-minute blackouts per orbit. Deliberate, not a
 bug: it is the pressure that makes relay constellations worth building,
 and it is never retuned away. Its altitudes are **per-primary** (Earth
 degrades at 5,000–10,000 km; Kern, ~10× smaller, at 500–2,000 km —
-exactly inverted), so the spawn form's band warning is computed by
+exactly inverted), so the New vessel screen's band warning is computed by
 sampling the live connectivity model per parent body
 (`World.CommBandCoverage`), never from a hardcoded table.
 _Avoid_: Dead zone (suggests no fix exists — relays fix it), coverage
@@ -3644,7 +3644,7 @@ Target), *Plan a Burn* (open the planner; plant a transfer **to the Moon
 that the Vessel can afford**, the ADR 0047 consequence: an over-budget
 plan is allowed but earns no credit), *Fly It* (warp to or fire the burn,
 climb above 700 km), *Off the Pad* (spawn on the launchpad, throttle up,
-light the engine, pitch east above 10 km, stage when the first stage runs dry, plan and fly the circularising burn), and
+light the engine, pitch east above 10 km, stage when the first stage runs dry, plan and fly the circularizing burn), and
 *Docking* (spawn a partner in orbit, target it, plant the rendezvous
 burn, dock). Each rung's Objectives carry the instruction as text, one
 step per Objective; that is the tutorial teaching, not the instrument

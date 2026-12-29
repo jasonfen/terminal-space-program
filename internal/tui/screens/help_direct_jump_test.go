@@ -13,7 +13,7 @@ import (
 // footer says so.
 func TestHelpDigitJumpFromFormPageDropsDirect(t *testing.T) {
 	h := NewHelp(chipTestTheme())
-	h.OpenFor("SPAWN FORM")
+	h.OpenFor("NEW VESSEL")
 	if !h.direct {
 		t.Fatalf("setup: OpenFor did not set direct (page title changed?)")
 	}

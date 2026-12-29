@@ -64,9 +64,9 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `>` / `<` | Tilt the view up / down in 5° steps: in Follow, the camera's angle above your orbit (35° to start, 0° looks straight down at the ground, 90° straight down on the orbit, below 0° up from under it to -90°); in Tilted, the 3D tilt. Camera only: a missed shift can move the view, never the vessel |",
 		"| `F4` | **Chase view**: a camera behind and above your vessel, looking where it is going",
 		"`{` `}` swing the camera round the vessel, `>` `<` move it higher and lower, `+` `-` closer and farther",
-		"| `RECOVER` drone ship auto | Km by payload and heading: the ship stays under the fall until the cutoff; type a km. Side boosters: 250 km |",
-		"| `↑` / `↓` | Move (also `k` / `j`, the mouse wheel on the vessel step); `Tab` / `Shift+Tab` too on where it starts |",
-		"| `/` | On the vessel step: type to find a vessel by name; `↑` / `↓` walk the matches, `Enter` goes on, `Esc` clears |",
+		"| `RECOVER` drone ship auto | Km by payload and heading: the ship stays under the fall until the cutoff; type a km; side boosters: 250 km |",
+		"| `↑` / `↓` | Move (also `k` / `j`, the mouse wheel on the vessel step); `tab` / `shift+tab` too on where it starts |",
+		"| `/` | On the vessel step: type to find a vessel by name; `↑` / `↓` walk the matches, `enter` goes on, `esc` clears |",
 		"Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`; a docked vessel's own stages still drop |",
 		"has a second row, `S-IVB only`, that releases the S-IVB by itself",
 		"On a stack shared with a friend the same list opens",
@@ -79,7 +79,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"a friend's station is drawn with its side visitors as plain",
 		"| `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them.",
 		"`enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose.",
-		"| `RECOVER` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |",
+		"| `RECOVER` heavy | Falcon Heavy: boosters set to recover, the core holds 60% (auto) until BECO; moving the core throttle ends it |",
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("docs/controls.md lacks %q", want)

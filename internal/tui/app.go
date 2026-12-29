@@ -3731,7 +3731,7 @@ func (a *App) closeMenu() {
 func helpPageFor(s screenID) string {
 	switch s {
 	case screenSpawn:
-		return "SPAWN FORM"
+		return "NEW VESSEL"
 	case screenVAB:
 		return "VEHICLE ASSEMBLY"
 	case screenSession:

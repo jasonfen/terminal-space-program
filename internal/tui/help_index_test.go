@@ -70,10 +70,10 @@ func TestHelpOpensOnIndex(t *testing.T) {
 // reopening lands on the index rather than the page you left.
 func TestHelpIndexDigitJumpEscAndReopen(t *testing.T) {
 	a := helpApp(t)
-	helpPress(a, "6") // 1 = first flight, 2 = GENERAL ... 6 = MANUAL FLIGHT
+	helpPress(a, "3") // 1 = first flight, 2 = GENERAL, 3 = MANUAL FLIGHT
 	v := ansi.Strip(a.View().Content)
-	if !strings.Contains(v, "Help · page 6 of 20") || !strings.Contains(v, "throttle full") {
-		t.Errorf("digit 6 did not open MANUAL FLIGHT with a position line:\n%s", v)
+	if !strings.Contains(v, "Help · page 3 of 20") || !strings.Contains(v, "throttle full") {
+		t.Errorf("digit 3 did not open MANUAL FLIGHT with a position line:\n%s", v)
 	}
 	helpPress(a, "esc")
 	if a.active != screenHelp || !strings.Contains(ansi.Strip(a.View().Content), "Your first flight") {
@@ -84,7 +84,7 @@ func TestHelpIndexDigitJumpEscAndReopen(t *testing.T) {
 		t.Fatal("esc on the index should close help")
 	}
 	helpPress(a, "F1")
-	helpPress(a, "6")
+	helpPress(a, "3")
 	helpPress(a, "F1") // F1 closes from a page
 	if a.active == screenHelp {
 		t.Fatal("F1 on a page should close help")

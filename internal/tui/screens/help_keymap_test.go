@@ -216,11 +216,11 @@ func TestHelpGlossaryNamesBoosterReadouts(t *testing.T) {
 	}
 }
 
-// TestSpawnFormArrowsRowNamesFrozenEllipse (ADR 0065 decision 8): the SPAWN
-// FORM `← / →` row names the frozen-ellipse stop in F1 and in controls.md.
+// TestSpawnFormArrowsRowNamesFrozenEllipse (ADR 0065 decision 8): the NEW
+// VESSEL `← / →` row names the frozen-ellipse stop in F1 and in controls.md.
 func TestSpawnFormArrowsRowNamesFrozenEllipse(t *testing.T) {
 	h := screens.NewHelp(screens.Theme{})
-	h.OpenFor("SPAWN FORM")
+	h.OpenFor("NEW VESSEL")
 	f1 := strings.Join(strings.Fields(h.Render(140, 100, keylayout.QWERTY)), " ")
 	doc, err := os.ReadFile("../../../docs/controls.md")
 	if err != nil {
@@ -229,8 +229,8 @@ func TestSpawnFormArrowsRowNamesFrozenEllipse(t *testing.T) {
 	// Its own row, not a tail on the first: F1 truncates a row to the width,
 	// and at the 140x40 Design Size the tail would be cut off.
 	const want = "frozen ellipse (1,748 x 17,409 km, 57°, 30 h); spawns slot a fifth of a lap apart"
-	if !strings.Contains(f1, "← / → at the Moon one step past the ceiling: "+want) {
-		t.Error("F1 SPAWN FORM page lacks the Moon row")
+	if !strings.Contains(f1, "← / → (the Moon) one step past the ceiling: "+want) {
+		t.Error("F1 NEW VESSEL page lacks the Moon row")
 	}
 	if !strings.Contains(string(doc), "| `←` / `→` at the Moon | One step past the ceiling is the "+want+" |") {
 		t.Errorf("docs/controls.md lacks the Moon row")
@@ -251,13 +251,13 @@ func TestHelpNamesTheSiteLandingAutopilot(t *testing.T) {
 	for _, want := range []string{
 		"Surface → Orbit → Target → Port → Site",
 		"each nav mode keeps its own trim and heading; SURF and ORBIT share one pair",
-		"q (SITE) in SITE: guidance nose (Site+ brake), up in final; throttle stays yours; arrows trim; N flies it all",
-		"arrows (Site+ auto) under N: ←/→ aim short/long, ↑/↓ left/right; 1 km, 250 m inside 50 km, 25 m inside 5 km; alt ≤10 m; | clears",
-		"reset pitch trim and heading trim to 0 (in PORT, the port-face trims; Site+ auto: the aim)",
-		"e (SITE) in SITE: hold straight up (Site−), no guidance; under N e sinks in approach and final, else ends N",
-		"e / q (Site+ auto) under N, approach and final: e sinks 1 m/s slower, q faster (booster: e ends N); z x Z X throttle",
-		"q e w s a d (rcs) in SITE with RCS armed: pulse fwd / back, up / down, left / right; refused under N, free under q",
-		"r engine: main / rcs; a Dragon also has superdraco (landing burn, N uses it either way)",
+		"q (SITE) guidance nose (Site+ brake), up in final; throttle stays yours; arrows trim; [N] flies it all",
+		"arrows (Site+ auto) ← / → aim short / long, ↑ / ↓ left / right; 1 km, 250 m inside 50 km, 25 m inside 5 km; alt ≤10 m; [|] clears",
+		"reset pitch trim and heading trim to 0 (PORT: the port-face trims; Site+ auto: the aim)",
+		"e (SITE) hold straight up (Site−), no guidance; under [N]: sinks in approach and final, else ends [N]",
+		"e / q (Site+ auto) approach and final: e sinks 1 m/s slower, q faster (booster: e ends [N]); [z] [x] [Z] [X] throttle",
+		"q e w s a d (rcs) in SITE with RCS armed: pulse fwd / back, up / down, left / right; refused under [N], free under q",
+		"r engine: main / rcs; a Dragon also has superdraco (landing burn, [N] uses it either way)",
 		"alt+e / alt+q under Site+ auto, approach and final: the same sink steps, 0.3 m/s a press",
 		"planted burn ignores the pitch and heading trims: it flies its node's direction; manual burns and pulses keep them",
 	} {
@@ -357,7 +357,7 @@ func TestHelpSpaceRowSaysNothingAtADockingJoint(t *testing.T) {
 	for _, want := range []string{
 		"stations; HALO has four; not launchers, stages, comsats",
 		"a docked stack keeps its free ports; a loaded carrier has none; [t] picks one; the title counts +3 docked",
-		"or S-IVB only; on a friend's stack U frees your vessel",
+		"or S-IVB only; on a friend's stack: free your vessel",
 	} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("help.go lacks %q", want)

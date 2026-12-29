@@ -362,9 +362,9 @@ func TestVABFindAndSectionRowsInF1AndDocs(t *testing.T) {
 	if !strings.Contains(find, "find") || !strings.Contains(find, "esc clears") || !strings.Contains(find, "enter keeps the filter") {
 		t.Errorf("F1 / row = %q", find)
 	}
-	pg := vabRow("PgUp / PgDn")
+	pg := vabRow("pgup / pgdn")
 	if !strings.Contains(pg, "tier or kind") {
-		t.Errorf("F1 PgUp / PgDn row = %q, want tier or kind", pg)
+		t.Errorf("F1 pgup / pgdn row = %q, want tier or kind", pg)
 	}
 	raw, err := os.ReadFile("../../../docs/controls.md")
 	if err != nil {

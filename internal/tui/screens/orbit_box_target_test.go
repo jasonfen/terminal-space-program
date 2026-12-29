@@ -379,7 +379,7 @@ func TestHelpGlossaryMissSign(t *testing.T) {
 	want := map[string]string{"miss:": "+ long, \u2212 short", "TCA:": "next pass", "cross:": "(pass)"}
 	for _, s := range helpSections {
 		for _, g := range s.groups {
-			if g.title != "TARGET, flying to a site" {
+			if g.title != "TARGET (flying to a site)" {
 				continue
 			}
 			for _, r := range g.rows {

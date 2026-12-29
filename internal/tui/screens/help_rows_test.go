@@ -61,16 +61,16 @@ func helpPhraseRows() []helpPhrase {
 		{name: "pitch trim both directions", token: "← / →", before: "back from", after: "toward your heading"},
 		{name: "heading trim both directions", section: "MANUAL FLIGHT", token: "↑ / ↓", before: "left", after: "right"},
 		{name: "nav mode skip rule", token: ";", hasFold: []string{"skip"}},
-		{name: "body info steps on arrows", section: "NAVIGATION", token: "i", has: []string{"SOI", "←/→ step"}, doc: []string{"opening on the body you are in the SOI of", "flight keys do nothing there or on the mission ladder"}},
+		{name: "body info steps on arrows", section: "NAVIGATION", token: "i", has: []string{"SOI", "← / → step"}, doc: []string{"opening on the body you are in the SOI of", "flight keys do nothing there or on the mission ladder"}},
 		{name: "U releases a batch in a fan, refused near the velocity", section: "VESSEL", token: "U (batch)", has: []string{"fan"}, doc: []string{"within 10° of the velocity line", "hold radial (q) first"}},
 		// ADR 0059 decision 9: a released batch is one stop for [t]; the map stays quick to about 30 vessels per player.
 		{name: "batch is one row in the target menu, about 30 vessels", section: "VESSEL", token: "batch", has: []string{"one row in the target menu"}, doc: []string{"About 30 vessels per player"}},
 		// ADR 0066 decision 2: t opens the target menu; t again takes the row; r and d act on your own site.
-		{name: "plus and minus add and drop an LZ in the target menu", section: "VESSEL", token: "+ / - (target menu)", has: []string{"add an LZ", "nine at most", "take the last one away unless in use"}, doc: []string{"`+` adds an LZ", "takes the last one away unless a vessel stands on it or is flying to it"}},
-		{name: "arrows choose an LZ in the target menu", section: "VESSEL", token: "←/→ (target menu)", has: []string{"more than one LZ"}, doc: []string{"`N`, `B` and `enter` use it; a taken LZ can be chosen"}},
-		{name: "t opens the target menu", section: "VESSEL", token: "t / T", has: []string{"target menu", "sites here", "t again takes the row", "T clears"}},
+		{name: "plus and minus add and drop an LZ in the target menu", section: "NAVIGATION", token: "+ / - (target menu)", has: []string{"add an LZ", "nine at most", "take the last one away unless in use"}, doc: []string{"`+` adds an LZ", "takes the last one away unless a vessel stands on it or is flying to it"}},
+		{name: "arrows choose an LZ in the target menu", section: "NAVIGATION", token: "← / → (target menu)", has: []string{"more than one LZ"}, doc: []string{"`N`, `B` and `enter` use it; a taken LZ can be chosen"}},
+		{name: "t opens the target menu", section: "NAVIGATION", token: "t / T", has: []string{"target menu", "sites here", "t again takes the row", "T clears"}},
 		// ADR 0066 decision 6: y filters the map's surface marks; the t menu keeps them all.
-		{name: "F3 filters surface marks", section: "CAMERA & VIEW", token: "F3", has: []string{"landed v", "flags f", "wrecks w", "ships s", "points o", "partners p", "coverage c"}, doc: []string{"which cycles now, over a lap, off", "the `t` menu still lists every site"}},
+		{name: "F3 filters surface marks", section: "CAMERA AND VIEW", token: "F3", has: []string{"landed v", "flags f", "wrecks w", "ships s", "points o", "partners p", "coverage c"}, doc: []string{"which cycles now, over a lap, off", "the `t` menu still lists every site"}},
 		// ADR 0071: the landing burn's engine count and the tank's clock while no landing works.
 		{name: "eng: engines lit of nine", section: "READOUT GLOSSARY", token: "eng:", has: []string{"landing burn", "of the stage's nine", "3/9", "1/9"}},
 		{name: "DRY T- is the tank's clock", section: "READOUT GLOSSARY", token: "DRY T-", has: []string{"ship set", "no landing works", "empty tank"}},
@@ -82,49 +82,49 @@ func helpPhraseRows() []helpPhrase {
 		{name: "impact marker is on the map and ends the path", section: "MAP MARKERS", token: "⊗", has: []string{"on the map", "path stops there"}, not: []string{"(surface view)"}},
 		{name: "red marker narrowed to the stop burn", section: "MAP MARKERS", token: "dim / red", has: []string{"your target's", "without your burn", "red ⊗", "surface view", "can't stop or land"}, not: []string{"below the surface"}},
 		{name: "landing stop marker", section: "MAP MARKERS", token: "⊙", has: []string{"landing view", "powered stop ends"}},
-		{name: "o opens the landing view on ground", section: "CAMERA & VIEW", token: "o (ground target)", has: []string{"targeted", "landing view", "⊙", "LANDING chip"}},
+		{name: "o opens the landing view on ground", section: "CAMERA AND VIEW", token: "o (ground target)", has: []string{"targeted", "landing view", "⊙", "LANDING chip"}},
 		{name: "glossary names the landing rates", section: "READOUT GLOSSARY", token: "alt rate:", group: "LANDING", has: []string{"- falling"}},
 		{name: "glossary names the ground speeds", section: "READOUT GLOSSARY", token: "lat vel:", group: "LANDING", has: []string{"R or L"}},
 		{name: "glossary names aim", section: "READOUT GLOSSARY", token: "aim:", group: "LANDING", has: []string{"+ long", "− short"}},
 		{name: "point marker", section: "MAP MARKERS", token: "⚐", has: []string{"a point", "shipped, or yours", "[F3] hides"}},
 		{name: "ship marker", section: "MAP MARKERS", token: "▬", has: []string{"drone ship", "coloured like a flag", "[F3] hides"}},
 		{name: "wreck marker", section: "MAP MARKERS", token: "☠", has: []string{"where a vessel crashed", "dim"}},
-		{name: "r and d act on your own site in the menu", section: "VESSEL", token: "r / d (target menu)", has: []string{"rename", "delete", "you own"}},
-		{name: "p makes a point in the target menu", section: "VESSEL", token: "p (target menu)", has: []string{"latitude then longitude"}, doc: []string{"north and east positive", "`south pole`, `north pole` and `Von Kármán`"}},
-		{name: "slash finds in the target menu", section: "VESSEL", token: "/ (target menu)", has: []string{"find", "narrow", "esc clears"}},
+		{name: "r and d act on your own site in the menu", section: "NAVIGATION", token: "r / d (target menu)", has: []string{"rename", "delete", "you own"}},
+		{name: "p makes a point in the target menu", section: "NAVIGATION", token: "p (target menu)", has: []string{"latitude then longitude"}, doc: []string{"north and east positive", "`south pole`, `north pole` and `Von Kármán`"}},
+		{name: "slash finds in the target menu", section: "NAVIGATION", token: "/ (target menu)", has: []string{"find", "narrow", "esc clears"}},
 		// ADR 0081: L flies the ascent.
 		{name: "L flies the ascent", section: "VESSEL", token: "L", has: []string{"ascent", "asks first", "stop"}},
-		{name: "the ascent hands back", section: "VESSEL", token: "↑ / ↓ (under L)", has: []string{"flies the pitch", "←/→ do nothing", "or b takes over"}},
+		{name: "the ascent hands back", section: "VESSEL", token: "↑ / ↓ (under L)", has: []string{"flies pitch", "← / → do nothing", "or [b] takes over"}},
 		// ADR 0059 decision 12: L orders an orbit altitude; a raise neither caps warp nor is chased by G.
 		{name: "alt+l orders an orbit altitude, asks, again stops", section: "VESSEL", token: "alt+l", has: []string{"altitude", "any warp", "asks first", "stop"}},
 		// ADR 0059 decision 5: on a released batch L spreads it; again on the carrier stops the spread.
-		{name: "alt+l on a released batch spreads it", section: "VESSEL", token: "alt+l (batch)", has: []string{"released electric batch", "spreads them evenly", "stop the spread"}},
+		{name: "alt+l on a released batch spreads it", section: "VESSEL", token: "alt+l (batch)", has: []string{"released electric batch", "spread them evenly", "stop the spread"}},
 		// #1169: on an ordinary engine L opens the comsat spacing list.
 		{name: "alt+l on an ordinary engine spaces comsats", section: "VESSEL", token: "alt+l", has: []string{"ordinary engine", "COMSAT SPACING"}},
-		{name: "comsat spacing enter plants both burns", section: "COMSAT SPACING", token: "enter", has: []string{"both burns", "period", "Y releases"}},
-		{name: "a raise never caps warp", section: "TIME & WARP", token: "warp caps", has: []string{"a raise never caps"}},
-		{name: "G chases burns, not a raise", section: "TIME & WARP", token: "G", has: []string{"not a raise"}},
-		{name: "G warps to the brake cue", token: "G", section: "TIME & WARP", has: []string{"brake cue", "brake at"}},
+		{name: "comsat spacing enter plants both burns", section: "COMSAT SPACING", token: "enter", has: []string{"both burns", "period", "[Y] releases"}},
+		{name: "a raise never caps warp", section: "TIME AND WARP", token: "warp caps", has: []string{"a raise never caps"}},
+		{name: "G chases burns, not a raise", section: "TIME AND WARP", token: "G", has: []string{"not a raise"}},
+		{name: "G warps to the brake cue", token: "G", section: "TIME AND WARP", has: []string{"brake cue", "brake at"}},
 		{name: "glossary names raise / lower", section: "READOUT GLOSSARY", token: "raise / lower", has: []string{"node row", "T-", "RAISE"}},
 		{name: "glossary names COVERAGE", section: "READOUT GLOSSARY", token: "COVERAGE", has: []string{"tinted green"}},
 		{name: "glossary names covered", section: "READOUT GLOSSARY", token: "covered", group: "COVERAGE", has: []string{"relays"}},
 		{name: "glossary names the gaps", section: "READOUT GLOSSARY", token: "gap in / gap now", group: "COVERAGE", has: []string{"no gap this lap"}},
 		{name: "glossary boosters / core names the PROPELLANT row", section: "READOUT GLOSSARY", token: "boosters / core", group: "PROPELLANT", has: []string{"fuel row"}, doc: []string{"PROPELLANT's fuel row"}},
 		{name: "glossary names MECO / BECO", section: "READOUT GLOSSARY", token: "MECO / BECO", has: []string{"landing reserve", "core", "side boosters"}, doc: []string{"recovery place", "`T-` counts to the cutoff", "`space` still drops it", "Recovery none burns to dry"}},
-		{name: "spawn form / finds a vessel", section: "SPAWN FORM (n)", token: "/", group: "VESSEL STEP", has: []string{"type to find a vessel by name", "enter goes on, esc clears"}},
-		{name: "spawn form arrows walk the vessel list", section: "SPAWN FORM (n)", token: "↑ / ↓", has: []string{"move (also k / j", "the mouse wheel on step 1", "tab / shift+tab"}},
+		{name: "spawn form / finds a vessel", section: "NEW VESSEL (opens with n)", token: "/", group: "VESSEL STEP", has: []string{"type to find a vessel by name", "enter goes on, esc clears"}},
+		{name: "spawn form arrows walk the vessel list", section: "NEW VESSEL (opens with n)", token: "↑ / ↓", has: []string{"move (also k / j", "the mouse wheel on step 1", "tab / shift+tab"}},
 		{name: "> < raise the follow camera", token: "> / <", has: []string{"follow from 35°", "chase from 14°", "camera only"}, doc: []string{"35° to start", "90° straight down on the orbit, below 0° up from under it to -90°", "in Tilted, the 3D tilt", "starts 14° above your vessel"}},
-		{name: "spawn form names the recover row", section: "SPAWN FORM (n)", token: "RECOVER", has: []string{"flies home", "LZ (if in range), drone ship or none", "a row for each stage that can land"}},
-		{name: "spawn form names the ship distance", section: "SPAWN FORM (n)", token: "RECOVER drone ship", has: []string{"km downrange", "launch heading", "landing reserve"}},
-		{name: "spawn form names ship auto", section: "SPAWN FORM (n)", token: "RECOVER ship auto", has: []string{"by payload and heading", "until the cutoff", "type a km", "Side boosters: 250 km"}},
-		{name: "spawn form names the Falcon Heavy core throttle", section: "SPAWN FORM (n)", token: "RECOVER heavy", has: []string{"Falcon Heavy", "boosters set to recover", "60 % (auto)", "until BECO", "ends it"}},
+		{name: "spawn form names the recover row", section: "NEW VESSEL (opens with n)", token: "RECOVER", has: []string{"flies home", "LZ (if in range), drone ship or none", "a row for each stage that can land"}},
+		{name: "spawn form names the ship distance", section: "NEW VESSEL (opens with n)", token: "RECOVER drone ship", has: []string{"km downrange", "launch heading", "landing reserve"}},
+		{name: "spawn form names ship auto", section: "NEW VESSEL (opens with n)", token: "RECOVER ship auto", has: []string{"by payload and heading", "until the cutoff", "type a km", "side boosters: 250 km"}},
+		{name: "spawn form names the Falcon Heavy core throttle", section: "NEW VESSEL (opens with n)", token: "RECOVER heavy", has: []string{"Falcon Heavy", "boosters set to recover", "60% (auto)", "until BECO", "ends it"}},
 		{name: "E ends a crashed flight", token: "E", anyFold: []string{"end flight", "crashed"}},
 		// ADR 0051: F2 hides all eight boxes and the navball.
 		{name: "F2 declutter", token: "F2", has: []string{"instrument boxes", "navball", "Centerline scope", "OVERHEAD inset", "ENGINE", "PROPELLANT"}, not: []string{"core column", "chips"}},
 		// ADR 0072 slice 1: F8 flips the map's look.
-		{name: "F8 look", token: "F8", has: []string{"dots", "solid coarse", "solid fine", "two colours a cell", "hulls", "navball", "Your own"}},
+		{name: "F8 look", token: "F8", has: []string{"dots", "solid coarse", "solid fine", "two colours a cell", "hulls", "navball", "your own"}},
 		{name: "F7 coverage tint", token: "F7", has: []string{"COVERAGE", "else yours if only relays cover it", "now", "over a lap", "off", "[F3] c", "saved"}},
-		{name: "F8 boxes", token: "F8 (boxes)", has: []string{"Press F8 again", "Cascadia Mono", "Iosevka", "JuliaMono"}},
+		{name: "F8 boxes", token: "F8 (boxes)", has: []string{"press F8 again", "Cascadia Mono", "Iosevka", "JuliaMono"}},
 		// ADR 0067 S4b: the landing view's inset and the chip's twr: row.
 		{name: "glossary names twr", section: "READOUT GLOSSARY", token: "twr:", group: "LANDING", has: []string{"1.00 hovers"}},
 		{name: "OVERHEAD marks", section: "READOUT GLOSSARY", token: "➤ ⊙ ⚑", group: "OVERHEAD", has: []string{"nose lean", "engine on or off"}},
@@ -147,28 +147,32 @@ func helpPhraseRows() []helpPhrase {
 		{name: "b cuts liquid engines", section: "MANUAL FLIGHT", token: "b", has: []string{"liquid"}},
 		// GK Q6 (#589): F1 says what Enter does on every screen that uses it.
 		{name: "enter GENERAL", section: "GENERAL", exists: []string{"enter (any screen)"}},
-		{name: "enter SPAWN", section: "SPAWN FORM (n)", exists: []string{"enter", "enter (box open)", "esc (box open)"}},
+		{name: "enter SPAWN", section: "NEW VESSEL (opens with n)", exists: []string{"enter", "enter (box open)", "esc (box open)"}},
 		{name: "enter VAB", section: "VEHICLE ASSEMBLY (VAB)", exists: []string{"enter", "enter (name box)", "enter (Δv box)", "enter (design list)", "x (design list)"}},
 		{name: "enter SAVES", section: "SAVES (menu → Save / Load Game)", exists: []string{"enter", "enter (name box)"}},
-		{name: "enter MULTIPLAYER", section: "MULTIPLAYER (open with O)", exists: []string{"enter", "enter (invite box)"}},
-		{name: "enter PAUSE MENU", section: "PAUSE MENU (esc from the map)", exists: []string{"in Settings", "Keyboard section"}},
+		{name: "enter MULTIPLAYER", section: "MULTIPLAYER (opens with O)", exists: []string{"enter", "enter (invite box)"}},
+		{name: "enter PAUSE MENU", section: "PAUSE MENU (esc from the map)", exists: []string{"↑ / ↓ (Settings)", "← / → (Settings)", "Keyboard section"}},
 		{name: "enter PLAN BURNS", section: "PLAN BURNS", exists: []string{"enter"}},
 		{name: "enter NAVIGATION", section: "NAVIGATION", exists: []string{"enter"}},
-		{name: "enter RENDEZVOUS PLANNER", section: "RENDEZVOUS PLANNER (map chip, opens from K)", exists: []string{"enter"}},
+		{name: "enter RENDEZVOUS PLANNER", section: "RENDEZVOUS PLANNER (map chip, opens with K)", exists: []string{"enter"}},
 		// DOCKING quotes the sim's own constants, not copies: a retuned gate goes red here.
 		{name: "docking gate", section: "DOCKING", token: "the gate", has: []string{
 			fmt.Sprintf("%.1f m", sim.DockPortRangeM), fmt.Sprintf("%.1f m/s", sim.DockingVMS), fmt.Sprintf("%.0f°", sim.DockAlignDeg)}, doc: []string{"gap times the orbit rate"}},
-		{name: "docking magnet", section: "DOCKING", token: "magnet", has: []string{"five-second"}},
+		{name: "docking magnet", section: "DOCKING", token: "magnet", has: []string{"a 5 s pull"}},
 		{name: "docking U spring", section: "DOCKING", token: "U", has: []string{fmt.Sprintf("%.2f m/s", sim.UndockSpringMS)}},
-		{name: "docking bump", section: "DOCKING", token: "bump", has: []string{fmt.Sprintf("re-approach under %.2f m/s", sim.DockingVMS)}},
+		{name: "docking bump", section: "DOCKING", token: "bump", has: []string{fmt.Sprintf("re-approach under %g m/s", sim.DockingVMS)}},
 		// ADR 0049 stage A3a glossary (readout codes), then later glossary rows.
-		{name: "gloss fpa", token: "fpa", hasFold: []string{"flight path angle"}},
-		{name: "gloss Q", token: "Q", hasFold: []string{"dynamic pressure"}},
-		{name: "gloss TCA", token: "TCA", hasFold: []string{"closest approach"}},
-		{name: "gloss TWR", token: "TWR", hasFold: []string{"thrust to weight"}},
+		{name: "gloss fpa", token: "fpa:", hasFold: []string{"flight path angle"}},
+		{name: "gloss Q", token: "Q:", hasFold: []string{"dynamic pressure"}},
+		{name: "gloss TCA", token: "TCA:", group: "TARGET", hasFold: []string{"closest approach"}},
+		{name: "gloss TWR", token: "TWR:", hasFold: []string{"thrust to weight"}},
 		{name: "gloss Ap/Pe", token: "Ap / Pe", hasFold: []string{"height above the surface"}},
 		{name: "gloss dv/dincl", token: "Δv", has: []string{"delta-v"}},
-		{name: "gloss dincl", token: "Δincl", hasFold: []string{"relative inclination"}},
+		{name: "gloss dincl", token: "Δincl:", hasFold: []string{"relative inclination"}},
+		{name: "gloss e", token: "e:", group: "NAVIGATION", has: []string{"eccentricity"}},
+		{name: "gloss tau in", token: "τ in:", group: "TARGET", has: []string{"rendezvous coast"}},
+		{name: "VAB esc asks", section: "VEHICLE ASSEMBLY", token: "esc", has: []string{"unsaved edits: asks first"}},
+		{name: "docking p keeps the fine steps", section: "DOCKING", token: "p", has: []string{"the last metres want 0.01 or finer"}},
 		{name: "gloss T-/T+", token: "T- / T+", hasFold: []string{"T- counts down", "T+ counts up"}},
 		{name: "gloss Ap arrow", token: "Ap ↑ / ↓", hasFold: []string{"climbing", "falling"}},
 		{name: "gloss becomes", token: "→", hasFold: []string{"becomes"}},
@@ -302,7 +306,7 @@ func TestHelpRowPhrases(t *testing.T) {
 	}
 	// The magnet row quotes five seconds in words; the constant must still be 5.
 	if got := sim.DockMagnetDuration.Seconds(); got != 5 {
-		t.Errorf("DockMagnetDuration = %v, the DOCKING magnet row says five-second", sim.DockMagnetDuration)
+		t.Errorf("DockMagnetDuration = %v, the DOCKING magnet row says 5 s", sim.DockMagnetDuration)
 	}
 }
 
@@ -313,24 +317,24 @@ func TestHelpRowPhrases(t *testing.T) {
 func TestHelpSectionOrder(t *testing.T) {
 	want := []string{
 		"GENERAL",
-		"PAUSE MENU (esc from the map)",
-		"CAMERA & VIEW",
-		"TIME & WARP",
 		"MANUAL FLIGHT",
-		"NAVIGATION",
+		"TIME AND WARP",
+		"CAMERA AND VIEW",
 		"PLAN BURNS",
-		"RENDEZVOUS PLANNER (map chip, opens from K)",
-		"COMSAT SPACING (map list, opens from alt+l)", // #1169
-		"VESSEL",
-		"DOCKING (port to port)", // ADR 0053 slice F
-		"SPAWN FORM (n)",         // GK Q3, #589: the spawn form had no page
-		"VEHICLE ASSEMBLY (VAB)",
-		"MISSIONS (ladder screen, open with M)", // #426, screen-scoped, after VAB
-		"SAVES (menu → Save / Load Game)",
-		"MULTIPLAYER (open with O)",
-		"MOUSE",
+		"NAVIGATION",
 		"READOUT GLOSSARY",
 		"MAP MARKERS",
+		"VESSEL",
+		"DOCKING (port to port)",
+		"RENDEZVOUS PLANNER (map chip, opens with K)",
+		"COMSAT SPACING (map list, opens with alt+l)",
+		"NEW VESSEL (opens with n)",
+		"VEHICLE ASSEMBLY (VAB)",
+		"PAUSE MENU (esc from the map)",
+		"SAVES (menu → Save / Load Game)",
+		"MISSIONS (opens with M)",
+		"MULTIPLAYER (opens with O)",
+		"MOUSE",
 	}
 	var got []string
 	for _, s := range helpSections {
@@ -355,7 +359,7 @@ func TestHelpSectionOrder(t *testing.T) {
 // retired `dir` in favour of `pro / retro` (same row, new token) and
 // added two: the frame-spelling entry and the `rcs` line ADR 0049's own
 // decision-6 comment always meant to include, for 19. G8 Q3 (#507) added
-// `heading: / hdg` (commanded vs measured), for 20, and #592 added the navball's `[MAN] / [AUT]` and `RCS` tags, for 22, and #600 the STAGES pips, for 23, and the amber hold frame word, for 24, and ADR 0057 S4 the `cargo / hold` row, for 25, and ADR 0058 S5 the `boosters / core` row, for 26, and ADR 0059 S5 the `raise / lower` row, for 27, and ADR 0065 S5 the `COVERAGE` row, for 28, and ADR 0066 S4 the `ground / miss / lpd` row, for 29, and ADR 0067 S1 the `rsv` row, for 30, and ADR 0067 S2 the `Site+ / ROD` row, for 31, and ADR 0067 S3 the `alt rate`, `fwd vel / lat vel` and `aim` rows, for 34, and ADR 0067 S4b the `twr` and `OVERHEAD` rows, for 36, and ADR 0071 the `eng:` and `DRY T-` rows (37 to 39). Tightened from
+// `heading: / hdg` (commanded vs measured), for 20, and #592 added the navball's `[MAN] / [AUT]` and `RCS` tags, for 22, and #600 the STAGES pips, for 23, and the amber hold frame word, for 24, and ADR 0057 S4 the `cargo / hold` row, for 25, and ADR 0058 S5 the `boosters / core` row, for 26, and ADR 0059 S5 the `raise / lower` row, for 27, and ADR 0065 S5 the `COVERAGE` row, for 28, and ADR 0066 S4 the `ground / miss / lpd` row, for 29, and ADR 0067 S1 the `rsv` row, for 30, and ADR 0067 S2 the `Site+ / ROD` row, for 31, and ADR 0067 S3 the `alt rate`, `fwd vel / lat vel` and `aim` rows, for 34, and ADR 0067 S4b the `twr` and `OVERHEAD` rows, for 36, and ADR 0071 the `eng:` and `DRY T-` rows (37 to 39), and the `e:` and `τ in:` rows, for 60. Tightened from
 // the original loose "at least 7" bound to an exact count so a stray
 // addition or removal is caught rather than silently absorbed.
 func TestHelpGlossarySection(t *testing.T) {
@@ -363,7 +367,7 @@ func TestHelpGlossarySection(t *testing.T) {
 		if s.header != "READOUT GLOSSARY" {
 			continue
 		}
-		const want = 58
+		const want = 60
 		if len(s.rows()) != want {
 			t.Errorf("READOUT GLOSSARY has %d rows, want exactly %d", len(s.rows()), want)
 		}

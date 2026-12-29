@@ -98,8 +98,8 @@
           "params": { "action": "stage" }
         },
         {
-          "name": "Plan the circularising burn",
-          "description": "At ORBIT READY, press [C] to plant the circularising burn.",
+          "name": "Plan the circularizing burn",
+          "description": "At ORBIT READY, press [C] to plant the circularizing burn.",
           "kind": "event",
           "params": { "action": "plan_circularize" }
         },

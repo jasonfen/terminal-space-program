@@ -6,7 +6,8 @@ import "github.com/jasonfen/terminal-space-program/internal/missions"
 // that replaced it when it is the same milestone, so a saved Passed carries
 // over. Add a row when a catalog edit renames a rung rather than retiring it.
 var renamedObjectives = map[string]string{
-	"Stage to lift off": "Light the engine", // #525, tut-launch
+	"Stage to lift off":           "Light the engine", // #525, tut-launch
+	"Plan the circularising burn": "Plan the circularizing burn",
 }
 
 // refreshMissions rebuilds every saved mission whose ID is in the catalog

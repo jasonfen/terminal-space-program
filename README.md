@@ -36,7 +36,7 @@ Falcon 9) with accurate thrust and fuel loadouts.
   Falcon Heavy with the first two Gateway modules or Europa Clipper, plus
   tugs, relays, landers and probes.
 - Hand-flown launches from named sites (KSC, Baikonur and others) in a
-  chase-cam launch view. On the pad with a target set, `G` warps you to the
+  launch view. On the pad with a target set, `G` warps you to the
   launch window.
 - Maneuver planning: plant and edit burn nodes, plan a Hohmann transfer with
   inclination change in one key (`H`), use the Lambert and porkchop solvers
@@ -57,7 +57,7 @@ Falcon 9) with accurate thrust and fuel loadouts.
 - A Vehicle Assembly Building (`Esc → Build (VAB)`) that builds stages from
   engines, tanks, command cores, antennas and structure, with a live
   Δv / TWR / mass readout. You can crack open a shipped rocket to tweak it and
-  set a Σ Δv target, and your designs appear in the spawn form next to the
+  set a Σ Δv target, and your designs appear in the New vessel list next to the
   built-in fleet.
 - Flight School and a Challenge ladder of missions (`M`).
 - A Flight Recording for every vessel: a text file of what it did, a row at a

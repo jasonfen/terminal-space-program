@@ -56,7 +56,7 @@ func helpGlossaryPage(t *testing.T) int {
 // ("zoom in / out") keeps its letters. ADR 0022.
 func TestHelpRelabelsForQWERTZ(t *testing.T) {
 	h := NewHelp(chipTestTheme())
-	h.OpenPage(5) // MANUAL FLIGHT (F1 opens on the index since #494)
+	h.OpenPage(2) // MANUAL FLIGHT (F1 opens on the index since #494)
 	out := h.Render(120, 200, keylayout.QWERTZ)
 	if !strings.Contains(out, "y / x") {
 		t.Errorf("QWERTZ help missing relabelled throttle token 'y / x':\n%s", out)
@@ -66,7 +66,7 @@ func TestHelpRelabelsForQWERTZ(t *testing.T) {
 	}
 
 	q := NewHelp(chipTestTheme())
-	q.OpenPage(5)
+	q.OpenPage(2)
 	qOut := q.Render(120, 200, keylayout.QWERTY)
 	if !strings.Contains(qOut, "z / x") {
 		t.Errorf("QWERTY help should keep 'z / x' throttle token:\n%s", qOut)
@@ -250,9 +250,9 @@ func TestHelpOpenPage(t *testing.T) {
 	if !strings.Contains(out, th.Primary.Render("▸ "+strings.TrimPrefix(rows[4], "    ▸ "))) {
 		t.Errorf("the cursor row is not one primary run: %q", strings.Split(out, "\n")[4])
 	}
-	h.OpenPage(5)
+	h.OpenPage(2)
 	page := ansi.Strip(h.Render(140, 40, keylayout.QWERTY))
-	for _, want := range []string{"    MANUAL FLIGHT", "    Help · page 6 of 20 · rows 1 to 31 of ", "▼ more",
+	for _, want := range []string{"    MANUAL FLIGHT", "    Help · page 3 of 20 · rows 1 to 31 of ", "▼ more",
 		"    [↑/↓] scroll · [PgUp/PgDn] page · [/] find · [esc] index · [F1] close"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q:\n%s", want, page)
@@ -270,7 +270,7 @@ func TestHelpOpenPage(t *testing.T) {
 // past it in this check.
 func TestHelpDocumentsReArmDockKey(t *testing.T) {
 	h := NewHelp(chipTestTheme())
-	h.OpenPage(10) // VESSEL
+	h.OpenPage(9) // VESSEL
 	out := h.Render(120, 400, keylayout.QWERTY)
 	if !strings.Contains(out, "re-arm docking") {
 		t.Errorf("help overlay missing the re-arm docking (`alt+u`) entry:\n%s", out)
@@ -343,12 +343,12 @@ func TestHelpFind(t *testing.T) {
 		{name: "empty lists everything", want: []string{"Help   find: ▏", strconv.Itoa(total) + " of " + all, "    Your first flight", "▼ ",
 			"[type] a key or word · [↑/↓] move · [enter] open · [esc] clear"}},
 		{name: "no match", query: "zzqx", want: []string{"0 of " + all, `(no help row matches "zzqx")`, "[type] a key or word · [esc] clear"}, not: []string{"[enter]", "[↑/↓]"}},
-		{name: "one match under its page", query: "also cancels auto", want: []string{"1 of " + all, "    TIME & WARP", "▸ /                     cancel warp"}, not: []string{"[↑/↓]"}},
+		{name: "one match under its page", query: "also cancels auto", want: []string{"1 of " + all, "    TIME AND WARP", "▸ /                     cancel warp"}, not: []string{"[↑/↓]"}},
 		{name: "capitals are ignored", query: "ALSO Cancels AUTO", want: []string{"1 of " + all, "cancel warp"}},
 		{name: "a digit is text", query: "3/9", want: []string{"find: 3/9▏", "▸ eng:"}},
 		{name: "j k g b G are text", query: "jkgbG", want: []string{"find: jkgbG▏"}},
 		{name: "page name", query: "readout gloss", want: []string{"    READOUT GLOSSARY"}, not: []string{"    MOUSE"}},
-		{name: "heading", query: "turn and tilt", want: []string{"    CAMERA & VIEW", "> / <"}},
+		{name: "heading", query: "turn and tilt", want: []string{"    CAMERA AND VIEW", "> / <"}},
 		{name: "first flight", query: "your first", want: []string{"    Your first flight"}},
 		{name: "QWERTZ keycap", query: "y / x", layout: keylayout.QWERTZ, want: []string{"▸ y / x"}},
 		{name: "QWERTY has no such keycap", query: "y / x", want: []string{"(no help row matches"}},
@@ -403,7 +403,7 @@ func TestHelpFindOpensTheRowAndEscBacksOut(t *testing.T) {
 	}
 
 	// Started on a page: clearing puts that page back where it was.
-	h.OpenPage(5)
+	h.OpenPage(2)
 	render()
 	h.ScrollBy(4)
 	before := render()
