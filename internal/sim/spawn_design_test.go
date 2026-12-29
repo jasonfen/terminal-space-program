@@ -83,3 +83,19 @@ func TestSpawnDesignMissingErrors(t *testing.T) {
 		t.Error("spawning an unknown design should error, not fall back")
 	}
 }
+
+// TestSpawnedVesselPlansWithEngineForItsAir (#1260): a vessel spawned in orbit
+// has its vacuum engine figures before the first tick, so a transfer planned
+// at once (the game paused) is the burn that is flown.
+func TestSpawnedVesselPlansWithEngineForItsAir(t *testing.T) {
+	w := mustWorld(t)
+	c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "Apollo-Stack", ParentBodyID: "earth", AltitudeM: 500e3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	thrust, isp := c.Thrust, c.Isp
+	w.Tick()
+	if thrust != c.Thrust || isp != c.Isp {
+		t.Errorf("thrust %.0f isp %.1f at spawn, %.0f and %.1f a tick later", thrust, isp, c.Thrust, c.Isp)
+	}
+}
