@@ -1092,7 +1092,7 @@ func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, 
 			fireAtLabel = "now"
 		}
 	} else {
-		countdown := readout.Countdown(m.loadedTriggerTime.Sub(w.Clock.SimTime))
+		countdown := readout.Countdown(m.loadedTriggerTime.Add(-dur / 2).Sub(w.Clock.SimTime)) // ignition, as ENGINE counts (#618)
 		if fireAt == sim.TriggerAbsolute {
 			fireAtLabel = countdown
 		} else {
@@ -1191,7 +1191,7 @@ func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, 
 		n := c.Nodes[i]
 		when := n.Event.String()
 		if !n.TriggerTime.IsZero() {
-			when = readout.Countdown(n.TriggerTime.Sub(w.Clock.SimTime))
+			when = readout.Countdown(n.BurnStart().Sub(w.Clock.SimTime)) // ignition, as ENGINE counts (#618)
 		}
 		// readout.DeltaV's whole "N m/s" string is right-aligned as one
 		// unit via a plain %Ns pad: all ASCII, so a byte count is safe.

@@ -25,7 +25,7 @@ behind a one-row `▸ +N hidden` marker rather than overlap each other.
   - [Time](#time)
   - [Manual flight](#manual-flight)
   - [Targets and the map cursor](#targets-and-the-map-cursor)
-  - [Planning burns](#planning-burns)
+  - [Maneuver planning](#maneuver-planning)
   - [Vessels, staging, and docking](#vessels-staging-and-docking)
   - [Multiplayer](#multiplayer)
   - [Mouse](#mouse)
@@ -259,7 +259,7 @@ copilot's brake. See [multiplayer.md](multiplayer.md#rendezvous-warp).
 | planted burn | A burn planted as a node (`C`, `B`, `N`, the planner) ignores the pitch and heading trims and flies its node's direction, as the navball marker shows it; manual burns, RCS pulses and plain holds keep them |
 | `;` | Autopilot reference: Surface → Orbit → Target → Port → Site (Target needs a targeted vessel; Port needs that vessel, yours or a friend's, to have a docking port; Site needs a flag, wreck or landed vessel aimed on your primary and you off the ground; reaching Port or Site turns nothing, the flash reads `nav: PORT` / `nav: SITE`). It also switches itself: Surface → Orbit climbing through the upper atmosphere (Earth 51 km), Orbit → Surface coming back down. Press `;` to override; it is kept until the next crossing. Altitude and distance never pick Target, Port or Site, even right beside a target vessel; `N` switches to Site, and an undocking can bring Port back |
 | trim per mode | Each nav mode keeps its own trim and heading; Surface and Orbit share one pair, so the launch heading survives the switch between them. Entering a mode loads its pair (zero the first time), leaving it keeps it for your return; the trims still bend a target hold. Not saved for the modes you are not in |
-| `q` in Site | The guidance nose hold (`hold: Site+ brake (SITE)`): the nose goes where the landing guidance says for the phase (brake and approach: the attitude that steers the stop onto the site; final: straight up, held, no lean; the throttle sinks and the arrows trim the nose as on `s`: `←` / `→` lean it 5° (`alt` 1°), the first `↑` / `↓` takes the cross axis from the guidance until `|`, which clears both trims and leaves the hold alone; the forecast behind `miss:` and `cross:` follows the trimmed nose), and nothing else. It never lights, cuts or throttles the engine, never caps warp and holds no rate of descent: those stay yours. `hold:` reads `Site+ wait` until the engine is lit, then `Site+ brake`, `approach`, `final`. A hold key (`w` `s` `a` `d` `e` `W` `S` `A`) replaces it; `b` and `z` `x` `Z` `X` work the engine and leave the hold; `q` again does nothing. `N` flies the whole landing. Refused with the fact: `site hold: ` and `N`'s target lines |
+| `q` in Site | The guidance nose hold (`hold: Site+ brake (SITE)`): the nose goes where the landing guidance says for the phase (brake and approach: the attitude that steers the stop onto the site; final: straight up, held, no lean; the throttle sinks and the arrows trim the nose as on `s`: `←` / `→` lean it 5° (`alt` 1°) and keep their direction after an `↑` / `↓`, the first `↑` / `↓` takes the cross axis from the guidance until `|`, which clears both trims and leaves the hold alone; the forecast behind `miss:` and `cross:` follows the trimmed nose), and nothing else. It never lights, cuts or throttles the engine, never caps warp and holds no rate of descent: those stay yours. `hold:` reads `Site+ wait` until the engine is lit, then `Site+ brake`, `approach`, `final`. A hold key (`w` `s` `a` `d` `e` `W` `S` `A`) replaces it; `b` and `z` `x` `Z` `X` work the engine and leave the hold; `q` again does nothing. `N` flies the whole landing. Refused with the fact: `site hold: ` and `N`'s target lines |
 | `e` in Site | Holds straight up (`hold: Site− (SITE)`), the landing's back-out attitude, with no guidance, as `e` is `Port−` in PORT. The arrows trim it. Under `N`, in approach and final, `e` is the sink click instead (see `e` / `q` under `Site+ auto`); in the wait and brake it switches `N` off |
 | `←` `→` `↑` `↓` under `Site+ auto` | Under `N`'s autopilot the arrows move the aim, not the nose: `←` / `→` short / long along your track, `↑` / `↓` left / right across it, by range to the computer's site: 1 km a press beyond 50 km, 250 m inside that, 25 m inside 5 km (`alt` 10 m, 2.5 m inside 5 km); `aim:` on the LANDING chip reads the offset and the `⌖` moves with it; `|` re-aims the computer's site (clears the offset). Under the `q` nose hold the arrows trim instead |
 | `q` `e` `w` `s` `a` `d` in Site with RCS armed | The six letters pulse along the site axes instead of selecting holds: `q` / `e` forward / back along your track, `w` / `s` up / down, `a` / `d` left / right across it, one pulse step each (`p` sets it); `lat vel:` and `monoprop:` on the LANDING chip read the effect. Refused under `N` (`Site+ auto` owns the engine); free under the `q` nose hold and by hand |
@@ -309,7 +309,7 @@ refuse in one phrase.
 | `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them. A port says `open` or the name of the vessel docked there (dim, skipped by the cursor). `enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose. Reopening the menu shows the port you chose, and a save keeps it (schema 26) |
 | `l` / `h` | Move the map cursor to the next / previous body |
 
-### Planning burns
+### Maneuver planning
 
 | Key | Action |
 |---|---|
@@ -653,7 +653,7 @@ Only the rows that apply are shown. `F1` here opens the NEW VESSEL help page and
 | `ctrl+D` | Delete the node under the cursor, or the one you're editing |
 | `ctrl+K` | Clear every planned burn for this vessel |
 | `c` | Refuses: clear-all is `ctrl+K` now, not this key |
-| `H` `I` `C` `N` `B` `K` `P` `R` | Run that one-key planner (see [Planning burns](#planning-burns)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
+| `H` `I` `C` `N` `B` `K` `P` `R` | Run that one-key planner (see [Maneuver planning](#maneuver-planning)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
 
 The **Plan Cursor** is the highlighted row under **Planned nodes**: below the fields
 `↑`/`↓` move it, the header names which node it's on ("Burn plan, node 2 of 3"), and

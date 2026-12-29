@@ -348,7 +348,7 @@ func TestHelpFind(t *testing.T) {
 		{name: "a digit is text", query: "3/9", want: []string{"find: 3/9▏", "▸ eng:"}},
 		{name: "j k g b G are text", query: "jkgbG", want: []string{"find: jkgbG▏"}},
 		{name: "page name", query: "readout gloss", want: []string{"    READOUT GLOSSARY"}, not: []string{"    MOUSE"}},
-		{name: "heading", query: "turn and tilt", want: []string{"    CAMERA AND VIEW", "> / <"}},
+		{name: "heading", query: "camera rotation", want: []string{"    CAMERA AND VIEW", "> / <"}},
 		{name: "first flight", query: "your first", want: []string{"    Your first flight"}},
 		{name: "QWERTZ keycap", query: "y / x", layout: keylayout.QWERTZ, want: []string{"▸ y / x"}},
 		{name: "QWERTY has no such keycap", query: "y / x", want: []string{"(no help row matches"}},

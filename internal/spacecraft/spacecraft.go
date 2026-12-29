@@ -455,6 +455,11 @@ type Spacecraft struct {
 	// player's heading.
 	HeadingTrim float64
 
+	// SiteTrimBack: the heading seeded under a SITE hold faces west of
+	// north-south, so ← / → count the other way (NudgePitchTrim). Only
+	// read while HeadingTrim is set.
+	SiteTrimBack bool
+
 	// PortPitchTrim / PortYawTrim (ADR 0055 decision 4) are the arrows' trim
 	// while NavMode is PORT: radians the nose is tipped toward the port
 	// face's up / right (negative: down / left), applied after the hold by

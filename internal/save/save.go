@@ -484,6 +484,9 @@ type Craft struct {
 	// same precedent as PitchTrim's own omitempty comment above.
 	HeadingTrim float64 `json:"heading_trim,omitempty"`
 
+	// SiteTrimBack (additive, omitempty): see spacecraft.Spacecraft.
+	SiteTrimBack bool `json:"site_trim_back,omitempty"`
+
 	// RendezvousPlan (schema v13 -> v14, Wave B review MEDIUM 2): the last
 	// Rendezvous Burn planted from the picker, kept after the node fires.
 	// Absent (nil) for any vessel with no plan, including every pre-v14 save.

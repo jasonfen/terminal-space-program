@@ -2302,7 +2302,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 			if c := a.world.ActiveCraft(); c != nil {
-				c.PitchTrim += spacecraft.PitchTrimStepRad
+				c.NudgePitchTrim(+spacecraft.PitchTrimStepRad)
 			}
 			return a, nil
 		case key.Matches(m, a.keys.PitchTrimWest):
@@ -2326,7 +2326,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 			if c := a.world.ActiveCraft(); c != nil {
-				c.PitchTrim -= spacecraft.PitchTrimStepRad
+				c.NudgePitchTrim(-spacecraft.PitchTrimStepRad)
 			}
 			return a, nil
 		case key.Matches(m, a.keys.HeadingTrimNorth):
@@ -2456,9 +2456,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if c := a.world.ActiveCraft(); c != nil {
 				switch {
 				case key.Matches(m, a.keys.PitchTrimEastFine):
-					c.PitchTrim += spacecraft.PitchTrimFineStepRad
+					c.NudgePitchTrim(+spacecraft.PitchTrimFineStepRad)
 				case key.Matches(m, a.keys.PitchTrimWestFine):
-					c.PitchTrim -= spacecraft.PitchTrimFineStepRad
+					c.NudgePitchTrim(-spacecraft.PitchTrimFineStepRad)
 				case key.Matches(m, a.keys.HeadingTrimNorthFine):
 					c.SeedHeadingTrim()
 					c.HeadingTrim -= spacecraft.HeadingTrimFineStepRad
@@ -3737,7 +3737,7 @@ func helpPageFor(s screenID) string {
 	case screenSession:
 		return "MULTIPLAYER"
 	case screenManeuver, screenPorkchop:
-		return "PLAN BURNS"
+		return "MANEUVER PLANNING"
 	case screenSaves:
 		return "SAVES"
 	case screenMissions:
