@@ -100,6 +100,8 @@ type Keymap struct {
 	// kept with no key so callers compile during transition; remove
 	// in a later cleanup.
 	ClearNodes   key.Binding
+	// PlanMenu (`p`) opens the card that lists every plan.
+	PlanMenu     key.Binding
 	PlanTransfer key.Binding
 	PlanIncl     key.Binding // v0.7.4+: plane rotation toward selected body's inclination (or equatorial when none); ADR 0045 S4 (#397) added a vessel-target mode that matches a craft/ghost's actual plane (RAAN included) instead of a scalar tilt.
 	// PlanCircularize (v0.9.4+) plants a prograde burn at the active
@@ -126,7 +128,6 @@ type Keymap struct {
 	// collision with `s` (AttitudeRetrograde) and `l` (NextBody).
 	Save       key.Binding
 	Load       key.Binding
-	RefinePlan key.Binding
 	CycleView  key.Binding
 
 	// v0.7.3+ manual flight controls.
@@ -471,6 +472,7 @@ func DefaultKeymap() Keymap {
 		PanReset:        key.NewBinding(key.WithKeys("g"), key.WithHelp("g", "pan: back onto your focus")),
 		SpawnCraft:      key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "open New vessel (loadout / position / inclination)")),
 		ClearNodes:      key.NewBinding(), // v0.8.6: dropped — see ClearNodes field comment.
+		PlanMenu:        key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "plan menu")),
 		PlanTransfer:    key.NewBinding(key.WithKeys("H"), key.WithHelp("H", "plant transfer to selected body (plane-aware)")),
 		PlanIncl:        key.NewBinding(key.WithKeys("I"), key.WithHelp("I", "plant plane match (body / vessel / equatorial)")),
 		PlanCircularize: key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "circularize at the high or low point")),
@@ -480,7 +482,6 @@ func DefaultKeymap() Keymap {
 		Porkchop:        key.NewBinding(key.WithKeys("P"), key.WithHelp("P", "porkchop plot to target planet")),
 		Save:            key.NewBinding(key.WithKeys("f5"), key.WithHelp("F5", "quicksave")),
 		Load:            key.NewBinding(key.WithKeys("f9"), key.WithHelp("F9", "quickload")),
-		RefinePlan:      key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "refine plan (re-Lambert arrival)")),
 		CycleView:       key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "cycle view (Follow / Tilted / Top / Right / Bottom / Left / Orbit-flat)")),
 
 		ThrottleFull:        key.NewBinding(key.WithKeys("z"), key.WithHelp("z", "throttle 100%")),
@@ -500,7 +501,7 @@ func DefaultKeymap() Keymap {
 		AttitudeRadialIn:    key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "attitude: radial-")),
 		ToggleBurn:          key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "engage / cut manual burn")),
 		CycleEngine:         key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "engine: main / rcs")),
-		CycleRCSScale:       key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "rcs pulse step (fine)")),
+		CycleRCSScale:       key.NewBinding(key.WithKeys("R"), key.WithHelp("R", "rcs pulse step (fine)")),
 		NextCraft:           key.NewBinding(key.WithKeys("]"), key.WithHelp("]", "next vessel")),
 		PrevCraft:           key.NewBinding(key.WithKeys("["), key.WithHelp("[", "prev vessel")),
 		CraftSlot:           key.NewBinding(key.WithKeys("1", "2", "3", "4", "5", "6", "7", "8", "9"), key.WithHelp("1-9", "jump to vessel N")),

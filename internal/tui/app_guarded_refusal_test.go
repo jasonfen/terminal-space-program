@@ -120,16 +120,16 @@ func TestPlanRendezvousRefusesCraftNotVisible(t *testing.T) {
 func TestPlanningKeysRefuseWhenCraftNotVisible(t *testing.T) {
 	cases := []struct {
 		name string
-		key  rune
+		keys string // p opens the plan menu
 		want string
 	}{
-		{"PlanTransfer", 'H', "transfer: vessel not in this system"},
-		{"PlanIncl", 'I', "inclination: vessel not in this system"},
-		{"PlanCircularize", 'C', "circularize: vessel not in this system"},
-		{"PlanRendezvous", 'K', "rendezvous: vessel not in this system"},
-		{"PlanDeorbit", 'N', "deorbit: vessel not in this system"},
-		{"RefinePlan", 'R', "refine: vessel not in this system"},
-		{"Maneuver", 'm', "maneuver: vessel not in this system"},
+		{"PlanTransfer", "ph", "transfer: vessel not in this system"},
+		{"PlanIncl", "pi", "inclination: vessel not in this system"},
+		{"PlanCircularize", "pc", "circularize: vessel not in this system"},
+		{"PlanRendezvous", "pk", "rendezvous: vessel not in this system"},
+		{"PlanDeorbit", "pn", "deorbit: vessel not in this system"},
+		{"RefinePlan", "pr", "refine: vessel not in this system"},
+		{"Maneuver", "m", "maneuver: vessel not in this system"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -147,7 +147,9 @@ func TestPlanningKeysRefuseWhenCraftNotVisible(t *testing.T) {
 			}
 			startScreen := a.active
 
-			pressKey(a, tc.key)
+			for _, r := range tc.keys {
+				pressKey(a, r)
+			}
 
 			if a.statusMsg != tc.want {
 				t.Errorf("statusMsg = %q, want %q", a.statusMsg, tc.want)
@@ -156,6 +158,44 @@ func TestPlanningKeysRefuseWhenCraftNotVisible(t *testing.T) {
 				t.Errorf("active screen changed to %v on a refused key", a.active)
 			}
 		})
+	}
+}
+
+// The plan menu owns the keyboard: a hold key does not reach the vessel, k is
+// a row and not a cursor key, and esc closes it. From the planner a pick lands
+// on the map with the clock running.
+func TestPlanMenuKeys(t *testing.T) {
+	a, _ := padApp(t)
+	hold := a.world.ActiveCraft().AttitudeMode
+	pressKey(a, 'p')
+	if a.card == nil || a.card.kind != cardPlan {
+		t.Fatal("p did not open the plan menu")
+	}
+	pressKey(a, 's')
+	if a.world.ActiveCraft().AttitudeMode != hold || a.card == nil {
+		t.Error("a hold key went through the plan menu")
+	}
+	press(a, "esc")
+	if a.card != nil || a.active != screenOrbit {
+		t.Error("esc did not close the plan menu back onto the map")
+	}
+	pressKey(a, 'p')
+	pressKey(a, 'l')
+	if !a.altBox.CapturingText() {
+		t.Error("p l on the pad did not open the ascent box")
+	}
+
+	b, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	b.active = screenOrbit
+	pressKey(b, 'm')
+	pressKey(b, 'p')
+	pressKey(b, 'c')
+	if b.active != screenOrbit || b.world.Clock.Paused || !b.orbitView.CircularizePickerOpen() {
+		t.Errorf("m p c: screen %v, paused %v, card %v", b.active, b.world.Clock.Paused, b.orbitView.CircularizePickerOpen())
 	}
 }
 

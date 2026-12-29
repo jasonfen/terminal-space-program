@@ -172,7 +172,7 @@ func helpPhraseRows() []helpPhrase {
 		{name: "gloss e", token: "e:", group: "NAVIGATION", has: []string{"eccentricity"}},
 		{name: "gloss tau in", token: "τ in:", group: "TARGET", has: []string{"rendezvous coast"}},
 		{name: "VAB esc asks", section: "VEHICLE ASSEMBLY", token: "esc", has: []string{"unsaved edits: asks first"}},
-		{name: "docking p keeps the fine steps", section: "DOCKING", token: "p", has: []string{"the last metres want 0.01 or finer"}},
+		{name: "docking p keeps the fine steps", section: "DOCKING", token: "R", has: []string{"the last metres want 0.01 or finer"}},
 		{name: "gloss T-/T+", token: "T- / T+", hasFold: []string{"T- counts down", "T+ counts up"}},
 		{name: "gloss Ap arrow", token: "Ap ↑ / ↓", hasFold: []string{"climbing", "falling"}},
 		{name: "gloss becomes", token: "→", hasFold: []string{"becomes"}},

@@ -1339,6 +1339,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// typing a number is never hijacked into planting a burn.
 			if !a.maneuver.TextFieldFocused() {
 				switch {
+				case key.Matches(m, a.keys.PlanMenu):
+					a.askPlan()
+					return a, nil
 				case key.Matches(m, a.keys.PlanTransfer):
 					a.doPlanTransfer()
 					a.closeManeuverToOrbit()
@@ -1373,10 +1376,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						a.maneuver.ResetEditing()
 						a.world.Clock.Paused = false
 					}
-					return a, nil
-				case key.Matches(m, a.keys.RefinePlan):
-					a.doRefinePlan()
-					a.closeManeuverToOrbit()
 					return a, nil
 				}
 			}
@@ -1465,7 +1464,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			own := key.Matches(m, a.keys.Back, a.keys.Help, a.keys.Save, a.keys.Load)
 			if a.active == screenBodyInfo {
-				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanTransfer, a.keys.Porkchop)
+				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanMenu, a.keys.PlanTransfer, a.keys.Porkchop)
 			}
 			if !own {
 				return a, nil
@@ -1747,6 +1746,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(m, a.keys.SpawnCraft):
 			a.openSpawn()
 			return a, nil
+		case key.Matches(m, a.keys.PlanMenu):
+			a.askPlan()
+			return a, nil
 		case key.Matches(m, a.keys.PlanTransfer):
 			// v0.9.0+: H consumes World.Target instead of the implicit
 			// body cursor. TargetCraft is the v0.9.3 rendezvous-tooling
@@ -1957,9 +1959,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			default:
 				a.refuse("end flight", "vessel is not wreckage")
 			}
-			return a, nil
-		case key.Matches(m, a.keys.RefinePlan):
-			a.doRefinePlan()
 			return a, nil
 
 		// v0.7.3+ manual flight controls. v0.7.3.2 split the engage
@@ -2772,6 +2771,7 @@ const (
 	cardDeleteSite
 	cardAscent
 	cardStopAscent
+	cardPlan
 )
 
 // card row IDs for the flight asks.
@@ -2807,17 +2807,61 @@ func (a *App) handleCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if a.card.kind != cardQuit && a.sizeGated() {
 		return a, nil
 	}
-	switch s := m.String(); s {
+	s := m.String()
+	if row, ok := a.card.Letter(s); ok { // before j/k: the plan menu has a k row
+		return a.cardPicked(row)
+	}
+	switch s {
+	case "esc":
+		if a.card.kind == cardPlan { // a menu, not a question: no way-out row
+			a.card = nil
+		}
 	case "up", "k":
 		a.card.Up()
 	case "down", "j":
 		a.card.Down()
 	case "enter":
 		return a.cardPicked(a.card.Choice())
-	default:
-		if row, ok := a.card.Letter(s); ok {
-			return a.cardPicked(row)
-		}
+	}
+	return a, nil
+}
+
+// askPlan opens the plan menu over the map, the planner or body info.
+func (a *App) askPlan() {
+	k := a.raiseCard(cardPlan, screens.NewPlanMenu(a.screensTheme(), a.world), (*App).answerPlan)
+	k.stamp, k.stamped = a.currentAskContext(), true
+}
+
+// answerPlan runs the plan picked. From the planner the map comes back first,
+// so a card or a box the plan opens is stamped with the screen it draws on.
+func (a *App) answerPlan(id string) (tea.Model, tea.Cmd) {
+	if a.active == screenManeuver {
+		a.closeManeuverToOrbit()
+	}
+	switch id {
+	case screens.PlanAscent:
+		a.active = screenOrbit
+		a.startAscent()
+	case screens.PlanCircularize:
+		a.doPlanCircularize()
+	case screens.PlanPlaneMatch:
+		a.doPlanPlaneMatch()
+	case screens.PlanTransfer:
+		a.doPlanTransfer()
+	case screens.PlanPorkchop:
+		a.doOpenPorkchop()
+	case screens.PlanRefine:
+		a.doRefinePlan()
+	case screens.PlanRendezvous:
+		a.active = screenOrbit
+		a.doPlanRendezvous()
+	case screens.PlanOrbitAltitude:
+		a.active = screenOrbit
+		a.startOrbitAltitude()
+	case screens.PlanLand:
+		a.doPlanDeorbit()
+	case screens.PlanDeorbitOnly:
+		a.doPlanDeorbitOnly()
 	}
 	return a, nil
 }

@@ -266,7 +266,7 @@ copilot's brake. See [multiplayer.md](multiplayer.md#rendezvous-warp).
 | `e` / `q` under `Site+ auto` | Under `N`'s autopilot, in approach and final, set the rate of descent: the nose stays the autopilot's and the throttle holds the rate (`hold: Site+ auto ROD −1.0 m/s`), starting from the rate you are falling; `e` sinks 1 m/s slower, `q` 1 m/s faster (`alt+e` / `alt+q` 0.3 m/s). One way: the autopilot does not take the sink back; a hold key or `b` ends it. In the wait and brake `e` is a hold key and `q` takes a handed-over throttle back. A one-burn landing (a booster) has no rate to set: there `e` ends `N`. `Z` / `X` / `z` / `x` take the throttle and keep the steering. Under the `q` nose hold `e` is a plain hold key. The autopilot lights the brake at the cue at the reserve throttle, steers the stop onto the site and flies to touchdown, on any vessel you are not flying too; `b` (surface retrograde, the engine yours: footer `Site+ off: engine lit by hand`) switches it off, and so does a hold key. Refused with the fact: `site hold: stop −43 km at reserve throttle`, `site hold: thrust under weight`, or `N`'s own lines. The Event Flash on contact reads the true distance from the flag (`Lander-1 landed 38 m from Flag-1`) |
 | `k` | Steering style: smooth turning (default) or instant snap |
 | `r` | Switch between the main engine and RCS thrusters; a Dragon cycles main, superdraco, rcs. `superdraco` is eight engines, 568 kN, 235 s, on the same tank: `twr:` and a hand burn read it, a planted burn flies the engine it was planned on: the Dracos for your nodes, the SuperDracos for N's deorbit burn. `N` lands a Dragon on them whatever `mode:` says |
-| `p` | RCS pulse step: cycle the per-press Δv (0.1 → 0.01 → 0.001 m/s) |
+| `R` | RCS pulse step: cycle the per-press Δv (0.1 → 0.01 → 0.001 m/s) |
 
 The pointing keys only aim the vessel; `b` is what fires the engine. In RCS
 mode those same keys also fire one small thruster pulse per press (hold for a
@@ -321,7 +321,8 @@ refuse in one phrase.
 | `B` | Plant the deorbit burn only: the same one retro node, footer line and refusals as `N` (same targeted site), with nothing engaged. Your hold, the navball and the throttle stay as they are, and the burn fires itself. Off orbit it plants the boostback and its entry burn. Hand procedure: `t`, `B`, `;` to `[SITE]`, `q`, coast, then `b` at the brake cue |
 | `K` | Close in on a target vessel. Close and near-matched → plants a small nudge directly, using the closest-approach numbers in the target readout. Too far apart in phase → opens the [Rendezvous Planner](#rendezvous-planner-k) instead of refusing. Your planes differ → names `I` instead of planting anything. Needs a vessel target sharing your planet |
 | `P` | [Porkchop plot](#porkchop-plot-p) to your `t` target planet. Refuses with no target, a vessel target, or a body in your own system (your planet, its moons, or the planet your moon orbits): those are `H` trips |
-| `R` | Refine the plan: on the coast to a body, plant a correction that brings you back to the capture height at the planned arrival, and re-size the arrival burn. The correction can point any way, lights once the vessel has had time to turn, and replaces a plane change still ahead. Before the departure burn is flown it refuses (`departure burn not flown`), and on the way to another planet it waits until you leave the SOI you departed from (`still in Earth's SOI`) |
+| `p` | The plan menu: every plan on one card, each with its letter. A dim row would be refused now; picking it says why. `esc` closes it |
+| `r` (plan menu) | Refine the plan: on the coast to a body, plant a correction that brings you back to the capture height at the planned arrival, and re-size the arrival burn. The correction can point any way, lights once the vessel has had time to turn, and replaces a plane change still ahead. Before the departure burn is flown it refuses (`departure burn not flown`), and on the way to another planet it waits until you leave the SOI you departed from (`still in Earth's SOI`) |
 
 ### Vessels, staging, and docking
 
@@ -653,7 +654,8 @@ Only the rows that apply are shown. `F1` here opens the NEW VESSEL help page and
 | `ctrl+D` | Delete the node under the cursor, or the one you're editing |
 | `ctrl+K` | Clear every planned burn for this vessel |
 | `c` | Refuses: clear-all is `ctrl+K` now, not this key |
-| `H` `I` `C` `N` `B` `K` `P` `R` | Run that one-key planner (see [Maneuver planning](#maneuver-planning)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
+| `p` | Open the plan menu; the plan you pick returns you to the map |
+| `H` `I` `C` `N` `B` `K` `P` | Run that one-key planner (see [Maneuver planning](#maneuver-planning)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
 
 The **Plan Cursor** is the highlighted row under **Planned nodes**: below the fields
 `↑`/`↓` move it, the header names which node it's on ("Burn plan, node 2 of 3"), and

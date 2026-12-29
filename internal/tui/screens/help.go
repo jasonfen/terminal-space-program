@@ -100,7 +100,7 @@ var helpSections = []helpSection{
 			{"alt+z / alt+x", "selected throttle +1% / -1% (alt+Z / alt+X work too)"},
 			{"b", "engage / cut the manual burn (main engine); lit: cuts every liquid engine, never a lit solid"},
 			{"r", "engine: main / rcs; a Dragon also has superdraco (landing burn, [N] uses it either way)"},
-			{"p", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s (fine trim)"},
+			{"R", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s (fine trim)"},
 		}},
 		{"ATTITUDE", [][2]string{
 			{"w / s", "attitude prograde / retrograde (rcs: pulse-fire); PORT: up / down across the port"},
@@ -193,13 +193,14 @@ var helpSections = []helpSection{
 			{"c", "planner: refused (on the map it is the throttle target); clear all is [ctrl+k]"},
 		}},
 		{"STANDARD MANEUVERS", [][2]string{
+			{"p", "plan menu: every plan below on one card, by its letter; dim: refused now, pick it to see why; esc closes"},
 			{"H", "plant transfer to [t] target (plane-aware); refused with a burn planted or another planet's moon"},
 			{"I", "plant plane match ([t] target body / vessel / equatorial); also works inside the planner"},
 			{"C", "circularize at the next high point on the climb; in orbit: a card picks high or low point"},
 			{"N", "deorbit to target site: 90% brake (rsv 10%), engage Site+ as auto; falling one-engine stage: boostback"},
 			{"B", "plant the same deorbit burn only, nothing engaged, your hold kept; it fires itself"},
 			{"K", "close on target vessel: plant nudge; too far in phase: open the Rendezvous Planner"},
-			{"R", "on the coast to a body: burn back to the planned arrival, arrival burn re-sized; also in the planner"},
+			{"r (plan menu)", "refine: on the coast to a body, burn back to the planned arrival, arrival burn re-sized"},
 		}},
 		{"PORKCHOP PLOT", [][2]string{
 			{"P", "porkchop plot to your target planet; also works inside the planner"},
@@ -386,7 +387,7 @@ var helpSections = []helpSection{
 			{"q (main engine)", "in PORT: hold your nose on the port axis (hold: Port+ (PORT)); e holds it away"},
 			{"arrows (PORT)", "↑ / ↓ / ← / → tip your nose 1° up / down / left / right across the port face (alt 0.25°); [|] clears"},
 			{"navball (PORT)", "pitch / yaw: your nose above or below, right or left of, parallel to their port axis"},
-			{"p", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s; the last metres want 0.01 or finer"},
+			{"R", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s; the last metres want 0.01 or finer"},
 			{"U", "undock: pick a vessel (0.05 m/s, dockees go too) or S-IVB only; on a friend's stack: free your vessel"},
 			{"alt+u", "re-arm docking now; else an undocked pair can re-dock only once 5 m apart or after 10 min"},
 		}},

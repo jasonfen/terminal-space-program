@@ -310,40 +310,37 @@ func TestManeuverBudgetLineShowsAfterPlan(t *testing.T) {
 	_ = budget
 }
 
-// TestManeuverQuickPlansBlockListsAllSix — ADR 0047 §4 / #428: the
-// QUICK PLANS block lists all seven one-key planners (N added by ADR 0066) regardless of
-// legality (illegal ones are dimmed, not hidden).
-func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
+// The planner points at the plan menu, and the menu lists every plan whether
+// or not it can act: dim, not hidden.
+func TestPlanMenuListsEveryPlan(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	m := NewManeuver(dimMarkerTheme())
-	out := m.Render(w, 140, 40)
-	_, block, ok := strings.Cut(out, "Quick plans")
-	if !ok {
-		t.Fatalf("Quick plans header missing:\n%s", out)
+	if out := NewManeuver(dimMarkerTheme()).Render(w, 140, 40); !strings.Contains(out, "[p] plan menu") {
+		t.Errorf("the planner does not name the plan menu:\n%s", out)
 	}
-	// One row each, no reasons; the fresh world's stack and lack of a target
-	// dim five of them.
-	rows := strings.Split(block, "\n")[1:]
-	for i, want := range []struct {
+	out := NewPlanMenu(dimMarkerTheme(), w).Render()
+	for _, want := range []struct {
 		row string
 		dim bool
 	}{
-		{"[H] transfer to target body", true},
-		{"[I] plane match", false},
-		{"[C] circularize", false},
-		{"[K] close on target vessel", true},
-		{"[N] deorbit onto target site", true},
-		{"[P] porkchop plot", true},
-		{"[R] refine plan", true},
+		{"ascent to orbit", true}, {"circularize", false}, {"plane match", false}, {"transfer to target body", true},
+		{"porkchop plot", true}, {"refine transfer", true}, {"rendezvous with target", true}, {"comsat spacing", false},
+		{"land on target site", true}, {"deorbit burn only", true},
 	} {
-		if !strings.HasSuffix(strings.TrimRight(stripANSI(rows[i]), " "), "  "+want.row) {
-			t.Errorf("quick plan row %d = %q, want %q alone", i, stripANSI(rows[i]), want.row)
+		i := strings.Index(out, want.row)
+		if i < 0 {
+			t.Errorf("no row %q:\n%s", want.row, stripANSI(out))
+			continue
 		}
-		if dim := strings.Contains(rows[i], "\x1b[38;5;240m"); dim != want.dim {
+		if dim := strings.HasSuffix(out[:i], "\x1b[38;5;240m"); dim != want.dim {
 			t.Errorf("%s: dim = %v, want %v", want.row, dim, want.dim)
+		}
+	}
+	for _, l := range strings.Split(stripANSI(out), "\n") {
+		if n := len([]rune(l)); n != CardW {
+			t.Errorf("line is %d cells, want %d: %q", n, CardW, l)
 		}
 	}
 }
