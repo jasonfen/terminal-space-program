@@ -23,7 +23,7 @@ func TestDockRungTextNamesThePort(t *testing.T) {
 		return ""
 	}
 	chal := last("chal-dock")
-	for _, want := range []string{"port", "[;]", "half a metre", "0.1 m/s"} {
+	for _, want := range []string{"port", "[tab]", "half a metre", "0.1 m/s"} {
 		if !strings.Contains(chal, want) {
 			t.Errorf("chal-dock objective %q does not mention %q", chal, want)
 		}

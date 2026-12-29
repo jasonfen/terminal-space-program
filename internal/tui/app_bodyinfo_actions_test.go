@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -44,7 +44,7 @@ func TestBodyInfoTargetThenTransfer(t *testing.T) {
 	a, mars := bodyInfoApp(t, "mars")
 	pressKey(a, 't')
 	before := len(a.world.ActiveCraft().Nodes)
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	if got := len(a.world.ActiveCraft().Nodes); got <= before {
 		t.Fatalf("H planted no node (nodes %d -> %d, statusMsg %q)", before, got, a.statusMsg)
 	}
@@ -57,7 +57,7 @@ func TestBodyInfoTargetThenTransfer(t *testing.T) {
 func TestBodyInfoTargetThenPorkchop(t *testing.T) {
 	a, mars := bodyInfoApp(t, "mars")
 	pressKey(a, 't')
-	pressKey(a, 'P')
+	pressPlan(a, 'p')
 	if a.active != screenPorkchop {
 		t.Fatalf("active = %v, want porkchop (statusMsg %q)", a.active, a.statusMsg)
 	}
@@ -69,7 +69,7 @@ func TestBodyInfoTargetThenPorkchop(t *testing.T) {
 // P with no target on body info refuses out loud instead of doing nothing.
 func TestBodyInfoPorkchopRefusesWithoutTarget(t *testing.T) {
 	a, _ := bodyInfoApp(t, "mars")
-	pressKey(a, 'P')
+	pressPlan(a, 'p')
 	want := "porkchop: no target, press t to aim at a planet"
 	if a.statusMsg != want || a.active != screenBodyInfo {
 		t.Errorf("statusMsg = %q active = %v, want refusal %q on body info", a.statusMsg, a.active, want)
@@ -153,8 +153,8 @@ func TestBodyInfoFlashKeepsFooter(t *testing.T) {
 	a, _ := bodyInfoApp(t, "mars")
 	a.width, a.height = 140, 40
 	pressKey(a, 't')
-	v := a.View()
-	for _, want := range []string{"target: Mars", "[t] target  [H] transfer  [P] porkchop"} {
+	v := stripANSIForTest(a.View().Content)
+	for _, want := range []string{"target: Mars", "[t] target · [p] plan"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view missing %q", want)
 		}
@@ -190,7 +190,7 @@ func moonSiteApp(t *testing.T) *App {
 	return a
 }
 
-func tapKey(a *App, k tea.KeyType) { a.Update(keytest.Code(k)) }
+func tapKey(a *App, k rune) { a.Update(keytest.Code(k)) }
 
 // pickSiteRow walks the cursor to the site row (down is bounded by the list).
 func pickSiteRow(t *testing.T, a *App) {
@@ -221,7 +221,6 @@ func TestTargetMenuDeleteCardRemovesSiteAndClearsTarget(t *testing.T) {
 	}
 	pressKey(a, 'd')
 	pressKey(a, 'y')
-	pressKey(a, 'y') // the second step
 	if len(a.world.Sites) != 0 || a.world.Target.Kind != sim.TargetNone {
 		t.Errorf("sites=%d target=%v, want none and cleared", len(a.world.Sites), a.world.Target)
 	}

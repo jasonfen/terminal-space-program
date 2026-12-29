@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -51,7 +51,7 @@ func TestRendezvousPickerChip_Content(t *testing.T) {
 
 	joined := strings.Join(v.buildRendezvousPickerChip(), "\n")
 	for _, want := range []string{
-		"RENDEZVOUS PLAN",
+		"Rendezvous plan",
 		"their orbit",
 		"2 laps", "3 laps", "5 laps", "10 laps", "20 laps",
 		"unaffordable",
@@ -186,14 +186,9 @@ func TestRendezvousPickerNav_UpDownClamp(t *testing.T) {
 // canvas contract every other chip builder is checked against
 // (assertChipCellWidthConsistent, orbit_chips_test.go): every line the
 // builder emits must measure identically via lipgloss.Width and
-// splitStyledCells, under a REAL themed style (not chipTestTheme's
-// no-op), so an ANSI-styled row can't silently widen the overlay. Forces
-// termenv.TrueColor so DefaultTheme-shaped colors actually emit ANSI
-// here rather than degrading to no-color in a non-TTY test binary.
+// splitStyledCells, under a REAL themed style (not chipTestTheme's no-op),
+// so an ANSI-styled row can't silently widen the overlay.
 func TestRendezvousPickerChip_CellWidthConsistent(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	th := Theme{
 		Primary: lipgloss.NewStyle().Foreground(lipgloss.Color("#5FD7FF")),
@@ -272,8 +267,8 @@ func TestRendezvousPickerChip_Render80x24(t *testing.T) {
 			t.Errorf("rendezvous picker chip line implausibly wide (%d cols) at 80×24: %q", w, line)
 		}
 	}
-	if !strings.Contains(out, "RENDEZVOUS PLAN") {
-		t.Errorf("RENDEZVOUS PLAN chip missing from an 80×24 render:\n%s", out)
+	if !strings.Contains(out, "Rendezvous plan") {
+		t.Errorf("Rendezvous plan chip missing from an 80×24 render:\n%s", out)
 	}
 	if !strings.Contains(out, "their orbit") {
 		t.Errorf("Rendezvous Orbit missing from an 80×24 render:\n%s", out)
@@ -311,12 +306,14 @@ func TestRendezvousPickerChip_Render80x24_Golden(t *testing.T) {
 	v.OpenRendezvousPicker(planner.RendezvousTheirOrbit, ladder, nil)
 
 	want := strings.Join([]string{
-		"RENDEZVOUS PLAN",
+		"Rendezvous plan",
 		"  \u2190 their orbit \u2192",
-		">  2 laps  burn T-5m00s  wait 4h19m    697 m/s",
+		"▸  2 laps  burn T-5m00s  wait 4h19m    697 m/s",
 		"   5 laps  burn T-5m00s  wait 9h03m  (unaffordable)",
 		"  20 laps  burn T-5m00s  wait 1d08h  91.80 m/s",
 		"  arriving ~12.50 m/s",
+		"",
+		"[←/→] orbit  [↑/↓] laps  [enter] plant  [esc] close",
 	}, "\n")
 
 	got := strings.Join(v.buildRendezvousPickerChip(), "\n")
@@ -325,7 +322,7 @@ func TestRendezvousPickerChip_Render80x24_Golden(t *testing.T) {
 	}
 
 	// The block must also survive an actual 80x24 page render.
-	if out := v.Render(w, 0, 80, 24); !strings.Contains(out, "RENDEZVOUS PLAN") {
+	if out := v.Render(w, 0, 80, 24); !strings.Contains(out, "Rendezvous plan") {
 		t.Errorf("chip missing from an 80x24 page render:\n%s", out)
 	}
 }
@@ -345,8 +342,9 @@ func TestRendezvousPickerChip_LadderColumnsAlign(t *testing.T) {
 	lapsAt, dvAt, burnAt, waitAt := -1, -1, -1, -1
 	rows := 0
 	for _, l := range v.buildRendezvousPickerChip() {
+		l = strings.Replace(ansi.Strip(l), "▸", ">", 1) // one cell, so byte offsets are cells
 		i := strings.Index(l, " laps")
-		if i < 0 {
+		if i < 0 || !strings.Contains(l, "burn ") && strings.HasPrefix(l, "[") {
 			continue
 		}
 		rows++
@@ -421,13 +419,15 @@ func TestSpacingPickerChip(t *testing.T) {
 	}
 	v.OpenSpacingPicker(sim.SpacingList{Satellites: 3, PeriodSec: 5730, Rows: rows})
 	want := []string{
-		"COMSAT SPACING  period 1h35m30s",
+		"Comsat spacing  period 1h35m30s",
 		"  ← 3 satellites, 120.0° apart →",
 		"  laps  phasing period        Δv     time",
 		"     1  2h07m19s         1271 m/s  (unaffordable)",
-		">    3  1h46m06s          506 m/s  5h18m",
+		"▸    3  1h46m06s          506 m/s  5h18m",
 		"    10  1h38m41s          163 m/s  16h26m",
 		"  1012 m/s in all",
+		"",
+		"[←/→] sats  [↑/↓] laps  [enter] plan  [esc] close",
 	}
 	got := v.buildSpacingPickerChip()
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

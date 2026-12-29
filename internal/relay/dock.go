@@ -376,7 +376,7 @@ func (l *DockLedger) transferRefusalLocked(owner string, live func(string) bool)
 			if who == "" {
 				who = "your partner"
 			}
-			return "transfer: " + who + " is not in the session — nobody is there to take the stick"
+			return "transfer: " + who + " is not in the session: nobody is there to take the stick"
 		}
 		return ""
 	}
@@ -441,7 +441,7 @@ func (l *DockLedger) ReclaimTarget(guestOwner string, live func(string) bool) (D
 			if who == "" {
 				who = "the pilot"
 			}
-			return DockRecord{}, "take control: " + who + " is at the controls — ask them to hand it over"
+			return DockRecord{}, "take control: " + who + " is at the controls: ask them to hand it over"
 		}
 		// A transfer parked in flight leaves CompositeID at the id the stack
 		// had in the OLD owner's World; it names nothing in the seat's payload.

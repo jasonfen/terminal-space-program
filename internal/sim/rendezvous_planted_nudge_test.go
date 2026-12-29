@@ -47,7 +47,7 @@ func TestRendezvousCommitHonorsPlantedNudge(t *testing.T) {
 	tau, ca, ok := w.RendezvousCommit()
 	if !ok {
 		t.Fatal("RendezvousCommit refused despite a freshly planted rendezvous nudge — " +
-			"the #276 refusal's own \"plant a nudge [K] first\" remedy is a dead end without this")
+			"the #276 refusal's own \"plant a nudge [p k] first\" remedy is a dead end without this")
 	}
 	if !tau.After(w.Clock.SimTime) {
 		t.Errorf("committed τ %v is not in the future (SimTime %v)", tau, w.Clock.SimTime)

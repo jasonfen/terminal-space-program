@@ -1,7 +1,7 @@
 package screens
 
 import (
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )

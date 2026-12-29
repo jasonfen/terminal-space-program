@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -108,7 +108,7 @@ func TestReArmDockKeyInertWhileBossShellOpen(t *testing.T) {
 		t.Fatalf("'c' exited the boss shell (active=%v) — it should have been consumed as shell text", a.active)
 	}
 
-	pressMsg(a, keytest.Code(tea.KeyCtrlD))
+	pressMsg(a, keytest.Code('d', tea.ModCtrl))
 	if a.active == screenBoss {
 		t.Fatalf("setup: ctrl+d did not close the boss shell")
 	}

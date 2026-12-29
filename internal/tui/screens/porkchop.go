@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -23,6 +23,10 @@ import (
 // Toggling re-runs the grid and rescales the TOF axis so multi-rev
 // cells live in a sensible TOF range.
 type Porkchop struct {
+	Head PageHead
+	// gridTop/gridRows are the tof rows on screen, for HitCell.
+	gridTop, gridRows int
+
 	theme        Theme
 	targetIdx    int
 	targetName   string
@@ -102,7 +106,7 @@ func (p *Porkchop) recompute() {
 // With the transfer-options sub-menu open (`o`), keys instead drive
 // the option toggles (n nRev / r retrograde / b branch) and esc/enter/o
 // closes the menu — re-solving the grid on close.
-func (p *Porkchop) HandleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+func (p *Porkchop) HandleKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	if p.optsOpen {
 		switch msg.String() {
 		case "n":
@@ -162,31 +166,24 @@ func (p *Porkchop) PendingPlant() (targetIdx int, depDay, tofDay float64, opts s
 	return p.targetIdx, p.depDays[p.selDep], p.tofDays[p.selTof], p.opts, true
 }
 
-// HitCell maps a screen-space (col, row) onto the porkchop grid's
-// (depIdx, tofIdx), the position counted from the top-left of the framed
-// block. The frame edge, the box edge and the box title take rows 0-2; the
-// grid starts at row 3. Each row begins with "tof XXXd │" = 10 chars
-// (gridLead) before the first cell. Returns ok=false when the
-// click lands outside the grid's pixel rectangle. v0.6.4 mouse
-// dispatch sets selDep / selTof from the result.
+// HitCell maps a screen (col, row) onto the grid's (depIdx, tofIdx). The open
+// page's body starts at row 4 and pageMargin; each grid row leads with
+// "tof XXXd │" = 10 cells (gridLead). ok=false outside the drawn cells.
 func (p *Porkchop) HitCell(col, row int) (depIdx, tofIdx int, ok bool) {
 	const gridLead = 10 // matches Render's gridLead constant
 	if p.grid == nil {
 		return 0, 0, false
 	}
-	// The grid sits inside the form frame and its box: frameInset + one
-	// border cell on the left, the frame top edge + box top edge + box title
-	// above it (B11).
-	depIdx = col - gridLead - 2*frameInset
-	tofIdx = row - 3
-	if depIdx < 0 || depIdx >= len(p.depDays) {
+	depIdx = col - gridLead - pageMargin
+	tofIdx = row - porkchopTopRow
+	if depIdx < 0 || depIdx >= len(p.depDays) || tofIdx < 0 || tofIdx >= p.gridRows {
 		return 0, 0, false
 	}
-	if tofIdx < 0 || tofIdx >= len(p.tofDays) {
-		return 0, 0, false
-	}
-	return depIdx, tofIdx, true
+	return depIdx, p.gridTop + tofIdx, true
 }
+
+// porkchopTopRow is the screen row of the grid's first line on the open page.
+const porkchopTopRow = 4
 
 // SetSelection moves the cursor to (depIdx, tofIdx) — used by the
 // v0.6.4 mouse dispatch on click. Bounds-checked; out-of-range
@@ -202,9 +199,7 @@ func (p *Porkchop) SetSelection(depIdx, tofIdx int) {
 	p.selTof = tofIdx
 }
 
-// TitleContext is the Title Row's context for this screen: the route. The
-// plot options read in the options box, not the bar (B11 review H1: the
-// longer form pushed [Back] off the edge at 140 columns).
+// TitleContext is the page's fact line: the route.
 func (p *Porkchop) TitleContext() string {
 	if p.grid == nil {
 		return ""
@@ -212,16 +207,21 @@ func (p *Porkchop) TitleContext() string {
 	return "Earth → " + p.targetName
 }
 
-// Render draws the grid + axes + selection readout.
-func (p *Porkchop) Render(w *sim.World, cols, rows int) string {
-	boxW := cols - 2*frameInset
-	if p.errMsg != "" {
-		return formFrame(p.theme, formBox(p.theme, "PORKCHOP PLOT", []string{"  " + p.theme.Alert.Render("error: "+p.errMsg)}, boxW),
-			cols, rows, p.theme.Footer.Render("[esc] back"))
-	}
-	if p.grid == nil {
-		return formFrame(p.theme, formBox(p.theme, "PORKCHOP PLOT", []string{"  (grid not loaded)"}, boxW),
-			cols, rows, p.theme.Footer.Render("[esc] back"))
+// Render draws the page: the grid, its axes, the selection readout and the
+// options under them. width x height is the whole screen.
+func (p *Porkchop) Render(w *sim.World, width, height int) string {
+	p.gridRows = 0
+	title := p.theme.Title.Render("Porkchop plot")
+	p.Head.Back = "fly" // esc and enter both return to flight from here
+	if p.errMsg != "" || p.grid == nil {
+		body := []string{"(grid not loaded)"}
+		if p.errMsg != "" {
+			body = nil
+			for _, l := range wrapText("error: "+p.errMsg, width-2*pageMargin) {
+				body = append(body, p.theme.Alert.Render(l))
+			}
+		}
+		return openPage(p.theme, width, height, p.Head, title, p.TitleContext(), body, []keyHint{{"esc", p.Head.Back}})
 	}
 
 	minDv := math.Inf(1)
@@ -246,20 +246,6 @@ func (p *Porkchop) Render(w *sim.World, cols, rows int) string {
 	// (e.g. "tof 100d │"). v0.5.14 axis-label fix uses this constant
 	// so the dep-day labels under the grid line up properly.
 	const gridLead = 10
-
-	// Grid body. Y axis = tof (top = short, bottom = long), X axis = dep.
-	for j, tof := range p.tofDays {
-		b.WriteString(fmt.Sprintf("tof %3.0fd │", tof))
-		for i := range p.depDays {
-			if i == p.selDep && j == p.selTof {
-				b.WriteString(p.theme.Warning.Render("█"))
-				continue
-			}
-			v := p.grid[j][i]
-			b.WriteString(porkchopGlyph(v, minDv, maxDv))
-		}
-		b.WriteString("│\n")
-	}
 
 	// X axis tick line: "└" + dashes under each cell.
 	b.WriteString(strings.Repeat(" ", gridLead-1))
@@ -298,29 +284,54 @@ func (p *Porkchop) Render(w *sim.World, cols, rows int) string {
 		b.WriteString(fmt.Sprintf("selected: dep+%.0fd tof=%.0fd  total Δv: %.2f km/s\n",
 			depD, tofD, selDv/1000))
 	}
+	var stats string
 	if math.IsInf(minDv, 0) || math.IsInf(maxDv, 0) {
 		// Every cell failed: the min/max seeds survived (#586). Say so in words.
-		b.WriteString("no transfer solves in this window  legend: ")
+		stats = "no transfer solves in this window  legend: "
 	} else {
-		b.WriteString(fmt.Sprintf("min %.2f km/s  max %.2f km/s  legend: ",
-			minDv/1000, maxDv/1000))
+		stats = fmt.Sprintf("min %.2f km/s  max %.2f km/s  legend: ",
+			minDv/1000, maxDv/1000)
 	}
-	for _, g := range porkchopLegendRamp {
-		b.WriteString(g)
-	}
-	b.WriteString("  (darker = cheaper; · = no solution)  scoring ")
-	b.WriteString(p.optsSummary()) // moved off the Title Row (B11 review H1)
+	stats += strings.Join(porkchopLegendRamp, "") + "  (darker = cheaper; · = no solution)  scoring " + p.optsSummary()
+	b.WriteString(strings.Join(wrapBayLine(stats, width-2*pageMargin), "\n"))
 
-	body := formBox(p.theme, "PORKCHOP PLOT", splitLines(b.String()), boxW)
+	under := splitLines(b.String())
 	if p.optsOpen {
-		body = append(body, formBox(p.theme, "TRANSFER OPTIONS", splitLines(p.renderOptionsPanel()), boxW)...)
+		under = append(under, "", p.theme.Dim.Render("Transfer options"))
+		under = append(under, splitLines(p.renderOptionsPanel())...)
 	}
 
-	footer := "[←/→] dep · [↑/↓] tof · [o] options · [enter] plant · [esc] back"
-	if p.optsOpen {
-		footer = "[n] nRev · [r] retrograde · [b] short/long · [enter/o/esc] close"
+	// A short screen shows the tof rows round the selection, so the readout
+	// under the plot is never lost.
+	p.gridRows = minInt(len(p.tofDays), maxInt(3, pageBodyHeight(height)-len(under)))
+	p.gridTop = clamp(p.selTof-p.gridRows/2, 0, len(p.tofDays)-p.gridRows)
+
+	// Grid body. Y axis = tof (top = short, bottom = long), X axis = dep.
+	var body []string
+	for j := p.gridTop; j < p.gridTop+p.gridRows; j++ {
+		var line strings.Builder
+		line.WriteString(fmt.Sprintf("tof %3.0fd │", p.tofDays[j]))
+		for i := range p.depDays {
+			if i == p.selDep && j == p.selTof {
+				line.WriteString(p.theme.Warning.Render("█"))
+				continue
+			}
+			line.WriteString(porkchopGlyph(p.grid[j][i], minDv, maxDv))
+		}
+		line.WriteString("│")
+		body = append(body, line.String())
 	}
-	return formFrame(p.theme, body, cols, rows, p.theme.Footer.Render(footer))
+	body = append(body, under...)
+
+	keys := []keyHint{{"←/→", "dep"}, {"↑/↓", "tof"}, {"o", "options"}}
+	if !math.IsNaN(selDv) {
+		keys = append(keys, keyHint{"enter", "plant"})
+	}
+	keys = append(keys, keyHint{"esc", p.Head.Back})
+	if p.optsOpen {
+		keys = []keyHint{{"n", "nRev"}, {"r", "retrograde"}, {"b", "short/long"}, {"enter/o/esc", "close"}}
+	}
+	return openPage(p.theme, width, height, p.Head, title, p.TitleContext(), body, keys)
 }
 
 // optsSummary renders the active TransferOptions as a compact "rev=N

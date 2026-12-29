@@ -30,8 +30,8 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 	}
 	for _, want := range []string{
 		// ADR 0081: the ascent and the raise key it moved.
-		"| `L` | Ascent (in flight at any height",
-		"| `alt+l` | Orbit altitude, or on a vessel with an ordinary engine",
+		"| `p l` | Ascent (in flight at any height",
+		"| `p o` | Orbit altitude, or on a vessel with an ordinary engine",
 		"| `batch` | U releases a stack of payloads at once; it is one row in the target menu. About 30 vessels per player keeps the map quick |",
 		"a released batch is one row (its nearest member)",
 		// ADR 0066 S2: the target menu rows and the quick start.
@@ -50,7 +50,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `i` | Body info screen, opening on the body you are in the SOI of. There `←`/`→` step the body (`h`/`l` too); flight keys do nothing there or on the mission ladder |",
 		"| `☠` | a wreck: where a vessel crashed",
 		"| `⊗` | impact: where a path meets the ground, on the map and in the surface view; the path stops there |",
-		"| `dim / red` | a dimmed marker is on the path without your burn; a red ⊗ (surface view) is a fall the stop burn cannot arrest |",
+		"| `dim / red` | dim ▲ ▼ are your target's; any other dimmed marker is on the path without your burn; a red ⊗ (surface view) is a fall you cannot stop, or can stop but not land from |",
 		// ADR 0066 S9: the COVERAGE notice follows the target; the overlay row.
 		"| `COVERAGE` | The notice for the site or landed vessel you aimed at, or for the lunar coverage rung",
 		"tinted green where the ground is linked this instant (`F7` or `F3` `c` switches it off)",
@@ -64,9 +64,9 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"| `>` / `<` | Tilt the view up / down in 5° steps: in Follow, the camera's angle above your orbit (35° to start, 0° looks straight down at the ground, 90° straight down on the orbit, below 0° up from under it to -90°); in Tilted, the 3D tilt. Camera only: a missed shift can move the view, never the vessel |",
 		"| `F4` | **Chase view**: a camera behind and above your vessel, looking where it is going",
 		"`{` `}` swing the camera round the vessel, `>` `<` move it higher and lower, `+` `-` closer and farther",
-		"| `RECOVER` drone ship auto | Km by payload and heading: the ship stays under the fall until the cutoff; `Enter` types a km. Side boosters: 250 km |",
-		"| `↑` / `↓` | On VESSEL TYPE: the vessel above / below; on the other fields: previous / next field |",
-		"| `/` | On VESSEL TYPE: type to find a vessel by name; `↑` / `↓` walk the matches, `Enter` keeps the pick, `Esc` clears |",
+		"| `RECOVER` drone ship auto | Km by payload and heading: the ship stays under the fall until the cutoff; type a km; side boosters: 250 km |",
+		"| `↑` / `↓` | Move (also `k` / `j`, the mouse wheel on the vessel step); `tab` / `shift+tab` too on where it starts |",
+		"| `/` | On the vessel step: type to find a vessel by name; `↑` / `↓` walk the matches, `enter` goes on, `esc` clears |",
 		"Never parts docked vessels (`U` does): there it does nothing, says nothing, and the box shows no `[space]`; a docked vessel's own stages still drop |",
 		"has a second row, `S-IVB only`, that releases the S-IVB by itself",
 		"On a stack shared with a friend the same list opens",
@@ -79,7 +79,7 @@ func TestControlsDocNamesBatchRow(t *testing.T) {
 		"a friend's station is drawn with its side visitors as plain",
 		"| `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them.",
 		"`enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose.",
-		"| `RECOVER` heavy | Falcon Heavy: boosters set to recover, the core holds 60 % (auto) until BECO; moving the core throttle ends it |",
+		"| `RECOVER` heavy | Falcon Heavy: boosters set to recover, the core holds 60% (auto) until BECO; moving the core throttle ends it |",
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("docs/controls.md lacks %q", want)
@@ -145,9 +145,9 @@ func TestControlsDocNamesApsisWarpButton(t *testing.T) {
 	}
 	for _, want := range []string{
 		"| `»` after `Ap` / `Pe` (NAVIGATION) | Warp to 30 s before that apsis",
-		"| `alt+g` | Warp to 30 s before the nearer apsis",
+		"| `:` | Warp to 30 s before the nearer apsis",
 		"On an open chute `space` cuts it, for good",
-		"| `alt+s` | Reset the camera to the whole system",
+		"| `alt+v` | Reset the camera to the whole system",
 		"| ground | Coasting into the ground (engine off, periapsis below the surface), warp glides down",
 	} {
 		if !strings.Contains(string(doc), want) {
@@ -217,7 +217,7 @@ func TestControlsDocNamesCircularizeCard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"[CIRCULARIZE card](#circularize-c)", "### Circularize (`C`)", "high point  none (escape path)", "ends when the orbit is round", "`C` again replaces"} {
+	for _, want := range []string{"[CIRCULARIZE card](#circularize-p-c)", "### Circularize (`p c`)", "high point  none (escape path)", "ends when the orbit is round", "`p c` again replaces"} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("docs/controls.md lacks %q", want)
 		}

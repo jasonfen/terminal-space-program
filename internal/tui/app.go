@@ -11,9 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/missions"
@@ -56,6 +57,9 @@ func (a *App) dropStaleAsks() {
 		if a.orbitView.CircularizePickerOpen() {
 			a.orbitView.CloseCircularizePicker()
 		}
+		if a.orbitView.RendezvousPickerOpen() {
+			a.orbitView.CloseRendezvousPicker()
+		}
 	}
 	if a.card == nil || !a.card.stamped {
 		return
@@ -75,11 +79,11 @@ const (
 	screenMissions
 	screenSpawn    // v0.8.2+: craft-type pick form on `n`.
 	screenSettings // v0.13 slice 3: per-Chip visibility toggles, reached from the menu.
-	screenControls // ADR 0022: keyboard-layout selector, reached from the menu.
 	screenVAB      // v0.24 / ADR 0029: Vehicle Assembly (VAB) builder, reached from the menu.
 	screenSaves    // v0.26 / ADR 0033 §F: unified Saves browser, reached from the menu's Save/Load items.
 	screenBoss     // boss key: full-screen fake developer shell (backtick from any screen).
 	screenSession  // v0.27 S6 / ADR 0034: multiplayer roster + invites, on `O`.
+	screenStart    // ADR 0082: the start menu.
 )
 
 // openBodyInfo opens body info on the body your vessel is in the SOI of
@@ -135,6 +139,9 @@ type ChatSendMsg struct {
 // screen is active. Screens read from the shared world; they don't
 // mutate it.
 type App struct {
+	// colors is what the terminal draws, as the library last said (#1005).
+	colors colorprofile.Profile
+
 	world  *sim.World
 	theme  Theme
 	keys   Keymap
@@ -145,9 +152,11 @@ type App struct {
 	selectedBody int
 
 	width, height int
-	// backStart/backEnd: the [Back] button's display-cell span on the
-	// Title Row of the last form screen rendered (B11 / G9 Q1).
-	backStart, backEnd int
+	// pageOut is the open page as last drawn, for pageKey: a tick that changes
+	// neither clock nor status redraws nothing. Any other message drops it.
+	pageOut string
+	pageKey openPageKey
+
 	// fromMenu: the active screen was opened from the pause menu, so
 	// back returns there (backToOpener).
 	fromMenu bool
@@ -160,8 +169,7 @@ type App struct {
 	// menuHeld: the pause menu owns the clock's pause (openMenu), and
 	// menuPrevPaused is the state to give back on closeMenu.
 	menuHeld, menuPrevPaused bool
-	// menuOriginX/Y: the pause card's top-left, in the screen's body
-	// coordinates (below the Title Row), for click translation.
+	// menuOriginX/Y: the pause card's top-left on screen, for clicks.
 	menuOriginX, menuOriginY int
 
 	orbitView  *screens.OrbitView
@@ -187,31 +195,35 @@ type App struct {
 	// card is the one question on screen (ADR 0054, #633): the quit prompt
 	// or a flight ask (end flight, transpose, deploy, quickload), drawn
 	// over the dimmed screen. nil = no question is up.
-	card     *appCard
+	card *appCard
 	// altBox is the L and alt+l typed-altitude box (ADR 0059 decision 4); altStamp
 	// is what it, or L's comsat spacing list, was opened about, lastRaiseKm the
 	// altitude last typed.
-	altBox      *screens.AltitudeBox
-	altStamp    askContext
+	altBox   *screens.AltitudeBox
+	altStamp askContext
 	// altAscent says the box was opened by L (the ascent), not alt+l;
 	// lastAscentKm is the last altitude typed into it.
 	altAscent    bool
 	lastAscentKm float64
-	lastRaiseKm float64
-	missions *screens.Missions
-	spawn    *screens.SpawnCraft
+	lastRaiseKm  float64
+	missions     *screens.Missions
+	spawn        *screens.SpawnCraft
 
 	// settingsScreen is the v0.13 per-Chip visibility toggle screen. Its
 	// edits write through to orbitView's settings.Settings and persist to
 	// settings.json immediately (see toggleChip).
 	settingsScreen *screens.SettingsScreen
 
-	// controls is the keyboard-layout selector screen (ADR 0022); cycling
-	// it updates `layout` and persists via cycleLayout. layout is the active
-	// keyboard layout, applied to every keypress by normalizeKey before
+	// start is the start menu (ADR 0082). atStart holds from the moment it
+	// opens until a flight begins, screens opened from it included: the World
+	// does not tick and nothing autosaves. flown says the World held behind
+	// it is a flight left by Main menu, which Continue returns to.
+	start          *screens.StartMenu
+	atStart, flown bool
+
+	// layout is the active keyboard layout (ADR 0022), applied to every keypress by normalizeKey before
 	// binding-matching and inverted for the F1 help labels.
-	controls *screens.ControlsScreen
-	layout   keylayout.Layout
+	layout keylayout.Layout
 
 	// vab is the Vehicle Assembly builder (v0.24 / ADR 0029), reached from
 	// the pause menu. It owns the designs-store interaction (save / load /
@@ -220,8 +232,8 @@ type App struct {
 	vab *screens.VAB
 
 	// saves is the unified Saves browser (v0.26 / ADR 0033 §F), reached
-	// from both pause-menu items ([Save Game] opens it in save-mode,
-	// [Load Game] in load-mode). The screen is filesystem-free: the App
+	// from both pause-menu items ([Save your game] opens it in save-mode,
+	// [Load a game] in load-mode). The screen is filesystem-free: the App
 	// passes the save.List() listing at open/refresh and dispatches the
 	// returned SavesCommands against the save package.
 	saves *screens.SavesScreen
@@ -381,7 +393,7 @@ func New(scenario *sim.StartScenario) (*App, error) {
 		spawn:      screens.NewSpawnCraft(sth),
 
 		settingsScreen: screens.NewSettingsScreen(sth),
-		controls:       screens.NewControlsScreen(sth),
+		start:          screens.NewStartMenu(sth),
 		vab:            screens.NewVAB(sth),
 		saves:          screens.NewSavesScreen(sth),
 		boss:           screens.NewBossShell(sth),
@@ -487,47 +499,17 @@ func (a *App) ResumeNewestAutosave() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, in := range infos {
+	for i, in := range infos {
 		if in.Lane != save.LaneAutosave || in.Unreadable {
 			continue
 		}
 		if err := a.loadWorldByID(in.ID); err != nil {
 			continue // a slot that will not load (catalog changed) is skipped, not fatal
 		}
-		a.flash("resumed autosave " + in.ID)
+		a.flash("resumed " + screens.SaveDisplayNames(infos)[i])
 		return in.ID, nil
 	}
 	return "", errors.New("no readable autosave to resume")
-}
-
-// OfferResume is the solo launch's card (Jason, 2026-11-03): with a readable
-// autosave on disk, ask to resume it before flying the fresh default World.
-// y loads the newest one that loads (ResumeNewestAutosave); n keeps the new game.
-func (a *App) OfferResume() {
-	infos, err := save.List() // newest first
-	if err != nil {
-		return
-	}
-	for _, in := range infos {
-		if in.Lane != save.LaneAutosave || in.Unreadable {
-			continue
-		}
-		note := "saved " + in.Meta.SavedAt.Local().Format("Jan 2 15:04")
-		if v := in.Meta.ActiveVesselName; v != "" {
-			note = v + ", " + note
-		}
-		a.raiseCard(cardResume, screens.NewCard(a.screensTheme(), "Resume your last flight?", note,
-			[]screens.CardRow{yesRow("resume"), outRow("new game")}, 0),
-			func(a *App, id string) (tea.Model, tea.Cmd) {
-				if id == rowYes {
-					if _, err := a.ResumeNewestAutosave(); err != nil {
-						a.flashStatus("load", err)
-					}
-				}
-				return a, nil
-			})
-		return
-	}
 }
 
 // ResumedFromSave reports whether the World came from durable storage. A New
@@ -544,7 +526,7 @@ func NewWithWorld(w *sim.World) (*App, error) {
 	}
 	a.world, a.resumed = w, true
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))
-	a.world.CentreOnYourVesselInFollow()
+	a.orbitView.Reframe(w)
 	return a, nil
 }
 
@@ -559,15 +541,22 @@ func (a *App) sizeGated() bool {
 // Update routes every tea.Msg. Globals handled here; screen-scoped
 // keys delegate to the active screen.
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// A terminal in modifyOtherKeys / kitty mode sends shifted keys as CSI
-	// sequences Bubble Tea v1 drops; turn them back into the key pressed
-	// (modified_keys.go) so `|`, `Z`, `X` and the rest still work.
-	if k, ok := decodeModifiedKey(msg); ok {
-		msg = k
+	switch m := msg.(type) {
+	case tea.PasteMsg:
+		return a.paste(m.Content)
+	case tea.KeyPressMsg:
+		msg = canonKey(m)
 	}
 	a.dropStaleAsks()
+	if _, tick := msg.(sim.TickMsg); !tick {
+		a.pageOut = ""
+	}
 	switch m := msg.(type) {
 	case sim.TickMsg:
+		if a.atStart {
+			// No flight has begun: the World holds still.
+			return a, sim.TickCmd(a.world.Clock.BaseStep)
+		}
 		// ADR 0058 decision 5: note which vessels burn lit solids going in, so
 		// a tank that empties inside this tick (or a warp batch) flashes once.
 		boostersLit := make(map[*spacecraft.Spacecraft]bool)
@@ -624,7 +613,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if e.Cancelled {
 				a.flash(fmt.Sprintf("%s: node cancelled, target gone", e.CraftName))
 			} else {
-				a.flash(fmt.Sprintf("%s: burn held off — target lock not resolved", e.CraftName))
+				a.flash(fmt.Sprintf("%s: burn held off, target lock not resolved", e.CraftName))
 			}
 			a.world.LastNodeTargetRefusal = nil
 		}
@@ -651,7 +640,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// and means no event is ever silently unseen.
 		var burnMsgs []string
 		for _, e := range a.world.PendingBurnFiredEvents {
-			burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d firing — %.0f m/s", e.CraftName, e.NodeIndex+1, e.DV))
+			burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d firing, %.0f m/s", e.CraftName, e.NodeIndex+1, e.DV))
 		}
 		a.world.PendingBurnFiredEvents = nil
 		for _, e := range a.world.PendingBurnFinishedEvents {
@@ -662,9 +651,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// "burned 0 m/s" (a false statement about a burn that
 				// just delivered real Δv) but simply an unknown figure.
 				// Drop the clause rather than print a fabricated number.
-				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned — %d remaining", e.CraftName, e.NodeIndex+1, e.NodesRemaining))
+				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned, %d remaining", e.CraftName, e.NodeIndex+1, e.NodesRemaining))
 			} else {
-				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned — %.0f m/s, %d remaining", e.CraftName, e.NodeIndex+1, e.DV, e.NodesRemaining))
+				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned, %.0f m/s, %d remaining", e.CraftName, e.NodeIndex+1, e.DV, e.NodesRemaining))
 			}
 		}
 		a.world.PendingBurnFinishedEvents = nil
@@ -696,6 +685,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case coverageLapMsg:
 		a.coverageLapLanded(m)
+		return a, nil
+
+	case tea.ColorProfileMsg:
+		upgraded := a.colors != colorprofile.Unknown && a.colors != m.Profile
+		a.colors = m.Profile
+		if upgraded { // cells already drawn keep the old colors until they change
+			return a, tea.ClearScreen
+		}
 		return a, nil
 
 	case tea.WindowSizeMsg:
@@ -863,12 +860,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.flashStoppedBurn(stopped)
 		return a, nil
 
-	case tea.MouseMsg:
+	case tea.MouseClickMsg:
 		// v0.6.4: click-only selection. Left-press only; motion /
 		// release / wheel ignored. Per-screen routing: orbit's hit
 		// dispatch is most-specific-first (vessel → node → body →
 		// HUD); porkchop click sets the cell selection.
-		if m.Action != tea.MouseActionPress || m.Button != tea.MouseButtonLeft {
+		if m.Button != tea.MouseLeft {
 			return a, nil
 		}
 		// v0.27 S2: clicks against a gate screen would hit-test stale
@@ -882,7 +879,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.card != nil {
 			x, y := a.cardOrigin(screens.CardW, a.card.Height())
 			if vis, ok := a.card.HitRow(m.X-x, m.Y-y); ok {
-				return a.cardPicked(a.card.Pick(vis))
+				return a.cardPicked(vis)
 			}
 			return a, nil
 		}
@@ -893,21 +890,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			x, y := a.cardOrigin(screens.CardW, c.Height())
 			if vis, ok := c.HitRow(m.X-x, m.Y-y); ok {
 				c.SetCursor(vis)
-				return a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+				return a.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 			}
 			return a, nil
 		}
-		// B11 / G9 Q1: every non-flight screen has the shared Title Row on
-		// row 0 with a [Back] button (the click twin of esc); below it the
-		// screen's own hit-tests see rows counted from the body's top.
-		if a.active != screenOrbit && a.active != screenBoss {
-			if m.Y == 0 {
-				if m.X >= a.backStart && m.X < a.backEnd {
-					return a.Update(tea.KeyMsg{Type: tea.KeyEsc})
-				}
-				return a, nil
-			}
-			m.Y--
+		// The small flight cards have no rows to click, and hold the keys: a
+		// click must not work the screen under them.
+		if a.flightCardUp() {
+			return a, nil
 		}
 		switch a.active {
 		case screenOrbit:
@@ -944,7 +934,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return a, nil
 				}
 				if a.launchView.HitMissionsButton(m.X, m.Y) {
-					a.active = screenMissions
+					a.openMissions()
 					return a, nil
 				}
 				if apo, ok := a.orbitView.HitApsisButton(m.X, m.Y); ok {
@@ -968,7 +958,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 			if a.orbitView.HitMissionsButton(m.X, m.Y) {
-				a.active = screenMissions
+				a.openMissions()
 				return a, nil
 			}
 			// v0.16 / ADR 0016: the [»Burn] button toggles Auto-Warp
@@ -1098,43 +1088,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if action != screens.MenuActionNone {
 				return a.applyMenuAction(action)
 			}
-		case screenMissions:
-			// Missions has no clickable body rows; [Back] is the Title Row's.
-		case screenSettings:
-			action, chip := a.settingsScreen.HandleClick(m.X, m.Y)
-			switch action {
-			case screens.SettingsActionToggle:
-				a.toggleChip(chip)
-			case screens.SettingsActionToggleTutorial:
-				a.toggleMissionProgram(true)
-			case screens.SettingsActionToggleChallenges:
-				a.toggleMissionProgram(false)
-			case screens.SettingsActionCycleAutosave:
-				a.cycleAutosaveInterval()
-			case screens.SettingsActionCycleEmptyReadings:
-				a.cycleEmptyReadings()
-			case screens.SettingsActionCycleLook:
-				a.cycleLook()
-			case screens.SettingsActionCycleGround:
-				a.cycleGround()
-			case screens.SettingsActionCycleRecordingWindow:
-				a.cycleRecordingWindow()
-			case screens.SettingsActionCancel:
-				a.backToOpener()
-			}
-		case screenControls:
-			switch a.controls.HandleClick(m.X, m.Y) {
-			case screens.ControlsActionCycleLayout:
-				a.cycleLayout()
-			case screens.ControlsActionCancel:
-				a.backToOpener()
-			}
-		case screenSaves:
-			return a.applySavesCommand(a.saves.HandleClick(m.X, m.Y))
 		}
 		return a, nil
 
-	case tea.KeyMsg:
+	case tea.MouseWheelMsg:
+		a.wheel(m.Button)
+		return a, nil
+
+	case tea.KeyPressMsg:
 		// Flight Recording: one row per press that moved a trim, the aim or the
 		// descent rate, with the resulting value (a.world may be replaced by a
 		// load, so the closure reads it at return).
@@ -1150,7 +1111,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Skipped while a screen is capturing literal text (the boss shell,
 		// a Saves name input) — a QWERTZ player typing there wants their
 		// real keycaps, not a transposed rune (finding 3).
-		if !a.capturingText() {
+		// Skipped under a card too: it answers the letter it shows.
+		if !a.capturingText() && a.card == nil && a.screenCard() == nil {
 			m = normalizeKey(a.layout, m)
 		}
 		// ctrl+c bypasses everything else (standard interrupt
@@ -1159,6 +1121,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// This is the deliberate trade Jason chose: ctrl+c stops being
 		// an instant panic key so there's always a chance to say no.
 		if key.Matches(m, a.keys.Quit) {
+			if a.active == screenStart {
+				return a.startChoose(screens.StartQuit) // no flight to ask about
+			}
 			a.armQuit()
 			return a, nil
 		}
@@ -1229,10 +1194,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// layout map so normalization passed it through untouched). Not
 		// while a card is up: the card above swallows the ~, so chat can
 		// never open over an armed question.
-		if a.active == screenOrbit && m.Type == tea.KeyRunes && len(m.Runes) == 1 && m.Runes[0] == '~' {
+		if a.active == screenOrbit && m.Text == "~" {
 			if a.world.Session == nil {
 				// Solo: say so — a dead key reads as broken (v0.30 lesson).
-				a.toast("chat is multiplayer — host or join a session [O]")
+				a.toast("chat is multiplayer: host or join a session [O]")
 				return a, nil
 			}
 			a.chatOpen = true
@@ -1249,6 +1214,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if key.Matches(m, a.keys.Help) && a.active != screenHelp && a.screenCard() == nil && (m.String() != "?" || !a.capturingText()) {
 			a.openHelpHere()
 			return a, nil
+		}
+		if a.active == screenStart {
+			return a.startChoose(a.start.HandleKey(m.String()))
 		}
 		// Rendezvous Planner picker (ADR 0045 S6, #399): a walkable chip on
 		// the orbit map, not a screen — a.active never changes while it's
@@ -1284,31 +1252,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.active == screenSpawn {
 			action := a.spawn.HandleKey(m.String())
 			switch action {
+			case screens.SpawnActionEmptyStack:
+				a.flash("custom stack is empty: add a part with [a]")
 			case screens.SpawnActionConfirm:
-				// v0.10.1+: Custom selected but no stages assembled is
-				// not a spawnable craft — flash and keep the form open
-				// so the player can add parts instead of silently
-				// getting a round-robin default.
-				if a.spawn.CustomStackEmpty() {
-					a.flash("custom stack is empty — add a part with [a]")
-					return a, nil
-				}
-				spec := sim.SpawnSpec{
-					LoadoutID:       a.spawn.SelectedLoadoutID(),
-					DesignID:        a.spawn.SelectedDesignID(),
-					CustomStages:    a.spawn.SelectedCustomStages(),
-					NosePayloadPlan: a.spawn.SelectedNosePayloadPlan(),
-					ParentBodyID:    a.spawn.SelectedParentID(),
-					AltitudeM:       a.spawn.SelectedAltitudeM(),
-					Preset:          a.spawn.SelectedPreset(),
-					Inclination:     a.spawn.SelectedInclinationDeg(),
-					Retrograde:      a.spawn.SelectedRetrograde(),
-					Alongside:       a.spawn.SelectedAlongside(),
-					Launchpad:       a.spawn.SelectedLaunchpad(),
-					Latitude:        a.spawn.SelectedLatitudeDeg(),
-					LongitudeOffset: a.spawn.SelectedLongitudeEastDeg(),
-					Recover:         a.spawn.SelectedRecover(),
-				}
+				spec := a.spawnSpec()
 				if c, err := a.world.SpawnCraft(spec); err == nil {
 					a.flash(fmt.Sprintf("spawned vessel %d (%s)", a.world.ActiveCraftIdx+1, c.Name))
 				} else {
@@ -1316,51 +1263,21 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					// orbit — a swallowed error reads as "nothing happens".
 					a.flash(fmt.Sprintf("spawn failed: %v", err))
 				}
-				a.active = screenOrbit
+				a.toMap()
 			case screens.SpawnActionCancel:
-				a.active = screenOrbit
+				a.backToOpener()
 			}
 			return a, nil
 		}
-		// v0.13 slice 3: Settings screen. Up/down move the cursor,
-		// space/enter toggles the highlighted Chip (write-through +
-		// persist via toggleChip), Esc backs out to orbit. Handled here
-		// (like screenSpawn) so its navigation keys don't fall through to
-		// the orbit keymap.
+		// Settings (ADR 0082): handled before the global switch so its keys
+		// don't fall through to the orbit keymap.
 		if a.active == screenSettings {
-			action, chip := a.settingsScreen.HandleKey(m.String())
-			switch action {
-			case screens.SettingsActionToggle:
-				a.toggleChip(chip)
-			case screens.SettingsActionToggleTutorial:
-				a.toggleMissionProgram(true)
-			case screens.SettingsActionToggleChallenges:
-				a.toggleMissionProgram(false)
-			case screens.SettingsActionCycleAutosave:
-				a.cycleAutosaveInterval()
-			case screens.SettingsActionCycleEmptyReadings:
-				a.cycleEmptyReadings()
-			case screens.SettingsActionCycleLook:
-				a.cycleLook()
-			case screens.SettingsActionCycleGround:
-				a.cycleGround()
-			case screens.SettingsActionCycleRecordingWindow:
-				a.cycleRecordingWindow()
-			case screens.SettingsActionCancel:
+			action, chip, back := a.settingsScreen.HandleKey(m.String())
+			if action == screens.SettingsActionCancel {
 				a.backToOpener()
+				return a, nil
 			}
-			return a, nil
-		}
-		// Controls screen (ADR 0022): the layout selector. Space/enter/←/→
-		// cycle the keyboard layout (persist via cycleLayout), esc backs out.
-		// Handled here so its keys don't fall through to the orbit keymap.
-		if a.active == screenControls {
-			switch a.controls.HandleKey(m.String()) {
-			case screens.ControlsActionCycleLayout:
-				a.cycleLayout()
-			case screens.ControlsActionCancel:
-				a.backToOpener()
-			}
+			a.stepSetting(action, chip, back)
 			return a, nil
 		}
 		// VAB (v0.24 / ADR 0029): the Vehicle Assembly builder owns its own
@@ -1369,15 +1286,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Handled here so its keys don't fall through to the orbit flight
 		// controls.
 		if a.active == screenVAB {
-			// A terminal delivers fast typing (or a paste) as one multi-rune
-			// message; while a text box is open it is a run of characters,
-			// not a named key, so feed them one at a time.
-			if m.Type == tea.KeyRunes && len(m.Runes) > 1 && a.vab.CapturingText() {
-				for _, r := range m.Runes {
-					a.vab.HandleKey(string(r))
-				}
-				return a, nil
-			}
 			if a.vab.HandleKey(m.String()) == screens.VABActionCancel {
 				a.backToOpener()
 			}
@@ -1431,50 +1339,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// typing a number is never hijacked into planting a burn.
 			if !a.maneuver.TextFieldFocused() {
 				switch {
-				case key.Matches(m, a.keys.PlanTransfer):
-					a.doPlanTransfer()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanIncl):
-					a.doPlanPlaneMatch()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanCircularize):
-					a.closeManeuverToOrbit() // first: the card's stamp names the screen it opens on
-					a.doPlanCircularize()
-					return a, nil
-				case key.Matches(m, a.keys.PlanDeorbit):
-					a.doPlanDeorbit()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanDeorbitOnly):
-					a.doPlanDeorbitOnly()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanRendezvous):
-					// handlePlanRendezvousKey may itself route to the
-					// Rendezvous Planner picker (a.active = screenOrbit
-					// with the picker armed) — closeManeuverToOrbit
-					// after it is still correct: same target screen,
-					// and it clears the planner's own edit/cursor state.
-					a.doPlanRendezvous()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.Porkchop):
-					if a.doOpenPorkchop() {
-						a.maneuver.ResetEditing()
-						a.world.Clock.Paused = false
-					}
-					return a, nil
-				case key.Matches(m, a.keys.RefinePlan):
-					a.doRefinePlan()
-					a.closeManeuverToOrbit()
+				case key.Matches(m, a.keys.PlanMenu):
+					a.askPlan()
 					return a, nil
 				}
 			}
+			editing := a.maneuver.Editing()
 			cmd, done := a.maneuver.HandleKey(m, a.activeCraftNodes())
-			if done {
-				return a, cmd
+			if editing && !done && !a.maneuver.Editing() {
+				a.bindManeuverTarget() // + new node: the edited node's target is not this one's
 			}
 			return a, cmd
 		}
@@ -1488,7 +1361,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if key.Matches(m, a.keys.Back) && a.help.Back() {
 				return a, nil
 			}
-			if key.Matches(m, a.keys.Help) || key.Matches(m, a.keys.Back) {
+			// In the `/` find `?` is text, as in every other box.
+			if key.Matches(m, a.keys.Back) || key.Matches(m, a.keys.Help) && (m.String() != "?" || !a.help.CapturingText()) {
 				a.closeHelp()
 				return a, nil
 			}
@@ -1521,6 +1395,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// unguided; it persists like the Settings toggle.
 		if a.active == screenMissions {
 			switch m.String() {
+			case "up", "k":
+				a.missions.Move(a.world, -1)
+				return a, nil
+			case "down", "j":
+				a.missions.Move(a.world, 1)
+				return a, nil
+			case "pgup":
+				a.missions.ScrollPane(-5)
+				return a, nil
+			case "pgdown":
+				a.missions.ScrollPane(5)
+				return a, nil
 			case "1":
 				a.toggleMissionProgram(true)
 				return a, nil
@@ -1536,14 +1422,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if a.active == screenBodyInfo {
 				switch m.String() {
 				case "right":
-					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}}
+					m = tea.KeyPressMsg{Code: 'l', Text: "l"}
 				case "left":
-					m = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}}
+					m = tea.KeyPressMsg{Code: 'h', Text: "h"}
 				}
 			}
 			own := key.Matches(m, a.keys.Back, a.keys.Help, a.keys.Save, a.keys.Load)
 			if a.active == screenBodyInfo {
-				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanTransfer, a.keys.Porkchop)
+				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanMenu)
 			}
 			if !own {
 				return a, nil
@@ -1575,7 +1461,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.openMenu()
 				return a, nil
 			}
-			a.active = screenOrbit
+			a.backToOpener()
 			return a, nil
 		case key.Matches(m, a.keys.BodyInfo):
 			if a.active == screenOrbit {
@@ -1606,7 +1492,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// screen as the title-bar [Missions] button. No RecordAction: the
 			// curated event vocabulary excludes pure-navigation bindings.
 			if a.active == screenOrbit {
-				a.active = screenMissions
+				a.openMissions()
 			}
 			return a, nil
 		case key.Matches(m, a.keys.Session):
@@ -1614,8 +1500,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// 0034). Works in single-player too — the screen explains
 			// how to host.
 			if a.active == screenOrbit {
-				a.session.Reset()
-				a.active = screenSession
+				a.openSession()
 			}
 			return a, nil
 		case m.String() == "y" && a.active == screenOrbit && a.world.RendezvousInvite != nil:
@@ -1637,7 +1522,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if inv.AheadBy > 0 {
 					advice = "they must Sync to your time"
 				}
-				a.toast(fmt.Sprintf("can't join %s — subspace gap, %s", inv.Handle, advice))
+				a.toast(fmt.Sprintf("can't join %s: subspace gap, %s", inv.Handle, advice))
 				return a, nil
 			}
 			// Joining takes the COPILOT seat (ADR 0037 §2): the initiator
@@ -1651,13 +1536,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// path that can change it (see RendezvousArm's doc comment).
 				a.world.SetRendezvousOrbit(inv.RendezvousOrbitLabel, inv.RendezvousLaps)
 				if inv.Tau.IsZero() {
-					a.toast(fmt.Sprintf("rendezvous agreed with %s — no plan yet; you fly copilot ([,] brakes the pair, [/] cancels)", inv.Handle))
+					a.toast(fmt.Sprintf("rendezvous agreed with %s: no plan yet; you fly copilot ([,] brakes the pair, [/] cancels)", inv.Handle))
 				} else {
-					a.toast(fmt.Sprintf("rendezvous with %s — coasting together; you fly copilot ([,] brakes the pair, [/] cancels)%s",
+					a.toast(fmt.Sprintf("rendezvous with %s: coasting together; you fly copilot ([,] brakes the pair, [/] cancels)%s",
 						inv.Handle, rendezvousGapNoteSuffix(a.world, inv.CA)))
 				}
 			} else {
-				a.toast(fmt.Sprintf("can't join %s — the encounter time has passed", inv.Handle))
+				a.toast(fmt.Sprintf("can't join %s: the encounter time has passed", inv.Handle))
 			}
 			return a, nil
 		case key.Matches(m, a.keys.WarpUp):
@@ -1677,7 +1562,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// with a toast pointing at [/]. Plain node-chase / Sync
 			// Auto-Warp keeps cancel-on-warp-key below.
 			if a.world.RendezvousWarpEngaged() {
-				a.toast("rendezvous coast owns the rate — [/] to cancel")
+				a.toast("rendezvous coast owns the rate: [/] to cancel")
 				return a, nil
 			}
 			// Copilot seat (ADR 0037 §2): warp up RELEASES the brake back
@@ -1695,7 +1580,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Same refusal as WarpUp during a rendezvous coast — see the
 			// rationale above.
 			if a.world.RendezvousWarpEngaged() {
-				a.toast("rendezvous coast owns the rate — [/] to cancel")
+				a.toast("rendezvous coast owns the rate: [/] to cancel")
 				return a, nil
 			}
 			// Copilot seat (ADR 0037 §2): warp down BRAKES the pair — the
@@ -1731,7 +1616,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		case key.Matches(m, a.keys.ApsisWarp):
 			if a.world.RendezvousWarpEngaged() {
-				a.toast("rendezvous coast running — [/] to cancel")
+				a.toast("rendezvous coast running: [/] to cancel")
 				return a, nil
 			}
 			wasOn := a.world.AutoWarpEngaged()
@@ -1817,102 +1702,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.world.ResetFocus()
 			return a, nil
 		case key.Matches(m, a.keys.PanReset):
+			if c := a.world.ActiveCraft(); a.world.ViewMode == sim.ViewLaunch && c != nil {
+				c.LaunchZoom = 0 // this view has no pan to drop: back to the automatic zoom
+				return a, nil
+			}
 			a.orbitView.ResetPan()
 			return a, nil
 		case key.Matches(m, a.keys.SpawnCraft):
-			// v0.8.2+: open the spawn form. Player picks craft
-			// type, parent body, altitude, and direction; Enter
-			// spawns; Esc cancels. Default parent is whatever the
-			// active craft currently orbits.
-			defaultParentID := ""
-			if c := a.world.ActiveCraft(); c != nil {
-				defaultParentID = c.Primary.ID
-			}
-			// v0.24 / ADR 0029: offer saved VAB designs alongside catalog
-			// loadouts. ListDesigns is read here (not in the form) so the
-			// form stays filesystem-free and testable.
-			designs, _ := spacecraft.ListDesigns()
-			// ADR 0031 / S10: pass the active System's Scale Class so the form
-			// filters the catalog to system-matching craft (sys is a local so
-			// the pointer-receiver Scale() is callable).
-			sys := a.world.System()
-			a.spawn.Reset(sys.Bodies, defaultParentID, designs, sys.Scale(), sys.Name, a.world.CommBandCoverage)
-			a.spawn.SetRecoverLZ(func(parentID string, lat, lon float64, need int) (string, bool) {
-				s, ok := a.world.RecoveryLZNear(parentID, lat, lon, need)
-				return s.Name, ok
-			})
-			a.active = screenSpawn
-			a.world.RecordAction(missions.ActionSpawnCraft) // ADR 0025 §7
+			a.openSpawn()
 			return a, nil
-		case key.Matches(m, a.keys.PlanTransfer):
-			// v0.9.0+: H consumes World.Target instead of the implicit
-			// body cursor. TargetCraft is the v0.9.3 rendezvous-tooling
-			// surface and routes through `R` once that lands; here it
-			// flashes a redirect rather than silently no-opping. #428
-			// mechanical fix: TargetNone now refuses out loud too
-			// (doPlanTransfer) instead of the old deliberate silence.
-			a.doPlanTransfer()
+		case key.Matches(m, a.keys.PlanMenu):
+			a.askPlan()
 			return a, nil
-		case key.Matches(m, a.keys.PlanIncl):
-			// v0.9.0+: I consumes World.Target — see doPlanPlaneMatch
-			// for the full TargetBody / TargetCraft / None breakdown.
-			//
-			// Pre-v0.9 this block read App.selectedBody, the implicit
-			// body cursor driven by ←/→. selectedBody now drives only
-			// body-info / porkchop / SELECTED HUD pane.
-			a.doPlanPlaneMatch()
-			return a, nil
-		case key.Matches(m, a.keys.PlanCircularize):
-			// v0.9.4+: `C` plants a prograde burn at next apoapsis sized
-			// to circularise. Pairs with the LAUNCH HUD's ORBIT READY
-			// callout — when the player sees ORBIT READY (apoapsis is
-			// in space) they press `C`, coast to apoapsis, the planted
-			// node fires, periapsis rises to match apoapsis, mission
-			// passes. Mirrors v0.7.4's `I` planter shape.
-			a.doPlanCircularize()
-			return a, nil
-		case key.Matches(m, a.keys.PlanDeorbit):
-			a.doPlanDeorbit()
-			return a, nil
-		case key.Matches(m, a.keys.PlanDeorbitOnly):
-			a.doPlanDeorbitOnly()
-			return a, nil
-		case key.Matches(m, a.keys.PlanRendezvous):
-			// v0.10.2+: `K` plants the recommended single-burn nudge
-			// toward the current craft target. Reads from
-			// world.RecommendedRendezvousBurn (Lambert intercept →
-			// project onto velocity-frame axes → verify via
-			// NextClosestApproach). Mirrors PlanCircularize shape; the
-			// HUD's TARGET block already shows the advisory's
-			// achievable-CA / Δv readouts when the gate passes.
-			//
-			// #282: this used to silently no-op when the active vessel
-			// wasn't visible in the current system (browsing another
-			// system via CycleSystem) — a session host read the dead
-			// key as broken. That guard now says why.
-			//
-			// Only the map reaches K: body info and the mission ladder
-			// take only their own keys (Jason, 2026-12-15).
-			//
-			// ADR 0045 S6 (#399): K became modal — a close, near-matched
-			// pair still plants directly (unchanged from v0.10.2); a
-			// phase-mismatched pair opens the Rendezvous Planner picker
-			// instead of refusing. See doPlanRendezvous / handlePlanRendezvousKey.
-			a.doPlanRendezvous()
-			return a, nil
-		case key.Matches(m, a.keys.Porkchop):
-			// #282 sweep: on the orbit screen this key was silently
-			// ignored without a visible target or a vessel to plan
-			// from — same state-guard shape as the K/E fix, so it gets
-			// the same one-phrase treatment.
-			// #495 (B3): also reachable from body info, where [t] then
-			// [P] plots the shown body. Other screens never get here.
-			if a.active == screenOrbit || a.active == screenBodyInfo {
-				a.doOpenPorkchop()
-			}
-			return a, nil
-		// v0.8.6: ClearNodes global binding retired — clear-all now
-		// lives in the maneuver-form footer (`m` then ctrl+k).
 		case key.Matches(m, a.keys.Save):
 			a.flashStatus("save", a.doSave())
 			return a, nil
@@ -1995,9 +1796,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if a.active == screenOrbit {
 				entered, refusal := a.world.ToggleLaunchView()
 				if refusal != "" {
-					a.toast("launch view — " + refusal)
+					a.toast("launch view: " + refusal)
 				} else if entered {
-					a.toast("launch view — [V] returns to the map")
+					a.toast("launch view: [V] returns to the map")
 				}
 			}
 			return a, nil
@@ -2012,15 +1813,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				entered, refusal := a.world.ToggleProximityView()
 				switch {
 				case refusal != "":
-					a.toast("proximity view — " + refusal)
+					a.toast("proximity view: " + refusal)
 				case entered:
 					if st, ok := a.world.ProximityState(); ok && st.Docked {
-						a.toast(fmt.Sprintf("proximity view — docked with %s; [o] returns to the map", st.TargetName))
+						a.toast(fmt.Sprintf("proximity view: docked with %s; [G] returns to the map", st.TargetName))
 					} else {
-						a.toast(fmt.Sprintf("proximity view — %s centred; [o] returns to the map", a.world.TargetName()))
+						a.toast(fmt.Sprintf("proximity view: %s centred; [G] returns to the map", a.world.TargetName()))
 					}
 				default:
-					a.toast("proximity view off — back on the map")
+					a.toast("proximity view off: back on the map")
 				}
 			}
 			return a, nil
@@ -2054,9 +1855,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			default:
 				a.refuse("end flight", "vessel is not wreckage")
 			}
-			return a, nil
-		case key.Matches(m, a.keys.RefinePlan):
-			a.doRefinePlan()
 			return a, nil
 
 		// v0.7.3+ manual flight controls. v0.7.3.2 split the engage
@@ -2298,12 +2096,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			a.flash("transfer: not flying a cross-player stack")
 			return a, nil
-		case key.Matches(m, a.keys.Ascent):
-			a.startAscent()
-			return a, nil
-		case key.Matches(m, a.keys.SetOrbitAltitude):
-			a.startOrbitAltitude()
-			return a, nil
 		case key.Matches(m, a.keys.Deploy):
 			// v0.23 / ADR 0028: release the top carried payload, keep flying the
 			// carrier (drop-and-continue). ADR 0052 decision 7: ask first, but
@@ -2399,7 +2191,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 			if c := a.world.ActiveCraft(); c != nil {
-				c.PitchTrim += spacecraft.PitchTrimStepRad
+				c.NudgePitchTrim(+spacecraft.PitchTrimStepRad)
 			}
 			return a, nil
 		case key.Matches(m, a.keys.PitchTrimWest):
@@ -2423,7 +2215,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 			if c := a.world.ActiveCraft(); c != nil {
-				c.PitchTrim -= spacecraft.PitchTrimStepRad
+				c.NudgePitchTrim(-spacecraft.PitchTrimStepRad)
 			}
 			return a, nil
 		case key.Matches(m, a.keys.HeadingTrimNorth):
@@ -2553,9 +2345,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if c := a.world.ActiveCraft(); c != nil {
 				switch {
 				case key.Matches(m, a.keys.PitchTrimEastFine):
-					c.PitchTrim += spacecraft.PitchTrimFineStepRad
+					c.NudgePitchTrim(+spacecraft.PitchTrimFineStepRad)
 				case key.Matches(m, a.keys.PitchTrimWestFine):
-					c.PitchTrim -= spacecraft.PitchTrimFineStepRad
+					c.NudgePitchTrim(-spacecraft.PitchTrimFineStepRad)
 				case key.Matches(m, a.keys.HeadingTrimNorthFine):
 					c.SeedHeadingTrim()
 					c.HeadingTrim -= spacecraft.HeadingTrimFineStepRad
@@ -2720,12 +2512,15 @@ func (a *App) doSave() error {
 	if a.guestSave != nil {
 		return errGuestSaves
 	}
-	return save.WriteQuicksave(a.world)
+	// F5 on a page the pause menu holds (Missions) saves the flight as flown.
+	var err error
+	a.withFlightClock(func() { err = save.WriteQuicksave(a.world) })
+	return err
 }
 
 // errGuestSaves refuses the local Saves surface in a guest session —
 // the per-player payload autosaves server-side instead (v0.27 S3).
-var errGuestSaves = errors.New("no local saves in a session — your program autosaves server-side")
+var errGuestSaves = errors.New("no local saves in a session: your program autosaves server-side")
 
 // errGuestSettings refuses the Settings/Controls screens in a guest
 // session — they write the host machine's settings file (v0.27 review
@@ -2755,9 +2550,9 @@ func (a *App) doLoad() error {
 	err := a.loadWorldByID(save.QuicksaveID)
 	if errors.Is(err, fs.ErrNotExist) {
 		if a.hasResumableAutosave() {
-			return errors.New("no quicksave — press Esc → Load to resume your autosave")
+			return errors.New("no quicksave: press Esc → Load to resume your autosave")
 		}
-		return errors.New("no quicksave yet — press F5 first")
+		return errors.New("no quicksave yet: press F5 first")
 	}
 	return err
 }
@@ -2822,13 +2617,14 @@ func (a *App) LoadSavePath(path string) error {
 
 func (a *App) adoptLoadedWorld(w *sim.World, id string) {
 	a.world, a.resumed = w, true
-	a.world.CentreOnYourVesselInFollow()
+	a.orbitView.Reframe(w)
 	// The loaded world starts with the nil ("all enabled") default; re-apply
 	// the player's program toggles so a load respects them. v0.21 Slice 7.
 	a.world.SetEnabledMissionPrograms(enabledProgramsFromSettings(a.orbitView.Settings()))
 	a.world.SetRecordingMarker("loaded save " + id)
 	a.attachRecording(w)
 	a.fromMenu = false // a load lands on the map, never back on the menu (Q3)
+	a.atStart = false  // a flight has begun
 	a.menuHeld = false // the new world's own pause state applies
 	a.active = screenOrbit
 }
@@ -2862,10 +2658,10 @@ const (
 	cardSpread
 	cardStopSpread
 	cardQuickload
-	cardResume
 	cardDeleteSite
 	cardAscent
 	cardStopAscent
+	cardPlan
 )
 
 // card row IDs for the flight asks.
@@ -2876,7 +2672,7 @@ const (
 
 // outRow is the way-out row every flight card ends on: n, N and esc.
 func outRow(label string) screens.CardRow {
-	return screens.CardRow{ID: rowOut, Label: label, Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true}
+	return screens.CardRow{ID: rowOut, Label: label, Key: "n  esc", Letters: []string{"n", "N", "esc"}}
 }
 
 // yesRow is the first, action row: y or Y.
@@ -2893,36 +2689,75 @@ func (a *App) raiseCard(kind cardKind, c *screens.Card, answer func(a *App, id s
 // handleCardKey answers the card that is up. ↑/↓ (and j/k) move the ▸ and
 // enter picks the highlighted row; each row's own letters pick it directly;
 // every other key is swallowed, so no flight key slips through mid-question.
-// An action row asks once more before it acts (call 1); the way-out row acts
-// at once.
-func (a *App) handleCardKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+// The row picked acts at once (#1241).
+func (a *App) handleCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// A flight ask raised before the window shrank below the design size is
 	// not answerable blind; the quit card still is (ctrl+c is honoured from
 	// the size gate, and so is its way out).
 	if a.card.kind != cardQuit && a.sizeGated() {
 		return a, nil
 	}
-	switch s := m.String(); s {
+	s := m.String()
+	if row, ok := a.card.Letter(s); ok { // before j/k: the plan menu has a k row
+		return a.cardPicked(row)
+	}
+	switch s {
+	case "esc":
+		if a.card.kind == cardPlan { // a menu, not a question: no way-out row
+			a.card = nil
+		}
 	case "up", "k":
 		a.card.Up()
 	case "down", "j":
 		a.card.Down()
 	case "enter":
-		return a.cardPicked(a.card.Enter())
-	default:
-		if row, done, ok := a.card.Letter(s); ok {
-			return a.cardPicked(row, done)
-		}
+		return a.cardPicked(a.card.Choice())
 	}
 	return a, nil
 }
 
-// cardPicked runs a pick's result: nothing yet when the card only moved to its
-// second step; otherwise the card closes and its answer runs.
-func (a *App) cardPicked(row int, done bool) (tea.Model, tea.Cmd) {
-	if !done {
-		return a, nil
+// askPlan opens the plan menu over the map, the planner or body info.
+func (a *App) askPlan() {
+	k := a.raiseCard(cardPlan, screens.NewPlanMenu(a.screensTheme(), a.world), (*App).answerPlan)
+	k.stamp, k.stamped = a.currentAskContext(), true
+}
+
+// answerPlan runs the plan picked. From the planner the map comes back first,
+// so a card or a box the plan opens is stamped with the screen it draws on.
+func (a *App) answerPlan(id string) (tea.Model, tea.Cmd) {
+	if a.active == screenManeuver {
+		a.closeManeuverToOrbit()
 	}
+	switch id {
+	case screens.PlanAscent:
+		a.active = screenOrbit
+		a.startAscent()
+	case screens.PlanCircularize:
+		a.doPlanCircularize()
+	case screens.PlanPlaneMatch:
+		a.doPlanPlaneMatch()
+	case screens.PlanTransfer:
+		a.doPlanTransfer()
+	case screens.PlanPorkchop:
+		a.doOpenPorkchop()
+	case screens.PlanRefine:
+		a.doRefinePlan()
+	case screens.PlanRendezvous:
+		a.active = screenOrbit
+		a.doPlanRendezvous()
+	case screens.PlanOrbitAltitude:
+		a.active = screenOrbit
+		a.startOrbitAltitude()
+	case screens.PlanLand:
+		a.doPlanDeorbit()
+	case screens.PlanDeorbitOnly:
+		a.doPlanDeorbitOnly()
+	}
+	return a, nil
+}
+
+// cardPicked closes the card and runs its answer for the row picked.
+func (a *App) cardPicked(row int) (tea.Model, tea.Cmd) {
 	c := a.card
 	id := c.RowID(row)
 	a.card = nil
@@ -2950,44 +2785,30 @@ func (a *App) cardOrigin(cardW, cardH int) (x, y int) {
 // (persistMiddleware writes their flight on session unwind no matter how the
 // App exits), so their card offers only quit and stay, never a "no".
 func (a *App) armQuit() {
-	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil), (*App).answerQuit)
+	a.raiseCard(cardQuit, screens.NewQuitCard(a.screensTheme(), a.guestSave != nil, a.screenUnder() == screenVAB && a.vab.Unsaved()), (*App).answerQuit)
 }
 
-// answerQuit answers both quit cards (#699). Save card: Yes autosaves into the
-// ring and quits; No raises Are you sure?; Back returns the player to exactly
-// where they were, touching nothing. Are you sure?: Yes quits writing
-// nothing; No returns to the Save card; Back as above. The guest's card
-// shares the Save and Stay ids.
+// answerQuit answers the quit card (#1241). Save and quit autosaves into the
+// ring and quits; Quit without saving writes nothing; Back returns the player
+// to exactly where they were, touching nothing. The guest's card shares the
+// Save and Stay ids.
 func (a *App) answerQuit(id string) (tea.Model, tea.Cmd) {
 	switch id {
 	case screens.QuitRowSave:
-		// The Saves browser freezes the clock while it's up (finding 4);
-		// that freeze is transient UI state, not a gameplay pause, so
-		// don't let a quit-from-browser persist Paused=true into the
-		// autosave — restore the pre-open state first so the reloaded
-		// session resumes exactly as it was running.
-		if a.active == screenSaves {
-			a.world.Clock.Paused = a.savesPrevPaused
+		// Paused or not: the row says save. A write that fails keeps the game
+		// open and says so; Quit without saving is still there. A guest's card
+		// has no such row, and the host writes their flight when they leave.
+		if err := a.persistNow(); err != nil && a.guestSave == nil {
+			a.flashAutosaveFailed(err)
+			return a, nil
 		}
-		// Likewise the pause menu's own hold (B11 / G9 Q6): quitting from
-		// the menu must save the flight as it was running, not as a frozen
-		// world that autosave's paused-world guard would skip.
-		if a.menuHeld {
-			a.world.Clock.Paused = a.menuPrevPaused
-		}
-		a.autosave()
 		a.world.CloseRecording()
 		return a, tea.Quit
 	case screens.QuitRowNoSave:
-		// Save before quitting? No: ask once more (#699).
-		a.raiseCard(cardQuit, screens.NewQuitSureCard(a.screensTheme()), (*App).answerQuit)
-	case screens.QuitRowSure:
 		a.world.CloseRecording()
 		return a, tea.Quit // quit writing nothing
-	case screens.QuitRowUnsure:
-		a.armQuit()
 	}
-	// QuitRowStay (Back on either card): the card is already closed, which
+	// QuitRowStay: the card is already closed, which
 	// is the return to where the quit was opened.
 	return a, nil
 }
@@ -2995,10 +2816,10 @@ func (a *App) answerQuit(id string) (tea.Model, tea.Cmd) {
 // askEndFlight raises the end-flight card (E on a crashed vessel).
 func (a *App) askEndFlight(name string) {
 	a.raiseCard(cardEndFlight, screens.NewCard(a.screensTheme(), "End flight for "+name+"?", "",
-		[]screens.CardRow{yesRow("remove the wreckage"), outRow("keep it")}, 0),
+		[]screens.CardRow{yesRow("remove the wreckage"), outRow("keep it")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id == rowYes && a.world.EndFlightActive() {
-				a.flash("● END FLIGHT — wreckage removed")
+				a.flash("● END FLIGHT: wreckage removed")
 			}
 			return a, nil
 		})
@@ -3033,9 +2854,11 @@ func (a *App) askTranspose() {
 // askDeploy raises the deploy card for the named payload (Y). Like transpose,
 // it has no undo, so the ▸ opens on the way out.
 func (a *App) askDeploy(name string) {
+	yes := yesRow("deploy")
+	yes.Letters = []string{"y"} // Y raised the card: a double-tap must not answer it
 	c := a.raiseCard(cardDeploy, screens.NewCard(a.screensTheme(), "Deploy "+name+"?",
 		"it flies on as its own vessel",
-		[]screens.CardRow{yesRow("deploy"), outRow("cancel")}, 1),
+		[]screens.CardRow{yes, outRow("cancel")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id != rowYes {
 				return a, nil
@@ -3067,7 +2890,7 @@ func (a *App) askUndock(rows []sim.ReleaseRow) {
 		cr = append(cr, screens.CardRow{ID: "s" + strconv.Itoa(r.Comp), Label: r.Name + "  " + r.Port})
 	}
 	cr = append(cr, outRow("cancel"))
-	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			stage := strings.HasPrefix(id, "s")
 			k, err := strconv.Atoi(strings.TrimPrefix(id, "s"))
@@ -3112,7 +2935,7 @@ func (a *App) askUndockShared(rows []sim.SharedRow) {
 		}
 	}
 	cr = append(cr, outRow("cancel"))
-	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open).OneStep(),
+	c := a.raiseCard(cardUndockList, screens.NewCard(a.screensTheme(), "Undock which vessel?", "", cr, open),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id == rowOut {
 				return a, nil
@@ -3160,7 +2983,7 @@ func (a *App) startAscent() {
 			note = "no finishing burn, " + c.Name + " coasts"
 		}
 		k := a.raiseCard(cardStopAscent, screens.NewCard(a.screensTheme(), "Stop the ascent?", note,
-			[]screens.CardRow{yesRow("stop"), outRow("keep flying")}, 0),
+			[]screens.CardRow{yesRow("stop"), outRow("keep flying")}, 1),
 			func(a *App, id string) (tea.Model, tea.Cmd) {
 				if id == rowYes {
 					a.world.StopAscent()
@@ -3192,7 +3015,7 @@ func (a *App) askAscent(altM float64) {
 	heading, incl := a.world.AscentPlane()
 	note := fmt.Sprintf("heading %s · incl %s\nΔv aboard %s", readout.Heading(heading), readout.Angle(incl), screens.DeltaVAboard(a.world.ActiveCraft()))
 	k := a.raiseCard(cardAscent, screens.NewCard(a.screensTheme(), fmt.Sprintf("Ascent to %s?", screens.AltitudeKm(altM)), note,
-		[]screens.CardRow{yesRow("ascent"), outRow("cancel")}, 0).OneStep(), // ADR 0081: enter lights the engine
+		[]screens.CardRow{yesRow("ascent"), outRow("cancel")}, 0), // ADR 0081: enter lights the engine
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id != rowYes {
 				return a, nil
@@ -3225,7 +3048,6 @@ func (a *App) startOrbitAltitude() {
 		a.active = screenOrbit // the list is a chip on the map, as K's is
 		a.altStamp = a.currentAskContext()
 		a.orbitView.OpenSpacingPicker(list)
-		a.flash("comsat spacing: [←→] satellites, [↑↓] laps, Enter plan, Esc close")
 		return
 	}
 	// A member still waiting on its scheduled order is offered "raise this one"
@@ -3257,7 +3079,7 @@ func (a *App) startOrbitAltitude() {
 
 // handleAltBoxKey routes a key to the altitude box; enter on a number checks
 // the order and raises the card, which is the second place a refusal can land.
-func (a *App) handleAltBoxKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleAltBoxKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	done, ok, altM := a.altBox.HandleKey(m)
 	if !done || !ok {
 		return a, nil
@@ -3301,7 +3123,7 @@ func (a *App) askRaise(c *spacecraft.Spacecraft, altM float64) {
 	}
 	idx := a.world.ActiveCraftIdx
 	k := a.raiseCard(cardRaise, screens.NewCard(a.screensTheme(), fmt.Sprintf("%s %s to %s?", verb, c.Name, screens.AltitudeKm(altM)), note,
-		[]screens.CardRow{yesRow(strings.ToLower(verb)), outRow("cancel")}, 0),
+		[]screens.CardRow{yesRow(strings.ToLower(verb)), outRow("cancel")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id != rowYes {
 				return a, nil
@@ -3339,7 +3161,7 @@ func (a *App) askSpread(c *spacecraft.Spacecraft, altM float64) {
 		rows = []screens.CardRow{yesRow("raise this one"), spreadRow, outRow("cancel")}
 		rows[0].ID = "raise"
 	}
-	k := a.raiseCard(cardSpread, screens.NewCard(a.screensTheme(), fmt.Sprintf("Spread %d %s at %s?", n, sch.Name, screens.AltitudeKm(altM)), note, rows, 0),
+	k := a.raiseCard(cardSpread, screens.NewCard(a.screensTheme(), fmt.Sprintf("Spread %d %s at %s?", n, sch.Name, screens.AltitudeKm(altM)), note, rows, len(rows)-1),
 		func(a *App, rid string) (tea.Model, tea.Cmd) {
 			var err error
 			switch rid {
@@ -3362,7 +3184,7 @@ func (a *App) askStopSpread(id uint64) {
 	st, _ := a.world.SpreadStatus(id)
 	k := a.raiseCard(cardStopSpread, screens.NewCard(a.screensTheme(), "Stop the spread?",
 		fmt.Sprintf("%d waiting dropped\n%d climbing finish", st.Waiting, st.Climbing),
-		[]screens.CardRow{yesRow("stop"), outRow("keep spreading")}, 0),
+		[]screens.CardRow{yesRow("stop"), outRow("keep spreading")}, 1),
 		func(a *App, rid string) (tea.Model, tea.Cmd) {
 			if rid == rowYes {
 				a.flash(fmt.Sprintf("spread stopped, %d orders dropped", a.world.StopSpread(id)))
@@ -3376,7 +3198,7 @@ func (a *App) askStopSpread(id uint64) {
 func (a *App) askStopRaise(name string) {
 	idx := a.world.ActiveCraftIdx
 	k := a.raiseCard(cardStopRaise, screens.NewCard(a.screensTheme(), "Stop the raise?", name+" coasts where it is",
-		[]screens.CardRow{yesRow("stop"), outRow("keep climbing")}, 0),
+		[]screens.CardRow{yesRow("stop"), outRow("keep climbing")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id == rowYes {
 				a.world.StopRaise(idx)
@@ -3400,53 +3222,30 @@ func (a *App) askQuickload() {
 		})
 }
 
-// autosave persists on quit into the rotating autosave ring (v0.26 /
-// ADR 0033 §E) — never the named lane, never the legacy single slot.
-// Errors are swallowed — the user is leaving and there's no surface to
-// flash a message on. Console-printable saves can be wired later if
-// needed.
-//
-// Skips a paused world (#474 follow-up): maybeAutosave's periodic lane
-// already refuses to fire on a frozen sim (nothing has changed since
-// the last snapshot), but the on-quit write never got the same guard —
-// repeated quits from a frozen sim could fill all three ring slots
-// with near-identical snapshots and evict a state worth keeping.
-func (a *App) autosave() {
-	if a.world.Clock.Paused {
-		return
-	}
-	a.persistNow()
-}
-
 // PersistNow writes the world through whichever persistence surface this
 // App is wired to — the per-player sink in a guest session, the local
 // autosave ring otherwise. It exists for the serve layer's admin
 // drain-and-restart (v0.30 S4), which leaves the process via os.Exit and
-// so never reaches the quit path's autosave. Deliberately bypasses
-// autosave's paused-world guard above: os.Exit gives this exactly one
-// chance to write, whatever the sim's pause state, and it must always
-// take it — a restart mid-pause must not silently stop persisting.
+// so never reaches the quit path's write. It writes paused or not: a restart
+// mid-pause must not silently stop persisting.
 // Call it on the Bubble Tea update goroutine: it reads the live world.
 func (a *App) PersistNow() error { return a.persistNow() }
 
-// persistNow is the unconditional write shared by autosave (once past
-// its paused-world guard) and PersistNow (which has none). Never call
-// this directly from a quit path — go through autosave so the guard
-// applies.
+// persistNow is the write shared by Save and quit, Main menu, the periodic
+// autosave and PersistNow. Only the periodic lane skips a paused world.
 func (a *App) persistNow() error {
-	// The pause menu's hold is UI state, not a gameplay pause: persist the
-	// clock as the player left it, so a restart mid-menu does not come back
-	// frozen (B11 / G9 Q6).
-	if a.menuHeld {
-		held := a.world.Clock.Paused
-		a.world.Clock.Paused = a.menuPrevPaused
-		defer func() { a.world.Clock.Paused = held }()
+	// The one door to every autosave: with no flight begun the World is not
+	// the player's, and writing it would replace their Continue (ADR 0082).
+	if a.atStart {
+		return nil
 	}
 	write := save.WriteAutosave
 	if a.guestSave != nil {
 		write = a.guestSave
 	}
-	if err := write(a.world); err != nil {
+	var err error
+	a.withFlightClock(func() { err = write(a.world) })
+	if err != nil {
 		return err
 	}
 	if a.onPersisted != nil {
@@ -3509,12 +3308,7 @@ func (a *App) maybeAutosave(now time.Time) {
 	// Tell the player once per failing streak, not every interval (#758).
 	err := a.persistNow()
 	if err != nil && !a.autosaveFailing {
-		reason := err.Error()
-		var pe *fs.PathError
-		if errors.As(err, &pe) {
-			reason = pe.Err.Error() // "no space left on device", not the path chain
-		}
-		a.flash("autosave failed: " + reason)
+		a.flashAutosaveFailed(err)
 	}
 	a.autosaveFailing = err != nil
 }
@@ -3701,7 +3495,8 @@ func (a *App) dispatchNavballControl(ctrl screens.NavballControlID) {
 func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 	switch action {
 	case screens.MenuActionSave, screens.MenuActionLoad, screens.MenuActionSettings,
-		screens.MenuActionControls, screens.MenuActionHelp, screens.MenuActionVAB:
+		screens.MenuActionHelp, screens.MenuActionVAB, screens.MenuActionNewVessel,
+		screens.MenuActionMissions, screens.MenuActionMultiplayer:
 		// Whatever opens next remembers the menu as its opener (Q3). The
 		// refusal paths below fall back to the map and clear it again.
 		a.fromMenu = true
@@ -3734,7 +3529,7 @@ func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 		a.openSaves(screens.SavesModeLoad)
 		return a, nil
 	case screens.MenuActionSettings:
-		// Guests share the host's process — Settings/Controls write the
+		// Guests share the host's process — Settings write the
 		// HOST machine's settings.json, so both are refused in a guest
 		// session (v0.27 review follow-up).
 		if a.guestSave != nil {
@@ -3748,16 +3543,6 @@ func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 		// screen always opens on the first Chip.
 		a.settingsScreen.Reset()
 		a.active = screenSettings
-		return a, nil
-	case screens.MenuActionControls:
-		if a.guestSave != nil {
-			a.flashStatus("controls", errGuestSettings)
-			a.fromMenu = false
-			a.closeMenu()
-			return a, nil
-		}
-		a.controls.Reset()
-		a.active = screenControls
 		return a, nil
 	case screens.MenuActionHelp:
 		// #425: the menu's own real pointer to the keybinding list.
@@ -3773,6 +3558,18 @@ func (a *App) applyMenuAction(action screens.MenuAction) (tea.Model, tea.Cmd) {
 		// (embedded + user overlay). Reversible, so no confirm gate.
 		a.vab.Reset(spacecraft.Components)
 		a.active = screenVAB
+		return a, nil
+	case screens.MenuActionNewVessel:
+		a.openSpawn()
+		return a, nil
+	case screens.MenuActionMissions:
+		a.openMissions()
+		return a, nil
+	case screens.MenuActionMultiplayer:
+		a.openSession()
+		return a, nil
+	case screens.MenuActionMainMenu:
+		a.mainMenu()
 		return a, nil
 	case screens.MenuActionQuit:
 		// #474: the menu's Quit row arms the same app-level quit prompt
@@ -3827,7 +3624,7 @@ func (a *App) closeSavesToOrbit() {
 // Clock.Paused (the relay reports it to partners, who see the seat hold,
 // the same as while the maneuver planner is open).
 func (a *App) openMenu() {
-	a.menu.Reset()
+	a.resetMenu()
 	a.menuPrevPaused = a.world.Clock.Paused
 	a.menuHeld = true
 	a.world.SeatHold, a.world.SeatHoldUnpause = true, false
@@ -3848,6 +3645,13 @@ func (a *App) releaseMenuHold() {
 	a.menuHeld = false
 }
 
+// resetMenu readies the pause menu to be shown. No Main menu for a guest, or
+// while hosting (onPersisted is the host's ack), which may have begun from it.
+func (a *App) resetMenu() {
+	a.menu.NoMainMenu = a.guestSave != nil || a.onPersisted != nil
+	a.menu.Reset()
+}
+
 // closeMenu flies again: the map returns and the clock goes back to the
 // state it had when the menu opened.
 func (a *App) closeMenu() {
@@ -3861,18 +3665,18 @@ func (a *App) closeMenu() {
 func helpPageFor(s screenID) string {
 	switch s {
 	case screenSpawn:
-		return "SPAWN FORM"
+		return "NEW VESSEL"
 	case screenVAB:
 		return "VEHICLE ASSEMBLY"
 	case screenSession:
 		return "MULTIPLAYER"
 	case screenManeuver, screenPorkchop:
-		return "PLAN BURNS"
+		return "MANEUVER PLANNING"
 	case screenSaves:
 		return "SAVES"
 	case screenMissions:
 		return "MISSIONS"
-	case screenMenu, screenSettings, screenControls:
+	case screenMenu, screenSettings, screenStart:
 		return "PAUSE MENU"
 	}
 	return ""
@@ -3903,9 +3707,14 @@ func (a *App) closeHelp() {
 }
 
 func (a *App) backToOpener() {
+	if a.atStart {
+		a.refreshStart()
+		a.active = screenStart
+		return
+	}
 	if a.fromMenu {
 		a.fromMenu = false
-		a.menu.Reset()
+		a.resetMenu()
 		a.active = screenMenu
 		return
 	}
@@ -3958,31 +3767,31 @@ func (a *App) capturingText() bool {
 		return a.spawn.CapturingText()
 	case screenVAB:
 		return a.vab.CapturingText()
+	case screenHelp:
+		return a.help.CapturingText()
 	}
 	return false
 }
 
 // handleChatKey routes every keypress while the chat input is up
-// (ADR 0035 S3). Switch on msg.Type, not String, and return
+// (ADR 0035 S3). Return
 // unconditionally — the mint-invite discipline — so nothing leaks to
 // flight controls.
-func (a *App) handleChatKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch m.Type {
-	case tea.KeyEscape:
+func (a *App) handleChatKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch m.String() {
+	case "esc":
 		a.chatOpen, a.chatInput, a.chatTabbing = false, a.chatInput[:0], false
-	case tea.KeyEnter:
+	case "enter":
 		return a.sendChat()
-	case tea.KeyBackspace:
+	case "backspace":
 		if len(a.chatInput) > 0 {
 			a.chatInput = a.chatInput[:len(a.chatInput)-1]
 		}
 		a.chatTabbing = false
-	case tea.KeyTab:
+	case "tab":
 		a.chatTabComplete()
-	case tea.KeySpace:
-		a.chatAppend(' ')
-	case tea.KeyRunes:
-		for _, r := range m.Runes {
+	default:
+		for _, r := range m.Text {
 			a.chatAppend(r)
 		}
 	}
@@ -4017,16 +3826,16 @@ func (a *App) sendChat() (tea.Model, tea.Cmd) {
 		p, rest, matches := a.chatResolveDM(text[1:])
 		if matches == 0 {
 			first, _, _ := strings.Cut(text[1:], " ")
-			a.toast("no online player \"" + first + "\" — not sent")
+			a.toast("no online player \"" + first + "\": not sent")
 			return a, nil
 		}
 		if matches > 1 {
-			a.toast("\"" + p.Handle + "\" is ambiguous — two players share it; not sent")
+			a.toast("\"" + p.Handle + "\" is ambiguous: two players share it; not sent")
 			return a, nil
 		}
 		rest = strings.TrimSpace(rest)
 		if rest == "" {
-			a.toast("message is empty — not sent")
+			a.toast("message is empty: not sent")
 			return a, nil
 		}
 		msg = ChatSendMsg{Text: rest, To: p.Fingerprint, ToHandle: p.Handle}
@@ -4148,29 +3957,29 @@ func defaultSaveName(w *sim.World) string {
 func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cmd) {
 	switch cmd.Kind {
 	case screens.SessionCmdClose:
-		a.active = screenOrbit
+		a.backToOpener()
 	case screens.SessionCmdTargetGhost:
 		a.world.SetTargetGhost(cmd.Owner, cmd.CraftID)
 		a.flash(fmt.Sprintf("target: %s's vessel", cmd.Handle))
-		a.active = screenOrbit
+		a.toMap()
 	case screens.SessionCmdSpectate:
 		// Spectate (v0.28 S6 / ADR 0034): camera-follow a remote player's
 		// ghost. Read-only — no guestSave gate, reachable by host and guest
 		// alike. Fits once to the ghost's drawn orbit extent (Framing Event)
 		// then tracks it; [f]/[alt+g] refocus away from it.
 		a.world.SpectateGhost(cmd.Owner, cmd.CraftID)
-		a.flash(fmt.Sprintf("spectating %s — [f] to return", cmd.Handle))
-		a.active = screenOrbit
+		a.flash(fmt.Sprintf("spectating %s: [f] to return", cmd.Handle))
+		a.toMap()
 	case screens.SessionCmdSync:
 		// Sync-to (v0.27 S7 / ADR 0034): Auto-Warp to the player's
 		// subspace time. The screen already refused backward targets;
 		// this guard covers a slate that moved between frames.
 		if a.world.EngageSyncWarp(cmd.Time, cmd.Owner, cmd.Handle) {
-			a.flash(fmt.Sprintf("syncing to %s — auto-warp engaged", cmd.Handle))
+			a.flash(fmt.Sprintf("syncing to %s: auto-warp engaged", cmd.Handle))
 		} else {
-			a.flash(fmt.Sprintf("can't sync — %s is no longer ahead", cmd.Handle))
+			a.flash(fmt.Sprintf("can't sync: %s is no longer ahead", cmd.Handle))
 		}
-		a.active = screenOrbit
+		a.toMap()
 	case screens.SessionCmdRendezvous:
 		// Rendezvous Warp initiate (v0.29 S2 / ADR 0034 v0.29 addendum;
 		// ADR 0045 S7, #400: Engage IS the agreement now). Target the
@@ -4198,7 +4007,7 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		switch {
 		case !ok:
 			a.world.RestoreTarget(prevTarget, prevNav)
-			a.flash(fmt.Sprintf("can't rendezvous with %s — no reported position", cmd.Handle))
+			a.flash(fmt.Sprintf("can't rendezvous with %s: no reported position", cmd.Handle))
 		// The seat is fixed here (ADR 0037 §2): proposing the rendezvous
 		// makes you pilot-in-command of the pair's time once the terminal
 		// phase begins.
@@ -4214,16 +4023,16 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 			// catch a wrong-vessel arm before the invitation goes out.
 			craftTag := screens.CraftTag(a.world.RendezvousArm.CraftName)
 			if plan.Tau.IsZero() {
-				a.flash(fmt.Sprintf("rendezvous agreed with %s%s — no plan yet, waiting for them to join",
+				a.flash(fmt.Sprintf("rendezvous agreed with %s%s: no plan yet, waiting for them to join",
 					cmd.Handle, craftTag))
 			} else {
-				a.flash(fmt.Sprintf("rendezvous armed toward %s%s — waiting for them to join%s",
+				a.flash(fmt.Sprintf("rendezvous armed toward %s%s: waiting for them to join%s",
 					cmd.Handle, craftTag, rendezvousGapNoteSuffix(a.world, plan.CommittedCA)))
 			}
 		default:
-			a.flash(fmt.Sprintf("can't arm rendezvous with %s — encounter is in the past", cmd.Handle))
+			a.flash(fmt.Sprintf("can't arm rendezvous with %s: encounter is in the past", cmd.Handle))
 		}
-		a.active = screenOrbit
+		a.toMap()
 	case screens.SessionCmdToast:
 		a.flash(cmd.Message)
 	case screens.SessionCmdStartHost:
@@ -4232,8 +4041,11 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		// can never start a listener of its own — the same guard that
 		// refuses guests local saves + settings.
 		if a.guestSave != nil {
-			a.toast("guests can't host — you're already in someone's session")
+			a.toast("guests can't host: you're already in someone's session")
 			return a, nil
+		}
+		if a.atStart {
+			a.beginHostedFlight()
 		}
 		msg := screens.SessionHostMsg{Start: true}
 		return a, func() tea.Msg { return msg }
@@ -4304,24 +4116,46 @@ func (a *App) applySavesCommand(cmd screens.SavesCommand) (tea.Model, tea.Cmd) {
 	return a, nil
 }
 
-// withFlightClock runs fn with Clock.Paused set to what the player was
-// flying with BEFORE the pause menu and the Saves screen took their holds
-// (menuPrevPaused, then savesPrevPaused), and puts the holds back after. A
-// save written from the Saves screen thus loads as it was flying; one made
-// while the player had really paused still loads paused. Same rule as the
-// quit-autosave path.
+// withFlightClock runs fn with Clock.Paused as the player is flying it, not as
+// a screen holds it, and puts the hold back after. A save written while a menu
+// is up thus loads as it was flying; one made while the player had really
+// paused still loads paused.
 func (a *App) withFlightClock(fn func()) {
 	held := a.world.Clock.Paused
-	flying := held
-	if a.active == screenSaves {
-		flying = a.savesPrevPaused
-	}
-	if a.menuHeld {
-		flying = a.menuPrevPaused
-	}
-	a.world.Clock.Paused = flying
+	a.world.Clock.Paused = a.flightPaused()
 	defer func() { a.world.Clock.Paused = held }()
 	fn()
+}
+
+// screenUnder is the active screen, seen through the boss key and F1 help.
+func (a *App) screenUnder() screenID {
+	screen := a.active
+	if screen == screenBoss {
+		screen = a.bossReturnScreen
+	}
+	if screen == screenHelp && a.helpFromSet {
+		screen = a.helpFrom
+	}
+	return screen
+}
+
+// flightPaused is Clock.Paused without the hold of the pause menu, the Saves
+// screen, the boss key or the planner (which always runs on when it closes).
+func (a *App) flightPaused() bool {
+	if a.menuHeld {
+		return a.menuPrevPaused
+	}
+	paused := a.world.Clock.Paused
+	if a.active == screenBoss {
+		paused = a.bossPrevPaused
+	}
+	switch a.screenUnder() {
+	case screenSaves:
+		return a.savesPrevPaused
+	case screenManeuver:
+		return false
+	}
+	return paused
 }
 
 // brakeRendezvousPair / releaseRendezvousBrake give the warp keys their
@@ -4340,7 +4174,7 @@ func (a *App) brakeRendezvousPair() bool {
 	if !ok {
 		return false
 	}
-	a.toast(fmt.Sprintf("braking the pair to %s — [.] releases back to following %s",
+	a.toast(fmt.Sprintf("braking the pair to %s: [.] releases back to following %s",
 		screens.WarpLabel(brake), a.world.RendezvousRate.Handle))
 	return true
 }
@@ -4352,10 +4186,10 @@ func (a *App) releaseRendezvousBrake() bool {
 	brake, ok := a.world.StepRendezvousBrake(true)
 	switch {
 	case !ok:
-		a.toast(fmt.Sprintf("you're copilot — %s flies the pair's clock; [,] brakes, [/] cancels",
+		a.toast(fmt.Sprintf("you're copilot: %s flies the pair's clock; [,] brakes, [/] cancels",
 			a.world.RendezvousRate.Handle))
 	case brake == 0:
-		a.toast(fmt.Sprintf("following %s — the pair runs at their warp", a.world.RendezvousRate.Handle))
+		a.toast(fmt.Sprintf("following %s: the pair runs at their warp", a.world.RendezvousRate.Handle))
 	default:
 		a.toast(fmt.Sprintf("brake eased to %s", screens.WarpLabel(brake)))
 	}
@@ -4379,7 +4213,7 @@ func (a *App) releaseRendezvousBrake() bool {
 // instead. Plain node-chase / Sync Auto-Warp keeps today's toggle.
 func (a *App) toggleAutoWarpBurn() bool {
 	if a.world.RendezvousWarpEngaged() {
-		a.toast("rendezvous coast running — [/] to cancel")
+		a.toast("rendezvous coast running: [/] to cancel")
 		return false
 	}
 	if a.retrimInLaunchWindowLead() {
@@ -4395,7 +4229,7 @@ func (a *App) toggleAutoWarpBurn() bool {
 // for the same reason as toggleAutoWarpBurn (#259).
 func (a *App) toggleApsisWarp(apo bool) {
 	if a.world.RendezvousWarpEngaged() {
-		a.toast("rendezvous coast running — [/] to cancel")
+		a.toast("rendezvous coast running: [/] to cancel")
 		return
 	}
 	if a.world.ToggleApsisWarp(apo) {
@@ -4431,7 +4265,7 @@ func rendezvousGapNoteSuffix(w *sim.World, ca float64) string {
 	if !w.RendezvousNeedsBurnToClose(ca) {
 		return ""
 	}
-	return " — a burn will be needed to close this"
+	return ", a burn will be needed to close this"
 }
 
 // commitInspect binds the currently-inspected entity into the Target
@@ -4815,6 +4649,7 @@ func (a *App) handlePlanRendezvousKey() {
 		// summoned is actually visible.
 		a.active = screenOrbit
 		a.orbitView.OpenRendezvousPicker(out.Place, out.Ladder, out.LadderErr)
+		a.altStamp = a.currentAskContext()
 		// G4 Q1b (#418): reading rows at coasting warp lets the burn epoch
 		// run away, so the picker drops to 1x. Rows burn ~5 min out; [G]
 		// after Enter auto-warps to the burn.
@@ -4826,13 +4661,13 @@ func (a *App) handlePlanRendezvousKey() {
 // rendezvousPickerOpenFlash is the footer line K's picker opens with. Kept
 // under ~105 cells so it fits the 140-cell Design Size floor with room
 // (Wave B review LOW 147: the first wording was 118).
-const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out. [←→↑↓] walk, Enter plant, Esc cancel, then [G] warp to the burn"
+const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out, then [;] warp to the burn"
 
 // handleRendezvousPickerKey routes every keypress while the Rendezvous Planner
 // picker (ADR 0045 S6, #399) is open. Mirrors the chat/end-flight-confirm
 // discipline in the caller: switch and return unconditionally so nothing
 // leaks to camera pan or flight controls while the picker holds input.
-func (a *App) handleRendezvousPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleRendezvousPickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(m, a.keys.PickerLeft):
 		a.orbitView.RendezvousPickerLeft()
@@ -4844,7 +4679,7 @@ func (a *App) handleRendezvousPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.orbitView.RendezvousPickerUp()
 	case key.Matches(m, a.keys.PickerDown):
 		a.orbitView.RendezvousPickerDown()
-	case key.Matches(m, a.keys.PlanRendezvous):
+	case key.Matches(m, a.keys.ResolveLadder):
 		// The expired-row refusal says "press [K]": K inside the open
 		// picker re-solves the ladder from now (same Place), so the
 		// pilot never has to Esc out and back in. Warp drops to 1x again
@@ -4852,7 +4687,7 @@ func (a *App) handleRendezvousPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.world.DropWarpForPlanning()
 		a.refreshRendezvousPickerLadder()
 		a.flash("rendezvous plan: rows re-solved from now, burns ~5 min out")
-	case m.Type == tea.KeyEnter:
+	case m.Code == tea.KeyEnter:
 		a.planRendezvousPickerSelection()
 	case key.Matches(m, a.keys.Back):
 		a.orbitView.CloseRendezvousPicker()
@@ -4875,7 +4710,7 @@ func (a *App) refreshRendezvousPickerLadder() {
 
 // handleSpacingPickerKey routes every key while L's comsat spacing list is up,
 // so none reaches the flight controls. A refused row keeps the list open.
-func (a *App) handleSpacingPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleSpacingPickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	count := 0
 	switch {
 	case key.Matches(m, a.keys.PickerLeft):
@@ -4886,13 +4721,13 @@ func (a *App) handleSpacingPickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.orbitView.MoveSpacingRow(-1)
 	case key.Matches(m, a.keys.PickerDown):
 		a.orbitView.MoveSpacingRow(1)
-	case m.Type == tea.KeyEnter:
+	case m.Code == tea.KeyEnter:
 		if err := a.world.PlanComsatSpacing(a.orbitView.SpacingSelection()); err != nil {
 			a.flash(err.Error())
 			return a, nil
 		}
 		a.orbitView.CloseSpacingPicker()
-		a.flash("comsat spacing: 2 burns planted, [G] warps to each")
+		a.flash("comsat spacing: 2 burns planted, [;] warps to each")
 	case key.Matches(m, a.keys.Back):
 		a.orbitView.CloseSpacingPicker()
 	}
@@ -4947,9 +4782,17 @@ func (a *App) planRendezvousPickerSelection() {
 	a.orbitView.CloseRendezvousPicker()
 }
 
-// View delegates to the active screen, then overlays a transient
+// View draws the frame on the alternate screen with the mouse reporting.
+func (a *App) View() tea.View {
+	v := tea.NewView(a.viewString())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeAllMotion
+	return v
+}
+
+// viewString delegates to the active screen, then overlays a transient
 // status line at the bottom for ~3s after a save / load.
-func (a *App) View() string {
+func (a *App) viewString() string {
 	if a.width == 0 {
 		return "initializing…"
 	}
@@ -4960,44 +4803,69 @@ func (a *App) View() string {
 		return screens.RenderSizeGate(a.width, a.height)
 	}
 	var base string
-	// B11 / G9 Q1: every non-flight screen wears the shared Title Row; its
-	// body is rendered one row shorter to make room for it.
-	// #599: every frame form also leaves the last row blank for the flash
-	// (flashH is the height a form renders at); the maneuver planner keeps
-	// its own reserve (it draws its legend and that blank row itself).
-	bodyH := a.height - 1
-	flashH := bodyH - 1
 	switch a.active {
 	case screenHelp:
-		base = a.formScreen("Help", "", a.help.Render(a.width, flashH, a.layout))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.help.Head = h
+			return a.help.Render(a.width, a.height, a.layout)
+		})
 	case screenBodyInfo:
-		// The legend that advertises t/H/P rides the frame's bottom edge;
-		// a "target: Mars" flash lands on the Flash Row formScreen leaves
-		// under it (#599), so the legend stays.
-		base = a.formScreen("Body info", a.bodyInfoName(), a.bodyInfo.Render(a.world, a.selectedBody, a.width, flashH))
+		// A "target: Mars" flash takes the page's status line, so the key
+		// line that advertises t/H/P stays (#599).
+		base = a.openPage(func(h screens.PageHead) string {
+			a.bodyInfo.Head = h
+			return a.bodyInfo.Render(a.world, a.selectedBody, a.width, a.height)
+		})
 	case screenManeuver:
 		a.maneuver.SetSettings(a.orbitView.Settings())
-		base = a.formTitled("Maneuver planner", a.maneuver.TitleContext(a.world), a.maneuver.Render(a.world, a.width, bodyH, a.selectedBody))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.maneuver.Head = h
+			return a.maneuver.Render(a.world, a.width, a.height)
+		})
 	case screenPorkchop:
-		base = a.formScreen("Porkchop plot", a.porkchop.TitleContext(), a.porkchop.Render(a.world, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.porkchop.Head = h
+			return a.porkchop.Render(a.world, a.width, a.height)
+		})
 	case screenMenu:
 		base = a.menuOverMap()
 	case screenSpawn:
-		base = a.formScreen("Spawn vessel", "", a.spawn.Render(a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.spawn.Head = h
+			return a.spawn.Render(a.width, a.height)
+		})
 	case screenMissions:
-		base = a.formScreen("Missions", "", a.missions.Render(a.world, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.missions.Head = h
+			return a.missions.Render(a.world, a.width, a.height)
+		})
 	case screenSettings:
-		base = a.formScreen("Settings", "", a.settingsScreen.Render(a.orbitView.Settings(), a.width, flashH))
-	case screenControls:
-		base = a.formScreen("Keyboard layout", "", a.controls.Render(a.layout, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.settingsScreen.Head = h
+			return a.settingsScreen.Render(a.orbitView.Settings(), a.layout, a.width, a.height)
+		})
+	case screenStart:
+		base = a.openPage(func(h screens.PageHead) string {
+			a.start.Head = h
+			return a.start.Render(a.width, a.height)
+		})
 	case screenVAB:
-		base = a.formScreen(a.vab.TitleScreen(), "", a.vab.Render(a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.vab.Head = h
+			return a.vab.Render(a.width, a.height)
+		})
 	case screenSaves:
-		base = a.formScreen("Saves", a.saves.TitleContext(), a.saves.Render(a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.saves.Head = h
+			return a.saves.Render(a.width, a.height)
+		})
 	case screenBoss:
 		base = a.boss.Render(a.width, a.height)
 	case screenSession:
-		base = a.formScreen("Session", "", a.session.Render(a.world, a.width, flashH))
+		base = a.openPage(func(h screens.PageHead) string {
+			a.session.Head = h
+			return a.session.Render(a.world, a.width, a.height)
+		})
 	default:
 		if a.world.ViewMode == sim.ViewLaunch {
 			base = a.launchView.Render(a.world, a.width, a.height)
@@ -5012,7 +4880,8 @@ func (a *App) View() string {
 	// footer is gone, so these ride the canvas's bottom border instead
 	// — short-lived flight-state lines embedded in the frame edge.
 	border := lipgloss.NewStyle().Foreground(a.theme.Primary.GetForeground())
-	if a.statusMsg != "" && time.Now().Before(a.statusExpires) {
+	// An open page carries the status on its own line.
+	if a.statusMsg != "" && time.Now().Before(a.statusExpires) && !a.openPageUp() {
 		base = overlayBottomBorder(base, a.theme.Warning.Render(a.statusMsg), border)
 	}
 	// Chat input (ADR 0035 S3) rides the same band and wins it while
@@ -5054,6 +4923,87 @@ func (a *App) View() string {
 	return base
 }
 
+// openPageUp reports a screen drawn as an open page (ADR 0082).
+func (a *App) openPageUp() bool {
+	switch a.active {
+	case screenHelp, screenSaves, screenSettings, screenStart, screenSpawn, screenMissions, screenSession,
+		screenBodyInfo, screenManeuver, screenPorkchop, screenVAB:
+		return true
+	}
+	return false
+}
+
+// openPage draws one.
+func (a *App) openPage(render func(screens.PageHead) string) string {
+	h := screens.PageHead{Clock: screens.ClockText(a.screensTheme(), a.world), Back: "fly"}
+	if a.fromMenu || a.atStart {
+		h.Back = "menu"
+	}
+	if a.atStart {
+		h.Clock = "" // no flight, no date
+	}
+	if a.statusMsg != "" && time.Now().Before(a.statusExpires) {
+		h.Status = a.theme.Warning.Render(a.statusMsg)
+	}
+	key := openPageKey{a.active, a.width, a.height, h}
+	// These show live state, which a tick can change.
+	live := a.active == screenMissions || a.active == screenSession || a.active == screenManeuver || a.active == screenBodyInfo
+	if a.pageOut == "" || key != a.pageKey || live {
+		a.pageKey, a.pageOut = key, render(h)
+	}
+	return a.pageOut
+}
+
+type openPageKey struct {
+	screen        screenID
+	width, height int
+	head          screens.PageHead
+}
+
+// wheel scrolls the open pages; a card over one holds it still.
+func (a *App) wheel(b tea.MouseButton) {
+	delta := 0
+	switch b {
+	case tea.MouseWheelUp:
+		delta = -1
+	case tea.MouseWheelDown:
+		delta = 1
+	}
+	if delta == 0 || a.card != nil || a.sizeGated() {
+		return
+	}
+	if a.targetMenuOpen || a.marksCardOpen { // a card over the map: the wheel is its arrows
+		k := "down"
+		if delta < 0 {
+			k = "up"
+		}
+		if a.targetMenuOpen {
+			a.targetMenu.HandleKey(k)
+		} else {
+			a.marksCard.HandleKey(k)
+		}
+		return
+	}
+	switch a.active {
+	case screenHelp:
+		a.help.Wheel(delta)
+	case screenSaves:
+		a.saves.Wheel(delta)
+	case screenVAB:
+		a.vab.Wheel(delta)
+	case screenSettings:
+		a.settingsScreen.Wheel(delta)
+	case screenStart:
+		a.start.Wheel(delta)
+	case screenSpawn:
+		a.spawn.Wheel(delta)
+	case screenMissions:
+		a.missions.Move(a.world, delta)
+	case screenSession:
+		a.session.Wheel(a.world, delta)
+	}
+}
+
 // cardScreen is a screen that asks questions as cards. It keeps the ask state
 // and the keys; the App draws the card over the dimmed screen and routes a
 // click on a row to it (ADR 0054, #633).
@@ -5076,6 +5026,13 @@ func (a *App) screenCard() *screens.Card {
 	return nil
 }
 
+// flightCardUp reports a small card over the flight that takes the keys: the
+// target and surface marks cards, the altitude box and the three pickers.
+func (a *App) flightCardUp() bool {
+	return a.targetMenuOpen || a.marksCardOpen || a.altBox.CapturingText() ||
+		a.orbitView.RendezvousPickerOpen() || a.orbitView.SpacingPickerOpen() || a.orbitView.CircularizePickerOpen()
+}
+
 // screensTheme is the theme the screens package takes, built from the
 // App's own.
 func (a *App) screensTheme() screens.Theme {
@@ -5086,29 +5043,10 @@ func (a *App) screensTheme() screens.Theme {
 	}
 }
 
-// formScreen puts the shared Title Row (B11 / G9 Q1) above a non-flight
-// screen's body and records where its [Back] button sits so a click on it
-// can be routed (esc is the keyboard twin).
-func (a *App) formScreen(screen, context, body string) string {
-	// The blank last row is the flash row (#599): a status flash overlays
-	// it (overlayBottomBorder's plain-row fallback), so the legend on the
-	// frame's bottom edge is never covered.
-	return a.formTitled(screen, context, body) + "\n"
-}
-
-// formTitled is formScreen without the reserved flash row, for a screen that
-// already ends in one (the maneuver planner).
-func (a *App) formTitled(screen, context, body string) string {
-	row, bs, be := screens.RenderFormTitleRow(a.screensTheme(), a.world, screen, context, a.width)
-	a.backStart, a.backEnd = bs, be
-	return row + "\n" + body
-}
-
 // menuOverMap draws the pause card centred over the dimmed map (B11 / G9
 // Q6). The flight Title Row stays as it is, reading PAUSED; everything under
 // it goes grey, and the card is spliced in by cell.
 func (a *App) menuOverMap() string {
-	a.backStart, a.backEnd = 0, 0 // no [Back] on the flight bar
 	return a.cardOver(a.flightUnderCard(), a.menu.Render(), screens.MenuCardW)
 }
 
@@ -5130,7 +5068,7 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 	card := strings.Split(cardStr, "\n")
 	// Centre the card in the rows below the Title Row.
 	x, y := a.cardOrigin(cardW, len(card))
-	a.menuOriginX, a.menuOriginY = x, y-1
+	a.menuOriginX, a.menuOriginY = x, y
 	dim := a.theme.Dim
 	// One clear cell all round the card (B11 review L11): without it a map
 	// box border meets the card corner (`╭───╭`). The margin is real spaces,
@@ -5143,7 +5081,9 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 		mr = 0
 	}
 	for i := 1; i < len(lines); i++ {
+		// Padded: an open page's rows are short, and the card must not slide left.
 		plain := ansi.Strip(lines[i])
+		plain += strings.Repeat(" ", max(0, a.width-lipgloss.Width(plain)))
 		if r := i - y; r >= 0 && r < len(card) {
 			lines[i] = dim.Render(ansi.Truncate(plain, x-ml, "")+strings.Repeat(" ", ml)) + card[r] +
 				dim.Render(strings.Repeat(" ", mr)+ansi.TruncateLeft(plain, x+cardW+mr, ""))
@@ -5158,15 +5098,6 @@ func (a *App) cardOver(under, cardStr string, cardW int) string {
 		lines[i] = dim.Render(plain)
 	}
 	return strings.Join(lines, "\n")
-}
-
-// bodyInfoName is the selected body's name for the Body info Title Row.
-func (a *App) bodyInfoName() string {
-	sys := a.world.System()
-	if a.selectedBody >= 0 && a.selectedBody < len(sys.Bodies) {
-		return sys.Bodies[a.selectedBody].EnglishName
-	}
-	return ""
 }
 
 // overlayBottomBorder embeds overlay (already styled) into the final row
@@ -5332,13 +5263,13 @@ func (a *App) doPlanTransfer() {
 			a.flash(cmp)
 		}
 	case sim.TargetCraft:
-		a.flash("H targets bodies — for vessels, plan via [m]")
+		a.flash("transfer targets bodies: for vessels, plan via [m]")
 	default:
 		// #428 mechanical fix: this used to be a deliberate silent
 		// no-op (there was "genuinely nothing to name" for TargetNone)
 		// — the UX review found that indistinguishable from a broken
 		// keybinding. Refuse out loud like every sibling guard does.
-		a.refuse("transfer", "no target — press t to aim at a body")
+		a.refuse("transfer", "no target, press t to aim at a body")
 	}
 }
 
@@ -5355,7 +5286,7 @@ func (a *App) doPlanDeorbit() {
 		return
 	}
 	plan, err := a.world.PlanDeorbitAndEngage() // playtest P3: N is the "land itself" key
-	if plan == nil && err == nil { // already descending: engaged from here, no new burn
+	if plan == nil && err == nil {              // already descending: engaged from here, no new burn
 		a.flash("Site+ auto: landing from here")
 		return
 	}
@@ -5495,14 +5426,14 @@ func (a *App) doPlanPlaneMatch() {
 		if plan.AtAN {
 			nodeLabel = "AN"
 		}
-		a.flash(fmt.Sprintf("inclination plan — %.1f m/s at next %s",
+		a.flash(fmt.Sprintf("inclination plan: %.1f m/s at next %s",
 			plan.DV, nodeLabel))
 	}
 	a.world.RecordAction(missions.ActionPlanIncl) // ADR 0025 §7
 }
 
-// doPlanCircularize executes `C` (#1167): on the launch screen and wherever
-// ● ORBIT READY shows, plant the high-point burn at once; anywhere else open
+// doPlanCircularize executes `C` (#1167): on the climb (the launch view, or
+// ● ORBIT READY) plant the high-point burn at once; anywhere else open
 // the CIRCULARIZE card to pick the high or the low point.
 func (a *App) doPlanCircularize() {
 	if !a.world.CraftVisibleHere() {
@@ -5510,7 +5441,7 @@ func (a *App) doPlanCircularize() {
 		a.refuse("circularize", "vessel not in this system")
 		return
 	}
-	if a.world.ViewMode == sim.ViewLaunch || screens.OrbitReadyCue(a.world.ActiveCraft()) {
+	if screens.CircularizeAtOnce(a.world.ActiveCraft(), a.world.ViewMode == sim.ViewLaunch) {
 		a.plantCircularize(false)
 		return
 	}
@@ -5522,7 +5453,6 @@ func (a *App) doPlanCircularize() {
 	a.active = screenOrbit // the card is a chip on the map, as K's is
 	a.altStamp = a.currentAskContext()
 	a.orbitView.OpenCircularizePicker(card)
-	a.flash("circularize: [↑↓] point, Enter plant, Esc close")
 }
 
 // plantCircularize plants the high-point or low-point burn and flashes it.
@@ -5547,13 +5477,13 @@ func (a *App) plantCircularize(low bool) {
 
 // handleCircularizePickerKey routes every key while C's card is up, so none
 // reaches the flight controls. Enter on a row that cannot be planted does nothing.
-func (a *App) handleCircularizePickerKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleCircularizePickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(m, a.keys.PickerUp):
 		a.orbitView.MoveCircularizeRow(-1)
 	case key.Matches(m, a.keys.PickerDown):
 		a.orbitView.MoveCircularizeRow(1)
-	case m.Type == tea.KeyEnter:
+	case m.Code == tea.KeyEnter:
 		if low, ok := a.orbitView.CircularizeSelection(); ok {
 			a.orbitView.CloseCircularizePicker()
 			a.plantCircularize(low)
@@ -5642,9 +5572,9 @@ func (a *App) doRefinePlan() {
 	}
 	corr, arr, err := a.world.RefinePlan()
 	if err != nil {
-		a.flash(fmt.Sprintf("refine failed: %v", err))
+		a.refuse("refine", err.Error())
 	} else {
-		a.flash(fmt.Sprintf("refined — correction %.1f m/s, arrival %.1f m/s", corr, arr))
+		a.flash(fmt.Sprintf("refined: correction %.1f m/s, arrival %.1f m/s", corr, arr))
 	}
 	a.world.RecordAction(missions.ActionRefinePlan) // ADR 0025 §7
 }
@@ -5655,7 +5585,7 @@ func orbitalSemiMajor(c *spacecraft.Spacecraft) float64 {
 }
 
 // handleMarksCardKey routes a key while the `y` card is up.
-func (a *App) handleMarksCardKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleMarksCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	chip, flip, closeCard := a.marksCard.HandleKey(m.String())
 	if flip {
 		a.toggleChip(chip)
@@ -5669,7 +5599,7 @@ func (a *App) handleMarksCardKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
 // handleTargetMenuKey routes a key while the `t` card is up. esc closes it,
 // `t` or enter aim at the highlighted row (what one `t` press aimed at before
 // the menu), `r` renames and `d` deletes a site you own.
-func (a *App) handleTargetMenuKey(m tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a *App) handleTargetMenuKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch a.targetMenu.HandleKey(m.String()) {
 	case screens.TargetMenuClose:
 		a.targetMenuOpen = false
@@ -5742,4 +5672,80 @@ func (a *App) askDeleteSite(r sim.TargetRow) {
 			}
 			return a, nil
 		})
+}
+
+// spawnSpec is the form's picks as the sim takes them.
+func (a *App) spawnSpec() sim.SpawnSpec {
+	return sim.SpawnSpec{
+		LoadoutID:       a.spawn.SelectedLoadoutID(),
+		DesignID:        a.spawn.SelectedDesignID(),
+		CustomStages:    a.spawn.SelectedCustomStages(),
+		NosePayloadPlan: a.spawn.SelectedNosePayloadPlan(),
+		ParentBodyID:    a.spawn.SelectedParentID(),
+		AltitudeM:       a.spawn.SelectedAltitudeM(),
+		Preset:          a.spawn.SelectedPreset(),
+		Inclination:     a.spawn.SelectedInclinationDeg(),
+		Retrograde:      a.spawn.SelectedRetrograde(),
+		Alongside:       a.spawn.SelectedAlongside(),
+		Launchpad:       a.spawn.SelectedLaunchpad(),
+		Latitude:        a.spawn.SelectedLatitudeDeg(),
+		LongitudeOffset: a.spawn.SelectedLongitudeEastDeg(),
+		Recover:         a.spawn.SelectedRecover(),
+	}
+}
+
+// openSpawn opens the spawn form, from `n` or the pause menu.
+func (a *App) openSpawn() {
+	// Default body is whatever the active vessel currently orbits.
+	defaultParentID := ""
+	if c := a.world.ActiveCraft(); c != nil {
+		defaultParentID = c.Primary.ID
+	}
+	// v0.24 / ADR 0029: offer saved VAB designs alongside catalog
+	// loadouts. ListDesigns is read here (not in the form) so the
+	// form stays filesystem-free and testable.
+	designs, _ := spacecraft.ListDesigns()
+	// ADR 0031 / S10: pass the active System's Scale Class so the form
+	// filters the catalog to system-matching craft (sys is a local so
+	// the pointer-receiver Scale() is callable).
+	sys := a.world.System()
+	a.spawn.Reset(sys.Bodies, defaultParentID, designs, sys.Scale(), sys.Name, a.world.CommBandCoverage)
+	a.spawn.SetRecoverLZ(func(parentID string, lat, lon float64, need int) (string, bool) {
+		s, ok := a.world.RecoveryLZNear(parentID, lat, lon, need)
+		return s.Name, ok
+	})
+	a.active = screenSpawn
+	a.world.RecordAction(missions.ActionSpawnCraft) // ADR 0025 §7
+}
+
+// SetHostPort tells the Multiplayer page the port [h] will host on.
+func (a *App) SetHostPort(port int) { a.session.Port = port }
+
+// openMissions opens the mission screen on the Active Mission.
+func (a *App) openMissions() {
+	a.missions.Reset(a.world)
+	a.active = screenMissions
+}
+
+// openSession opens the multiplayer roster, from `O` or a menu.
+func (a *App) openSession() {
+	a.session.Reset()
+	a.active = screenSession
+}
+
+// toMap lands on the map from a screen the pause menu may have opened,
+// giving the clock back.
+func (a *App) toMap() {
+	a.fromMenu = false
+	a.closeMenu()
+}
+
+// flashAutosaveFailed names why the autosave did not write.
+func (a *App) flashAutosaveFailed(err error) {
+	reason := err.Error()
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		reason = pe.Err.Error() // "no space left on device", not the path chain
+	}
+	a.flash("autosave failed: " + reason)
 }

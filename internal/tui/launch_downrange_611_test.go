@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -34,7 +34,7 @@ func TestLaunchViewDownrangeForAnOrbitSpawnIsNotFromLatLonZero(t *testing.T) {
 	if a.world.ViewMode != sim.ViewLaunch {
 		t.Fatalf("setup: V did not open the launch view (ViewMode %v)", a.world.ViewMode)
 	}
-	frame := a.View()
+	frame := a.View().Content
 	m := regexp.MustCompile(`downrange: ([0-9.]+) (m|km|Mm)`).FindStringSubmatch(frame)
 	if m == nil {
 		return // no downrange shown: acceptable

@@ -279,7 +279,7 @@ func ClampToOrbitBand(sys bodies.System, b bodies.CelestialBody, altM float64) (
 // self-contained.
 func raisedNote(b bodies.CelestialBody, fromM, toM float64) string {
 	if b.BodyType == "Star" {
-		return fmt.Sprintf("raised from %s km to %s km — %s's heat reaches %s km",
+		return fmt.Sprintf("raised from %s km to %s km: %s's heat reaches %s km",
 			CommaKm(fromM), CommaKm(toM), b.EnglishName, CommaKm(b.OrbitStandOffM()))
 	}
 	cutoff := 0.0
@@ -290,10 +290,10 @@ func raisedNote(b bodies.CelestialBody, fromM, toM float64) string {
 		// Airless body: there is no air to cite, and "%s's air reaches
 		// 0 km" reads as a bug rather than a rule. The floor here is
 		// the flat OrbitFloorMarginM on its own, so say that instead.
-		return fmt.Sprintf("raised from %s km to %s km — %s km is as close as any orbit gets",
+		return fmt.Sprintf("raised from %s km to %s km: %s km is as close as any orbit gets",
 			CommaKm(fromM), CommaKm(toM), CommaKm(OrbitFloorMarginM))
 	}
-	return fmt.Sprintf("raised from %s km to %s km — %s's air reaches %s km",
+	return fmt.Sprintf("raised from %s km to %s km: %s's air reaches %s km",
 		CommaKm(fromM), CommaKm(toM), b.EnglishName, CommaKm(cutoff))
 }
 
@@ -324,7 +324,7 @@ func loweredNote(sys bodies.System, b bodies.CelestialBody, fromM, toM float64) 
 		soi = physics.SOIRadius(b, *parent)
 	}
 	soiAltM := soi - b.RadiusMeters()
-	return fmt.Sprintf("lowered from %s km to %s km — %s's grip reaches %s km",
+	return fmt.Sprintf("lowered from %s km to %s km: %s's grip reaches %s km",
 		CommaKm(fromM), CommaKm(toM), b.EnglishName, CommaKm(soiAltM))
 }
 
@@ -337,7 +337,7 @@ func noOrbitNote(sys bodies.System, b bodies.CelestialBody) string {
 	if parent := orbitBandParent(sys, b); parent != nil {
 		owner = parent.EnglishName
 	}
-	return fmt.Sprintf("%s owns everything outside %s's surface — no orbit exists here; try the launchpad instead",
+	return fmt.Sprintf("%s owns everything outside %s's surface: no orbit exists here; try the launchpad instead",
 		owner, b.EnglishName)
 }
 

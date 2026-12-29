@@ -10,36 +10,28 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
-// TestBodyInfoFooterNamesLiveKeys (#423): the footer names the keys that work
-// here. Since 2026-12-15 (Jason) ←/→ step the body on this screen and flight
-// keys do nothing, so it names ←/→ and never [q].
+// TestBodyInfoFooterNamesLiveKeys (#423): the key line names the keys that
+// work here, t/H/P among them since ADR 0082 (a flash takes the status line,
+// not theirs). Flight keys do nothing here, so it never names [q].
 func TestBodyInfoFooterNamesLiveKeys(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	out := NewBodyInfo(chipTestTheme()).Render(w, 0, 100, 40)
-	// The legend rides the frame's bottom edge (B11); t/H/P live in the
-	// ACTIONS box above it so a flash on that edge cannot hide them.
-	footer := out[strings.LastIndex(out, "\n")+1:]
-	t.Logf("body info footer: %q", footer)
-
-	if !strings.Contains(footer, "[←/→] prev/next body") {
-		t.Errorf("footer does not name ←/→, the keys that step the body here: %q", footer)
+	b := NewBodyInfo(chipTestTheme())
+	b.Head = PageHead{Back: "fly", Status: "target: Mars"}
+	lines := strings.Split(stripANSI(b.Render(w, 0, 100, 40)), "\n")
+	footer := lines[len(lines)-1]
+	for _, k := range []string{"[←/→] prev/next body", "[t] target", "[p] plan", "[esc] fly"} {
+		if !strings.Contains(footer, k) {
+			t.Errorf("key line lacks %q: %q", k, footer)
+		}
 	}
 	if strings.Contains(footer, "[q]") {
-		t.Errorf("footer still advertises [q] quit; q is radial+ here: %q", footer)
+		t.Errorf("key line advertises [q] quit; q is radial+ here: %q", footer)
 	}
-	for _, k := range []string{"[t] target", "[H] transfer", "[P] porkchop"} {
-		if !strings.Contains(out, k) {
-			t.Errorf("screen does not advertise %q:\n%s", k, out)
-		}
-		if strings.Contains(footer, k) {
-			t.Errorf("%q is on the bottom edge, where a flash would hide it: %q", k, footer)
-		}
-	}
-	if !strings.Contains(footer, "[esc]") {
-		t.Errorf("footer lost the [esc] back exit: %q", footer)
+	if !strings.Contains(lines[len(lines)-3], "target: Mars") {
+		t.Errorf("flash not on the status line: %q", lines[len(lines)-3])
 	}
 }
 
@@ -100,7 +92,7 @@ func TestBodyInfoCoverageBox(t *testing.T) {
 	c.State.V = orbital.Vec3{Y: 1000}
 	w.Crafts = append(w.Crafts, c)
 	w.EnsureCraftIDs()
-	if out := bi.Render(w, idx, 140, 40); !strings.Contains(out, "COVERAGE") || !strings.Contains(out, "working…") {
+	if out := bi.Render(w, idx, 140, 40); !strings.Contains(out, "Coverage") || !strings.Contains(out, "working…") {
 		t.Errorf("relay, no result: box lacks working…:\n%s", out)
 	}
 	job, ok := w.CoverageLapJob("moon")

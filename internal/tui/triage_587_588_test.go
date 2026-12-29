@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -65,12 +65,12 @@ func TestSecondTransferRefusesWhilePlanted(t *testing.T) {
 	oldOpening(a)
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, "Moon")}
 
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	n1, dv1 := triagePlanTotals(a)
 	if n1 == 0 {
 		t.Fatal("setup: first H planted nothing")
 	}
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	n2, dv2 := triagePlanTotals(a)
 
 	// GS Q6: the second H refuses and names the planted burn with the
@@ -100,7 +100,7 @@ func TestPlannerClearAllLeavesNoBurnRunning(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, "Mercury")}
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	triageTick(a, 20) // 1 s at 1x: the T+0 departure ignites (RK4 burn path)
 	if a.world.ActiveCraft().ActiveBurn == nil {
 		t.Fatal("setup: the Mercury departure did not ignite, so this test proves nothing")
@@ -110,7 +110,7 @@ func TestPlannerClearAllLeavesNoBurnRunning(t *testing.T) {
 	if a.active != screenManeuver {
 		t.Fatal("setup: planner did not open")
 	}
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	if cmd == nil {
 		t.Fatal("setup: ctrl+k produced no Cmd")
 	}
@@ -148,7 +148,7 @@ func TestTransferToAnotherPlanetsMoonRefuses(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	mars.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, mars, "Mars")}
-	pressKey(mars, 'H')
+	pressPlan(mars, 'h')
 	if n, _ := triagePlanTotals(mars); n == 0 {
 		t.Fatal("setup: the Mars H planted nothing, so a refusal at Phobos proves nothing")
 	}
@@ -159,7 +159,7 @@ func TestTransferToAnotherPlanetsMoonRefuses(t *testing.T) {
 			t.Fatalf("New: %v", err)
 		}
 		a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, moon)}
-		pressKey(a, 'H')
+		pressPlan(a, 'h')
 		if n, dv := triagePlanTotals(a); n != 0 {
 			t.Errorf("%s: H planted %d nodes (%.0f m/s); a moon of another planet must plant nothing", moon, n, dv)
 		}
@@ -174,7 +174,7 @@ func TestTransferToAnotherPlanetsMoonRefuses(t *testing.T) {
 	// The caption names the moon's own planet.
 	a, _ := New(nil)
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, "Phobos")}
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	if !strings.HasSuffix(a.statusMsg, "target Mars first") {
 		t.Errorf("Phobos flash = %q, want it to send the player to Mars", a.statusMsg)
 	}

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -22,6 +22,7 @@ func TestFreshStartDefaultPartnerDockingLessonIsAffordable(t *testing.T) {
 	}
 	w := a.world
 	pressMsg(a, keytest.Runes([]rune{'n'}))
+	pressMsg(a, keytest.Code(tea.KeyEnter))
 	pressMsg(a, keytest.Code(tea.KeyEnter))
 	if len(w.Crafts) != 2 {
 		t.Fatalf("no partner spawned (crafts=%d)", len(w.Crafts))

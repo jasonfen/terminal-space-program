@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
-	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // #285: the flight view labels a K refusal "rendezvous:" at the display
@@ -25,7 +24,7 @@ func TestRendezvousRefusalLabelsOnce(t *testing.T) {
 
 	// No craft target — the simplest refusal to provoke from a fresh world.
 	a.world.Target = sim.Target{}
-	a.Update(keytest.Runes([]rune{'K'}))
+	pressPlan(a, 'k')
 
 	if a.statusMsg == "" {
 		t.Fatal("K with no target produced no status message")

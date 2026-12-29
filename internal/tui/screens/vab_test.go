@@ -2,6 +2,8 @@ package screens
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -263,7 +265,7 @@ func TestVABRenderSmoke(t *testing.T) {
 	v.addComponentToCurrent("tank")
 	v.addComponentToCurrent("core")
 	build := v.Render(100, 40)
-	for _, want := range []string{"VEHICLE", "Σ Δv", "PALETTE", "INSPECT", "[a] add"} {
+	for _, want := range []string{"Vehicle, top to bottom", "Σ Δv", "Parts", "Inspect", "[a] add"} {
 		if !contains(build, want) {
 			t.Errorf("build render missing %q", want)
 		}
@@ -286,4 +288,210 @@ func indexOf(s, sub string) int {
 		}
 	}
 	return -1
+}
+
+// Saving under a name another design has asks first (capitals and
+// punctuation ignored); saving the design you have open does not.
+func TestVABSaveOverAnotherDesignAsks(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	save := func(name string) {
+		v.handleBuildKey("s")
+		v.name = name
+		v.handleNamingKey("enter")
+	}
+	parts := func() int {
+		v.refreshDesigns()
+		if len(v.designs) != 1 {
+			t.Fatalf("%d designs, want 1", len(v.designs))
+		}
+		return len(v.designs[0].Loadout.Parts)
+	}
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	save("Test One")
+	v.newStage()
+	v.addComponentToCurrent("eng2")
+	if save("Test One"); v.ActiveCard() != nil || parts() != 2 {
+		t.Fatalf("saving the open design again: card %v, %d stages", v.ActiveCard() != nil, parts())
+	}
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	save("test one")
+	if v.ActiveCard() == nil || parts() != 2 {
+		t.Fatalf("another design's name: card %v, %d stages on disk", v.ActiveCard() != nil, parts())
+	}
+	if v.handleNamingKey("enter"); v.ActiveCard() != nil || parts() != 2 || v.mode != vabModeNaming {
+		t.Fatal("enter on the card did not keep the other design and the name box")
+	}
+	v.handleNamingKey("enter")
+	if v.handleNamingKey("y"); parts() != 1 || v.mode != vabModeBuild {
+		t.Error("y did not replace it")
+	}
+}
+
+// Leaving the VAB or opening another design asks once when it would lose
+// edits, and not when there is nothing to lose.
+func TestVABAsksBeforeLosingEdits(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	fresh := func(edit func()) {
+		v.Reset(testVABComps())
+		edit()
+	}
+	add := func() { v.addComponentToCurrent("eng") }
+	save := func() {
+		v.HandleKey("s")
+		v.name = "Kept"
+		v.HandleKey("enter")
+	}
+	for name, edit := range map[string]func(){
+		"empty":         func() {},
+		"saved":         func() { add(); save() },
+		"put back":      func() { add(); save(); v.newStage(); v.removeStageAt(1) },
+		"opened":        func() { v.HandleKey("o"); v.HandleKey("enter") },
+		"stripped bare": func() { add(); save(); v.removeStageAt(0) },
+		"count up and down": func() {
+			add()
+			v.addComponentToCurrent("tank")
+			save()
+			v.stages[0].components = []string{"tank", "eng"} // what + then - on the engine leaves
+		},
+		"saved whole as subassembly": func() {
+			add()
+			v.stageIdx = 0
+			v.HandleKey("S")
+			v.subName = "Block"
+			v.HandleKey("enter")
+		},
+	} {
+		if name == "opened" {
+			fresh(func() { add(); save() })
+		}
+		fresh(edit)
+		if act := v.HandleKey("esc"); act != VABActionCancel || v.ActiveCard() != nil {
+			t.Errorf("%s: esc asked (card %v) or did not leave", name, v.ActiveCard() != nil)
+		}
+		_ = spacecraft.DeleteDesign("kept")
+		_ = spacecraft.DeleteSubassembly("block")
+	}
+
+	fresh(func() { add(); save(); v.newStage(); add() })
+	edited := v.stackKey()
+	for _, out := range []string{"enter", "n", "esc"} { // the card opens on the way out
+		if act := v.HandleKey("esc"); act != VABActionNone || v.ActiveCard() == nil {
+			t.Fatal("esc with unsaved edits did not ask")
+		}
+		if act := v.HandleKey(out); act != VABActionNone || v.ActiveCard() != nil || v.stackKey() != edited {
+			t.Errorf("%s did not keep the edits", out)
+		}
+	}
+	v.HandleKey("o")
+	if v.HandleKey("enter"); v.ActiveCard() == nil || v.stackKey() != edited {
+		t.Fatal("opening a design over unsaved edits did not ask")
+	}
+	if v.HandleKey("n"); v.mode != vabModeLoad || v.stackKey() != edited {
+		t.Error("n did not go back to the list with the edits kept")
+	}
+	v.HandleKey("enter")
+	if v.HandleKey("y"); v.ActiveCard() != nil || v.stackKey() == edited || v.Unsaved() || v.name != "Kept" {
+		t.Error("y did not open the design")
+	}
+	v.newStage()
+	add()
+	v.HandleKey("esc")
+	if act := v.HandleKey("y"); act != VABActionCancel || v.ActiveCard() != nil {
+		t.Error("y did not leave")
+	}
+}
+
+// Edits the last save does not hold still ask: a part of the vehicle saved as a
+// subassembly, and an open design deleted from under the screen.
+func TestVABAsksWhenNoFileHoldsTheVehicle(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	build := func() {
+		v.Reset(testVABComps())
+		v.addComponentToCurrent("eng")
+		v.newStage()
+		v.addComponentToCurrent("eng2")
+	}
+	build()
+	v.stageIdx = 1
+	v.HandleKey("S")
+	v.subName = "Top"
+	if v.HandleKey("enter"); !v.Unsaved() {
+		t.Error("saving the top stage as a subassembly counted as saving the vehicle")
+	}
+	build()
+	v.HandleKey("s")
+	v.name = "Gone"
+	if v.HandleKey("enter"); v.Unsaved() {
+		t.Fatal("setup: the save did not count")
+	}
+	for _, k := range []string{"o", "x", "y"} {
+		v.HandleKey(k)
+	}
+	if len(v.designs) != 0 || !v.Unsaved() {
+		t.Errorf("%d designs, Unsaved %v after deleting the open design", len(v.designs), v.Unsaved())
+	}
+}
+
+// Which design is open follows the `o` list, and a file the list can't read is
+// still not replaced without asking.
+func TestVABReplaceAskFollowsTheOpenDesignAndTheFile(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	save := func(key, name string) bool { // reports whether it asked, and backs out
+		v.HandleKey(key)
+		v.name, v.subName = name, name
+		v.HandleKey("enter")
+		asked := v.ActiveCard() != nil
+		if asked {
+			v.HandleKey("n")
+			v.HandleKey("esc")
+		}
+		return asked
+	}
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	save("s", "Mine")
+	v.Reset(testVABComps())
+	v.HandleKey("o")
+	v.HandleKey("enter")
+	if v.name != "Mine" || save("s", "Mine") {
+		t.Error("saving the design opened from the list asked")
+	}
+	v.HandleKey("o")
+	v.loadIdx = 1 // the first built-in
+	if v.HandleKey("enter"); v.openID != "" || !save("s", "Mine") {
+		t.Error("a built-in opened after a design saved over it without asking")
+	}
+	for key, dir := range map[string]string{"s": spacecraft.DesignsDir(), "S": spacecraft.SubassembliesDir()} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "broken.json"), []byte("{"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if !save(key, "Broken") {
+			t.Errorf("%s replaced a file the list can't read without asking", key)
+		}
+	}
+}
+
+// The wheel holds still under the open card, or y would open another row.
+func TestVABWheelHoldsUnderTheOpenCard(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	v.HandleKey("o")
+	v.HandleKey("enter")
+	if v.ActiveCard() == nil {
+		t.Fatal("setup: no card")
+	}
+	if v.Wheel(1); v.loadIdx != 0 {
+		t.Error("the wheel moved the list under the card")
+	}
 }

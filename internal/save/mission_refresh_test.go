@@ -116,6 +116,9 @@ func TestLoadRefreshCarriesStatus(t *testing.T) {
 		l := mission(t, ms, "tut-launch")
 		l.Status = F
 		l.Objectives[3].Status = F
+		// A rung the catalog renamed keeps its Passed (renamedObjectives).
+		renamed := &l.Objectives[len(l.Objectives)-2]
+		renamed.Name, renamed.Status = "Plan the circularising burn", P
 		return ms
 	})
 	d := mission(t, ms, "tut-dock")
@@ -147,6 +150,9 @@ func TestLoadRefreshCarriesStatus(t *testing.T) {
 	l := mission(t, ms, "tut-launch")
 	if l.Status != F || l.Objectives[3].Status != F {
 		t.Errorf("failed state lost: mission %v rung %v", l.Status, l.Objectives[3].Status)
+	}
+	if o := l.Objectives[len(l.Objectives)-2]; o.Name != "Plan the circularizing burn" || o.Status != P {
+		t.Errorf("renamed rung = %q %v, want its Passed kept", o.Name, o.Status)
 	}
 }
 

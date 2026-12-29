@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/version"
@@ -74,40 +74,52 @@ type titleLayout struct {
 	starts, end []int
 }
 
+// titleClock is the date, warp and PAUSED field, plain and styled.
+func titleClock(th Theme, w *sim.World) (clockPlain, clockRendered string) {
+	if w == nil {
+		return "", ""
+	}
+	datePlain := w.Clock.SimTime.Format("2006-01-02") + "  "
+	if met, ok := w.MissionElapsed(); ok { // mission elapsed time since the active vessel's liftoff
+		f := "T+" + recorder.TPlus(met)
+		datePlain += f + strings.Repeat(" ", max(0, metFieldWidth-len(f))) + "  " // fixed width: warp and buttons hold still as it counts (#499)
+	}
+	if w.Clock.Paused {
+		// Paused: the warp you will resume at, then PAUSED, inside the
+		// same fixed-width field so the clock never changes column.
+		// Clock.Warp() reads 0 while paused, so ask for the request.
+		warp := fmt.Sprintf("warp %.0fx  ", sim.WarpFactors[w.Clock.WarpIdx])
+		gap := ""
+		if g := warpFieldWidth - lipgloss.Width(warp) - len("PAUSED"); g > 0 {
+			gap = strings.Repeat(" ", g)
+		}
+		clockPlain = datePlain + warp + "PAUSED" + gap
+		clockRendered = th.Primary.Render(datePlain+warp) + th.Warning.Render("PAUSED") + th.Primary.Render(gap)
+	} else {
+		clockPlain = datePlain + warpField(w)
+		clockRendered = th.Primary.Render(clockPlain)
+	}
+	return clockPlain, clockRendered
+}
+
+// ClockText is that field for an open page, without its trailing padding.
+func ClockText(th Theme, w *sim.World) string {
+	plain, rendered := titleClock(th, w)
+	return ansi.Truncate(rendered, lipgloss.Width(strings.TrimRight(plain, " ")), "")
+}
+
+// metFieldWidth holds T+ up to 9d23:59:59.
+const metFieldWidth = len("T+9d23:59:59")
+
 // renderTitleRow lays out a Title Row across cols cells. Widths are
 // measured with lipgloss.Width, never rune counts (» and ■ are
 // ambiguous-width). Below the Design Size the row clips from the right
 // (ADR 0046 decision 3): the pad never goes under one cell.
-// metFieldWidth holds T+ up to 9d23:59:59.
-const metFieldWidth = len("T+9d23:59:59")
-
 func renderTitleRow(th Theme, sp titleSpec, cols int) titleLayout {
 	const gap = "  "
 	const clockGap = "    "
 
-	clockPlain, clockRendered := "", ""
-	if sp.w != nil {
-		datePlain := sp.w.Clock.SimTime.Format("2006-01-02") + "  "
-		if met, ok := sp.w.MissionElapsed(); ok { // mission elapsed time since the active vessel's liftoff
-			f := "T+" + recorder.TPlus(met)
-			datePlain += f + strings.Repeat(" ", max(0, metFieldWidth-len(f))) + "  " // fixed width: warp and buttons hold still as it counts (#499)
-		}
-		if sp.w.Clock.Paused {
-			// Paused: the warp you will resume at, then PAUSED, inside the
-			// same fixed-width field so the clock never changes column.
-			// Clock.Warp() reads 0 while paused, so ask for the request.
-			warp := fmt.Sprintf("warp %.0fx  ", sim.WarpFactors[sp.w.Clock.WarpIdx])
-			gap := ""
-			if g := warpFieldWidth - lipgloss.Width(warp) - len("PAUSED"); g > 0 {
-				gap = strings.Repeat(" ", g)
-			}
-			clockPlain = datePlain + warp + "PAUSED" + gap
-			clockRendered = th.Primary.Render(datePlain+warp) + th.Warning.Render("PAUSED") + th.Primary.Render(gap)
-		} else {
-			clockPlain = datePlain + warpField(sp.w)
-			clockRendered = th.Primary.Render(clockPlain)
-		}
-	}
+	clockPlain, clockRendered := titleClock(th, sp.w)
 
 	var plainBtns, renderedBtns []string
 	for _, b := range sp.buttons {
@@ -160,33 +172,6 @@ func renderTitleRow(th Theme, sp titleSpec, cols int) titleLayout {
 		clockGap + zoneLead + btnRendered
 	return lay
 }
-
-// RenderFormTitleRow is the Title Row for every non-flight screen: the
-// wordmark, the screen name (and optional context), the clock, and a
-// [Back] button. backStart/backEnd are the button's display-cell span on
-// row 0 so the App can hit-test it.
-func RenderFormTitleRow(th Theme, w *sim.World, screen, context string, cols int) (row string, backStart, backEnd int) {
-	lay := renderTitleRow(th, titleSpec{
-		left:    titleLeft(screen, context),
-		w:       w,
-		buttons: []titleButton{{label: "[Back]", rendered: th.Primary.Render("[Back]")}},
-	}, cols)
-	return lay.row, lay.starts[0], lay.end[0]
-}
-
-// ----- Form frame and boxes (B11 / G9 Q4) -----
-//
-// Every form lives inside the same rounded frame the map has, its sections
-// are titled rounded boxes (the title on the first inner row, the way the
-// ADR 0051 instrument boxes do it), and the key legend rides the frame's
-// bottom edge, the band the status flash overlays (overlayBottomBorder).
-// Screens build their body as a list of lines and hand it to formFrame;
-// the frame adds one cell of border on every side, so a screen's own
-// hit-test coordinates are body coordinates and HandleClick takes the
-// frame-relative position and subtracts frameInset.
-
-// frameInset is the border thickness a form frame adds on every side.
-const frameInset = 1
 
 // padCells pads or clips s to exactly w display cells (ANSI-aware).
 // marquee fits s in w cells like padCells, but a longer s scrolls through the
@@ -241,74 +226,6 @@ func formBox(th Theme, title string, lines []string, w int) []string {
 	}
 	out = append(out, edge("╰", "╯"))
 	return out
-}
-
-// joinColumns puts two line blocks side by side (left padded to lw cells,
-// a gap-cell gutter between), padding the shorter block with blanks.
-func joinBoxes(left, right []string, lw, gap int) []string {
-	n := len(left)
-	if len(right) > n {
-		n = len(right)
-	}
-	rw := 0
-	for _, r := range right {
-		if w := lipgloss.Width(r); w > rw {
-			rw = w
-		}
-	}
-	out := make([]string, 0, n)
-	for i := 0; i < n; i++ {
-		l, r := "", ""
-		if i < len(left) {
-			l = left[i]
-		}
-		if i < len(right) {
-			r = right[i]
-		}
-		out = append(out, padCells(l, lw)+strings.Repeat(" ", gap)+padCells(r, rw))
-	}
-	return out
-}
-
-// formFrame wraps body in the shared rounded frame, exactly w cells wide
-// and h rows tall (h <= 0: as tall as the body needs): top edge, h-2 body rows (padded or clipped), and a
-// bottom edge that carries legend (already styled) as `╰─ legend ───╯`.
-func formFrame(th Theme, body []string, w, h int, legend string) string {
-	if w < 8 {
-		w = 8
-	}
-	if h <= 0 {
-		h = len(body) + 2 // no height budget: show the whole body
-	}
-	if h < 3 {
-		h = 3
-	}
-	inner := w - 2
-	side := th.Primary.Render("│")
-	rows := make([]string, 0, h)
-	rows = append(rows, th.Primary.Render("╭"+strings.Repeat("─", inner)+"╮"))
-	for i := 0; i < h-2; i++ {
-		ln := ""
-		if i < len(body) {
-			ln = body[i]
-		}
-		rows = append(rows, side+padCells(ln, inner)+side)
-	}
-	if legend == "" {
-		rows = append(rows, th.Primary.Render("╰"+strings.Repeat("─", inner)+"╯"))
-	} else {
-		label := " " + legend + " "
-		room := inner - 1 // one dash lead
-		if lipgloss.Width(label) > room {
-			label = ansi.Truncate(label, room, "…")
-		}
-		trail := inner - 1 - lipgloss.Width(label)
-		if trail < 0 {
-			trail = 0
-		}
-		rows = append(rows, th.Primary.Render("╰─")+label+th.Primary.Render(strings.Repeat("─", trail)+"╯"))
-	}
-	return strings.Join(rows, "\n")
 }
 
 // dockedTitleName is the active vessel's title name with its docked count:

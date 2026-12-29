@@ -2,12 +2,14 @@ package sim
 
 import (
 	"math"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/physics"
+	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
 
@@ -1709,30 +1711,12 @@ func TestPlanTransferAtRejectsBadInputs(t *testing.T) {
 // arrival node (fresh world, no transfer planted) returns an error
 // and doesn't mutate Nodes.
 // TestHasRefinablePlan — the planner's QUICK PLANS [R] precondition
-// (#428 / ADR 0047) must agree with RefinePlan's own gate: false with
-// no arrival node planted, true once one exists with time left before
-// TriggerTime.
+// (#428 / ADR 0047) is false with no arrival node planted. The coast and
+// refusal tests below check the rest.
 func TestHasRefinablePlan(t *testing.T) {
 	w := mustWorld(t)
 	if w.HasRefinablePlan() {
 		t.Error("HasRefinablePlan on empty-plan world: want false")
-	}
-	sys := w.System()
-	marsIdx := -1
-	for i, b := range sys.Bodies {
-		if b.EnglishName == "Mars" {
-			marsIdx = i
-			break
-		}
-	}
-	if marsIdx < 0 {
-		t.Skip("Mars not in loaded Sol system")
-	}
-	if _, err := w.PlanTransferAt(marsIdx, 0, 260, TransferOptions{}); err != nil {
-		t.Fatalf("PlanTransferAt: %v", err)
-	}
-	if !w.HasRefinablePlan() {
-		t.Error("HasRefinablePlan after a planted transfer: want true")
 	}
 }
 
@@ -1748,59 +1732,180 @@ func TestRefinePlanErrorsWithoutArrival(t *testing.T) {
 	}
 }
 
-// TestRefinePlanUpdatesArrivalAfterPlanTransferAt: after planting a
-// Lambert-based transfer via PlanTransferAt (so the planted Δv uses
-// real ephemerides rather than Hohmann abstract math), RefinePlan
-// immediately — before any drift — should give an arrival Δv close
-// to the original, because the Lambert re-solve uses the same
-// geometry. Also verifies the correction burn is inserted as a new
-// node.
-func TestRefinePlanUpdatesArrivalAfterPlanTransferAt(t *testing.T) {
+// driftedMarsCoast puts the active vessel on the Sun-centred coast PlanTransferAt
+// solves for, `frac` of the way along and `kick` off course, with only the
+// arrival burn pending.
+func driftedMarsCoast(t *testing.T, frac float64, kick orbital.Vec3) (*World, bodies.CelestialBody) {
+	t.Helper()
+	const tof = 260 * 86400.0
 	w := mustWorld(t)
 	sys := w.System()
-	marsIdx := -1
-	for i, b := range sys.Bodies {
-		if b.EnglishName == "Mars" {
-			marsIdx = i
-			break
-		}
-	}
-	if marsIdx < 0 {
-		t.Skip("Mars not in loaded Sol system")
-	}
-	// depDay=0 so PlanTransferAt's Lambert r1 = Earth(t=0) matches the
-	// craft's heliocentric position when RefinePlan runs immediately.
-	// Any nonzero depDay would move Earth forward, and RefinePlan's
-	// r1 (craft_helio_now ≈ Earth_now) would not match — the two
-	// Lambert solutions would land on different trajectories and
-	// arrival Δv would diverge legitimately.
-	plan, err := w.PlanTransferAt(marsIdx, 0, 260, TransferOptions{})
+	mars, sun, c := *sys.FindBody("Mars"), sys.Bodies[0], w.ActiveCraft()
+	arr := w.Clock.SimTime.Add(tof * time.Second)
+	r0 := w.BodyPosition(c.Primary).Add(c.State.R)
+	rA, _ := w.bodyEphemeris(mars)(float64(arr.Unix()))
+	v1, _, err := planner.LambertSolve(r0, rA, tof, sun.GravitationalParameter(), false)
 	if err != nil {
-		t.Fatalf("PlanTransferAt: %v", err)
+		t.Fatal(err)
 	}
-	origArr := plan.Arrival.DV
-	origNodeCount := len(w.ActiveCraft().Nodes)
+	st, ok := physics.KeplerStep(physics.StateVector{R: r0, V: v1, M: c.State.M}, sun.GravitationalParameter(), frac*tof)
+	if !ok {
+		t.Fatal("coast is not elliptic")
+	}
+	st.V = st.V.Add(kick)
+	w.Clock.SimTime = w.Clock.SimTime.Add(time.Duration(frac * tof * float64(time.Second)))
+	c.Primary, c.State, c.Nodes = sun, st, nil
+	w.PlanNode(ManeuverNode{TriggerTime: arr, Mode: spacecraft.BurnRetrograde, DV: 2000, PrimaryID: mars.ID})
+	return w, mars
+}
 
-	corr, arr, err := w.RefinePlan()
-	if err != nil {
+// driftedMoonCoast flies [H]'s departure for the Moon, then coasts `frac` of the way
+// and adds `kick`; the plane change and the capture are still pending.
+func driftedMoonCoast(t *testing.T, frac float64, kick orbital.Vec3) (*World, bodies.CelestialBody) {
+	t.Helper()
+	w, moon, _, _ := comsatMoonDeparture(t, 0)
+	c := w.ActiveCraft()
+	dt := c.Nodes[len(c.Nodes)-1].TriggerTime.Sub(w.Clock.SimTime).Seconds() * frac
+	st, ok := physics.KeplerStep(c.State, c.Primary.GravitationalParameter(), dt)
+	if !ok {
+		t.Fatal("coast is not elliptic")
+	}
+	st.V = st.V.Add(kick)
+	c.State = st
+	w.Clock.SimTime = w.Clock.SimTime.Add(time.Duration(dt * float64(time.Second)))
+	return w, moon
+}
+
+// TestRefinePlanCorrectsADriftedCoast (#1247): [R] on a coast brings the
+// closest approach to the capture radius at the arrival burn, around the body
+// the vessel and the target share. It used to solve every target around the
+// Sun and burn along the velocity whatever way the correction pointed.
+func TestRefinePlanCorrectsADriftedCoast(t *testing.T) {
+	kick := orbital.Vec3{X: 12, Y: 12, Z: 10}
+	for _, tc := range []struct {
+		name  string
+		coast func(*testing.T, float64, orbital.Vec3) (*World, bodies.CelestialBody)
+		frac  float64
+		kick  orbital.Vec3
+		maxDv float64
+	}{
+		{"Moon, on course", driftedMoonCoast, 0.4, orbital.Vec3{}, 60},
+		{"Moon, early", driftedMoonCoast, 0.1, kick, 60},
+		{"Moon, late", driftedMoonCoast, 0.7, kick, 100},
+		{"Mars, on course", driftedMarsCoast, 0.5, orbital.Vec3{}, 5},
+		{"Mars, early", driftedMarsCoast, 0.05, kick, 30},
+		{"Mars, late", driftedMarsCoast, 0.8, kick, 30},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, target := tc.coast(t, tc.frac, tc.kick)
+			c := w.ActiveCraft()
+			planned := c.Nodes[len(c.Nodes)-1]
+			if !w.HasRefinablePlan() {
+				t.Fatal("HasRefinablePlan on a coast: want true")
+			}
+			corr, arr, err := w.RefinePlan()
+			if err != nil {
+				t.Fatalf("RefinePlan: %v", err)
+			}
+			if len(c.Nodes) != 2 || c.Nodes[0].Mode != spacecraft.BurnVector || c.Nodes[0].DV != corr {
+				t.Fatalf("want the correction then the arrival, got %+v", c.Nodes)
+			}
+			if corr > tc.maxDv {
+				t.Errorf("correction %.1f m/s, want at most %.0f", corr, tc.maxDv)
+			}
+			if a := c.Nodes[1]; a.ID != planned.ID || a.DV != arr || a.Mode != planned.Mode {
+				t.Errorf("arrival burn %+v, want the planned one re-sized to %.1f", a, arr)
+			}
+			at := c.Nodes[0].TriggerTime.Sub(w.Clock.SimTime)
+			post, _ := physics.KeplerStep(c.State, c.Primary.GravitationalParameter(), at.Seconds())
+			post.V = post.V.Add(c.Nodes[0].BurnDirUnit.Scale(corr))
+			left := c.Nodes[1].TriggerTime.Sub(c.Nodes[0].TriggerTime)
+			enc, ok := w.scanTargetEncounter(post, c.Primary, target, c.Nodes[0].TriggerTime, left.Seconds()*1.2)
+			want := target.RadiusMeters() + 200e3
+			t.Logf("correction %.1f, arrival %.0f m/s, closest %.0f km (want %.0f), arrival moved %v",
+				corr, arr, enc.Dist/1e3, want/1e3, c.Nodes[1].TriggerTime.Sub(planned.TriggerTime).Round(time.Second))
+			if !ok || !enc.EntersSOI || math.Abs(enc.Dist-want) > 0.05*want {
+				t.Errorf("closest approach %.0f km (ok %v), want %.0f within 5%%", enc.Dist/1e3, ok, want/1e3)
+			}
+			if d := c.Nodes[1].TriggerTime.Sub(planned.TriggerTime).Abs(); d > planned.TriggerTime.Sub(w.Clock.SimTime)/50 {
+				t.Errorf("arrival moved %v, want the planned time kept", d)
+			}
+		})
+	}
+}
+
+// TestRefinedMoonCoastFliesToTheCaptureRadius flies the [R] correction and the
+// coast through the real sim path.
+func TestRefinedMoonCoastFliesToTheCaptureRadius(t *testing.T) {
+	w, moon := driftedMoonCoast(t, 0.3, orbital.Vec3{X: 6, Y: 6, Z: 5})
+	c := w.ActiveCraft()
+	if _, _, err := w.RefinePlan(); err != nil {
 		t.Fatalf("RefinePlan: %v", err)
 	}
-	if arr <= 0 {
-		t.Errorf("refined arrival Δv = %.3f, want > 0", arr)
+	if _, ok := tickUntil(w, 5_000_000, func() bool { return len(c.Nodes) == 1 && c.ActiveBurn == nil }); !ok {
+		t.Fatalf("correction never flown: %d burns pending", len(c.Nodes))
 	}
-	if corr < 0 {
-		t.Errorf("correction Δv = %.3f, want ≥ 0", corr)
+	if !w.EngageAutoWarp() {
+		t.Fatal("Auto-Warp refused the arrival")
 	}
-	// RefinePlan ran Lambert with the same (r_craft ≈ Earth_now, r_mars_at_arrival,
-	// tof = 30+260 days − 0) geometry as PlanTransferAt, so arrival Δv
-	// should match exactly (same Lambert inputs → same Lambert v2).
-	if math.Abs(arr-origArr)/origArr > 1e-4 {
-		t.Errorf("refined arrival Δv = %.3f m/s, original = %.3f m/s (rel diff %.2e)",
-			arr, origArr, math.Abs(arr-origArr)/origArr)
+	if _, ok := tickUntil(w, 5_000_000, func() bool { return c.ActiveBurn != nil }); !ok {
+		t.Fatal("capture never lit")
 	}
-	if len(w.ActiveCraft().Nodes) != origNodeCount+1 {
-		t.Errorf("node count after refine = %d, want %d (orig + correction)",
-			len(w.ActiveCraft().Nodes), origNodeCount+1)
+	want := moon.RadiusMeters() + 200e3
+	if c.Primary.ID != moon.ID {
+		t.Fatalf("capture lit around %s, want the Moon", c.Primary.ID)
+	}
+	pe := orbital.ElementsFromState(c.State.R, c.State.V, moon.GravitationalParameter()).Periapsis()
+	t.Logf("closest point at the capture burn: %.0f km, want %.0f", pe/1e3, want/1e3)
+	if math.Abs(pe-want) > 0.15*want {
+		t.Errorf("flown closest point %.0f km, want %.0f within 15%%", pe/1e3, want/1e3)
+	}
+}
+
+// TestRefinePlanRefusesBeforeTheCoast (#1247): before the departure is flown,
+// while it burns, and inside the departure planet's SOI, [R] says why and
+// changes nothing. It used to light a 7,720 m/s burn after [H] for the Moon.
+func TestRefinePlanRefusesBeforeTheCoast(t *testing.T) {
+	plan := func(name string) *World {
+		w := mustWorld(t)
+		for i, b := range w.System().Bodies {
+			if b.EnglishName != name {
+				continue
+			}
+			var err error
+			if name == "Mars" {
+				_, err = w.PlanTransferAt(i, 0, 260, TransferOptions{})
+			} else {
+				_, err = w.PlanTransfer(i)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		return w
+	}
+	burning := plan("Moon")
+	burning.ActiveCraft().Nodes = burning.ActiveCraft().Nodes[1:]
+	burning.ActiveCraft().ActiveBurn = &ActiveBurn{}
+	leaving := plan("Mars")
+	leaving.ActiveCraft().Nodes = leaving.ActiveCraft().Nodes[1:]
+	for _, tc := range []struct {
+		name, want string
+		w          *World
+	}{
+		{"Moon plan", "departure burn not flown", plan("Moon")},
+		{"Mars plan", "departure burn not flown", plan("Mars")},
+		{"departure burning", "departure burn not flown", burning},
+		{"still near Earth", "still in Earth's SOI", leaving},
+	} {
+		before := append([]ManeuverNode(nil), tc.w.ActiveCraft().Nodes...)
+		_, _, err := tc.w.RefinePlan()
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("%s: got %v, want %q", tc.name, err, tc.want)
+		}
+		if !reflect.DeepEqual(before, tc.w.ActiveCraft().Nodes) || tc.w.HasRefinablePlan() {
+			t.Errorf("%s: a refused [R] changed the plan or reads as available", tc.name)
+		}
 	}
 }
 
@@ -1821,23 +1926,7 @@ func TestRefinePlanUpdatesArrivalAfterPlanTransferAt(t *testing.T) {
 // index) while the buggy forward search would hit the decoy first. The
 // decoy must come out untouched.
 func TestRefinePlanRewritesSelectedArrivalNotKeyCollision(t *testing.T) {
-	w := mustWorld(t)
-	sys := w.System()
-	marsIdx := -1
-	for i, b := range sys.Bodies {
-		if b.EnglishName == "Mars" {
-			marsIdx = i
-			break
-		}
-	}
-	if marsIdx < 0 {
-		t.Skip("Mars not in loaded Sol system")
-	}
-	mars := sys.Bodies[marsIdx]
-
-	if _, err := w.PlanTransferAt(marsIdx, 0, 260, TransferOptions{}); err != nil {
-		t.Fatalf("PlanTransferAt: %v", err)
-	}
+	w, mars := driftedMarsCoast(t, 0.5, orbital.Vec3{X: 5})
 
 	// Locate the real arrival node (PrimaryID == mars) and record its key.
 	var arrTT time.Time
@@ -1850,7 +1939,7 @@ func TestRefinePlanRewritesSelectedArrivalNotKeyCollision(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("no mars-arrival node after PlanTransferAt")
+		t.Fatalf("no mars-arrival node on the coast")
 	}
 
 	// Decoy: same (TriggerTime, mars) key, distinctive DV + long duration.

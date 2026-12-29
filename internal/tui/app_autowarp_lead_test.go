@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -33,7 +33,7 @@ func TestGInsideTheLaunchWindowLeadRetrimsTheHeading(t *testing.T) {
 		t.Fatal("setup: Auto-Warp should have nothing to warp to inside the lead")
 	}
 
-	pressKey(a, 'G')
+	pressKey(a, ';')
 
 	gotDeg := (spacecraft.HeadingTrimDueEastRad + c.HeadingTrim) * 180 / math.Pi
 	if want := math.Round(lw.HeadingDeg); math.Abs(gotDeg-want) > 1e-9 {
@@ -53,7 +53,7 @@ func TestGInsideTheLaunchWindowLeadRetrimsTheHeading(t *testing.T) {
 // With no target there is no window at all, and G keeps refusing.
 func TestGOffThePadStillRefusesWithNothingToWarpTo(t *testing.T) {
 	a, _ := padApp(t) // no target: no window
-	pressKey(a, 'G')
+	pressKey(a, ';')
 	if a.statusMsg != "auto-warp: no burn planned to warp to" {
 		t.Errorf("statusMsg = %q, want the no-burn refusal", a.statusMsg)
 	}
@@ -78,7 +78,7 @@ func TestBurnButtonInsideTheLaunchWindowLeadRetrimsTheHeading(t *testing.T) {
 		t.Fatal("setup: Launch View never computed a [»Burn] hit-test range")
 	}
 
-	a.Update(tea.MouseMsg{X: col, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: 0, Button: tea.MouseLeft})
 
 	gotDeg := (spacecraft.HeadingTrimDueEastRad + c.HeadingTrim) * 180 / math.Pi
 	if want := math.Round(lw.HeadingDeg); math.Abs(gotDeg-want) > 1e-9 {

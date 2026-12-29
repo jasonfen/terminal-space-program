@@ -745,6 +745,8 @@ func TestRecoveryRefusedNIsCheap(t *testing.T) {
 // time to an empty tank): held was 55,884 (LZ) and 45,707 kg (ship). Flights measured
 // lz 1x 1,458 (limit was 1,300), lz 10x 1,057 (was 700); closest solves at 10x 0.70
 // real s (limit was 1; the 0.25 rule solves sooner near an empty tank).
+// Re-pinned for #1176 (the climb flies the center of mass, 19 m over the engine
+// end): held was 46,532 (LZ) and 39,243 kg (ship); 10x did not move.
 func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 	slowTest(t)
 	lz, ship := RecoverPick{Mode: spacecraft.RecoverLZ}, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: 250}
@@ -757,8 +759,8 @@ func TestRecoveryReserveSolvesAreCheapAndSpaced(t *testing.T) {
 		held1x    float64 // the reserve before this change, kg
 		fixedHeld bool
 	}{
-		{"lz 1x", lz, 0, 1600, 46532, true}, {"ship 1x", ship, 0, 3400, 39243, true},
-		{"lz 10x", lz, 1, 1200, 46532, false}, {"ship 10x", ship, 1, 3400, 39243, false},
+		{"lz 1x", lz, 0, 1600, 46669, true}, {"ship 1x", ship, 0, 3400, 38142, true},
+		{"lz 10x", lz, 1, 1200, 46669, false}, {"ship 10x", ship, 1, 3400, 38142, false},
 	} {
 		st, w, c := climbTimed(t, "Falcon-9-Dragon", []RecoverPick{tc.pick}, tc.warp)
 		one[tc.name] = st.held
@@ -1675,12 +1677,14 @@ func TestRecoveryShipAutoSolvesAreCheap(t *testing.T) {
 // A climb that still lands says nothing, including 8.25, where a plan closed, was
 // lost and closed again (a flash on losing the plan would have lied there).
 // The flash is queued while the stage burns, not at the drop.
+// The last kick that flashes is an edge: scanned at 0.05 it was 7.00 until #1176
+// moved the climb to the center of mass (160 m higher at MECO), and is 6.95 since.
 func TestRecoveryNoWayHomeFlashesOnce(t *testing.T) {
 	slowTest(t)
 	for _, tc := range []struct {
 		kick float64
 		want int
-	}{{6.75, 1}, {7.0, 1}, {8.25, 0}, {8.5, 0}, {8.75, 0}, {9.0, 0}} { // a quarter second earlier than at 25.6 t empty
+	}{{6.75, 1}, {6.95, 1}, {8.25, 0}, {8.5, 0}, {8.75, 0}, {9.0, 0}} { // a quarter second earlier than at 25.6 t empty
 		w, c := flatKickClimb(t, tc.kick, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoveryShipDefaultKm})
 		if n := len(w.PendingRecoveryEvents); n != tc.want {
 			t.Errorf("kick %.2f: %d flashes %v, want %d", tc.kick, n, w.PendingRecoveryEvents, tc.want)
@@ -1692,27 +1696,46 @@ func TestRecoveryNoWayHomeFlashesOnce(t *testing.T) {
 	}
 }
 
-// The never-closed flash fires once the tank holds less than margin + pad (3.5 t),
-// not at the equal case: 0.35 t and 35 t both passed the flown table above.
+// The flash fires once the tank holds less than margin + pad (3.5 t), not at the
+// equal case, and whatever the solver last said: no plan ever, a plan lost, or a
+// plan or a three-engine line still standing (#1039: those burned dry silently).
+// Under the floor the badge no longer says a landing works.
 func TestRecoveryNoWayHomeFlashThreshold(t *testing.T) {
 	limit := BoostbackFuelMarginKg + RecoveryPadKg
-	for _, tc := range []struct {
-		fuel float64
-		want int
-	}{{limit - 1, 1}, {limit, 0}, {limit + 1, 0}} {
-		w, c := flatKickClimb(t, 7.0, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoveryShipDefaultKm})
-		rt := w.recoveryRTFor(c)
-		rt.flashed, rt.seenFeasible, rt.haveCut, rt.lost, rt.three = false, false, false, false, threeEngineLine{}
-		rt.noPlanErr, rt.nextSolve = errors.New("no plan"), w.Clock.SimTime.Add(time.Hour)
-		w.PendingRecoveryEvents = nil
-		if c.ManualBurn == nil {
+	w, c := flatKickClimb(t, 7.0, RecoverPick{Mode: spacecraft.RecoverShip, ShipKm: RecoveryShipDefaultKm})
+	rt := w.recoveryRTFor(c)
+	c.DecouplePlan = nil
+	for _, st := range []struct {
+		name  string
+		set   func()
+		words string
+		works bool // above the floor
+	}{
+		{"no plan ever", func() { rt.noPlanErr = errors.New("no plan") }, "no plan", false},
+		{"plan lost", func() { rt.seenFeasible, rt.haveCut, rt.lost, rt.lostErr = true, true, true, errors.New("lost it") }, "lost it", false},
+		{"plan stands", func() { rt.seenFeasible, rt.haveCut, rt.slack = true, true, 50000 }, "under the landing reserve", true},
+		{"three-engine line stands", func() { rt.three.have, rt.three.slack, rt.noPlanErr = true, 50000, errors.New("no plan") }, "under the landing reserve", true},
+	} {
+		for _, tc := range []struct {
+			fuel float64
+			want int
+		}{{limit - 1, 1}, {limit, 0}, {limit + 1, 0}} {
+			*rt = recoveryRuntime{at: w.Clock.SimTime, nextSolve: w.Clock.SimTime.Add(time.Hour)}
+			rt.three.at = w.Clock.SimTime
+			st.set()
+			w.PendingRecoveryEvents = nil
 			c.ManualBurn = &spacecraft.ManualBurn{StartTime: w.Clock.SimTime}
-		}
-		c.DecouplePlan = nil
-		c.Stages[0].FuelMass = tc.fuel
-		w.recoveryCutoff(c, w.Clock.BaseStep)
-		if n := len(w.PendingRecoveryEvents); n != tc.want {
-			t.Errorf("tank %.0f kg: %d flashes, want %d", tc.fuel, n, tc.want)
+			c.Stages[0].FuelMass = tc.fuel
+			if got := w.RecoveryLandingWorks(c); got != (st.works && tc.want == 0) {
+				t.Errorf("%s, tank %.0f kg: landing works %v", st.name, tc.fuel, got)
+			}
+			w.recoveryCutoff(c, w.Clock.BaseStep)
+			w.recoveryCutoff(c, w.Clock.BaseStep) // once, not each tick
+			if n := len(w.PendingRecoveryEvents); n != tc.want {
+				t.Errorf("%s, tank %.0f kg: %d flashes, want %d", st.name, tc.fuel, n, tc.want)
+			} else if n == 1 && w.PendingRecoveryEvents[0].Refusal != st.words {
+				t.Errorf("%s: flash says %q, want %q", st.name, w.PendingRecoveryEvents[0].Refusal, st.words)
+			}
 		}
 	}
 }

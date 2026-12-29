@@ -47,6 +47,10 @@ func stackOf(v *VAB, at int, parts ...string) {
 
 func typeText(v *VAB, s string) {
 	for _, r := range s {
+		if r == ' ' {
+			v.HandleKey(KeySpace) // as the app sends the space bar
+			continue
+		}
 		v.HandleKey(string(r))
 	}
 }
@@ -264,9 +268,9 @@ func TestVABSaveSubassemblyRoundTrip(t *testing.T) {
 	}
 }
 
-// Saving over an existing name asks first, on a card that asks twice; the card
-// says when it replaces a built-in.
-func TestVABSaveOverNameAsksTwice(t *testing.T) {
+// Saving over an existing name asks first, on a card that opens on keep it; the
+// card says when it replaces a built-in.
+func TestVABSaveOverNameAsksOnce(t *testing.T) {
 	v := subVAB(t)
 	stackOf(v, 0, "relay-comsat")
 	v.HandleKey("S")
@@ -283,22 +287,15 @@ func TestVABSaveOverNameAsksTwice(t *testing.T) {
 		t.Fatal("replaced before the card was answered")
 	}
 	v.HandleKey("y")
-	if c := v.ActiveCard(); c == nil || !c.Confirming() || !strings.Contains(c.Render(), "yes, replace") {
-		t.Fatal("first y did not move to the second step")
-	}
-	if subs, _ := spacecraft.ListSubassemblies(); subs[0].Shipped() == false {
-		t.Fatal("replaced on the first press")
-	}
-	v.HandleKey("y")
 	if v.ActiveCard() != nil || v.mode != vabModeBuild {
-		t.Errorf("card still up after the second y (mode %v)", v.mode)
+		t.Errorf("card still up after y (mode %v)", v.mode)
 	}
 	subs, _ := spacecraft.ListSubassemblies()
 	if subs[0].ID() != "comsat" || subs[0].Shipped() {
 		t.Errorf("user Comsat did not replace the shipped one: %+v", subs[0].Loadout)
 	}
 
-	// esc on the first step keeps the old block.
+	// esc keeps the old block.
 	stackOf(v, 0, "relay-comsat", "relay-comsat")
 	v.HandleKey("S")
 	typeText(v, "Comsat")
@@ -328,7 +325,7 @@ func TestVABSaveRefusals(t *testing.T) {
 }
 
 // o lists the player's blocks under SUBASSEMBLIES (not the shipped three), x
-// opens the delete card (asks twice), enter opens one as a vehicle.
+// opens the delete card, enter opens one as a vehicle.
 func TestVABOpenListsSubassembliesAndDeletes(t *testing.T) {
 	v := subVAB(t)
 	stackOf(v, 0, "relay-comsat", "relay-comsat")
@@ -352,14 +349,13 @@ func TestVABOpenListsSubassembliesAndDeletes(t *testing.T) {
 	if c == nil || !strings.Contains(c.Render(), "Delete subassembly 'Comsat x2'?") {
 		t.Fatalf("x opened no subassembly delete card")
 	}
-	v.HandleKey("y")
 	if subs, _ := spacecraft.ListSubassemblies(); len(subs) != 11 {
-		t.Fatalf("deleted on the first y: %d blocks", len(subs))
+		t.Fatalf("deleted before the answer: %d blocks", len(subs))
 	}
 	v.HandleKey("y")
 	subs, _ := spacecraft.ListSubassemblies()
 	if len(subs) != 10 {
-		t.Errorf("blocks after the second y = %d, want the 10 shipped", len(subs))
+		t.Errorf("blocks after y = %d, want the 10 shipped", len(subs))
 	}
 	for _, it := range v.palette {
 		if it.subassemblyID == "comsat-x2" {
@@ -510,7 +506,7 @@ func TestVABSubassemblyRowsInF1AndDocs(t *testing.T) {
 	rows := map[string]string{}
 	for _, sec := range helpSections {
 		if sec.header == "VEHICLE ASSEMBLY (VAB)" {
-			for _, r := range sec.rows {
+			for _, r := range sec.rows() {
 				rows[r[0]] = r[1]
 			}
 		}
@@ -537,7 +533,7 @@ func TestVABBuiltInRowsInF1AndDocs(t *testing.T) {
 	rows := map[string]string{}
 	for _, sec := range helpSections {
 		if sec.header == "VEHICLE ASSEMBLY (VAB)" {
-			for _, r := range sec.rows {
+			for _, r := range sec.rows() {
 				rows[r[0]] = r[1]
 			}
 		}

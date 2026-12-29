@@ -20,10 +20,10 @@ func TestFlashSetsOneLifetime(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	before := time.Now()
-	a.flash("node 1 burned — 3054 m/s, 2 remaining")
+	a.flash("node 1 burned, 3054 m/s, 2 remaining")
 	after := time.Now()
 
-	if a.statusMsg != "node 1 burned — 3054 m/s, 2 remaining" {
+	if a.statusMsg != "node 1 burned, 3054 m/s, 2 remaining" {
 		t.Errorf("statusMsg = %q", a.statusMsg)
 	}
 	wantMin := before.Add(flashLifetime)

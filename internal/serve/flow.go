@@ -3,9 +3,10 @@ package serve
 import (
 	"errors"
 	"strings"
+	"unicode"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
 )
@@ -49,7 +50,19 @@ func (m guestFlow) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.size = v
 		return m, nil
-	case tea.KeyMsg:
+	case tea.PasteMsg:
+		// An invite code or a handle is usually pasted; a paste never answers the card.
+		if !m.declined && (m.phase == phaseCode || m.phase == phaseHandle) {
+			for _, r := range v.Content {
+				if unicode.IsControl(r) {
+					continue // a copied line break is the Enter key
+				}
+				next, _ := m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+				m = next.(guestFlow)
+			}
+			return m, nil
+		}
+	case tea.KeyPressMsg:
 		if m.declined {
 			return m, tea.Quit // any key after the help text disconnects
 		}
@@ -69,7 +82,7 @@ func (m guestFlow) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m guestFlow) updateCard(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m guestFlow) updateCard(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch k.String() {
 	case "y", "Y":
 		m.phase = phaseCode
@@ -84,13 +97,13 @@ func (m guestFlow) updateCard(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m guestFlow) updateCode(k tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch k.Type {
-	case tea.KeyEnter:
+func (m guestFlow) updateCode(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case k.Code == tea.KeyEnter || k.Code == tea.KeyKpEnter:
 		code := string(m.input)
 		inv, err := m.store.Peek(code)
 		if err != nil {
-			m.errMsg = "unknown or already-used code — check with your host"
+			m.errMsg = "unknown or already-used code: check with your host"
 			m.input = nil
 			return m, nil
 		}
@@ -99,13 +112,13 @@ func (m guestFlow) updateCode(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.phase = phaseHandle
 		m.input = []rune(inv.Handle) // pre-bound handle, editable
 		return m, nil
-	case tea.KeyBackspace:
+	case k.Code == tea.KeyBackspace:
 		if len(m.input) > 0 {
 			m.input = m.input[:len(m.input)-1]
 		}
 		return m, nil
-	case tea.KeyRunes:
-		for _, r := range k.Runes {
+	case k.Text != "":
+		for _, r := range k.Text {
 			if len(m.input) < 16 {
 				m.input = append(m.input, r)
 			}
@@ -115,9 +128,9 @@ func (m guestFlow) updateCode(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m guestFlow) updateHandle(k tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch k.Type {
-	case tea.KeyEnter:
+func (m guestFlow) updateHandle(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case k.Code == tea.KeyEnter || k.Code == tea.KeyKpEnter:
 		p, err := m.store.Enroll(m.code, m.fp, string(m.input))
 		if err != nil {
 			m.errMsg = err.Error()
@@ -142,13 +155,13 @@ func (m guestFlow) updateHandle(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.onEnroll(p.Handle)
 		}
 		return m.startGame()
-	case tea.KeyBackspace:
+	case k.Code == tea.KeyBackspace:
 		if len(m.input) > 0 {
 			m.input = m.input[:len(m.input)-1]
 		}
 		return m, nil
-	case tea.KeyRunes:
-		for _, r := range k.Runes {
+	case k.Text != "":
+		for _, r := range k.Text {
 			if len(m.input) < 24 {
 				m.input = append(m.input, r)
 			}
@@ -166,7 +179,13 @@ func (m guestFlow) startGame() (tea.Model, tea.Cmd) {
 	return game, tea.Batch(initCmd, sizeCmd)
 }
 
-func (m guestFlow) View() string {
+func (m guestFlow) View() tea.View {
+	v := tea.NewView(m.viewString())
+	v.AltScreen = true
+	return v
+}
+
+func (m guestFlow) viewString() string {
 	if m.declined {
 		return strings.Join([]string{
 			"",
@@ -176,7 +195,7 @@ func (m guestFlow) View() string {
 			"    (JetBrains Mono, Fira Code, Menlo, and most Nerd Fonts work)",
 			"  · make sure your terminal advertises color: TERM=xterm-256color",
 			"",
-			"  Reconnect when ready — press any key to disconnect.",
+			"  Reconnect when ready: press any key to disconnect.",
 			"",
 		}, "\n")
 	}
@@ -184,7 +203,7 @@ func (m guestFlow) View() string {
 	case phaseCode:
 		lines := []string{
 			"",
-			"  TERMINAL SPACE PROGRAM — join session",
+			"  TERMINAL SPACE PROGRAM: join session",
 			"",
 			"  invite code: " + string(m.input) + "▌",
 			"",
@@ -197,7 +216,7 @@ func (m guestFlow) View() string {
 	case phaseHandle:
 		lines := []string{
 			"",
-			"  TERMINAL SPACE PROGRAM — join session",
+			"  TERMINAL SPACE PROGRAM: join session",
 			"",
 			"  your handle: " + string(m.input) + "▌",
 			"",
@@ -205,7 +224,7 @@ func (m guestFlow) View() string {
 		if m.errMsg != "" {
 			lines = append(lines, "  "+m.errMsg, "")
 		}
-		lines = append(lines, "  (edit if you like — enter to join, esc to disconnect)")
+		lines = append(lines, "  (edit if you like: enter to join, esc to disconnect)")
 		return strings.Join(lines, "\n")
 	}
 	// phaseCard — the terminal capability check (v0.27 S2): braille
@@ -216,7 +235,7 @@ func (m guestFlow) View() string {
 	}
 	return strings.Join([]string{
 		"",
-		"  TERMINAL SPACE PROGRAM — connection check",
+		"  TERMINAL SPACE PROGRAM: connection check",
 		"",
 		"  braille:  ⠁⠃⠇⡇⣇⣧⣷⣿⣷⣧⣇⡇⠇⠃⠁   (should be a smooth ramp of dots)",
 		"  colors:   " + strings.Join(swatches, " ") + "   (should be six distinct colors)",

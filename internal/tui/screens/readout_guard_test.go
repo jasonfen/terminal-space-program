@@ -148,13 +148,13 @@ var funcDeclRe = regexp.MustCompile(`^func (?:\([^)]*\) )?(\w+)`)
 // ispExceptionFuncs is the allowlist of functions where `%.0fs` is
 // specific impulse, keyed "basename.go:funcName" (not a line number, which
 // moved twice in one batch, #694; not a trailing comment, which any line
-// could carry). Real sites: vab_render.go's stage header and spawn.go's
+// could carry). Real sites: vab_render.go's stage header and spawn_page.go's
 // stackLines (two per-stage engine summaries), each passing a `.Isp` field
 // as the format argument on the same line. Update this map, not
 // isIspException, when a real Isp call site moves or a new one is added.
 var ispExceptionFuncs = map[string]bool{
-	"vab_render.go:stageHeaderLine": true,
-	"spawn.go:stackLines":           true,
+	"vab_render.go:stageHeaderLines": true,
+	"spawn_page.go:renderStack":      true,
 }
 
 // isIspException reports whether a `%.0fs` hit at path:lineNo is

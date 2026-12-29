@@ -56,6 +56,8 @@ func newPortPair(t *testing.T, partA, partB string, gapM, relMS, tiltDeg float64
 	// B's port sits gapM ahead of A's port.
 	bR := pa.Add(axis.Scale(gapM)).Sub(bAxis.Scale(offsetB))
 	b.State = physics.StateVector{R: bR, V: v.Sub(axis.Scale(relMS)), M: b.TotalMass()}
+	PlaceEngineEnd(a, r) // r and bR are engine ends (#1176)
+	PlaceEngineEnd(b, bR)
 
 	w.Crafts = []*spacecraft.Spacecraft{a, b}
 	w.ActiveCraftIdx = 0
@@ -96,12 +98,12 @@ func TestDockPortlessPairNeverDocks(t *testing.T) {
 // The composite stays where the lead's hull was: no mass-centroid jump.
 func TestDockCompositeKeepsLeadPosition(t *testing.T) {
 	p := newPortPair(t, "rcs-tug", "ntr-tug", 0.3, 0, 0)
-	lead := p.a.State.R
+	lead := p.a.EngineEnd()
 	p.w.DockCrafts(0, 1)
 	if len(p.w.Crafts) != 1 {
 		t.Fatalf("DockCrafts left %d vessels", len(p.w.Crafts))
 	}
-	if d := p.w.Crafts[0].State.R.Sub(lead).Norm(); d > 1e-6 {
+	if d := p.w.Crafts[0].EngineEnd().Sub(lead).Norm(); d > 1e-6 {
 		t.Errorf("composite moved %.3f m from the lead's position (centroid jump)", d)
 	}
 }
@@ -293,8 +295,9 @@ func placePortToPort(a, b *spacecraft.Spacecraft, gapM float64) {
 	}
 	b.CurrentAttitudeDir = axis.Scale(-1)
 	b.SlewRateDegPerSec = 1e-9 // hold the facing: a SAS slew to the default would turn it away
-	b.State.R = a.State.R.Add(axis.Scale(noseEdge(a.Stages) + gapM + noseEdge(b.Stages)))
+	Recenter(a)
 	b.State.V = a.State.V
+	PlaceEngineEnd(b, a.EngineEnd().Add(axis.Scale(noseEdge(a.Stages)+gapM+noseEdge(b.Stages))))
 }
 
 // startsMagnet runs one dock scan and reports whether it began a capture,

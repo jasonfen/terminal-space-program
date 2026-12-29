@@ -5,24 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/physics"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
-
-// forceTrueColour pins the lipgloss profile for the test and restores the
-// ambient one (go test is not a TTY, so every style renders colourless
-// otherwise and a colour assertion is vacuous).
-func forceTrueColour(t *testing.T) {
-	t.Helper()
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
-}
 
 // warnMarkerTheme gives Warning a colour no other style in the theme
 // uses, so its escape code in a row means "this row rendered Warning".
@@ -53,37 +42,40 @@ func focusRow(t *testing.T, m *Maneuver, n int) {
 	}
 }
 
-// TestPlannerDvAndThrottleRowsShowFocus (#585): mode, fire-at and
-// iterate render in Warning when focused; the two number rows used to
-// give no cue at all.
+// TestPlannerDvAndThrottleRowsShowFocus (#585): the focused row, number rows
+// included, wears the one cursor; ‹ › only where ←/→ step the value, and a
+// typed value sits in the column the others do.
 func TestPlannerDvAndThrottleRowsShowFocus(t *testing.T) {
-	forceTrueColour(t)
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := NewManeuver(warnMarkerTheme())
 	m.ResetEditing()
-
-	// Instrument check: a focused mode row does carry the Warning code.
-	focusRow(t, m, 0)
-	if r := rowContaining(m.Render(w, 140, 40, 0), "mode:"); !strings.Contains(r, warnEsc) {
-		t.Fatalf("instrument cannot see Warning on the focused mode row: %q", r)
+	labels := []string{"Mode ", "Fire at ", "Δv  ", "Throttle ", "Iterate "}
+	for focus := range labels {
+		focusRow(t, m, focus)
+		out := m.Render(w, 140, 40)
+		for i, label := range labels {
+			r := stripANSI(rowContaining(out, "  "+label))
+			if r == "" {
+				r = stripANSI(rowContaining(out, "▸ "+label))
+			}
+			if got := strings.Contains(r, "▸ "+label); got != (i == focus) {
+				t.Errorf("focus %d: %s row cursor = %v: %q", focus, label, got, r)
+			}
+			if got, want := strings.Contains(r, "‹ "), i == focus && i != 2 && i != 3; got != want {
+				t.Errorf("focus %d: %s row ‹ › = %v, want %v: %q", focus, label, got, want, r)
+			}
+		}
 	}
-
-	for _, tc := range []struct {
-		focus int
-		label string
-		other string
-	}{{2, "Δv:", "throttle:"}, {3, "throttle:", "Δv:"}} {
-		focusRow(t, m, tc.focus)
-		out := m.Render(w, 140, 40, 0)
-		if r := rowContaining(out, tc.label); !strings.Contains(r, warnEsc) {
-			t.Errorf("focused %s row shows no Warning cue: %q", tc.label, r)
-		}
-		if r := rowContaining(out, tc.other); strings.Contains(r, warnEsc) {
-			t.Errorf("unfocused %s row carries the Warning cue: %q", tc.other, r)
-		}
+	valueAt := func(label, value string) int {
+		r := stripANSI(rowContaining(m.Render(w, 140, 40), label))
+		return lipgloss.Width(r[:strings.Index(r, value)])
+	}
+	focusRow(t, m, 0)
+	if a, b := valueAt("Δv  ", "100"), valueAt("Iterate ", "off"); a != b {
+		t.Errorf("typed Δv starts at cell %d, the other values at %d", a, b)
 	}
 }
 
@@ -99,7 +91,7 @@ func TestPlannerFooterNamesOnlyKeysThatAct(t *testing.T) {
 	m.ResetEditing()
 	footer := func(f int) string {
 		focusRow(t, m, f)
-		lines := strings.Split(strings.TrimRight(m.Render(w, 140, 40, 0), "\n"), "\n")
+		lines := strings.Split(strings.TrimRight(m.Render(w, 140, 40), "\n"), "\n")
 		return lines[len(lines)-1]
 	}
 	for _, f := range []int{0, 1} {
@@ -112,12 +104,12 @@ func TestPlannerFooterNamesOnlyKeysThatAct(t *testing.T) {
 		if strings.Contains(got, "[←/→]") || strings.Contains(got, "cycle") {
 			t.Errorf("focus %d (number row) footer names ←/→ cycle, which does nothing there: %q", f, got)
 		}
-		if !strings.Contains(got, "[enter]") || !strings.Contains(got, "[tab]") {
+		if !strings.Contains(got, "[enter]") || !strings.Contains(got, "[↑/↓] move") {
 			t.Errorf("focus %d footer lost the keys that always act: %q", f, got)
 		}
 	}
 	got := footer(4)
-	if strings.Contains(got, "cycle") || !strings.Contains(got, "[space]") {
+	if strings.Contains(got, "cycle") || !strings.Contains(got, "[←/→/space] toggle") {
 		t.Errorf("iterate footer should name [space]/[←/→] toggle, not cycle: %q", got)
 	}
 }
@@ -172,17 +164,17 @@ func TestApsisTriggerUndefinedOnCircularOrbit(t *testing.T) {
 
 		// Positive control: a clearly eccentric orbit is defined.
 		setOrbit(w, 1.05)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); strings.Contains(r, "undefined") {
+		if r := rowContaining(m.Render(w, 140, 40), "Fire at "); strings.Contains(r, "undefined") {
 			t.Errorf("%v on an eccentric orbit reads undefined: %q", ev, r)
 		}
 		// Circular: undefined.
 		setOrbit(w, 1.0)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); !strings.Contains(r, "(undefined)") {
+		if r := rowContaining(m.Render(w, 140, 40), "Fire at "); !strings.Contains(r, "(undefined)") {
 			t.Errorf("%v on a circular orbit should read (undefined): %q", ev, r)
 		}
 		// Just above the threshold (e ~ 2e-5) is defined again.
 		setOrbit(w, 1.00001)
-		if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); strings.Contains(r, "undefined") {
+		if r := rowContaining(m.Render(w, 140, 40), "Fire at "); strings.Contains(r, "undefined") {
 			t.Errorf("%v just above the threshold reads undefined: %q", ev, r)
 		}
 	}
@@ -191,7 +183,7 @@ func TestApsisTriggerUndefinedOnCircularOrbit(t *testing.T) {
 	m.ResetEditing()
 	selectFireAt(t, m, sim.TriggerNextAN)
 	setOrbit(w, 1.0)
-	if r := rowContaining(m.Render(w, 140, 40, 0), "fire at:"); strings.Contains(r, "undefined") {
+	if r := rowContaining(m.Render(w, 140, 40), "Fire at "); strings.Contains(r, "undefined") {
 		t.Errorf("AN row picked up the apsis rule: %q", r)
 	}
 }
@@ -217,19 +209,19 @@ func TestPlannerPreviewFollowsPlanCursor(t *testing.T) {
 			m.HandleKey(keyMsg("up"), c.Nodes)
 		}
 		m.dvInput.SetValue(draft)
-		m.Render(w, 140, 40, 0)
+		m.Render(w, 140, 40)
 		return m.canvas.String()
 	}
-	// cursor on node 0 (two ups from the new-node row), two different drafts.
-	a := canvasFor(2, "100")
-	b := canvasFor(2, "2500")
+	// cursor on node 0 (three ups from Mode), two different drafts.
+	a := canvasFor(3, "100")
+	b := canvasFor(3, "2500")
 	// Instrument check: the canvas does depend on the draft when the draft is what is shown.
 	onDraft := canvasFor(0, "100")
 	onDraft2 := canvasFor(0, "2500")
 	if onDraft == onDraft2 {
 		t.Fatal("instrument cannot see a draft change on the canvas")
 	}
-	otherPlan := canvasFor(1, "100")
+	otherPlan := canvasFor(2, "100")
 	if a == otherPlan {
 		t.Error("canvas does not distinguish the plan under the cursor: node 0 and node 1 draw the same")
 	}
@@ -254,7 +246,7 @@ func TestPlannerZeroDvDraftDrawsNoPlannedLine(t *testing.T) {
 		m.Resize(140, 36)
 		m.ResetEditing()
 		m.dvInput.SetValue(draft)
-		m.Render(w, 140, 40, 0)
+		m.Render(w, 140, 40)
 		return m.canvas.String()
 	}
 	zero, tiny, real := canvasFor("0"), canvasFor("0.0001"), canvasFor("300")

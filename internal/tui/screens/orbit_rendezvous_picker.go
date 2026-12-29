@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
@@ -209,7 +209,7 @@ func (v *OrbitView) buildRendezvousPickerChip() []string {
 		return nil
 	}
 	lines := []string{
-		v.theme.Primary.Render("RENDEZVOUS PLAN"),
+		v.theme.Title.Render("Rendezvous plan"),
 		fmt.Sprintf("  ← %s →", mp.place.String()),
 	}
 	if mp.ladderErr != nil {
@@ -218,13 +218,9 @@ func (v *OrbitView) buildRendezvousPickerChip() []string {
 		for _, l := range wrapChipText(mp.ladderErr.Error(), rendezvousPickerTextWidth) {
 			lines = append(lines, "  "+v.theme.Warning.Render(l))
 		}
-		return lines
+		return v.pickerKeys(lines, "[←/→] orbit  [esc] close")
 	}
 	for i, row := range mp.ladder.Rows {
-		marker := " "
-		if i == mp.rowIdx {
-			marker = ">"
-		}
 		// Rows were solved at ladder.SolvedAt; burn and wait count down
 		// from there as the clock runs while the pilot reads (G4 Q2).
 		var elapsed float64
@@ -246,22 +242,34 @@ func (v *OrbitView) buildRendezvousPickerChip() []string {
 			// many digits the contract's own precision rule gives a
 			// particular row's figure (TestRendezvousPickerChip_LadderColumnsAlign).
 			dvNum, dvUnit, _ := strings.Cut(readout.DeltaV(row.DV), " ")
-			body = fmt.Sprintf("%s %2d laps  burn %s  wait %s %5s %s", marker, row.Laps, padRightCells(burn, 7), padRightCells(wait, 6), dvNum, dvUnit)
+			body = fmt.Sprintf("%2d laps  burn %s  wait %s %5s %s", row.Laps, padRightCells(burn, 7), padRightCells(wait, 6), dvNum, dvUnit)
 		} else {
-			body = fmt.Sprintf("%s %2d laps  burn %s  wait %s (%s)", marker, row.Laps, padRightCells(burn, 7), padRightCells(wait, 6), rendezvousRowReason(row.Reason))
+			body = fmt.Sprintf("%2d laps  burn %s  wait %s (%s)", row.Laps, padRightCells(burn, 7), padRightCells(wait, 6), rendezvousRowReason(row.Reason))
 		}
-		if i == mp.rowIdx {
-			lines = append(lines, v.theme.Primary.Render(body))
-		} else if !row.Ok {
-			lines = append(lines, v.theme.Dim.Render(body))
-		} else {
-			lines = append(lines, body)
-		}
+		lines = append(lines, v.pickerRow(body, i == mp.rowIdx, !row.Ok))
 	}
 	if sel, ok := mp.selectedRow(); ok && sel.Ok {
 		lines = append(lines, fmt.Sprintf("  arriving ~%s", readout.Speed(sel.ArrivalSpeed)))
 	}
-	return lines
+	return v.pickerKeys(lines, "[←/→] orbit  [↑/↓] laps  [enter] plant  [esc] close")
+}
+
+// pickerRow is one row of a flight picker, a small card over the map (ADR
+// 0054, 0082): ▸ and the bright colour on the cursor's row, dim for a row
+// that cannot be flown.
+func (v *OrbitView) pickerRow(body string, on, dim bool) string {
+	switch {
+	case on:
+		return v.theme.Primary.Render("▸ " + body)
+	case dim:
+		return "  " + v.theme.Dim.Render(body)
+	}
+	return "  " + body
+}
+
+// pickerKeys ends a picker's card with its keys.
+func (v *OrbitView) pickerKeys(lines []string, keys string) []string {
+	return append(lines, "", v.theme.Footer.Render(keys))
 }
 
 // rendezvousPickerTextWidth is the widest a picker line may be so the bay's

@@ -2,6 +2,7 @@ package sim
 
 import (
 	"errors"
+	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"testing"
 )
 
@@ -24,7 +25,7 @@ func TestRendezvousReasonToErr_S1DistinctReasons(t *testing.T) {
 	}{
 		{"docked", ErrRendezvousAlreadyDocked},
 		{"orbit shape mismatch", ErrRendezvousShapeMismatch},
-		{"burn too large — use H/I/m", ErrRendezvousBurnTooLarge},
+		{planner.ReasonBurnTooLarge, ErrRendezvousBurnTooLarge},
 		{"burn drops periapsis unsafely", ErrRendezvousUnsafePeriapsis},
 		{"no improvement available", ErrRendezvousNoImprovement},
 	}

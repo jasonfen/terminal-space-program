@@ -76,8 +76,7 @@ func (b hullBlock) out(az float64) orbital.Vec3 {
 func buildTurnedHull(c *spacecraft.Spacecraft) turnedHull { return buildBurningHull(c, 1) }
 
 // buildBurningHull is buildTurnedHull with the flames at a share of their length.
-func buildBurningHull(c *spacecraft.Spacecraft, flame float64) turnedHull {
-	var h turnedHull
+func buildBurningHull(c *spacecraft.Spacecraft, flame float64) (h turnedHull) {
 	inf := math.Inf(1)
 	h.lo, h.hi = orbital.Vec3{X: inf, Y: inf}, orbital.Vec3{X: -inf, Y: -inf}
 	throttle := stageFlames(c)
@@ -87,6 +86,7 @@ func buildBurningHull(c *spacecraft.Spacecraft, flame float64) turnedHull {
 	if c.ChuteState == spacecraft.ChuteDeployed {
 		h.addCanopy(c.Stages)
 	}
+	defer h.shift(sim.HullBase(c)) // laid out from the engine end, drawn from the vessel position
 	lay, docked := sim.DockLayout(c)
 	if !docked {
 		h.addStack(c, c.Stages, 0, hullBlock{orbital.Vec3{X: -sim.DockPortTipInsetM()}, orbital.Vec3{X: 1}, orbital.Vec3{Y: 1}}, false, throttle)
@@ -108,6 +108,18 @@ func buildBurningHull(c *spacecraft.Spacecraft, flame float64) turnedHull {
 		h.rounds = append(h.rounds, hullRound{base: orbital.Vec3{X: s.PointU, Y: s.PointL}.Sub(ax.Scale(sim.DockSeamGapM / 2)), axis: ax, lenM: sim.DockSeamGapM, r0: r, r1: r, color: dockSeamColor(), glow: true})
 	}
 	return h
+}
+
+// shift moves every part u along the nose and l toward side-a.
+func (h *turnedHull) shift(u, l float64) {
+	d := orbital.Vec3{X: u, Y: l}
+	for i := range h.rounds {
+		h.rounds[i].base = h.rounds[i].base.Add(d)
+	}
+	for i := range h.plates {
+		h.plates[i].mid = h.plates[i].mid.Add(d)
+	}
+	h.lo, h.hi = h.lo.Add(d), h.hi.Add(d)
 }
 
 // stageFlames is the throttle of every burning stage, by its index in c.Stages.

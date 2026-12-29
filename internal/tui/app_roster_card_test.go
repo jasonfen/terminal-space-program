@@ -3,10 +3,12 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 )
@@ -19,7 +21,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		for _, c := range []struct {
 			name  string
-			key   tea.KeyMsg
+			key   tea.KeyPressMsg
 			title string
 			rows  []string
 		}{
@@ -31,7 +33,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 			a := rosterApp(t)
 			a.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 			a.Update(c.key)
-			out := a.View()
+			out := a.View().Content
 			if strings.Contains(out, "[y/n]") {
 				t.Errorf("%s %dx%d: [y/n] on screen", c.name, sz[0], sz[1])
 			}
@@ -62,7 +64,7 @@ func TestRosterAsksAreCardsOverTheDimmedRoster(t *testing.T) {
 func TestRosterCardSwallowsStrayKeys(t *testing.T) {
 	a := rosterApp(t)
 	a.Update(keyRunes("x"))
-	for _, k := range []tea.KeyMsg{keyRunes("q"), keyRunes("O"), keyRunes("t"), keyRunes("m"), keytest.Code(tea.KeyTab)} {
+	for _, k := range []tea.KeyPressMsg{keyRunes("q"), keyRunes("O"), keyRunes("t"), keyRunes("m"), keytest.Code(tea.KeyTab)} {
 		a.Update(k)
 		if a.active != screenSession {
 			t.Fatalf("%q left the roster under a card", k.String())
@@ -76,7 +78,7 @@ func TestRosterCardSwallowsStrayKeys(t *testing.T) {
 // cardRowClick clicks the card row whose label is label.
 func cardRowClick(t *testing.T, a *App, label string) {
 	t.Helper()
-	out := a.View()
+	out := a.View().Content
 	y := rowY(out, label)
 	if y < 0 {
 		t.Fatalf("no row %q on screen:\n%s", label, ansi.Strip(out))
@@ -86,30 +88,21 @@ func cardRowClick(t *testing.T, a *App, label string) {
 }
 
 func TestRosterCardRowsAreClickTargets(t *testing.T) {
-	a := rosterApp(t)
-	a.Update(keyRunes("x"))
-	cardRowClick(t, a, "kick and delete vessels")
-	card, ok := cardUp(a, "Kick pilot2?")
-	if !ok || !strings.Contains(card, "yes, kick and delete vessels") {
-		t.Fatalf("a click on the delete row did not move to its confirm step:\n%s", card)
-	}
-	// Clicking the way out closes the card and sends nothing.
-	cardRowClick(t, a, "cancel")
-	if _, ok := cardUp(a, "Kick pilot2?"); ok {
-		t.Error("clicking cancel left the card up")
+	for _, label := range []string{"kick and delete vessels", "cancel"} {
+		a := rosterApp(t)
+		a.Update(keyRunes("x"))
+		cardRowClick(t, a, label)
+		if _, ok := cardUp(a, "Kick pilot2?"); ok {
+			t.Errorf("clicking %q left the card up", label)
+		}
 	}
 }
 
 func TestRosterCardClickElsewhereIsSwallowed(t *testing.T) {
 	a := rosterApp(t)
 	a.Update(keyRunes("x"))
-	// The Title Row's [Back] button is a live click target on this screen:
-	// with a card up it must not fire (it would answer the card with esc).
 	a.View()
-	if a.backEnd <= a.backStart {
-		t.Fatalf("setup: no [Back] button recorded (%d..%d)", a.backStart, a.backEnd)
-	}
-	for _, p := range [][2]int{{a.backStart, 0}, {0, 0}, {2, 5}, {138, 20}, {70, 38}} {
+	for _, p := range [][2]int{{0, 0}, {2, 5}, {138, 20}, {70, 38}} {
 		mouseClick(a, p[0], p[1])
 		if a.active != screenSession {
 			t.Fatalf("click at %v left the roster", p)
@@ -123,7 +116,7 @@ func TestRosterCardClickElsewhereIsSwallowed(t *testing.T) {
 // ADR 0054 slice D wired the seam: each roster answer reaches the serve
 // wrapper as its own admin command (the purge flag travels with the kick).
 func TestRosterAnswersMapOntoTheServerSeam(t *testing.T) {
-	run := func(keys ...tea.KeyMsg) tea.Msg {
+	run := func(keys ...tea.KeyPressMsg) tea.Msg {
 		a := rosterApp(t)
 		var cmd tea.Cmd
 		for _, k := range keys {
@@ -141,7 +134,39 @@ func TestRosterAnswersMapOntoTheServerSeam(t *testing.T) {
 			t.Errorf("%s sent %#v, want kind %v purge %v for pilot2", name, msg, kind, purge)
 		}
 	}
-	want("x,y,y", run(keyRunes("x"), keyRunes("y"), keyRunes("y")), screens.SessionCmdKick, false)
-	want("kick and delete", run(keyRunes("x"), keytest.Code(tea.KeyDown), enterKey(), keytest.Code(tea.KeyUp), enterKey()), screens.SessionCmdKick, true)
-	want("d,y,y", run(keyRunes("d"), keyRunes("y"), keyRunes("y")), screens.SessionCmdDisconnect, false)
+	want("x,y", run(keyRunes("x"), keyRunes("y")), screens.SessionCmdKick, false)
+	want("kick and delete", run(keyRunes("x"), keytest.Code(tea.KeyUp), enterKey()), screens.SessionCmdKick, true)
+	want("d,y", run(keyRunes("d"), keyRunes("y")), screens.SessionCmdDisconnect, false)
+}
+
+// The wheel moves the Multiplayer cursor (not under a card), and a paused page
+// still redraws when the slate changes on a tick.
+func TestRosterWheelAndLiveRedraw(t *testing.T) {
+	a := rosterApp(t) // cursor on pilot2
+	marked := func(name string) bool {
+		for _, ln := range strings.Split(ansi.Strip(a.View().Content), "\n") {
+			if strings.Contains(ln, "▸") && strings.Contains(ln, name) {
+				return true
+			}
+		}
+		return false
+	}
+	a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	if !marked("jason") {
+		t.Error("wheel up did not move the cursor")
+	}
+	a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	a.Update(keyRunes("x"))
+	a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	a.Update(keytest.Code(tea.KeyEsc))
+	if !marked("pilot2") {
+		t.Error("wheel moved the cursor under a card")
+	}
+	a.world.Clock.Paused = true
+	a.View()
+	a.world.Session.Players[1].Handle = "renamed"
+	a.Update(sim.TickMsg(time.Now()))
+	if !marked("renamed") {
+		t.Error("a changed slate was not redrawn on a paused page")
+	}
 }

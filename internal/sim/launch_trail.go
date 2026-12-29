@@ -77,7 +77,7 @@ func (w *World) maybeSampleLaunchTrail() {
 // returned SampledAt is the current sim-time stamp so the renderer
 // can later judge sample age for fading / culling.
 func craftBodyFixedSample(w *World, c *spacecraft.Spacecraft) TrailPoint {
-	r := c.State.R
+	r := c.EngineEnd()
 	rMag := r.Norm()
 	altM := rMag - c.Primary.RadiusMeters()
 	var unit render.Vec3

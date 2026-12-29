@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -38,7 +38,7 @@ func TestEndFlightRefusesLiveVessel(t *testing.T) {
 	}
 	c.Crashed = false
 
-	pressKey(a, 'E')
+	pressKey(a, 'N')
 
 	if cardKindUp(a, cardEndFlight) {
 		t.Fatal("[E] armed the end-flight confirm on a live vessel")
@@ -62,7 +62,7 @@ func TestEndFlightArmsConfirmForCrashedVessel(t *testing.T) {
 	}
 	c.Crashed = true
 
-	pressKey(a, 'E')
+	pressKey(a, 'N')
 
 	if !cardKindUp(a, cardEndFlight) {
 		t.Fatal("[E] on a crashed vessel did not arm the end-flight confirm")
@@ -81,7 +81,7 @@ func TestEndFlightRefusesNoVessel(t *testing.T) {
 	a.world.Crafts = nil
 	a.world.ActiveCraftIdx = 0
 
-	pressKey(a, 'E')
+	pressKey(a, 'N')
 
 	if cardKindUp(a, cardEndFlight) {
 		t.Fatal("[E] armed the end-flight confirm with no active craft")
@@ -105,7 +105,7 @@ func TestPlanRendezvousRefusesCraftNotVisible(t *testing.T) {
 		t.Fatal("test setup: craft is still visible after CycleSystem")
 	}
 
-	pressKey(a, 'K')
+	pressPlan(a, 'k')
 
 	if a.statusMsg != "rendezvous: vessel not in this system" {
 		t.Errorf("statusMsg = %q, want %q", a.statusMsg, "rendezvous: vessel not in this system")
@@ -120,16 +120,16 @@ func TestPlanRendezvousRefusesCraftNotVisible(t *testing.T) {
 func TestPlanningKeysRefuseWhenCraftNotVisible(t *testing.T) {
 	cases := []struct {
 		name string
-		key  rune
+		keys string // p opens the plan menu
 		want string
 	}{
-		{"PlanTransfer", 'H', "transfer: vessel not in this system"},
-		{"PlanIncl", 'I', "inclination: vessel not in this system"},
-		{"PlanCircularize", 'C', "circularize: vessel not in this system"},
-		{"PlanRendezvous", 'K', "rendezvous: vessel not in this system"},
-		{"PlanDeorbit", 'N', "deorbit: vessel not in this system"},
-		{"RefinePlan", 'R', "refine: vessel not in this system"},
-		{"Maneuver", 'm', "maneuver: vessel not in this system"},
+		{"PlanTransfer", "ph", "transfer: vessel not in this system"},
+		{"PlanIncl", "pi", "inclination: vessel not in this system"},
+		{"PlanCircularize", "pc", "circularize: vessel not in this system"},
+		{"PlanRendezvous", "pk", "rendezvous: vessel not in this system"},
+		{"PlanDeorbit", "pn", "deorbit: vessel not in this system"},
+		{"RefinePlan", "pr", "refine: vessel not in this system"},
+		{"Maneuver", "m", "maneuver: vessel not in this system"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -147,7 +147,9 @@ func TestPlanningKeysRefuseWhenCraftNotVisible(t *testing.T) {
 			}
 			startScreen := a.active
 
-			pressKey(a, tc.key)
+			for _, r := range tc.keys {
+				pressKey(a, r)
+			}
 
 			if a.statusMsg != tc.want {
 				t.Errorf("statusMsg = %q, want %q", a.statusMsg, tc.want)
@@ -156,6 +158,58 @@ func TestPlanningKeysRefuseWhenCraftNotVisible(t *testing.T) {
 				t.Errorf("active screen changed to %v on a refused key", a.active)
 			}
 		})
+	}
+}
+
+// pressPlan picks a row of the plan menu by its letter.
+// The plan menu owns the keyboard: a hold key does not reach the vessel, k is
+// a row and not a cursor key, and esc closes it. From the planner a pick lands
+// on the map with the clock running.
+func pressPlan(a *App, row rune) {
+	pressKey(a, 'p')
+	pressKey(a, row)
+}
+
+func TestPlanMenuKeys(t *testing.T) {
+	a, _ := padApp(t)
+	hold := a.world.ActiveCraft().AttitudeMode
+	pressKey(a, 'p')
+	if a.card == nil || a.card.kind != cardPlan {
+		t.Fatal("p did not open the plan menu")
+	}
+	pressKey(a, 's')
+	if a.world.ActiveCraft().AttitudeMode != hold || a.card == nil {
+		t.Error("a hold key went through the plan menu")
+	}
+	press(a, "esc")
+	if a.card != nil || a.active != screenOrbit {
+		t.Error("esc did not close the plan menu back onto the map")
+	}
+	// The plans left their capitals: pressed alone they do nothing.
+	a.statusMsg = ""
+	for _, r := range "HCKPBLDE" {
+		pressKey(a, r)
+	}
+	if a.card != nil || a.statusMsg != "" || len(a.world.ActiveCraft().Nodes) > 0 || a.active != screenOrbit {
+		t.Errorf("an unbound capital acted: card %v, flash %q", a.card != nil, a.statusMsg)
+	}
+	pressKey(a, 'p')
+	pressKey(a, 'l')
+	if !a.altBox.CapturingText() {
+		t.Error("p l on the pad did not open the ascent box")
+	}
+
+	b, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	b.active = screenOrbit
+	pressKey(b, 'm')
+	pressKey(b, 'p')
+	pressKey(b, 'c')
+	if b.active != screenOrbit || b.world.Clock.Paused || !b.orbitView.CircularizePickerOpen() {
+		t.Errorf("m p c: screen %v, paused %v, card %v", b.active, b.world.Clock.Paused, b.orbitView.CircularizePickerOpen())
 	}
 }
 
@@ -175,13 +229,13 @@ func TestPorkchopRefusesReasons(t *testing.T) {
 		a.selectedBody = 1
 		a.world.CycleSystem()
 
-		pressKey(a, 'P')
+		pressPlan(a, 'p')
 
 		if a.statusMsg != "porkchop: vessel not in this system" {
 			t.Errorf("statusMsg = %q, want %q", a.statusMsg, "porkchop: vessel not in this system")
 		}
 		if a.active != screenOrbit {
-			t.Errorf("active screen changed to %v on a refused [P]", a.active)
+			t.Errorf("active screen changed to %v on a refused [p p]", a.active)
 		}
 	})
 
@@ -194,14 +248,14 @@ func TestPorkchopRefusesReasons(t *testing.T) {
 		a.world.ClearTarget()
 		a.selectedBody = 2 // a cursor on a body must not stand in for a target
 
-		pressKey(a, 'P')
+		pressPlan(a, 'p')
 
 		want := "porkchop: no target, press t to aim at a planet"
 		if a.statusMsg != want {
 			t.Errorf("statusMsg = %q, want %q", a.statusMsg, want)
 		}
 		if a.active != screenOrbit {
-			t.Errorf("active screen changed to %v on a refused [P]", a.active)
+			t.Errorf("active screen changed to %v on a refused [p p]", a.active)
 		}
 	})
 }
@@ -218,13 +272,13 @@ func TestAutoWarpRefusesNoEligibleBurn(t *testing.T) {
 		t.Skip("fresh world unexpectedly has an eligible burn")
 	}
 
-	pressKey(a, 'G')
+	pressKey(a, ';')
 
 	if a.statusMsg != "auto-warp: no burn planned to warp to" {
 		t.Errorf("statusMsg = %q, want %q", a.statusMsg, "auto-warp: no burn planned to warp to")
 	}
 	if a.world.AutoWarpEngaged() {
-		t.Fatal("[G] engaged Auto-Warp with no eligible burn")
+		t.Fatal("[;] engaged Auto-Warp with no eligible burn")
 	}
 }
 
@@ -417,7 +471,7 @@ func TestDeorbitKeyFlashAndRefusals(t *testing.T) {
 		}
 		return n
 	}
-	pressKey(a, 'N')
+	pressPlan(a, 'n')
 	if a.statusMsg != "deorbit: no site targeted, press t" {
 		t.Errorf("no target: %q", a.statusMsg)
 	}
@@ -425,7 +479,7 @@ func TestDeorbitKeyFlashAndRefusals(t *testing.T) {
 		t.Errorf("refused rows after a refusal = %d, want 1", n)
 	}
 	w.SetTargetSite(1)
-	pressKey(a, 'N')
+	pressPlan(a, 'n')
 	if n := refusedRows(); n != 1 {
 		t.Errorf("a plant wrote a refusal row: %d", n)
 	}
@@ -436,12 +490,12 @@ func TestDeorbitKeyFlashAndRefusals(t *testing.T) {
 		t.Fatalf("%d nodes, want 1", len(c.Nodes))
 	}
 	w.PlanNode(sim.ManeuverNode{Mode: spacecraft.BurnRetrograde, DV: 10, Event: spacecraft.TriggerNextApo, AdvisoryKey: sim.AdvisoryKeyEntry}) // a boostback's entry burn is N's too
-	pressKey(a, 'N')                                                                                                                           // its own node does not block it
+	pressPlan(a, 'n')                                                                                                                           // its own node does not block it
 	if len(c.Nodes) != 1 || strings.Contains(a.statusMsg, "already planted") {
 		t.Errorf("second N: %d nodes, %q, want it to replace its own node", len(c.Nodes), a.statusMsg)
 	}
 	w.PlanNode(sim.ManeuverNode{Mode: spacecraft.BurnPrograde, DV: 10, Event: spacecraft.TriggerNextApo})
-	pressKey(a, 'N')
+	pressPlan(a, 'n')
 	if !strings.HasPrefix(a.statusMsg, "deorbit: a burn is already planted (") || !strings.HasSuffix(a.statusMsg, "); clear it in [m] first") {
 		t.Errorf("with another burn: %q", a.statusMsg)
 	}

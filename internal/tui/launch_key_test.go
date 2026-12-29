@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -164,5 +164,45 @@ func TestManualLaunchToggleFlashNamesOnlyTheView(t *testing.T) {
 	}
 	if !strings.Contains(a.statusMsg, "Top") {
 		t.Errorf("manual [V] flash %q should name the view returned to (Top)", a.statusMsg)
+	}
+}
+
+// The V view keeps the zoom set on a vessel through leaving the view and
+// switching away; another vessel has its own, and g goes back to automatic.
+func TestLaunchViewZoomIsRememberedPerVessel(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	if _, err := a.world.SpawnSisterCraft(); err != nil {
+		t.Fatal(err)
+	}
+	a.world.ActiveCraftIdx = 0
+	scale := func() float64 { a.View(); return a.launchView.CurrentScale(a.world) }
+	press := func(keys string) {
+		for _, k := range keys {
+			pressKey(a, k)
+			a.world.Tick()
+		}
+	}
+	press("V")
+	auto := scale()
+	press("+++")
+	mine := scale()
+	if mine >= auto {
+		t.Fatalf("setup: + left the scale at %v (auto %v)", mine, auto)
+	}
+	press("VV")
+	if got := scale(); got != mine {
+		t.Errorf("after leaving V and coming back: scale %v, want %v", got, mine)
+	}
+	press("]")
+	if got := scale(); got == mine {
+		t.Errorf("the other vessel opened on this one's zoom %v", got)
+	}
+	press("[")
+	if got := scale(); got != mine {
+		t.Errorf("after switching away and back: scale %v, want %v", got, mine)
+	}
+	press("g")
+	if got := scale(); got <= mine || a.world.ActiveCraft().LaunchZoom != 0 {
+		t.Errorf("g: scale %v, pinned %v, want automatic", got, a.world.ActiveCraft().LaunchZoom)
 	}
 }

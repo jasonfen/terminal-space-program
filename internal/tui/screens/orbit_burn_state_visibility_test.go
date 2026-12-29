@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -189,14 +191,14 @@ func TestLaunchViewVesselChipBurnBadge(t *testing.T) {
 		t.Fatalf("SpawnCraft: %v", err)
 	}
 
-	out := lv.Render(w, 140, 40)
+	out := ansi.Strip(lv.Render(w, 140, 40))
 	if strings.Contains(out, "BURN") {
 		t.Errorf("idle launch view should not carry a BURN badge:\n%s", out)
 	}
 
 	c.Landed = false
 	c.ActiveBurn = &spacecraft.ActiveBurn{DVRemaining: 100, EndTime: w.Clock.SimTime.Add(60 * time.Second)}
-	out = lv.Render(w, 140, 40)
+	out = ansi.Strip(lv.Render(w, 140, 40))
 	if !strings.Contains(out, "BURN") {
 		t.Errorf("firing launch view missing the BURN badge:\n%s", out)
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/bubbles/key"
+	"charm.land/bubbles/v2/key"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -47,6 +47,11 @@ func tutorialRung(t *testing.T, id string) missions.Mission {
 	return missions.Mission{}
 }
 
+// planRow is a plan menu row as a hint writes it: "p h".
+func planRow(id string) key.Binding {
+	return key.NewBinding(key.WithKeys(DefaultKeymap().PlanMenu.Keys()[0] + " " + id))
+}
+
 // Every Flight School event rung that names a key in [brackets] must name a
 // key bound to the action that rung waits on (#519: text and binding drift).
 func TestFlightSchoolRungKeyTextMatchesActionBinding(t *testing.T) {
@@ -55,13 +60,13 @@ func TestFlightSchoolRungKeyTextMatchesActionBinding(t *testing.T) {
 		missions.ActionCycleView:       {km.CycleView},
 		missions.ActionCycleTarget:     {km.CycleTarget},
 		missions.ActionOpenManeuver:    {km.Maneuver},
-		missions.ActionPlanTransfer:    {km.PlanTransfer},
+		missions.ActionPlanTransfer:    {planRow(screens.PlanTransfer)},
 		missions.ActionSpawnCraft:      {km.SpawnCraft},
 		missions.ActionThrottleFull:    {km.ThrottleFull},
 		missions.ActionIgnite:          {km.ToggleBurn},
 		missions.ActionStage:           {km.Stage},
-		missions.ActionPlanCircularize: {km.PlanCircularize},
-		missions.ActionPlanRendezvous:  {km.PlanRendezvous},
+		missions.ActionPlanCircularize: {planRow(screens.PlanCircularize)},
+		missions.ActionPlanRendezvous:  {planRow(screens.PlanRendezvous)},
 	}
 	cat, err := missions.LoadAll()
 	if err != nil {

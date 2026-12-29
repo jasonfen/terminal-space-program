@@ -42,20 +42,19 @@ func findRealBody(t *testing.T, systems []bodies.System, sysName, id string) bod
 	return bodies.System{}
 }
 
-// enterAltEdit focuses ALTITUDE and opens the edit box, asserting the open
-// press never confirms/cancels the form.
-func enterAltEdit(t *testing.T, s *SpawnCraft) {
-	t.Helper()
-	// Disarm any "Enter now launches" left over from a previous commit — a
-	// player returns to the field by moving focus, which is what clears it.
-	s.HandleKey("tab")
-	s.fieldIdx = 3
-	if got := s.HandleKey("enter"); got != SpawnActionNone {
-		t.Fatalf("opening the altitude box returned %v, want SpawnActionNone", got)
-	}
-	if !s.altEditing {
-		t.Fatalf("HandleKey(enter) on a focused, non-empty-band ALTITUDE field did not open the edit box")
-	}
+// wherePage is step 2's page as flatPage reads it.
+func wherePage(s *SpawnCraft, width int) string {
+	s.step = stepWhere
+	return flatPage(s, width)
+}
+
+// onRow puts the cursor on a step 2 row.
+func onRow(s *SpawnCraft, row int) { s.step, s.fieldIdx = stepWhere, row }
+
+// flatPage is the rendered page, ANSI stripped, re-flowed to one line so a
+// wrapped note reads as the sentence it is.
+func flatPage(s *SpawnCraft, width int) string {
+	return strings.Join(strings.Fields(stripANSI(s.Render(width, 40))), " ")
 }
 
 // typeDigits sends each rune of km as a separate keystroke, the way a
@@ -66,75 +65,27 @@ func typeDigits(s *SpawnCraft, km int) {
 	}
 }
 
-// TestAltitudeEnterAfterCommitLaunches walks the ADR's three mockup frames
-// end to end: the quiet field opens the box on Enter, the box keeps the
-// number on Enter, and the very next Enter LAUNCHES rather than reopening.
-// That last frame is the whole "Enter now LAUNCHES" line in the mockup, and
-// it is what makes the natural gesture Enter-digits-Enter-Enter.
-func TestAltitudeEnterAfterCommitLaunches(t *testing.T) {
+// Enter spawns from the quiet ALTITUDE row; a digit opens the box as its first
+// character, Enter keeps the number and the next Enter spawns (ADR 0082).
+func TestAltitudeDigitOpensTheBoxEnterSpawns(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-
-	enterAltEdit(t, s) // frame 1 → 2
+	onRow(s, rowAlt)
+	if got := s.HandleKey("enter"); got != SpawnActionConfirm || s.altEditing {
+		t.Fatalf("enter on the quiet row: %v editing %v, want a spawn and no box", got, s.altEditing)
+	}
 	typeDigits(s, 4400)
-	if got := s.HandleKey("enter"); got != SpawnActionNone { // frame 2 → 3
+	if s.altInput != "4400" {
+		t.Fatalf("altInput = %q: the opening digit is part of the number", s.altInput)
+	}
+	if got := s.HandleKey("enter"); got != SpawnActionNone {
 		t.Fatalf("committing the box returned %v, want SpawnActionNone", got)
 	}
 	if s.altM != 4_400_000 {
 		t.Fatalf("altM = %v after commit, want 4400000", s.altM)
 	}
-	if got := s.HandleKey("enter"); got != SpawnActionConfirm { // frame 3 launches
+	if got := s.HandleKey("enter"); got != SpawnActionConfirm {
 		t.Fatalf("Enter after leaving the box returned %v, want SpawnActionConfirm", got)
-	}
-	if s.altEditing {
-		t.Error("the launching Enter reopened the edit box")
-	}
-}
-
-// TestAltitudeArmedLaunchDisarmsOnAnyOtherKey guards the armed state from
-// outliving the player's attention: after stepping back out of the box, any
-// key that is not Enter must return the field to "Enter to edit", so a
-// player who changes their mind cannot launch on an Enter they had queued
-// up for the box.
-func TestAltitudeArmedLaunchDisarmsOnAnyOtherKey(t *testing.T) {
-	for _, key := range []string{"tab", "shift+tab", "left", "right"} {
-		t.Run(key, func(t *testing.T) {
-			s := NewSpawnCraft(Theme{})
-			s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-			enterAltEdit(t, s)
-			typeDigits(s, 900)
-			s.HandleKey("enter") // leave the box — armed
-			s.HandleKey(key)     // ...and change our mind
-			s.fieldIdx = 3       // come back to ALTITUDE however we got away
-			if got := s.HandleKey("enter"); got != SpawnActionNone {
-				t.Fatalf("after %q, Enter returned %v, want the box to reopen (SpawnActionNone)", key, got)
-			}
-			if !s.altEditing {
-				t.Errorf("after %q, Enter did not reopen the edit box", key)
-			}
-		})
-	}
-}
-
-// TestAltitudeArmedHintTellsThePlayerEnterLaunches pins the mockup's own
-// hint text: the frame that launches must say so, or the state is invisible.
-func TestAltitudeArmedHintTellsThePlayerEnterLaunches(t *testing.T) {
-	s := NewSpawnCraft(Theme{})
-	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	s.fieldIdx = 3
-	// GK Q5: "Enter to edit" moved from beside the number to the bottom edge.
-	if out := s.Render(140, 40); !strings.Contains(out, "[enter] type a number") || strings.Contains(out, "Enter to edit") {
-		t.Fatalf("quiet focused ALTITUDE does not offer %q on the bottom edge:\n%s", "[enter] type a number", out)
-	}
-	enterAltEdit(t, s)
-	typeDigits(s, 900)
-	s.HandleKey("enter")
-	out := s.Render(140, 40)
-	if !strings.Contains(out, "Enter now launches") {
-		t.Errorf("after leaving the box the hint does not say Enter launches:\n%s", out)
-	}
-	if strings.Contains(out, "Enter to edit") || strings.Contains(out, "[enter] type a number") {
-		t.Errorf("after leaving the box the hint still offers to edit:\n%s", out)
 	}
 }
 
@@ -144,7 +95,7 @@ func TestAltitudeArmedHintTellsThePlayerEnterLaunches(t *testing.T) {
 func TestAltitudeNeverLaunchesHalfTyped(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 
 	for _, k := range []string{"4", "4", "0", "0"} {
 		if got := s.HandleKey(k); got != SpawnActionNone {
@@ -166,7 +117,7 @@ func TestAltitudeNeverLaunchesHalfTyped(t *testing.T) {
 func TestAltitudeEscRevertsNotCancelsForm(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 9999)
 
 	if got := s.HandleKey("esc"); got != SpawnActionNone {
@@ -182,7 +133,10 @@ func TestAltitudeEscRevertsNotCancelsForm(t *testing.T) {
 		t.Errorf("Esc changed the committed altitude to %v, want unchanged 500000", s.altM)
 	}
 
-	// Plain Esc, NOT editing, still cancels the whole form as normal.
+	// Plain Esc, NOT editing, goes back a step, and from step 1 cancels.
+	if got := s.HandleKey("esc"); got != SpawnActionNone || s.step != stepVessel {
+		t.Fatalf("Esc on step 2 = %v step %v, want back to the vessel", got, s.step)
+	}
 	if got := s.HandleKey("esc"); got != SpawnActionCancel {
 		t.Errorf("Esc outside the edit box = %v, want SpawnActionCancel", got)
 	}
@@ -196,7 +150,7 @@ func TestAltitudeCommitClamps(t *testing.T) {
 	sys := findRealBody(t, systems, "Sol", "earth")
 	s.Reset(sys.Bodies, "earth", nil, "", "", nil)
 
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 60) // 60km — below Earth's 175km floor
 	if got := s.HandleKey("enter"); got != SpawnActionNone {
 		t.Fatalf("committing returned %v, want SpawnActionNone", got)
@@ -210,7 +164,7 @@ func TestAltitudeCommitClamps(t *testing.T) {
 	if !strings.Contains(s.altNote, "raised from 60") {
 		t.Errorf("altNote = %q, missing the raised-from-60 clamp sentence", s.altNote)
 	}
-	out := spawnRightText(s, 140)
+	out := flatPage(s, 140)
 	if !strings.Contains(out, "↳") || !strings.Contains(out, s.altNote) {
 		t.Errorf("rendered form does not show the clamp note verbatim:\n%s", out)
 	}
@@ -223,7 +177,7 @@ func TestAltitudeCommitClamps(t *testing.T) {
 func TestAltitudeEmptyCommitReverts(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 4400)
 	s.HandleKey("backspace")
 	s.HandleKey("backspace")
@@ -248,7 +202,7 @@ func TestAltitudeEmptyCommitReverts(t *testing.T) {
 func TestAltitudeOnlyDigitsAndBackspaceEditBuffer(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 42)
 
 	for _, k := range []string{"a", "x", "left", "right", "tab", "shift+tab", "."} {
@@ -271,8 +225,8 @@ func TestAltitudeOnlyDigitsAndBackspaceEditBuffer(t *testing.T) {
 func TestAltitudeEnterFromOtherFieldsStillLaunches(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	for _, idx := range []int{0, 1, 2, 4} {
-		s.fieldIdx = idx
+	for _, idx := range []int{rowStart, rowBody, rowDir, rowIncl} {
+		onRow(s, idx)
 		if got := s.HandleKey("enter"); got != SpawnActionConfirm {
 			t.Errorf("fieldIdx=%d: Enter = %v, want SpawnActionConfirm", idx, got)
 		}
@@ -287,11 +241,11 @@ func TestAltitudeArrowsStepOrbitStops(t *testing.T) {
 	systems := loadRealSystems(t)
 	sys := findRealBody(t, systems, "Sol", "earth")
 	s.Reset(sys.Bodies, "earth", nil, "", "", nil)
-	s.fieldIdx = 3
+	onRow(s, rowAlt)
 
 	// Land squarely on a value between two stops (the default 500km is
 	// already there for Earth in practice, but force it to be sure).
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 4400)
 	s.HandleKey("enter")
 	before := s.altM
@@ -317,7 +271,7 @@ func TestAltitudeArrowsClampAtEnds(t *testing.T) {
 	systems := loadRealSystems(t)
 	sys := findRealBody(t, systems, "Sol", "earth")
 	s.Reset(sys.Bodies, "earth", nil, "", "", nil)
-	s.fieldIdx = 3
+	onRow(s, rowAlt)
 
 	for i := 0; i < 20; i++ {
 		s.HandleKey("left")
@@ -353,14 +307,14 @@ func TestAltitudeFollowsParentAcrossChangeWhenLegal(t *testing.T) {
 		t.Fatal("setup: mars not found in Sol system")
 	}
 	s.Reset(sys.Bodies, "earth", nil, "", "", nil)
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 300) // 300km — legal at Earth (floor 175) and at Mars (floor 125)
 	s.HandleKey("enter")
 	if s.altM != 300_000 {
 		t.Fatalf("setup: altM = %v, want 300000", s.altM)
 	}
 
-	s.fieldIdx = 2
+	onRow(s, rowBody)
 	for s.SelectedParentID() != "mars" {
 		s.HandleKey("right")
 	}
@@ -380,11 +334,11 @@ func TestAltitudeReclampsOnParentChangeWhenIllegal(t *testing.T) {
 	systems := loadRealSystems(t)
 	sys := findRealBody(t, systems, "Sol", "earth")
 	s.Reset(sys.Bodies, "earth", nil, "", "", nil)
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 90000) // 90,000km — way above the Moon's ceiling
 	s.HandleKey("enter")
 
-	s.fieldIdx = 2
+	onRow(s, rowBody)
 	for s.SelectedParentID() != "moon" {
 		s.HandleKey("right")
 	}
@@ -416,17 +370,19 @@ func TestAltitudeNoOrbitBodyKeepsEnterDead(t *testing.T) {
 		t.Fatalf("setup: parent = %q, want phobos", got)
 	}
 
-	for _, idx := range []int{0, 1, 2, 3, 4} {
-		s.fieldIdx = idx
+	for _, idx := range []int{rowStart, rowBody, rowAlt, rowDir, rowIncl} {
+		onRow(s, idx)
 		if got := s.HandleKey("enter"); got == SpawnActionConfirm {
 			t.Errorf("fieldIdx=%d: Enter confirmed the form over an Empty Orbit Band", idx)
 		}
 	}
+	onRow(s, rowAlt)
+	s.HandleKey("5")
 	if s.altEditing {
-		t.Error("Enter opened the edit box over an Empty Orbit Band — there is nothing to edit")
+		t.Error("a digit opened the edit box over an Empty Orbit Band — there is nothing to edit")
 	}
 
-	out := spawnRightText(s, 140)
+	out := flatPage(s, 140)
 	if !strings.Contains(out, "✕") {
 		t.Errorf("rendered form missing the ✕ no-orbit marker:\n%s", out)
 	}
@@ -461,20 +417,20 @@ func TestAltitudeCommitSamplesCommsOnceNotPerKeystroke(t *testing.T) {
 		return 1.0, true
 	})
 
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 4400)
 	// Render repeatedly while editing — must never sample.
 	for i := 0; i < 5; i++ {
-		_ = s.Render(80, 0)
+		_ = s.Render(80, 40)
 	}
 	if calls != 0 {
 		t.Fatalf("sampler called %d times while the edit box was open (mid-type), want 0", calls)
 	}
 
 	s.HandleKey("enter") // commit
-	_ = s.Render(80, 0)
-	_ = s.Render(80, 0)
-	_ = s.Render(80, 0)
+	_ = s.Render(80, 40)
+	_ = s.Render(80, 40)
+	_ = s.Render(80, 40)
 	if calls != 1 {
 		t.Errorf("sampler called %d times across commit + repeated renders at the same altitude, want exactly 1 (memoized)", calls)
 	}
@@ -505,7 +461,7 @@ func TestAltKmLabelUsesCommaGrouping(t *testing.T) {
 func TestAltitudeInputBufferCapped(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 
 	for i := 0; i < maxAltInputDigits+5; i++ {
 		s.HandleKey("9")
@@ -539,14 +495,14 @@ func TestAltitudeRetypedDisplayedValueCountsAsOnStop(t *testing.T) {
 	sys := findRealBody(t, systems, "Lumen", "mote")
 	s.Reset(sys.Bodies, "mote", nil, "", "", nil)
 
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 42) // the displayed rounding of the 42.1387km sync stop
 	s.HandleKey("enter")
 	if s.altM != 42_000 {
 		t.Fatalf("setup: altM = %v, want exactly 42000 (retyped, not the raw sync altitude)", s.altM)
 	}
 
-	s.fieldIdx = 3
+	onRow(s, rowAlt)
 	s.HandleKey("right")
 	if s.altM < 49_000 {
 		t.Errorf("altM after -> from a retyped displayed-stop value = %v, want a real move to the next stop (~50000), not an invisible creep to the raw 42139 sync altitude", s.altM)
@@ -558,9 +514,10 @@ func TestAltitudeRetypedDisplayedValueCountsAsOnStop(t *testing.T) {
 func TestAltitudeFieldRendersAt80Columns(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	s.Reset(bandTestBodies(), "earth", nil, "", "", nil)
-	out := s.Render(80, 0)
-	if !strings.Contains(out, "ALTITUDE") {
-		t.Error("ALTITUDE header missing from an 80-column render")
+	s.step = stepWhere
+	out := s.Render(80, 40)
+	if !strings.Contains(out, "Altitude") {
+		t.Error("Altitude row missing from an 80-column render")
 	}
 	if !strings.Contains(out, "500 km") {
 		t.Errorf("default 500km value not rendered at 80 columns:\n%s", out)
@@ -574,7 +531,7 @@ func TestFrozenEllipseStop(t *testing.T) {
 	s := NewSpawnCraft(Theme{})
 	sys := findRealBody(t, loadRealSystems(t), "Sol", "moon")
 	s.Reset(sys.Bodies, "moon", nil, "", "", nil)
-	s.fieldIdx = 3
+	onRow(s, rowAlt)
 	for i := 0; i < 12; i++ {
 		s.HandleKey("right")
 	}
@@ -586,25 +543,26 @@ func TestFrozenEllipseStop(t *testing.T) {
 		"‹ frozen ellipse ›",
 		"1,748 x 17,409 km · 57° · 30 h",
 		"apolune over the south pole",
-		"57.0°  set by the frozen ellipse",
-		"prograde  set by the frozen ellipse",
+		"57.0°",
+		"prograde",
+		"set by the frozen ellipse",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("render lacks %q:\n%s", want, out)
 		}
 	}
-	s.fieldIdx = inclFieldIdx
+	onRow(s, rowIncl)
 	s.HandleKey("right")
-	s.HandleKey("enter")
+	s.HandleKey("9")
 	if s.inclDeg == 57 || s.inclEditing {
 		t.Errorf("INCLINATION stepped or opened its box on the preset: incl=%v editing=%v", s.inclDeg, s.inclEditing)
 	}
-	s.fieldIdx = 4
+	onRow(s, rowDir)
 	s.HandleKey("right")
 	if s.retrograde {
 		t.Error("DIRECTION toggled on the preset")
 	}
-	s.fieldIdx = 3
+	onRow(s, rowAlt)
 	s.HandleKey("right")
 	if s.SelectedPreset() == nil {
 		t.Error("another right left the preset (it is the last stop: hold)")
@@ -614,7 +572,7 @@ func TestFrozenEllipseStop(t *testing.T) {
 		t.Errorf("left did not return to the 42,954 km ceiling:\n%s", s.Render(140, 40))
 	}
 	s.HandleKey("right")
-	enterAltEdit(t, s)
+	onRow(s, rowAlt)
 	typeDigits(s, 500)
 	s.HandleKey("enter")
 	if s.SelectedPreset() != nil {

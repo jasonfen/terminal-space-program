@@ -6,8 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -169,13 +168,13 @@ var (
 func gameTheme() Theme {
 	cyan, gray := render.Color("#5FD7FF"), render.Color("#5F5F5F")
 	return Theme{
-		Primary: lipgloss.NewStyle().Foreground(lipgloss.Color(cyan)),
+		Primary: lipgloss.NewStyle().Foreground(lipgloss.Color(string(cyan))),
 		Warning: lipgloss.NewStyle().Foreground(lipgloss.Color("#FFAF00")),
 		Alert:   lipgloss.NewStyle().Foreground(lipgloss.Color("#FF5F5F")),
-		Dim:     lipgloss.NewStyle().Foreground(lipgloss.Color(gray)),
-		HUDBox:  lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(cyan)).Padding(0, 1),
-		Footer:  lipgloss.NewStyle().Foreground(lipgloss.Color(gray)).Italic(true),
-		Title:   lipgloss.NewStyle().Foreground(lipgloss.Color(cyan)).Bold(true),
+		Dim:     lipgloss.NewStyle().Foreground(lipgloss.Color(string(gray))),
+		HUDBox:  lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(string(cyan))).Padding(0, 1),
+		Footer:  lipgloss.NewStyle().Foreground(lipgloss.Color(string(gray))).Italic(true),
+		Title:   lipgloss.NewStyle().Foreground(lipgloss.Color(string(cyan))).Bold(true),
 	}
 }
 
@@ -249,8 +248,6 @@ func stepAlongOrbit(w *sim.World, deg float64) {
 // share a colour. BenchmarkOrbitViewRenderCloseZoom above stands still on the
 // pad at noon in one colour with no escapes written, which hid all of #1118.
 func BenchmarkOrbitViewRenderCloseZoomMoving(b *testing.B) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	for _, p := range []closeZoomPlace{closeZoomSea, closeZoomCoast, closeZoomEdge} {
 		for _, look := range settings.LookSteps {
 			b.Run(p.name+"/"+string(look), func(b *testing.B) {
@@ -278,8 +275,6 @@ func BenchmarkOrbitViewRenderCloseZoomMoving(b *testing.B) {
 // earth/warp is Earth filling the map under fast warp: ten game minutes a
 // frame, so the Sun and the clouds move and the disk is drawn anew each frame.
 func BenchmarkReliefMoving(b *testing.B) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	for _, body := range []string{"moon", "mars", "earth"} {
 		for _, zoom := range []int{-1, 12, 20} {
 			name := fmt.Sprintf("%s/map+%d", body, zoom)

@@ -14,7 +14,7 @@ import (
 // MechJeb-level work, out of scope). The remedy that works for a vessel
 // target is to make your own orbit round with circularize [C]; [H] only
 // plans transfers to bodies.
-var ErrRendezvousShapeMismatch = errors.New("orbits differ in shape: circularize [C] first")
+var ErrRendezvousShapeMismatch = errors.New("orbits differ in shape: circularize [p c] first")
 
 // rendezvousRoundE is the eccentricity below which an orbit counts as round
 // for the different-size solve. The holder's altitude is only a single

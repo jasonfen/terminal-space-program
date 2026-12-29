@@ -23,7 +23,7 @@ func TestSessionScreenStatusFlashIsVisible(t *testing.T) {
 	a.statusMsg = "you can't promote yourself"
 	a.statusExpires = time.Now().Add(time.Minute)
 
-	if out := a.View(); !strings.Contains(out, "you can't promote yourself") {
+	if out := a.View().Content; !strings.Contains(out, "you can't promote yourself") {
 		t.Errorf("session-screen status flash never rendered:\n%s", out)
 	}
 }

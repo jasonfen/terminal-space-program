@@ -7,15 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
-	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -48,7 +47,7 @@ func newChromeApp(t *testing.T, w, h int) *App {
 }
 
 func firstRow(a *App) string {
-	return strings.SplitN(stripANSIForTest(a.View()), "\n", 2)[0]
+	return strings.SplitN(stripANSIForTest(a.View().Content), "\n", 2)[0]
 }
 
 // TestManeuverScreenKeepsTitleRow (B11 / G9 contradiction 3, first commit
@@ -60,64 +59,12 @@ func TestManeuverScreenKeepsTitleRow(t *testing.T) {
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		a := newChromeApp(t, sz[0], sz[1])
 		a.active = screenManeuver
-		out := a.View()
+		out := a.View().Content
 		if n := strings.Count(out, "\n") + 1; n > sz[1] {
 			t.Errorf("%dx%d: frame is %d rows, want <= %d", sz[0], sz[1], n, sz[1])
 		}
-		if r := firstRow(a); !strings.Contains(r, "Maneuver planner") {
-			t.Errorf("%dx%d: row 0 = %q, want the Maneuver planner title", sz[0], sz[1], r)
-		}
-	}
-}
-
-// TestFormScreensWearTheSharedTitleRow (B11 / G9 Q1+Q2): every screen's row
-// 0 carries the title-case wordmark with the version, the screen name, the
-// clock, and the way out: [Back] on a form, [Menu] on the launch view. A
-// click on [Back] does what esc does.
-func TestFormScreensWearTheSharedTitleRow(t *testing.T) {
-	cases := []struct {
-		name   string
-		screen screenID
-		want   string
-	}{
-		{"settings", screenSettings, "Settings"},
-		{"controls", screenControls, "Keyboard layout"},
-		{"missions", screenMissions, "Missions"},
-		{"saves", screenSaves, "Saves"},
-		{"spawn", screenSpawn, "Spawn vessel"},
-		{"vab", screenVAB, "Vehicle Assembly (VAB)"},
-		{"help", screenHelp, "Help"},
-		{"session", screenSession, "Session"},
-		{"bodyinfo", screenBodyInfo, "Body info"},
-		{"maneuver", screenManeuver, "Maneuver planner"},
-	}
-	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		for _, tc := range cases {
-			a := newChromeApp(t, sz[0], sz[1])
-			a.active = tc.screen
-			row := firstRow(a)
-			if !strings.HasPrefix(row, "Terminal Space Program ") {
-				t.Errorf("%s %dx%d: row 0 %q does not start with the title-case wordmark", tc.name, sz[0], sz[1], row)
-			}
-			if strings.Contains(row, "terminal-space-program") {
-				t.Errorf("%s: row 0 still shows the slug: %q", tc.name, row)
-			}
-			if !strings.Contains(row, tc.want) {
-				t.Errorf("%s %dx%d: row 0 %q missing screen name %q", tc.name, sz[0], sz[1], row, tc.want)
-			}
-			if !clockDateRe.MatchString(row) || !strings.Contains(row, "warp") {
-				t.Errorf("%s %dx%d: row 0 %q has no clock/warp", tc.name, sz[0], sz[1], row)
-			}
-			if !strings.Contains(row, "[Back]") {
-				t.Errorf("%s %dx%d: row 0 %q has no [Back]", tc.name, sz[0], sz[1], row)
-			}
-			// [Back] click == esc: the screen must change.
-			before := a.active
-			a.View()
-			a.Update(tea.MouseMsg{X: a.backStart, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-			if a.active == before {
-				t.Errorf("%s %dx%d: a click on [Back] left the screen on %v", tc.name, sz[0], sz[1], before)
-			}
+		if r := strings.Split(stripANSIForTest(out), "\n")[1]; !strings.Contains(r, "Maneuver planner") {
+			t.Errorf("%dx%d: row 1 = %q, want the Maneuver planner title", sz[0], sz[1], r)
 		}
 	}
 }
@@ -137,10 +84,6 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 		return a.width - len([]rune(string(row)[:loc[0]]))
 	}
 	mapDist := fromRight()
-	a.active = screenSettings
-	if d := fromRight(); d != mapDist {
-		t.Errorf("settings clock is %d cells from the right edge, map's is %d", d, mapDist)
-	}
 	a.active = screenOrbit
 	a.world.ViewMode = sim.ViewLaunch
 	if d := fromRight(); d != mapDist {
@@ -152,7 +95,7 @@ func TestTitleRowClockStaysInOneColumn(t *testing.T) {
 	a.world.Clock.WarpIdx = 2
 	runningDist := fromRight()
 	a.world.Clock.Paused = true
-	for name, screen := range map[string]screenID{"map": screenOrbit, "settings": screenSettings, "help": screenHelp} {
+	for name, screen := range map[string]screenID{"map": screenOrbit} {
 		a.active = screen
 		if d := fromRight(); d != runningDist {
 			t.Errorf("paused %s clock is %d cells from the right edge, running map's is %d", name, d, runningDist)
@@ -181,7 +124,9 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 		screen screenID
 	}{
 		{"settings", screens.MenuActionSettings, screenSettings},
-		{"keyboard layout", screens.MenuActionControls, screenControls},
+		{"new vessel", screens.MenuActionNewVessel, screenSpawn},
+		{"missions", screens.MenuActionMissions, screenMissions},
+		{"multiplayer", screens.MenuActionMultiplayer, screenSession},
 		{"saves (save)", screens.MenuActionSave, screenSaves},
 		{"saves (load)", screens.MenuActionLoad, screenSaves},
 		{"help", screens.MenuActionHelp, screenHelp},
@@ -204,15 +149,6 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 			t.Errorf("%s: second esc went to %v, want the map", tc.name, a.active)
 		}
 	}
-	// [Back] on the Title Row is the same rule.
-	a := newChromeApp(t, 140, 40)
-	a.active = screenMenu
-	a.applyMenuAction(screens.MenuActionSettings)
-	a.View()
-	a.Update(tea.MouseMsg{X: a.backStart, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if a.active != screenMenu {
-		t.Errorf("[Back] from settings went to %v, want the pause menu", a.active)
-	}
 	// Key-opened screens go straight back to the map.
 	for _, scr := range []screenID{screenMissions, screenSpawn, screenBodyInfo, screenSession} {
 		a := newChromeApp(t, 140, 40)
@@ -227,7 +163,7 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	// the map, then a real key (F1) opens Help: the map-key line in Update
 	// (app.go, "A key on the map clears any stale menu-opener") must clear
 	// it, so esc goes to the map and not back to the menu.
-	a = newChromeApp(t, 140, 40)
+	a := newChromeApp(t, 140, 40)
 	a.active = screenOrbit
 	a.fromMenu = true
 	a.Update(keytest.Code(tea.KeyF1))
@@ -240,95 +176,34 @@ func TestBackReturnsToTheScreenThatOpenedYou(t *testing.T) {
 	}
 }
 
-// formFrameScreens are the screens that live inside the shared frame
-// (B11 / G9 Q4). The pause menu is a card over the map (Q6) and the
-// maneuver planner keeps its own two-box layout.
-var formFrameScreens = []struct {
-	name   string
-	screen screenID
-	setup  func(a *App) // optional: load what the screen renders
-}{
-	{"settings", screenSettings, nil},
-	{"controls", screenControls, nil},
-	{"missions", screenMissions, nil},
-	{"saves", screenSaves, nil},
-	{"spawn", screenSpawn, nil},
-	{"vab", screenVAB, nil},
-	{"help", screenHelp, nil},
-	{"session", screenSession, nil},
-	{"bodyinfo", screenBodyInfo, nil},
-	// Review #614 M2 S9w: porkchop is routed through formScreen at flashH too.
-	{"porkchop", screenPorkchop, func(a *App) { a.porkchop.Load(a.world, 1) }},
-}
-
-// TestFormsLiveInsideTheSharedFrame (B11 / G9 Q4): through App.View every
-// form is exactly the terminal's size, no row wraps or overflows, the
-// block under the Title Row opens with the rounded frame's top edge and
-// closes with a bottom edge carrying the key legend, and the last screen row
-// is the Flash Row under it (#599): blank, then the flash lands there and
-// the frame, legend included, stays whole.
-func TestFormsLiveInsideTheSharedFrame(t *testing.T) {
-	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		for _, tc := range formFrameScreens {
-			a := newChromeApp(t, sz[0], sz[1])
-			a.active = tc.screen
-			if tc.setup != nil {
-				tc.setup(a)
-			}
-			plain := stripANSIForTest(a.View())
-			lines := strings.Split(plain, "\n")
-			if len(lines) != sz[1] {
-				t.Errorf("%s %dx%d: %d rows, want %d", tc.name, sz[0], sz[1], len(lines), sz[1])
-				continue
-			}
-			for i, ln := range lines {
-				if w := lipgloss.Width(ln); w > sz[0] {
-					t.Errorf("%s %dx%d: row %d is %d cells wide (overflow)", tc.name, sz[0], sz[1], i, w)
-				}
-			}
-			if !strings.HasPrefix(lines[1], "╭") || !strings.HasSuffix(lines[1], "╮") {
-				t.Errorf("%s %dx%d: row 1 is not the frame's top edge: %q", tc.name, sz[0], sz[1], lines[1])
-			}
-			edge := lines[len(lines)-2]
-			if !strings.HasPrefix(edge, "╰─ ") || !strings.HasSuffix(edge, "╯") || !strings.Contains(edge, "[") {
-				t.Errorf("%s %dx%d: bottom edge carries no legend: %q", tc.name, sz[0], sz[1], edge)
-			}
-			if last := lines[len(lines)-1]; strings.TrimSpace(last) != "" {
-				t.Errorf("%s %dx%d: the Flash Row is not blank on a clean form: %q", tc.name, sz[0], sz[1], last)
-			}
-			// A flash takes the Flash Row and leaves the frame whole.
-			a.flash("hello flash")
-			lines = strings.Split(stripANSIForTest(a.View()), "\n")
-			if got := lines[len(lines)-2]; got != edge {
-				t.Errorf("%s %dx%d: flash changed the bottom edge:\n got %q\nwant %q", tc.name, sz[0], sz[1], got, edge)
-			}
-			if last := lines[len(lines)-1]; !strings.Contains(last, "hello flash") {
-				t.Errorf("%s %dx%d: flash not on the Flash Row: %q", tc.name, sz[0], sz[1], last)
-			}
-		}
-	}
-}
-
 // TestFormsUseOneCursorAndOneCyclingMark (B11 / G9 Q5): ▸ is the only list
 // cursor, ‹ value › the only "left/right changes this" mark, and ➤ (the
 // vessel's mark on the map) is never a list bullet.
 func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
-	for _, tc := range formFrameScreens {
+	for _, tc := range []struct {
+		name   string
+		screen screenID
+		setup  func(a *App) // optional: load what the screen renders
+	}{
+		{"vab", screenVAB, nil},
+		{"bodyinfo", screenBodyInfo, nil},
+		{"porkchop", screenPorkchop, func(a *App) { a.porkchop.Load(a.world, 1) }},
+	} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
 		if tc.setup != nil {
 			tc.setup(a)
 		}
-		plain := stripANSIForTest(a.View())
+		plain := stripANSIForTest(a.View().Content)
 		for _, bad := range []string{"➤", "◀", "▶"} {
 			if strings.Contains(plain, bad) {
 				t.Errorf("%s: screen still draws %q", tc.name, bad)
 			}
 		}
-		if strings.Contains(plain, "│> ") {
+		if regexp.MustCompile(`(?m)^ *> `).MatchString(plain) {
 			t.Errorf("%s: screen still uses the '>' cursor", tc.name)
 		}
-		if regexp.MustCompile(`│ *→ `).MatchString(plain) {
+		if regexp.MustCompile(`(?m)^ *→ `).MatchString(plain) {
 			t.Errorf("%s: screen still uses the '→' cursor", tc.name)
 		}
 	}
@@ -338,16 +213,16 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 		screen screenID
 		open   screens.MenuAction
 	}{
-		{"settings", screenSettings, screens.MenuActionNone}, {"spawn", screenSpawn, screens.MenuActionNone},
+		{"settings", screenSettings, screens.MenuActionNone}, {"spawn", screenSpawn, screens.MenuActionNewVessel},
 		{"vab", screenVAB, screens.MenuActionVAB}, {"saves", screenSaves, screens.MenuActionSave},
-		{"help", screenHelp, screens.MenuActionNone}, {"controls", screenControls, screens.MenuActionNone},
+		{"help", screenHelp, screens.MenuActionNone},
 	} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
 		if tc.open != screens.MenuActionNone {
 			a.applyMenuAction(tc.open) // the real opener resets the screen's state
 		}
-		if !strings.Contains(stripANSIForTest(a.View()), "▸") {
+		if !strings.Contains(stripANSIForTest(a.View().Content), "▸") {
 			t.Errorf("%s: no ▸ cursor on screen", tc.name)
 		}
 	}
@@ -355,12 +230,38 @@ func TestFormsUseOneCursorAndOneCyclingMark(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		screen screenID
-	}{{"settings", screenSettings}, {"spawn", screenSpawn}, {"controls", screenControls}} {
+	}{{"settings", screenSettings}, {"spawn", screenSpawn}} {
 		a := newChromeApp(t, 140, 40)
 		a.active = tc.screen
-		if !strings.Contains(stripANSIForTest(a.View()), "‹ ") {
+		if tc.screen == screenSpawn { // the values are on step 2
+			a.openSpawn()
+			a.Update(keytest.Code(tea.KeyEnter))
+		}
+		if !strings.Contains(stripANSIForTest(a.View().Content), "‹ ") {
 			t.Errorf("%s: no ‹ value › cycling mark on screen", tc.name)
 		}
+	}
+}
+
+// A click on the porkchop plot, through the App, picks the cell drawn there.
+func TestPorkchopClickPicksTheCellUnderIt(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	a.porkchop.Load(a.world, 1)
+	a.active = screenPorkchop
+	cursor := func() (col, row int) {
+		for y, ln := range strings.Split(stripANSIForTest(a.View().Content), "\n") {
+			// the plot's bar is on the tof rows only; the cursor is found by moving it
+			if strings.Contains(ln, "tof 160d │") {
+				return lipgloss.Width(ln[:strings.Index(ln, "│")]) + 1, y
+			}
+		}
+		t.Fatal("no tof 160d row")
+		return
+	}
+	col, row := cursor()
+	a.Update(tea.MouseClickMsg{X: col + 5, Y: row, Button: tea.MouseLeft})
+	if out := stripANSIForTest(a.View().Content); !strings.Contains(out, "tof=160d") {
+		t.Errorf("a click on the tof 160d row selected %q", regexp.MustCompile(`selected:.*tof=\d+d`).FindString(out))
 	}
 }
 
@@ -404,7 +305,7 @@ func TestPauseMenuReallyPauses(t *testing.T) {
 	if !ok {
 		t.Fatal("no [Menu] hit range")
 	}
-	a.Update(tea.MouseMsg{X: col, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: 0, Button: tea.MouseLeft})
 	if a.active != screenMenu || !a.world.Clock.Paused {
 		t.Errorf("[Menu] click: active %v paused %v, want the menu and a stopped clock", a.active, a.world.Clock.Paused)
 	}
@@ -422,14 +323,11 @@ func findMenuButtonCol(a *App) (int, bool) {
 // TestPauseCardOverDimmedMap (B11 / G9 Q6): the menu is a 40x13 card centred
 // over the map, which stays in view, dimmed; clicks land on the card's rows.
 func TestPauseCardOverDimmedMap(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 	const cyan, grey = "38;2;95;215;255", "38;2;95;95;95"
 	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
 		a := newChromeApp(t, sz[0], sz[1])
 		esc(a)
-		raw := a.View()
+		raw := a.View().Content
 		rawLines := strings.Split(raw, "\n")
 		plain := strings.Split(stripANSIForTest(raw), "\n")
 		if len(plain) != sz[1] {
@@ -451,8 +349,8 @@ func TestPauseCardOverDimmedMap(t *testing.T) {
 			return ansi.Truncate(ansi.TruncateLeft(row, col, ""), 1, "")
 		}
 		if cell(plain[wordRow-1], x) != "╭" || cell(plain[wordRow-1], x+39) != "╮" ||
-			cell(plain[wordRow+11], x) != "╰" || cell(plain[wordRow+11], x+39) != "╯" {
-			t.Fatalf("%dx%d: card is not a 40x13 box at col %d:\n%s", sz[0], sz[1], x, strings.Join(plain[wordRow-1:wordRow+12], "\n"))
+			cell(plain[wordRow+14], x) != "╰" || cell(plain[wordRow+14], x+39) != "╯" {
+			t.Fatalf("%dx%d: card is not a 40x16 box at col %d:\n%s", sz[0], sz[1], x, strings.Join(plain[wordRow-1:wordRow+15], "\n"))
 		}
 		// Centred (within a cell).
 		if want := (sz[0] - 40) / 2; x < want-1 || x > want+1 {
@@ -477,11 +375,11 @@ func TestPauseCardOverDimmedMap(t *testing.T) {
 		// Clicking the Settings row opens Settings.
 		settingsRow := -1
 		for i, ln := range plain {
-			if strings.Contains(ln, "Keyboard layout") {
+			if strings.Contains(ln, "Help") {
 				settingsRow = i - 1 // Settings is the row above
 			}
 		}
-		a.Update(tea.MouseMsg{X: x + 5, Y: settingsRow, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		a.Update(tea.MouseClickMsg{X: x + 5, Y: settingsRow, Button: tea.MouseLeft})
 		if a.active != screenSettings {
 			t.Errorf("%dx%d: click on the Settings row opened %v", sz[0], sz[1], a.active)
 		}
@@ -513,71 +411,10 @@ func TestQuitFromThePauseMenuStillAutosaves(t *testing.T) {
 	}
 }
 
-// clickOn finds text in the plain View and clicks its first cell through
-// App.Update, the way a mouse would arrive (screen coordinates, row 0 the
-// Title Row). Returns false when the text is not on screen.
-func clickOn(a *App, text string) bool {
-	for y, ln := range strings.Split(stripANSIForTest(a.View()), "\n") {
-		if i := strings.Index(ln, text); i >= 0 {
-			x := lipgloss.Width(ln[:i])
-			a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-			return true
-		}
-	}
-	return false
-}
-
-// TestFormClicksStillLandAfterTheFrame (B11 / G9 Q4): the frame, the boxes
-// and the Title Row moved every form row; clicks, which arrive in screen
-// coordinates, must still land on what is drawn. Production seam: real
-// View, real MouseMsg through App.Update.
-func TestFormClicksStillLandAfterTheFrame(t *testing.T) {
-	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
-		// Settings: a chip row toggles, the autosave row cycles.
-		a := newChromeApp(t, sz[0], sz[1])
-		a.active = screenSettings
-		a.settingsScreen.Reset()
-		first := a.orbitView.Settings().ChipEnabled(settings.AllChips[2])
-		if !clickOn(a, settings.AllChips[2].Label()) {
-			t.Fatalf("%dx%d: no %s row on screen", sz[0], sz[1], settings.AllChips[2].Label())
-		}
-		if a.orbitView.Settings().ChipEnabled(settings.AllChips[2]) == first {
-			t.Errorf("%dx%d: clicking the %s row did not toggle it", sz[0], sz[1], settings.AllChips[2].Label())
-		}
-		before := a.orbitView.Settings().AutosaveIntervalMinutes()
-		if !clickOn(a, "Autosave interval") {
-			t.Fatalf("%dx%d: no autosave row on screen", sz[0], sz[1])
-		}
-		if a.orbitView.Settings().AutosaveIntervalMinutes() == before {
-			t.Errorf("%dx%d: clicking the autosave row did not cycle it", sz[0], sz[1])
-		}
-		// Saves (save mode): clicking the already-selected New-save row opens the name prompt.
-		a = newChromeApp(t, sz[0], sz[1])
-		a.active = screenMenu
-		a.applyMenuAction(screens.MenuActionSave)
-		if !clickOn(a, "New save") {
-			t.Fatalf("%dx%d: no New save row", sz[0], sz[1])
-		}
-		if !strings.Contains(stripANSIForTest(a.View()), "name the new save") {
-			t.Errorf("%dx%d: clicking the selected New-save row did not open the name prompt", sz[0], sz[1])
-		}
-		// Keyboard layout: the row cycles QWERTY <-> QWERTZ.
-		a = newChromeApp(t, sz[0], sz[1])
-		a.active = screenControls
-		lay := a.layout
-		if !clickOn(a, "Keyboard layout:") {
-			t.Fatalf("%dx%d: no layout row", sz[0], sz[1])
-		}
-		if a.layout == lay {
-			t.Errorf("%dx%d: clicking the layout row did not change the layout", sz[0], sz[1])
-		}
-	}
-}
-
 // TestSaveFromThePauseMenuLoadsAsFlown (B11 follow-up): the pause menu and
 // the Saves screen both hold the clock while they are up. A save written
 // from there must record the pause state from BEFORE those holds, or every
-// menu save loads frozen. Real key path: menu, Save Game, save as, load it
+// menu save loads frozen. Real key path: menu, Save your game, save as, load it
 // back. A save made while the player had really paused still loads paused.
 func TestSaveFromThePauseMenuLoadsAsFlown(t *testing.T) {
 	for _, wasPaused := range []bool{false, true} {
@@ -596,7 +433,6 @@ func TestSaveFromThePauseMenuLoadsAsFlown(t *testing.T) {
 		openSavesVia(t, a, "l")
 		press(a, "enter") // the one named save
 		press(a, "y")     // confirm the load (enter opens on cancel)
-		press(a, "y")     // the card asks once more (ADR 0054 call 1)
 		if a.active != screenOrbit {
 			t.Fatalf("wasPaused=%v: load left %v, want the map", wasPaused, a.active)
 		}
@@ -613,7 +449,6 @@ func TestSaveFromThePauseMenuLoadsAsFlown(t *testing.T) {
 	press(a, "down")  // onto the existing save
 	press(a, "enter") // overwrite confirm
 	press(a, "y")     // y picks the verb
-	press(a, "y")     // the card asks once more (ADR 0054 call 1)
 	if a.active != screenMenu {
 		t.Fatalf("overwrite left %v, want the menu", a.active)
 	}
@@ -621,7 +456,6 @@ func TestSaveFromThePauseMenuLoadsAsFlown(t *testing.T) {
 	openSavesVia(t, a, "l")
 	press(a, "enter")
 	press(a, "y")
-	press(a, "y") // the card asks once more (ADR 0054 call 1)
 	if a.active != screenOrbit || a.world.Clock.Paused {
 		t.Errorf("overwritten save loaded: active %v paused %v, want the map running", a.active, a.world.Clock.Paused)
 	}
@@ -650,7 +484,6 @@ func TestLoadFromThePauseMenuReleasesTheMenuHold(t *testing.T) {
 	openSavesVia(t, a, "l")
 	press(a, "enter") // the one named save
 	press(a, "y")     // confirm the load (enter opens on cancel)
-	press(a, "y")     // the card asks once more (ADR 0054 call 1)
 	if a.active != screenOrbit {
 		t.Fatalf("load left %v, want the map", a.active)
 	}
@@ -660,7 +493,7 @@ func TestLoadFromThePauseMenuReleasesTheMenuHold(t *testing.T) {
 	if a.world.Clock.Paused {
 		t.Fatal("the loaded world should be running (saved while running)")
 	}
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	if !cardKindUp(a, cardQuit) {
 		t.Fatal("ctrl+c did not arm the quit prompt")
 	}
@@ -692,7 +525,7 @@ func TestPauseCardKeepsAClearMarginOverTheMap(t *testing.T) {
 				a.world.ViewMode = sim.ViewLaunch
 			}
 			esc(a)
-			plain := strings.Split(stripANSIForTest(a.View()), "\n")
+			plain := strings.Split(stripANSIForTest(a.View().Content), "\n")
 			top := -1
 			for i, ln := range plain {
 				if strings.Contains(ln, "╭") && i > 0 && strings.Contains(plain[i+1], "Terminal Space Program") {
@@ -706,11 +539,11 @@ func TestPauseCardKeepsAClearMarginOverTheMap(t *testing.T) {
 			cell := func(row string, col int) string {
 				return ansi.Truncate(ansi.TruncateLeft(row, col, ""), 1, "")
 			}
-			for r := top - 1; r <= top+13; r++ {
+			for r := top - 1; r <= top+16; r++ {
 				if r < 1 || r >= len(plain) {
 					continue
 				}
-				inCard := r >= top && r < top+13
+				inCard := r >= top && r < top+16
 				cols := []int{x - 1, x + 40}
 				if !inCard {
 					cols = cols[:0]
@@ -773,6 +606,159 @@ func TestClosingTheMenuRestoresThePreMenuPauseWithNoArm(t *testing.T) {
 		esc(a)
 		if a.world.Clock.Paused != was {
 			t.Errorf("was=%v: closing the menu left paused=%v", was, a.world.Clock.Paused)
+		}
+	}
+}
+
+// TestOpenPagesHaveNoTitleRowBackOrRowClicks (ADR 0082): Saves, F1,
+// Missions, Multiplayer and the VAB are
+// open pages: no frame, no [Back], a click does nothing, the wheel moves, the
+// flash takes the status line above the key line, and the clock reads PAUSED.
+func TestOpenPagesHaveNoTitleRowBackOrRowClicks(t *testing.T) {
+	for _, sz := range [][2]int{{140, 40}, {181, 49}} {
+		for _, key := range []string{"s", "h", "m", "o", "b"} {
+			a := newChromeApp(t, sz[0], sz[1])
+			press(a, "esc")
+			press(a, key)
+			page := a.active
+			a.flash("hello flash")
+			plain := stripANSIForTest(a.View().Content)
+			lines := strings.Split(plain, "\n")
+			if len(lines) != sz[1] {
+				t.Fatalf("%q %dx%d: %d rows", key, sz[0], sz[1], len(lines))
+			}
+			for i, ln := range lines {
+				if w := lipgloss.Width(ln); w > sz[0] {
+					t.Errorf("%q: row %d is %d cells", key, i, w)
+				}
+			}
+			for _, gone := range []string{"[Back]", "Terminal Space Program", "╭", "│"} {
+				if strings.Contains(plain, gone) {
+					t.Errorf("%q %dx%d: %q on an open page:\n%s", key, sz[0], sz[1], gone, plain)
+				}
+			}
+			if !strings.HasSuffix(lines[1], "PAUSED") {
+				t.Errorf("%q: title row %q does not end with the paused clock", key, lines[1])
+			}
+			// The status, a blank row, then the key lines (the VAB has up to three).
+			keysAt := sz[1] - 1
+			for keysAt > 0 && strings.Contains(lines[keysAt-1], "[") {
+				keysAt--
+			}
+			if !strings.Contains(lines[keysAt-2], "hello flash") || !strings.Contains(strings.Join(lines[keysAt:], " "), "[esc]") {
+				t.Errorf("%q: status %q / keys %q", key, lines[keysAt-2], lines[keysAt:])
+			}
+			before := stripANSIForTest(a.View().Content)
+			for y := 0; y < sz[1]; y++ {
+				mouseClick(a, 8, y)
+			}
+			mouseClick(a, 0, 0)
+			if a.active != page || stripANSIForTest(a.View().Content) != before {
+				t.Errorf("%q: a click changed the page (active=%v)", key, a.active)
+			}
+			a.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+			// Save mode on a fresh app has the one New save row, and solo
+			// Multiplayer the one hosting row: nowhere to go.
+			if moved := stripANSIForTest(a.View().Content) != before; moved != (key == "h" || key == "m" || key == "b") {
+				t.Errorf("%q: wheel moved=%v", key, moved)
+			}
+		}
+	}
+}
+
+// TestPlannerPorkchopAndBodyInfoAreOpenPages (ADR 0082): no Title Row or
+// [Back], title and clock on row 1, a flash on its own line above the keys,
+// and the frame exactly the terminal's size, down to the Playable Floor.
+func TestPlannerPorkchopAndBodyInfoAreOpenPages(t *testing.T) {
+	for _, sz := range [][2]int{{140, 40}, {181, 49}, {104, 24}} {
+		for _, tc := range []struct {
+			title string
+			open  func(a *App)
+		}{
+			{"Maneuver planner", func(a *App) { press(a, "m") }},
+			{"Earth", func(a *App) { press(a, "i") }},
+			{"Porkchop plot", func(a *App) { a.porkchop.Load(a.world, 4); a.active = screenPorkchop }},
+		} {
+			a := newChromeApp(t, sz[0], sz[1])
+			tc.open(a)
+			a.flash("hello flash")
+			plain := stripANSIForTest(a.View().Content)
+			lines := strings.Split(plain, "\n")
+			if len(lines) != sz[1] {
+				t.Fatalf("%s %dx%d: %d rows", tc.title, sz[0], sz[1], len(lines))
+			}
+			for i, ln := range lines {
+				if w := lipgloss.Width(ln); w > sz[0] {
+					t.Errorf("%s: row %d is %d cells", tc.title, i, w)
+				}
+			}
+			for _, gone := range []string{"[Back]", "Terminal Space Program"} {
+				if strings.Contains(plain, gone) {
+					t.Errorf("%s: %q on an open page:\n%s", tc.title, gone, plain)
+				}
+			}
+			if !strings.HasPrefix(lines[1], "    "+tc.title) || !strings.Contains(lines[1], "warp") {
+				t.Errorf("%s: title row %q", tc.title, lines[1])
+			}
+			flashAt, keysAt := -1, -1
+			for i, ln := range lines {
+				if strings.Contains(ln, "hello flash") {
+					flashAt = i
+				}
+				if keysAt < 0 && i > 1 && strings.Contains(ln, "    [") && strings.Contains(ln, " · [") {
+					keysAt = i
+				}
+			}
+			if flashAt < 0 || keysAt <= flashAt || !strings.Contains(lines[sz[1]-1], "[esc] fly") {
+				t.Errorf("%s %dx%d: flash row %d, keys row %d, last %q\n%s", tc.title, sz[0], sz[1], flashAt, keysAt, lines[sz[1]-1], plain)
+			}
+		}
+	}
+}
+
+// TestPausedOpenPageIsDrawnOnce: a tick that changes neither the clock nor
+// the status hands back the page already drawn; a key redraws it.
+func TestPausedOpenPageIsDrawnOnce(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	press(a, "esc")
+	press(a, "h")
+	a.View()
+	a.help.Head.Clock = "stale" // a redraw would overwrite this
+	a.Update(sim.TickMsg(time.Now()))
+	a.View()
+	if a.help.Head.Clock != "stale" {
+		t.Error("a paused tick redrew the page")
+	}
+	before := stripANSIForTest(a.View().Content)
+	press(a, "down")
+	if stripANSIForTest(a.View().Content) == before {
+		t.Error("a key did not redraw the page")
+	}
+	a.help.Head.Clock = "stale"
+	a.world.Clock.Paused = false // a running clock redraws as it moves
+	a.world.Clock.SimTime = a.world.Clock.SimTime.Add(48 * time.Hour)
+	a.View()
+	if a.help.Head.Clock == "stale" {
+		t.Error("a moved clock did not redraw the page")
+	}
+}
+
+// #1005: over ssh the terminal answers after the first frame is drawn, and only a
+// full redraw moves the cells already on screen to 24-bit color. The first report
+// and a repeat redraw nothing.
+func TestColorUpgradeRedrawsOnce(t *testing.T) {
+	testStateDirs(t)
+	a, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, tc := range []struct {
+		p    colorprofile.Profile
+		want bool
+	}{{colorprofile.ANSI256, false}, {colorprofile.ANSI256, false}, {colorprofile.TrueColor, true}, {colorprofile.TrueColor, false}} {
+		_, cmd := a.Update(tea.ColorProfileMsg{Profile: tc.p})
+		if got := cmd != nil && cmd() == tea.ClearScreen(); got != tc.want {
+			t.Errorf("report %d (%v): redraw %v, want %v", i, tc.p, got, tc.want)
 		}
 	}
 }

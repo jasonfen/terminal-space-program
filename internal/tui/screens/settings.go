@@ -2,290 +2,241 @@ package screens
 
 import (
 	"fmt"
+	"strings"
 
+	"charm.land/lipgloss/v2"
+
+	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 )
 
-// SettingsScreen is the v0.13 slice-3 menu-reached screen that toggles
-// each orbit-screen Chip's default visibility. It lists every Chip in
-// settings.AllChips with an on/off box; toggling a row writes through to
-// the shared settings.Settings (via the App, which then persists to
-// settings.json immediately — there is no apply button). The slim HUD
-// column's core telemetry is fixed by ADR 0010 and is deliberately absent
-// here; only Chips are configurable.
+// SettingsScreen is the menu-reached page of player preferences, in sections
+// (ADR 0082). Edits write through to the shared settings.Settings via the App,
+// which persists them at once; there is no apply button.
 //
-// Like Menu, the screen is decoupled from the sim / config packages: it
-// owns only the cursor + click-target ranges and emits a SettingsAction
-// the App turns into a real toggle + persist. The current visibility
-// state is read from the settings.Settings passed into Render, so the
-// App's orbitView.Settings() stays the single source of truth.
+// Like Menu, the screen is decoupled from the sim / config packages: it owns
+// only the cursors and emits a SettingsAction the App turns into a real
+// change + persist. The values are read from what is passed into Render, so
+// the App stays the single source of truth.
 type SettingsScreen struct {
-	theme  Theme
-	cursor int // index into settings.AllChips of the highlighted row
-	// lastChip is the chip row tab left from, so tab back returns there.
-	lastChip int
+	theme   Theme
+	section int
+	cursor  [settingsSections]int // each section keeps its own
+	onBar   bool                  // the cursor is on the section names, above the rows
 
-	// Click-target ranges, recomputed each Render so terminal-resize
-	// can't stale the hit-tests. rowBtns is index-aligned with settings.AllChips, each spanning its full row.
-	rowBtns []buttonRange
+	// Head is set by the App before each Render.
+	Head PageHead
 }
 
 func NewSettingsScreen(th Theme) *SettingsScreen { return &SettingsScreen{theme: th} }
 
-// Reset returns the cursor to the top. Called by the App when entering
-// the screen so it always opens on the first Chip, not wherever the
-// cursor last sat.
-func (s *SettingsScreen) Reset() { s.cursor, s.lastChip = 0, 0 }
+// Reset opens on Display with every cursor at the top.
+func (s *SettingsScreen) Reset() { s.section, s.cursor, s.onBar = 0, [settingsSections]int{}, false }
 
-// SettingsAction enumerates the screen's outcomes. Returned by HandleKey
-// and HandleClick so the App performs the actual toggle + persist — the
-// screen stays decoupled from the settings package's Save.
+// SettingsAction enumerates the screen's outcomes.
 type SettingsAction int
 
 const (
-	SettingsActionNone                 SettingsAction = iota // unhandled key / click
-	SettingsActionCancel                                     // esc / [Back] — return to orbit
-	SettingsActionToggle                                     // flip the returned Chip's visibility
+	SettingsActionNone                 SettingsAction = iota // unhandled key
+	SettingsActionCancel                                     // esc: back to the opener
+	SettingsActionToggle                                     // step the returned Chip's visibility
 	SettingsActionToggleTutorial                             // flip the tutorial mission program (Slice 7)
 	SettingsActionToggleChallenges                           // flip the challenge mission program (Slice 7)
-	SettingsActionCycleAutosave                              // cycle the autosave interval (v0.26 S4 / ADR 0033 §E)
-	SettingsActionCycleEmptyReadings                         // cycle Full / Tidy / Compact (ADR 0051 W6, #482)
-	SettingsActionCycleRecordingWindow                       // cycle the Flight Recording window (ADR 0062)
-	SettingsActionCycleLook                                  // cycle the Look, dots / solid (ADR 0072)
+	SettingsActionCycleAutosave                              // step the autosave interval (v0.26 S4 / ADR 0033 §E)
+	SettingsActionCycleEmptyReadings                         // step Full / Tidy / Compact (ADR 0051 W6, #482)
+	SettingsActionCycleRecordingWindow                       // step the Flight Recording window (ADR 0062)
+	SettingsActionCycleLook                                  // step the Look, dots / solid (ADR 0072)
 	SettingsActionCycleGround                                // step the ground pictures, clouds / relief (ADR 0080)
+	SettingsActionCycleLayout                                // step the keyboard layout (ADR 0022)
 )
 
-// gameplayRows is the number of non-chip toggle rows (Tutorial, Challenges)
-// rendered below the chips (v0.21 Slice 7). They occupy cursor indices
-// [len(AllChips), len(AllChips)+gameplayRows).
-const gameplayRows = 2
+const (
+	sectionDisplay = iota
+	sectionChips
+	sectionGameplay
+	sectionSaves
+	sectionKeyboard
+	settingsSections
+)
 
-// savesRows is the number of saves-section rows below the gameplay
-// toggles: the autosave-interval cycler (v0.26 S4) at cursor index
-// len(AllChips)+gameplayRows, then the Recording window cycler (ADR 0062).
-const savesRows = 2
+var sectionNames = [settingsSections]string{"Display", "Chips", "Gameplay", "Saves", "Keyboard"}
 
-// displayRows is the display-section row count below saves: the Empty
-// readings cycler (ADR 0051 W6). It occupies cursor index
-// len(AllChips)+gameplayRows+savesRows.
-const displayRows = 3
+// sectionActions is the section's rows as actions. Chips is one toggle per
+// settings.AllChips entry.
+func sectionActions(section int) []SettingsAction {
+	switch section {
+	case sectionDisplay:
+		return []SettingsAction{SettingsActionCycleLook, SettingsActionCycleGround, SettingsActionCycleEmptyReadings}
+	case sectionGameplay:
+		return []SettingsAction{SettingsActionToggleTutorial, SettingsActionToggleChallenges}
+	case sectionSaves:
+		return []SettingsAction{SettingsActionCycleAutosave, SettingsActionCycleRecordingWindow}
+	case sectionKeyboard:
+		return []SettingsAction{SettingsActionCycleLayout}
+	}
+	out := make([]SettingsAction, len(settings.AllChips))
+	for i := range out {
+		out[i] = SettingsActionToggle
+	}
+	return out
+}
 
-// HandleKey maps a raw key string to a SettingsAction. Up/down (and
-// k/j) move the cursor with wrap-around; space / enter toggles the
-// highlighted Chip; esc backs out to orbit. On a toggle the returned
-// Chip is the highlighted one; for every other action the Chip is the
-// zero value (callers switch on the action first).
-func (s *SettingsScreen) HandleKey(key string) (SettingsAction, settings.Chip) {
-	n := len(settings.AllChips) + gameplayRows + savesRows + displayRows
+// HandleKey maps a raw key string to a SettingsAction. back asks for the step
+// the other way (←). Chip is set for SettingsActionToggle only.
+func (s *SettingsScreen) HandleKey(key string) (action SettingsAction, chip settings.Chip, back bool) {
+	rows := sectionActions(s.section)
+	cur := &s.cursor[s.section]
+	if s.onBar {
+		switch key {
+		case "left":
+			key = "shift+tab"
+		case "right":
+			key = "tab"
+		case "down", "j", "enter", KeySpace:
+			s.onBar, *cur = false, 0
+			return SettingsActionNone, "", false
+		case "up", "k":
+			s.onBar, *cur = false, len(rows)-1
+			return SettingsActionNone, "", false
+		}
+	}
 	switch key {
 	case "up", "k":
-		if n > 0 {
-			s.cursor = (s.cursor - 1 + n) % n
+		if *cur == 0 {
+			s.onBar = true
+		} else {
+			*cur--
 		}
 	case "down", "j":
-		if n > 0 {
-			s.cursor = (s.cursor + 1) % n
+		*cur = (*cur + 1) % len(rows)
+	case "tab":
+		s.section = (s.section + 1) % settingsSections
+	case "shift+tab":
+		s.section = (s.section - 1 + settingsSections) % settingsSections
+	case KeySpace, "enter", "right", "left":
+		if s.section == sectionChips {
+			chip = settings.AllChips[*cur]
 		}
-	case "tab", "shift+tab":
-		// Two columns, so both directions swap: CHIPS -> first GAMEPLAY row,
-		// right column -> the chip tab left from.
-		if s.cursor < len(settings.AllChips) {
-			s.lastChip, s.cursor = s.cursor, len(settings.AllChips)
-		} else {
-			s.cursor = s.lastChip
-		}
-	case KeySpace, "enter":
-		return s.toggleAt(s.cursor)
+		return rows[*cur], chip, key == "left"
 	case "esc":
-		return SettingsActionCancel, ""
+		return SettingsActionCancel, "", false
 	}
-	return SettingsActionNone, ""
+	return SettingsActionNone, "", false
 }
 
-// toggleAt maps a row index to its toggle action: the first len(AllChips) rows
-// are chip toggles, the two rows below are the Tutorial and Challenges program
-// toggles (v0.21 Slice 7), and the last row cycles the autosave interval
-// (v0.26 S4).
-func (s *SettingsScreen) toggleAt(i int) (SettingsAction, settings.Chip) {
-	switch i {
-	case len(settings.AllChips):
-		return SettingsActionToggleTutorial, ""
-	case len(settings.AllChips) + 1:
-		return SettingsActionToggleChallenges, ""
-	case len(settings.AllChips) + gameplayRows:
-		return SettingsActionCycleAutosave, ""
-	case len(settings.AllChips) + gameplayRows + 1:
-		return SettingsActionCycleRecordingWindow, ""
-	case len(settings.AllChips) + gameplayRows + savesRows:
-		return SettingsActionCycleEmptyReadings, ""
-	case len(settings.AllChips) + gameplayRows + savesRows + 1:
-		return SettingsActionCycleLook, ""
-	case len(settings.AllChips) + gameplayRows + savesRows + 2:
-		return SettingsActionCycleGround, ""
-	default:
-		if i >= 0 && i < len(settings.AllChips) {
-			return SettingsActionToggle, settings.AllChips[i]
+// Wheel moves the section's cursor, stopping at the ends.
+func (s *SettingsScreen) Wheel(delta int) {
+	if s.onBar {
+		if delta > 0 {
+			s.onBar, s.cursor[s.section] = false, 0
 		}
+		return
 	}
-	return SettingsActionNone, ""
+	s.cursor[s.section] = maxInt(0, minInt(s.cursor[s.section]+delta, len(sectionActions(s.section))-1))
 }
 
-// HandleClick maps a (col, row) click to a SettingsAction. A click on
-// the title-row [Back] cancels; a click anywhere on a Chip row moves the
-// cursor there and toggles it (rows are full-width click targets so a
-// thumb doesn't have to land on the box). Anything else is a no-op.
-func (s *SettingsScreen) HandleClick(col, row int) (SettingsAction, settings.Chip) {
-	col, row = col-frameInset, row-frameInset // frame-relative -> body
-	for i, br := range s.rowBtns {
-		if br.Hit(col, row) {
-			s.cursor = i
-			return s.toggleAt(i)
+// settingsLabelW is where a row's `‹` sits; the value itself is two cells on,
+// so it never shifts as the cursor passes. settingsValueW pads a value that a
+// description follows.
+const (
+	settingsLabelW = 20
+	settingsValueW = 22
+)
+
+// Render draws the open page at width x height.
+func (s *SettingsScreen) Render(prefs settings.Settings, layout keylayout.Layout, width, height int) string {
+	cur := s.cursor[s.section]
+	if s.onBar {
+		cur = -1
+	}
+	var note []string
+	var rows []listRow
+	value := func(label, v, desc string) {
+		cell := "  " + v
+		if len(rows) == cur {
+			cell = "‹ " + v + " ›"
 		}
-	}
-	return SettingsActionNone, ""
-}
-
-// settingsLegend is the key legend on the frame's bottom edge.
-const settingsLegend = "[↑/↓] move · [tab] column · [space] toggle · [esc] back"
-
-// cursorMark is the one list cursor (B11 / G9 Q5): ▸ on the row the cursor
-// is on, two blanks on every other row.
-func (s *SettingsScreen) cursorMark(on bool) string {
-	if on {
-		return s.theme.Primary.Render("▸") + " "
-	}
-	return "  "
-}
-
-// Render returns the settings screen inside the shared form frame (B11 /
-// G9 Q4): CHIPS on the left, GAMEPLAY / SAVES / DISPLAY stacked on the
-// right, each a titled box, the legend on the bottom edge. width x height
-// is the whole framed block (the App's Title Row sits above it). The on/off
-// box for each Chip reads prefs.ChipEnabled. Click ranges are recorded in
-// body coordinates (the frame's border is frameInset on each side).
-func (s *SettingsScreen) Render(prefs settings.Settings, width, height int) string {
-	inner := width - 2*frameInset
-	lw := clampI(inner*45/100, 30, 62)
-	rw := inner - lw - 1
-	s.rowBtns = make([]buttonRange, len(settings.AllChips)+gameplayRows+savesRows+displayRows)
-
-	// row builds one selectable row and records its click range: bodyRow is
-	// the row's absolute body row, [colStart, colEnd) the box it sits in.
-	row := func(idx, bodyRow, colStart, colEnd int, text string) string {
-		s.rowBtns[idx] = buttonRange{row: bodyRow, colStart: colStart, colEnd: colEnd, set: true}
-		if idx == s.cursor {
-			text = s.theme.Primary.Render(text)
+		if desc != "" {
+			cell = padCells(cell, settingsValueW+2)
 		}
-		return s.cursorMark(idx == s.cursor) + text
+		rows = append(rows, listRow{text: padCells(label, settingsLabelW) + cell, note: desc})
 	}
-	checkbox := func(on bool, label string) string {
+	check := func(on bool, label string) {
+		box := "[ ] "
 		if on {
-			return "[x] " + label
+			box = "[x] "
 		}
-		return "[ ] " + label
+		rows = append(rows, listRow{text: box + label})
 	}
-	// chipBox is a chip's checkbox; coverage has three steps, so its lap step
-	// reads ticked with its own label rather than an unticked "now".
-	chipBox := func(c settings.Chip) string {
-		if c == settings.ChipCoverageNow && prefs.CoverageLap {
-			return checkbox(true, "Coverage over a lap")
-		}
-		return checkbox(prefs.ChipEnabled(c), c.Label())
-	}
-	// desc word-wraps a box's description to the box (it used to truncate
-	// with "…", cutting SAVES and DISPLAY off mid-word at 140x40). Rows
-	// below it are placed by len(lines), so click targets follow the wrap.
-	desc := func(text string, w int) []string {
-		var out []string
-		for _, ln := range wrapText(text, w-6) {
-			out = append(out, "  "+s.theme.Dim.Render(ln))
-		}
-		return out
-	}
-
-	// CHIPS (left). Lines start at body row 2 (top edge, title).
-	var chips []string
-	chips = append(append(chips, desc("Default visibility of each orbit-screen chip.", lw)...), "")
-	// When the chip list outgrows the box (a short terminal, or more
-	// Chips than the floor holds), window it around the cursor with
-	// "more" markers instead of letting formFrame clip it silently
-	// (review #555 L3). height<=0 means no budget: show them all.
-	first, last := 0, len(settings.AllChips)
-	if room := height - 2 - 3 - len(chips); height > 0 && len(settings.AllChips) > room {
-		vis := room - 2 // a marker row above and below
-		if vis < 1 {
-			vis = 1
-		}
-		first = 0
-		if s.cursor < len(settings.AllChips) {
-			first = clampI(s.cursor-vis/2, 0, len(settings.AllChips)-vis)
-		}
-		last = first + vis
-		marker := func(on bool, glyph string, n int) string {
-			if !on {
-				return ""
+	switch s.section {
+	case sectionDisplay:
+		value("Look (F8)", prefs.LookMode().Label(), "")
+		value("Ground (F6)", prefs.GroundMode().Label(), "")
+		value("Empty readings", prefs.EmptyReadingsMode().Label(),
+			"Full: every row. Tidy: no empty TARGET. Compact: no trailing dash rows.")
+	case sectionChips:
+		note = []string{"Default visibility of each orbit-screen chip."}
+		for _, c := range settings.AllChips {
+			// Coverage has three steps, so its lap step reads ticked with its
+			// own label rather than an unticked "now".
+			if c == settings.ChipCoverageNow && prefs.CoverageLap {
+				check(true, "Coverage over a lap")
+				continue
 			}
-			return "  " + s.theme.Dim.Render(fmt.Sprintf("%s %d more", glyph, n))
+			check(prefs.ChipEnabled(c), c.Label())
 		}
-		chips = append(chips, marker(first > 0, "▲", first))
-		for i := first; i < last; i++ {
-			c := settings.AllChips[i]
-			chips = append(chips, row(i, 2+len(chips), 0, lw, chipBox(c)))
-		}
-		chips = append(chips, marker(last < len(settings.AllChips), "▼", len(settings.AllChips)-last))
-	} else {
-		for i, c := range settings.AllChips {
-			chips = append(chips, row(i, 2+len(chips), 0, lw, chipBox(c)))
-		}
-	}
-	left := formBox(s.theme, "CHIPS", chips, lw)
-
-	// Right column, stacked. y tracks the next box's top body row.
-	var right []string
-	y := 0
-	stack := func(title string, lines []string) {
-		box := formBox(s.theme, title, lines, rw)
-		right = append(right, box...)
-		y += len(box)
-	}
-	// GAMEPLAY: the two built-in mission programs (ADR 0025 §2 / v0.21
-	// Slice 7). Flight School (Tutorial) is on unless switched off here
-	// (#425); the Challenge ladder stays opt-in.
-	{
-		var ls []string
-		ls = append(append(ls, desc("Flight School is on by default. Challenge ladder is opt-in.", rw)...), "")
-		ls = append(ls, row(len(settings.AllChips), y+2+len(ls), lw+1, lw+1+rw, checkbox(prefs.TutorialOn(), "Tutorial")))
-		ls = append(ls, row(len(settings.AllChips)+1, y+2+len(ls), lw+1, lw+1+rw, checkbox(prefs.ChallengesEnabled, "Challenge ladder")))
-		stack("GAMEPLAY", ls)
-	}
-	// SAVES: the periodic-autosave interval (v0.26 S4 / ADR 0033 §E). A
-	// value row rather than a checkbox: space/enter cycles it through
-	// settings.AutosaveIntervalSteps; 0 renders as "off" (the on-quit
-	// autosave still fires regardless).
-	{
-		var ls []string
-		ls = append(append(ls, desc("Autosave ring and Flight Recording.", rw)...), "")
-		ls = append(ls, row(len(settings.AllChips)+gameplayRows, y+2+len(ls), lw+1, lw+1+rw,
-			"Autosave interval: ‹ "+autosaveIntervalLabel(prefs.AutosaveIntervalMinutes())+" ›"))
-		ls = append(ls, row(len(settings.AllChips)+gameplayRows+1, y+2+len(ls), lw+1, lw+1+rw,
-			fmt.Sprintf("Recording window: ‹ %d sim-days ›", prefs.RecordingWindow())))
-		stack("SAVES", ls)
-	}
-	// DISPLAY: Empty readings (ADR 0051 W6, #482), a value row like
-	// autosave: space/enter cycles Full / Tidy / Compact.
-	{
-		var ls []string
-		ls = append(append(ls, desc("Full: every row. Tidy: no empty TARGET. Compact: no trailing dash rows.", rw)...), "")
-		ls = append(ls, row(len(settings.AllChips)+gameplayRows+savesRows, y+2+len(ls), lw+1, lw+1+rw,
-			"Empty readings: ‹ "+prefs.EmptyReadingsMode().Label()+" ›"))
-		ls = append(ls, row(len(settings.AllChips)+gameplayRows+savesRows+1, y+2+len(ls), lw+1, lw+1+rw,
-			"Look (F8): ‹ "+prefs.LookMode().Label()+" ›"))
-		ls = append(ls, row(len(settings.AllChips)+gameplayRows+savesRows+2, y+2+len(ls), lw+1, lw+1+rw,
-			"Ground (F6): ‹ "+prefs.GroundMode().Label()+" ›"))
-		stack("DISPLAY", ls)
+	case sectionGameplay:
+		note = []string{"Flight School is on by default. Challenge ladder is opt-in."}
+		check(prefs.TutorialOn(), "Tutorial")
+		check(prefs.ChallengesEnabled, "Challenge ladder")
+	case sectionSaves:
+		note = []string{"Autosave ring and Flight Recording."}
+		value("Autosave interval", autosaveIntervalLabel(prefs.AutosaveIntervalMinutes()), "")
+		value("Recording window", fmt.Sprintf("%d sim-days", prefs.RecordingWindow()), "")
+	case sectionKeyboard:
+		value("Keyboard layout", keylayout.Label(layout), "")
 	}
 
-	return formFrame(s.theme, joinBoxes(left, right, lw, 1), width, height, s.theme.Footer.Render(settingsLegend))
+	var tabs, under strings.Builder
+	for i, name := range sectionNames {
+		// The gap holds the bar's own ‹ ›, so no name shifts as the cursor passes.
+		left, right := "  ", "   "
+		if i == s.section && s.onBar {
+			left, right = s.theme.Primary.Render("‹ "), s.theme.Primary.Render(" › ")
+		}
+		under.WriteString("  ")
+		tabs.WriteString(left)
+		if i == s.section {
+			tabs.WriteString(s.theme.Primary.Render(name))
+			under.WriteString(s.theme.Primary.Render(strings.Repeat("─", lipgloss.Width(name))))
+		} else {
+			tabs.WriteString(name)
+			under.WriteString(strings.Repeat(" ", lipgloss.Width(name)))
+		}
+		tabs.WriteString(right)
+		under.WriteString("   ")
+	}
+	body := []string{tabs.String(), under.String(), ""}
+	dim := func(lines ...string) {
+		for _, ln := range lines {
+			body = append(body, "  "+s.theme.Dim.Render(ln))
+		}
+	}
+	if note != nil {
+		dim(note...)
+		body = append(body, "")
+	}
+	body = append(body, renderList(s.theme, rows, cur, pageBodyHeight(height)-len(body))...)
+	if s.section == sectionKeyboard {
+		body = append(body, "")
+		dim("QWERTZ swaps Y and Z. Letter keys stay under the same finger and F1 relabels itself.",
+			"Punctuation keys are matched by the character they type.")
+	}
+	keys := []keyHint{{"tab", "next section"}, {"↑/↓", "move"}, {"←/→", "change"}, {"space", "toggle"}, {"esc", s.Head.Back}}
+	if s.onBar {
+		keys = []keyHint{{"←/→", "section"}, {"↓", "settings"}, {"esc", s.Head.Back}}
+	}
+	return openPage(s.theme, width, height, s.Head, s.theme.Title.Render("Settings"), "", body, keys)
 }
 
 // autosaveIntervalLabel renders an interval-in-minutes as the Settings

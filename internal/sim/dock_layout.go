@@ -65,7 +65,7 @@ func blockPortSpecs(stages []spacecraft.Stage) (specs []portSpec, lenM float64) 
 }
 
 // BlockPlace is where one docked component lies, in the vessel's (U, L) plane
-// relative to the stack origin R. Bottom is the middle of the body's bottom
+// relative to the engine end of component 0. Bottom is the middle of the body's bottom
 // edge, Axis the unit direction from the body's bottom to its top (a block
 // docked by its nose lies with its Axis pointing at the host).
 type BlockPlace struct {
@@ -303,7 +303,9 @@ type ReportPort struct {
 func ReportPorts(c *spacecraft.Spacecraft) []ReportPort {
 	g := VesselPortGeometry(c)
 	var out []ReportPort
-	for _, p := range g.Ports {
+	for _, p := range g.Ports { // a report measures from the engine end it carries
+		p.OffsetM -= g.Base.U
+		p.LateralM -= g.Base.L
 		out = append(out, ReportPort{DockPort: p})
 	}
 	lay, ok := DockLayout(c)

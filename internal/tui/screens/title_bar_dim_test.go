@@ -5,27 +5,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/recorder"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
 
-// forceColour pins the lipgloss profile so style assertions are not
-// vacuous under go test's non-TTY stdout.
-func forceColour(t *testing.T) {
-	t.Helper()
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.ANSI)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
-}
-
 // TestTitleBarClockNotDim: the clock and warp rate are read constantly,
 // so they must not render in the Dim style (#498).
 func TestTitleBarClockNotDim(t *testing.T) {
-	forceColour(t)
 	th := plainThemeColored()
 	v := NewOrbitView(th)
 	w, err := sim.NewWorld()
@@ -104,20 +93,13 @@ func TestLaunchTitleWidthStableAcrossWarpSteps(t *testing.T) {
 // TestHelpMoreBelowCueNotDim: the scroll cue must not use the Footer
 // (dimmest) style (#498).
 func TestHelpMoreBelowCueNotDim(t *testing.T) {
-	forceColour(t)
 	th := plainThemeColored()
 	th.Footer = lipgloss.NewStyle().Foreground(lipgloss.Color("8")).Italic(true)
 	h := NewHelp(th)
-	_ = h.Render(100, 10, keylayout.QWERTY)
-	foot := h.footer()
-	if !strings.Contains(foot, "▼") {
-		t.Fatalf("test setup: expected a more-below cue, got %q", foot)
-	}
-	if !strings.Contains(foot, th.Primary.Render("▼  ")) {
-		t.Errorf("more-below cue not in Primary style: %q", foot)
-	}
-	if strings.Contains(foot, th.Footer.Render("▼")) {
-		t.Errorf("more-below cue rendered in the dim Footer style: %q", foot)
+	h.OpenPage(2)
+	out := h.Render(100, 16, keylayout.QWERTY)
+	if !strings.Contains(out, th.Primary.Render("▼ more")) {
+		t.Errorf("more-below cue not in Primary style:\n%q", out)
 	}
 }
 

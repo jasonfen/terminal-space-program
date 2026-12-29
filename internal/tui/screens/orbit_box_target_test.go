@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -376,17 +376,22 @@ func TestLandMissRowSignAndAlignment(t *testing.T) {
 // The F1 glossary row says what the miss: sign means (docs/controls.md is pinned
 // in help_keymap_test.go).
 func TestHelpGlossaryMissSign(t *testing.T) {
+	want := map[string]string{"miss:": "+ long, \u2212 short", "TCA:": "next pass", "cross:": "(pass)"}
 	for _, s := range helpSections {
-		for _, r := range s.rows {
-			if strings.HasPrefix(r[0], "ground / miss") {
-				if !strings.Contains(r[1], "+ is long, past the site; \u2212 is short of it") || !strings.Contains(r[1], "TCA: replaces lead:") || !strings.Contains(r[1], "tagged (pass)") {
-					t.Errorf("F1 miss row lacks the sign meaning or the TCA/(pass) cells: %q", r[1])
+		for _, g := range s.groups {
+			if g.title != "TARGET (flying to a site)" {
+				continue
+			}
+			for _, r := range g.rows {
+				if w, ok := want[r[0]]; ok && strings.Contains(r[1], w) {
+					delete(want, r[0])
 				}
-				return
 			}
 		}
 	}
-	t.Fatal("F1 has no ground / miss row")
+	if len(want) > 0 {
+		t.Errorf("F1 flying-to-a-site rows lack %v", want)
+	}
 }
 
 // The landing aim shows as aim: on TARGET's miss/cross row, only while it is

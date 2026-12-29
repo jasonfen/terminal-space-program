@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -61,7 +61,7 @@ func sessionWorld(t *testing.T, isHost bool) *sim.World {
 func TestSessionScreenRows(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	w := sessionWorld(t, true)
-	out := s.Render(w, 140, 0)
+	out := s.Render(w, 140, 40)
 
 	for _, want := range []string{
 		"jason", "(host, you)",
@@ -88,8 +88,10 @@ func TestSessionScreenRows(t *testing.T) {
 func TestSessionScreenHostVsGuestSections(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 
-	host := s.Render(sessionWorld(t, true), 140, 0)
-	if !strings.Contains(host, "INVITES") || !strings.Contains(host, "AB2C-DE3F") {
+	hw := sessionWorld(t, true)
+	s.HandleKey(hw, key("j")) // another player's row, so x applies
+	host := s.Render(hw, 140, 40)
+	if !strings.Contains(host, "Invites") || !strings.Contains(host, "AB2C-DE3F") {
 		t.Errorf("host screen missing invites section:\n%s", host)
 	}
 	if !strings.Contains(host, "[i] invite") || !strings.Contains(host, "[x] kick (new invite to return)") {
@@ -97,8 +99,8 @@ func TestSessionScreenHostVsGuestSections(t *testing.T) {
 	}
 
 	s2 := NewSessionScreen(sessionTheme())
-	guest := s2.Render(sessionWorld(t, false), 140, 0)
-	if strings.Contains(guest, "INVITES") || strings.Contains(guest, "AB2C-DE3F") {
+	guest := s2.Render(sessionWorld(t, false), 140, 40)
+	if strings.Contains(guest, "Invites") || strings.Contains(guest, "AB2C-DE3F") {
 		t.Errorf("guest screen leaked the invites section:\n%s", guest)
 	}
 	if strings.Contains(guest, "[i] invite") {
@@ -114,8 +116,8 @@ func TestSessionScreenSinglePlayer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	out := s.Render(w, 140, 0)
-	if !strings.Contains(out, "Not in a multiplayer session") {
+	out := s.Render(w, 140, 40)
+	if !strings.Contains(out, "not in a session") {
 		t.Errorf("single-player explainer missing:\n%s", out)
 	}
 }
@@ -130,7 +132,7 @@ func TestSessionScreenExplainsJoining(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	out := s.Render(w, 140, 0)
+	out := s.Render(w, 140, 40)
 	if !strings.Contains(out, "ssh -p 23234") {
 		t.Errorf("joining explainer missing the ssh connect step:\n%s", out)
 	}
@@ -139,7 +141,7 @@ func TestSessionScreenExplainsJoining(t *testing.T) {
 	}
 }
 
-func key(s string) tea.KeyMsg {
+func key(s string) tea.KeyPressMsg {
 	switch s {
 	case "enter":
 		return keytest.Code(tea.KeyEnter)
@@ -176,8 +178,7 @@ func TestSessionScreenMintFlow(t *testing.T) {
 	}
 }
 
-// Kick flow: [x] on a guest raises the card; y, y emits the kick (the card
-// asks twice); the host row can't be kicked.
+// Kick flow: [x] on a guest raises the card; y emits the kick; the host row can't be kicked.
 func TestSessionScreenKickConfirm(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	w := sessionWorld(t, true)
@@ -190,7 +191,6 @@ func TestSessionScreenKickConfirm(t *testing.T) {
 
 	s.HandleKey(w, key("j")) // down to gern
 	s.HandleKey(w, key("x"))
-	s.HandleKey(w, key("y"))
 	cmd := s.HandleKey(w, key("y"))
 	if cmd.Kind != SessionCmdKick || cmd.Fingerprint != "SHA256:guest" {
 		t.Errorf("kick command = %+v", cmd)
@@ -233,15 +233,18 @@ func TestSessionScreenSoloStartHost(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	if out := s.Render(w, 140, 0); !strings.Contains(out, "[h] start hosting") {
-		t.Errorf("solo explainer missing the host hint:\n%s", out)
+	if out := s.Render(w, 140, 40); !strings.Contains(out, "▸ Start hosting") || !strings.Contains(out, "[enter] start hosting") {
+		t.Errorf("solo page missing the hosting row:\n%s", out)
+	}
+	if cmd := s.HandleKey(w, key("enter")); cmd.Kind != SessionCmdStartHost {
+		t.Errorf("enter solo = %+v, want SessionCmdStartHost", cmd)
 	}
 	if cmd := s.HandleKey(w, key("h")); cmd.Kind != SessionCmdStartHost {
 		t.Errorf("[h] solo = %+v, want SessionCmdStartHost", cmd)
 	}
 }
 
-// Hosting: [h] raises a card naming the guest count; y, y stops, n
+// Hosting: [h] raises a card naming the guest count; y stops, n
 // cancels. The card is host-only.
 func TestSessionScreenStopHostConfirm(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
@@ -253,12 +256,11 @@ func TestSessionScreenStopHostConfirm(t *testing.T) {
 	if out := cardFlat(s); !strings.Contains(out, "drops 1 guest, their progress is saved") {
 		t.Errorf("stop-host card missing:\n%s", out)
 	}
-	if !strings.Contains(s.Render(w, 140, 0), "[h] stop hosting") {
+	if !strings.Contains(s.Render(w, 140, 40), "[h] stop hosting") {
 		t.Error("host key hints missing the stop-hosting toggle")
 	}
-	s.HandleKey(w, key("y"))
 	if cmd := s.HandleKey(w, key("y")); cmd.Kind != SessionCmdStopHost {
-		t.Errorf("confirm y,y = %+v, want SessionCmdStopHost", cmd)
+		t.Errorf("confirm y = %+v, want SessionCmdStopHost", cmd)
 	}
 
 	// n cancels — no command, confirm cleared.
@@ -291,10 +293,10 @@ func TestSessionScreenPromoteKey(t *testing.T) {
 		t.Errorf("[p] on admin = %+v, want Demote", cmd)
 	}
 
-	if !strings.Contains(s.Render(w, 140, 0), "[p] promote/demote") {
-		t.Error("host footer missing the promote/demote hint")
+	if !strings.Contains(s.Render(w, 140, 40), "[p] demote") {
+		t.Error("host footer missing the demote hint on an admin's row")
 	}
-	if !strings.Contains(s.Render(w, 140, 0), "admin") {
+	if !strings.Contains(s.Render(w, 140, 40), "admin") {
 		t.Error("admin role tag missing on the roster row")
 	}
 }
@@ -306,13 +308,16 @@ func TestSessionScreenAdminView(t *testing.T) {
 	w := sessionWorld(t, false)
 	w.Session.CanAdminister = true // promoted admin, still not the host
 
-	out := s.Render(w, 140, 0)
-	if !strings.Contains(out, "INVITES") || !strings.Contains(out, "[i] invite") {
+	w.Session.Players[2].Role = "guest"
+	s.HandleKey(w, key("j"))
+	s.HandleKey(w, key("j")) // another guest's row, not their own
+	out := s.Render(w, 140, 40)
+	if !strings.Contains(out, "Invites") || !strings.Contains(out, "[i] invite") || !strings.Contains(out, "[x] kick") {
 		t.Errorf("admin screen missing the invites pane:\n%s", out)
 	}
 	// Admins can remove guests (S3), so [x] is theirs; but delegation and
 	// server lifecycle stay host-only.
-	if strings.Contains(out, "[p] promote/demote") || strings.Contains(out, "stop hosting") {
+	if strings.Contains(out, "[p] ") || strings.Contains(out, "stop hosting") {
 		t.Errorf("admin screen offers host-only keys:\n%s", out)
 	}
 	// [i] arms minting for the admin.
@@ -370,7 +375,6 @@ func TestSessionScreenAdminRemoveGating(t *testing.T) {
 	if s.ActiveCard() == nil {
 		t.Fatal("[x] didn't arm on a guest row")
 	}
-	s.HandleKey(w, key("y"))
 	if cmd := s.HandleKey(w, key("y")); cmd.Kind != SessionCmdKick || cmd.Fingerprint != "SHA256:never" {
 		t.Errorf("guest kick command = %+v", cmd)
 	}
@@ -390,12 +394,11 @@ func TestSessionScreenRestartConfirm(t *testing.T) {
 	if out := cardFlat(s); !strings.Contains(out, "drops 1 player, they reconnect; progress is saved") {
 		t.Errorf("restart card missing:\n%s", out)
 	}
-	if !strings.Contains(s.Render(w, 140, 0), "[F4] restart server") {
+	if !strings.Contains(s.Render(w, 140, 40), "[F4] restart server") {
 		t.Error("admin footer missing the restart hint")
 	}
-	s.HandleKey(w, key("y"))
 	if cmd := s.HandleKey(w, key("y")); cmd.Kind != SessionCmdRestart {
-		t.Errorf("confirm y,y = %+v, want SessionCmdRestart", cmd)
+		t.Errorf("confirm y = %+v, want SessionCmdRestart", cmd)
 	}
 	// n cancels.
 	s.HandleKey(w, key("f4"))
@@ -417,7 +420,7 @@ func TestSessionScreenRestartConfirm(t *testing.T) {
 	if cmd := guestScreen.HandleKey(wg, key("f4")); cmd.Kind != SessionCmdToast || guestScreen.ActiveCard() != nil {
 		t.Errorf("guest [F4] armed a restart (cmd %+v)", cmd)
 	}
-	if strings.Contains(guestScreen.Render(wg, 140, 0), "restart server") {
+	if strings.Contains(guestScreen.Render(wg, 140, 40), "restart server") {
 		t.Error("guest screen offers the restart key")
 	}
 }
@@ -451,26 +454,6 @@ func TestSessionScreenRestartKeyFreedFromU(t *testing.T) {
 	}
 }
 
-// #289: the roster states, in its own footer, that flight controls don't
-// apply here — the mitigation kept for the accepted s/w/t overlap (the
-// leader-key pattern is annoying once, never destructive, per the
-// decision). Shown for host and guest alike since the confusion isn't
-// role-gated.
-func TestSessionScreenFlightKeysInactiveFooter(t *testing.T) {
-	const want = "flight controls are inactive on this screen"
-	s := NewSessionScreen(sessionTheme())
-	w := sessionWorld(t, true)
-	if out := s.Render(w, 140, 0); !strings.Contains(out, want) {
-		t.Errorf("host roster missing flight-keys-inactive footer:\n%s", out)
-	}
-
-	guestScreen := NewSessionScreen(sessionTheme())
-	wg := sessionWorld(t, false)
-	if out := guestScreen.Render(wg, 140, 0); !strings.Contains(out, want) {
-		t.Errorf("guest roster missing flight-keys-inactive footer:\n%s", out)
-	}
-}
-
 // Version surface (v0.30 S5): the running version always shows; an
 // available release reframes [F4] as "restart to adopt" only when the box
 // is adopt-capable, otherwise it points at the manual update path and
@@ -480,7 +463,7 @@ func TestSessionScreenVersionSurface(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	w := sessionWorld(t, true)
 	w.Session.RunningVersion = "0.30.0"
-	out := s.Render(w, 140, 0)
+	out := s.Render(w, 140, 40)
 	if !strings.Contains(out, "running v0.30.0") {
 		t.Errorf("running version missing:\n%s", out)
 	}
@@ -495,7 +478,7 @@ func TestSessionScreenVersionSurface(t *testing.T) {
 	s = NewSessionScreen(sessionTheme())
 	w.Session.AvailableVersion = "v0.31.0"
 	w.Session.AdoptCapable = true
-	out = s.Render(w, 140, 0)
+	out = s.Render(w, 140, 40)
 	if !strings.Contains(out, "update available: v0.31.0") {
 		t.Errorf("available version missing:\n%s", out)
 	}
@@ -514,7 +497,7 @@ func TestSessionScreenVersionSurface(t *testing.T) {
 	// Update available + NOT adopt-capable → manual path, plain restart.
 	s = NewSessionScreen(sessionTheme())
 	w.Session.AdoptCapable = false
-	out = s.Render(w, 140, 0)
+	out = s.Render(w, 140, 40)
 	if !strings.Contains(out, "update available: v0.31.0") {
 		t.Error("readout should still show the available version without adopt tooling")
 	}
@@ -537,7 +520,7 @@ func TestSessionScreenGuestNoHost(t *testing.T) {
 	if cmd := s.HandleKey(w, key("h")); cmd.Kind != SessionCmdNone {
 		t.Errorf("[h] as guest = %+v, want no command", cmd)
 	}
-	if strings.Contains(s.Render(w, 140, 0), "stop hosting") {
+	if strings.Contains(s.Render(w, 140, 40), "stop hosting") {
 		t.Error("guest screen offers the stop-hosting toggle")
 	}
 }
@@ -574,7 +557,10 @@ func TestSessionScreenRendezvous(t *testing.T) {
 	w.Session.Players[1].DeltaT = 30 * time.Second
 	w.Ghosts = []sim.Ghost{{Owner: "SHA256:guest", CraftID: 42, Handle: "gern"}}
 
-	if !strings.Contains(s.Render(w, 140, 0), "[w] rendezvous") {
+	s.HandleKey(w, key("j"))
+	out := s.Render(w, 140, 40)
+	s.HandleKey(w, key("k"))
+	if !strings.Contains(out, "[w] rendezvous") {
 		t.Error("footer missing the [w] rendezvous hint")
 	}
 
@@ -618,7 +604,7 @@ func TestSessionScreenRendezvousRowMarkers(t *testing.T) {
 	w.Session.Players[1].WantsRendezvous = true
 	w.Session.Players[2].RendezvousOut = true
 
-	out := s.Render(w, 140, 0)
+	out := s.Render(w, 140, 40)
 	if !strings.Contains(out, "wants rendezvous") {
 		t.Errorf("incoming-arm marker missing:\n%s", out)
 	}
@@ -635,7 +621,10 @@ func TestSessionScreenSpectate(t *testing.T) {
 	w := sessionWorld(t, true)
 	w.Ghosts = []sim.Ghost{{Owner: "SHA256:guest", CraftID: 42, Handle: "gern"}}
 
-	if !strings.Contains(s.Render(w, 140, 0), "[v] spectate") {
+	s.HandleKey(w, key("j"))
+	out := s.Render(w, 140, 40)
+	s.HandleKey(w, key("k"))
+	if !strings.Contains(out, "[v] spectate") {
 		t.Error("footer missing the [v] spectate hint")
 	}
 
@@ -677,7 +666,7 @@ func TestSessionScreenGhostPicker(t *testing.T) {
 		t.Fatalf("[t] on multi-craft player = %+v, want none (opens picker)", cmd)
 	}
 	// The sub-list enumerates the ghosts by name.
-	out := s.Render(w, 140, 0)
+	out := s.Render(w, 140, 40)
 	for _, want := range []string{"Scout", "Hauler", "Probe"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("picker missing craft %q:\n%s", want, out)
@@ -728,38 +717,9 @@ func TestSessionScreenTargetableCount(t *testing.T) {
 	// a targetable ghost here — the other two are landed.
 	w.Session.Players[1].CraftCount = 3
 	w.Ghosts = []sim.Ghost{{Owner: "SHA256:guest", CraftID: 1, Handle: "gern", Name: "Scout"}}
-	out := s.Render(w, 140, 0)
+	out := s.Render(w, 140, 40)
 	if !strings.Contains(out, "3 vessels (1 here)") {
 		t.Errorf("row should distinguish targetable-here count:\n%s", out)
-	}
-}
-
-// Opening the craft picker from the invites pane must pull focus back to
-// the player rows (v0.30 S7 review). t/v/w always act on the selected
-// player row, but the sub-list only renders when the invites pane isn't
-// focused — so without this the screen enters an invisible picker mode
-// where j/k silently drive a craft cursor the player can't see.
-func TestSessionScreenGhostPickerFromInvitesPane(t *testing.T) {
-	s := NewSessionScreen(sessionTheme())
-	w := sessionWorld(t, true)
-	w.Ghosts = []sim.Ghost{
-		{Owner: "SHA256:guest", CraftID: 10, Handle: "gern", Name: "Scout"},
-		{Owner: "SHA256:guest", CraftID: 11, Handle: "gern", Name: "Hauler"},
-	}
-	s.HandleKey(w, key("j"))   // gern
-	s.HandleKey(w, key("tab")) // focus the invites pane
-	s.HandleKey(w, key("t"))   // opens the picker
-
-	out := s.Render(w, 140, 0)
-	for _, want := range []string{"Scout", "Hauler"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("picker opened from the invites pane but never rendered %q:\n%s", want, out)
-		}
-	}
-	// The cursor now drives the craft list, not the invites section.
-	s.HandleKey(w, key("j"))
-	if cmd := s.HandleKey(w, key("t")); cmd.Kind != SessionCmdTargetGhost || cmd.CraftID != 11 {
-		t.Errorf("[t] after moving in the picker = %+v, want target craft 11", cmd)
 	}
 }
 
@@ -872,10 +832,8 @@ func TestSessionScreenRestartRefusalToast(t *testing.T) {
 	}
 }
 
-// dimCSI wraps text in a real dim/reset pair, hand-built so the test
-// doesn't depend on lipgloss's environment-dependent color profile
-// (same technique as the navball panel tests).
-func dimCSI(s string) string { return "\x1b[2m" + s + "\x1b[0m" }
+// dimCSI wraps text in a real dim/reset pair, hand-built.
+func dimCSI(s string) string { return "\x1b[2m" + s + "\x1b[m" }
 
 // displayCol reports where needle starts in TERMINAL CELLS, not bytes —
 // the roster's markers (▸) and presence dots (●/○) are multi-byte runes,
@@ -923,7 +881,7 @@ func TestTruncWidthFitsColumn(t *testing.T) {
 func TestSessionScreenColumnsStayAligned(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	rowFor := func(w *sim.World, handle string) string {
-		for _, line := range strings.Split(stripANSI(s.Render(w, 140, 0)), "\n") {
+		for _, line := range strings.Split(stripANSI(s.Render(w, 140, 40)), "\n") {
 			if strings.Contains(line, handle) {
 				return line
 			}
@@ -969,7 +927,7 @@ func TestSessionScreenInviteColumnsStayAligned(t *testing.T) {
 		{Code: "AB2C-DE3F", Handle: "newbie", Age: 3 * time.Minute},
 		{Code: "SHORT", Handle: "second", Age: time.Minute},
 	}
-	lines := strings.Split(stripANSI(s.Render(w, 140, 0)), "\n")
+	lines := strings.Split(stripANSI(s.Render(w, 140, 40)), "\n")
 	var a, b string
 	for _, l := range lines {
 		if strings.Contains(l, "newbie") {
@@ -993,7 +951,7 @@ func TestSessionScreenInviteColumnsStayAligned(t *testing.T) {
 func TestSessionScreenSelfRowHasNoTargetableCount(t *testing.T) {
 	s := NewSessionScreen(sessionTheme())
 	w := sessionWorld(t, true) // jason is self, 2 vessels, in Sol
-	out := stripANSI(s.Render(w, 140, 0))
+	out := stripANSI(s.Render(w, 140, 40))
 	for _, line := range strings.Split(out, "\n") {
 		if strings.Contains(line, "jason") && strings.Contains(line, "here)") {
 			t.Errorf("self row claims a targetable count:\n  %q", line)
@@ -1014,7 +972,107 @@ func TestSessionScreenTargetableCountIncludesLandedGhost(t *testing.T) {
 		{Owner: "SHA256:guest", CraftID: 1, Handle: "gern", Name: "Scout"},
 		{Owner: "SHA256:guest", CraftID: 2, Handle: "gern", Name: "Lander", Landed: true},
 	}
-	if out := s.Render(w, 140, 0); !strings.Contains(out, "3 vessels (2 here)") {
+	if out := s.Render(w, 140, 40); !strings.Contains(out, "3 vessels (2 here)") {
 		t.Errorf("landed ghost not counted in (N here):\n%s", out)
+	}
+}
+
+// One cursor runs through the players and then the invites, the key line names
+// only what acts on the highlighted row, and a key that doesn't apply there
+// answers as it did (ADR 0082).
+func TestSessionScreenOneCursorAndRowKeys(t *testing.T) {
+	s := NewSessionScreen(sessionTheme())
+	w := sessionWorld(t, true)
+	w.Ghosts = []sim.Ghost{{Owner: "SHA256:guest", CraftID: 42, Handle: "gern"}}
+	page := func() (marked, keys string) {
+		lines := strings.Split(stripANSI(s.Render(w, 140, 40)), "\n")
+		for _, l := range lines {
+			if strings.Contains(l, "▸") {
+				marked += l
+			}
+		}
+		return marked, strings.TrimSpace(lines[38]) + " " + strings.TrimSpace(lines[39])
+	}
+	check := func(row string, has, hasNot []string) {
+		t.Helper()
+		marked, keys := page()
+		if !strings.Contains(marked, row) || strings.Count(marked, "▸") != 1 {
+			t.Errorf("cursor not on %q: %q", row, marked)
+		}
+		for _, k := range has {
+			if !strings.Contains(keys, k) {
+				t.Errorf("%s: key line lacks %q: %q", row, k, keys)
+			}
+		}
+		for _, k := range hasNot {
+			if strings.Contains(keys, k) {
+				t.Errorf("%s: key line offers %q: %q", row, k, keys)
+			}
+		}
+	}
+	check("jason", []string{"[i] invite", "[h] stop hosting", "[F4]", "[tab] invites"},
+		[]string{"[t]", "[v]", "[s]", "[w]", "[p]", "[d]", "[x]", "[r]"})
+	s.HandleKey(w, key("j")) // gern: online, ahead by days, one vessel here
+	check("gern", []string{"[t]", "[v]", "[s]", "[p] promote", "[d]", "[x]"}, []string{"[w]", "[r]"})
+	w.Session.Players[1].DeltaT = 0 // the equal case: in sync, nothing to sync to
+	check("gern", []string{"[w]"}, []string{"[s]"})
+	s.HandleKey(w, key("j")) // dave: offline, no vessel to see
+	check("dave", []string{"[x]"}, []string{"[t]", "[v]", "[s]", "[w]", "[d]"})
+	s.HandleKey(w, key("j"))
+	s.HandleKey(w, key("j")) // off the last player onto the invite
+	check("newbie", []string{"[r] revoke code", "[tab] players"}, []string{"[t]", "[p]", "[d]", "[x]"})
+	for _, k := range []string{"t", "v", "s", "w"} { // never on the player highlighted before
+		if cmd := s.HandleKey(w, key(k)); cmd.Kind != SessionCmdToast || !strings.Contains(cmd.Message, "[tab] back to the roster") {
+			t.Errorf("[%s] on an invite row = %+v, want a refusal", k, cmd)
+		}
+	}
+	if cmd := s.HandleKey(w, key("p")); cmd.Kind != SessionCmdToast || !strings.Contains(cmd.Message, "[tab] back to the roster") {
+		t.Errorf("[p] on an invite = %+v, want the roster refusal", cmd)
+	}
+	if cmd := s.HandleKey(w, key("r")); cmd.Kind != SessionCmdRevoke || cmd.Code != "AB2C-DE3F" {
+		t.Errorf("[r] on the invite = %+v", cmd)
+	}
+	s.HandleKey(w, key("j")) // clamps
+	check("newbie", nil, nil)
+	s.HandleKey(w, key("k"))
+	check("pat", nil, []string{"[r]"})
+}
+
+// The wheel moves the cursor, and a half-typed handle or a card holds it. The
+// handle is typed in the row the invite will appear in, with no label.
+func TestSessionScreenWheelAndMintRow(t *testing.T) {
+	s := NewSessionScreen(sessionTheme())
+	w := sessionWorld(t, true)
+	s.Wheel(w, 1)
+	if s.cursor != 1 {
+		t.Fatalf("wheel down: cursor %d, want 1", s.cursor)
+	}
+	s.HandleKey(w, key("i"))
+	s.HandleKey(w, key("zed"))
+	s.Wheel(w, 1)
+	if s.cursor != 1 {
+		t.Errorf("wheel moved under the text box: %d", s.cursor)
+	}
+	out := stripANSI(s.Render(w, 140, 40))
+	var head, row string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, "zed▌") {
+			row = l
+		}
+		if strings.Contains(l, "CODE") {
+			head = l
+		}
+	}
+	if strings.Contains(out, "new invite handle") || !strings.Contains(row, "▸") {
+		t.Fatalf("handle not typed in its own row:\n%s", out)
+	}
+	if got, want := displayCol(t, row, "zed"), displayCol(t, head, "HANDLE"); got != want {
+		t.Errorf("typed handle at cell %d, HANDLE column at %d", got, want)
+	}
+	s.HandleKey(w, key("esc"))
+	s.HandleKey(w, key("x"))
+	s.Wheel(w, 1)
+	if s.cursor != 1 || s.ActiveCard() == nil {
+		t.Errorf("wheel moved under the card: %d", s.cursor)
 	}
 }

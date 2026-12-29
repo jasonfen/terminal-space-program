@@ -17,6 +17,11 @@
 // imports, no upward dependency on settings or tui.
 package keylayout
 
+import (
+	"slices"
+	"unicode"
+)
+
 // Layout identifies a physical keyboard layout. The string value is the
 // stable key persisted in settings.json (settings.Settings.KeyboardLayout).
 type Layout string
@@ -127,17 +132,21 @@ func Display(l Layout, r rune) rune {
 	return r
 }
 
-// DisplayToken Display-translates every rune of a key-label token (e.g.
-// "z / x" → "y / x" under QWERTZ). Apply only to the key-token field of a
+// DisplayToken Display-translates the single keys of a key-label token (e.g.
+// "z / x" → "y / x" under QWERTZ), and leaves words ("any screen") alone. Apply only to the key-token field of a
 // help row, never to its description — a description like "zoom in" must not
 // have its letters swapped.
 func DisplayToken(l Layout, token string) string {
 	if l == QWERTY {
 		return token
 	}
-	out := []rune(token)
-	for i, r := range out {
-		out[i] = Display(l, r)
+	in := []rune(token)
+	out := slices.Clone(in)
+	for i, r := range in {
+		inWord := i > 0 && unicode.IsLetter(in[i-1]) || i+1 < len(in) && unicode.IsLetter(in[i+1])
+		if !inWord {
+			out[i] = Display(l, r)
+		}
 	}
 	return string(out)
 }

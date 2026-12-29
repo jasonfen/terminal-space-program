@@ -2,6 +2,7 @@ package screens
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"regexp"
 	"strconv"
@@ -9,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -113,18 +114,18 @@ func (v *LaunchView) Resize(totalCols, totalRows int) {
 }
 
 // CurrentScale returns the metres-per-cell scale the chase-cam is
-// currently rendering at — either the player-pinned w.LaunchZoom
+// currently rendering at — either the vessel's pinned LaunchZoom
 // (when non-zero) or the auto-altitude-driven default sized to this
 // view's canvas. Callers (App's `+/-` handler) pass it to
 // World.NudgeLaunchZoom so the first nudge from auto pins the
 // pre-render scale rather than a hardcoded constant.
 func (v *LaunchView) CurrentScale(w *sim.World) float64 {
-	if w.LaunchZoom > 0 {
-		return w.LaunchZoom
-	}
 	c := w.ActiveCraft()
 	if c == nil {
 		return 1.0
+	}
+	if c.LaunchZoom > 0 {
+		return c.LaunchZoom
 	}
 	return launchAutoScale(c.Altitude(), v.canvas.Rows())
 }
@@ -418,7 +419,7 @@ func (v *LaunchView) Render(w *sim.World, totalCols, totalRows int) string {
 // because lipgloss's bordering mis-measures width on strings densely
 // embedded with per-cell ANSI escapes (the FillProjectedSphere case),
 // inflating rows ~22×.
-func wrapBorder(content string, innerCols int, borderFg lipgloss.TerminalColor) string {
+func wrapBorder(content string, innerCols int, borderFg color.Color) string {
 	lines := strings.Split(content, "\n")
 	borderStyle := lipgloss.NewStyle().Foreground(borderFg)
 	top := borderStyle.Render("╭" + strings.Repeat("─", innerCols) + "╮")
@@ -526,7 +527,7 @@ func (v *LaunchView) renderScene(w *sim.World, craft *spacecraft.Spacecraft, cor
 
 	rows := v.canvas.Rows()
 	altitudeM := craft.Altitude()
-	scale := w.LaunchZoom
+	scale := craft.LaunchZoom
 	if scale <= 0 {
 		scale = launchAutoScale(altitudeM, rows)
 	}
@@ -1609,13 +1610,13 @@ func (v *LaunchView) drawSOICraft(w *sim.World, active *spacecraft.Spacecraft, b
 			if i == targetIdx {
 				ax, side, _, _ := hullAxes(c)
 				nose := cellWorld.Add(ax.Scale(h.hi.X + targetGlyphGapDots/v.canvas.Scale())).Add(side.Scale(h.middle().Y))
-				v.canvas.SetCellOverlayColored(nose, glyph, lipgloss.Color(render.ColorTarget))
+				v.canvas.SetCellOverlayColored(nose, glyph, lipgloss.Color(string(render.ColorTarget)))
 			}
 			continue
 		}
 		if i == targetIdx {
 			v.canvas.PlotColored(cellWorld, render.ColorTarget)
-			v.canvas.SetCellOverlayColored(cellWorld, glyph, lipgloss.Color(render.ColorTarget))
+			v.canvas.SetCellOverlayColored(cellWorld, glyph, lipgloss.Color(string(render.ColorTarget)))
 			continue
 		}
 		v.canvas.PlotColored(cellWorld, render.ColorDim)
@@ -1685,7 +1686,7 @@ func (v *LaunchView) launchOrbitReadyBadge(c *spacecraft.Spacecraft) string {
 		return ""
 	}
 	orbitReadyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#3DDC84")).Bold(true)
-	return orbitReadyStyle.Render("● ORBIT READY [C]")
+	return orbitReadyStyle.Render("● ORBIT READY [p c]")
 }
 
 // greatCircleDistanceM returns the great-circle distance over the
@@ -1788,7 +1789,7 @@ func (v *LaunchView) drawTargetSiteMarks(w *sim.World, bodyPos, camFromBody orbi
 	}
 	differs := cs.Sub(flag).Norm() > 0.5
 	if differs {
-		v.canvas.SetCellOverlayColored(bodyPos.Add(cs), computerSiteGlyph, lipgloss.Color(render.ColorTarget))
+		v.canvas.SetCellOverlayColored(bodyPos.Add(cs), computerSiteGlyph, lipgloss.Color(string(render.ColorTarget)))
 	}
 	if flagRevealed(differs, st.RangeM) { // the landing view's reveal rule
 		cell := v.canvas.Basis().X.Scale(2 / v.canvas.Scale())
@@ -1799,10 +1800,10 @@ func (v *LaunchView) drawTargetSiteMarks(w *sim.World, bodyPos, camFromBody orbi
 			flag = flag.Add(up.Scale(canvasCellPxH / 2 / v.canvas.Scale())) // the flag stands on the deck
 		} else if vShipSea(w) { // too small: one cell either side of the flag along the screen's horizontal
 			for _, d := range []orbital.Vec3{flag.Sub(cell), flag.Add(cell)} {
-				v.canvas.SetCellOverlayColored(bodyPos.Add(d), landingDeckGlyph, lipgloss.Color(render.ColorTarget))
+				v.canvas.SetCellOverlayColored(bodyPos.Add(d), landingDeckGlyph, lipgloss.Color(string(render.ColorTarget)))
 			}
 		}
-		v.canvas.SetCellOverlayColored(bodyPos.Add(flag), flagGlyph, lipgloss.Color(render.ColorTarget))
+		v.canvas.SetCellOverlayColored(bodyPos.Add(flag), flagGlyph, lipgloss.Color(string(render.ColorTarget)))
 	}
 }
 
@@ -1844,7 +1845,7 @@ func vShipSea(w *sim.World) bool {
 // overlayStyledBlock both guarantee it), without measuring any of them.
 // lipgloss's Border().Render width-measures every cell through uniseg, which
 // was 47% of an idle orbit frame.
-func frameExact(content string, innerCols int, borderFg lipgloss.TerminalColor) string {
+func frameExact(content string, innerCols int, borderFg color.Color) string {
 	st := lipgloss.NewStyle().Foreground(borderFg)
 	edge := st.Render("│")
 	var b strings.Builder

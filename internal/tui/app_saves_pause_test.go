@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -59,8 +59,8 @@ func TestQuitFromSavesDoesNotPersistFreeze(t *testing.T) {
 	}
 
 	// #474: ctrl+c only arms the quit prompt now; [y] is the write.
-	a.Update(keytest.Code(tea.KeyCtrlC))
-	pressTwice(a, 'y')
+	a.Update(keytest.Code('c', tea.ModCtrl))
+	a.Update(keyRunes("y"))
 
 	w, err := save.LoadID("autosave-1.json")
 	if err != nil {

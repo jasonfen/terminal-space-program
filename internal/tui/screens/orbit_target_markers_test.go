@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -424,7 +424,7 @@ func TestSiteMarkWinsCellOverClosestApproachX(t *testing.T) {
 	site.LatDeg = 0
 	shared := 0
 	_, vlon := render.WorldToBodyFixed(c.Primary, render.Vec3{X: 1}, w.Clock.SimTime) // the vessel's ground
-	for lon := vlon - 60; lon <= vlon-10; lon += 0.05 { // west of the vessel: near side, clear of its own cell
+	for lon := vlon - 60; lon <= vlon-10; lon += 0.05 {                               // west of the vessel: near side, clear of its own cell
 		site.LonDeg = lon
 		out := v.Render(w, 0, 140, 40)
 		pass, ok := w.NextTargetPass()

@@ -214,10 +214,14 @@ type World struct {
 	NavMode NavMode
 
 	// ViewMode selects the canvas projection basis. v0.6.4+; v0.10.6+
-	// ViewFollow became the zero-value default (ADR 0079). Set per-
-	// session via the `v` hot-key; not persisted to save (UI
-	// preference, not game state).
+	// ViewFollow became the zero-value default (ADR 0079). Set via
+	// the `v` hot-key; saved by name (#1135).
 	ViewMode ViewMode
+
+	// Zooms is Zoom Memory (ADR 0042), here so that a save carries it.
+	Zooms []ZoomEntry
+	// ViewSaved: this world was loaded from a save that names its view.
+	ViewSaved bool
 
 	// ProxReturnView is the ViewMode the player jumped into Proximity
 	// View from (ADR 0043) — what the toggling jump key restores on the
@@ -226,7 +230,7 @@ type World struct {
 	// PrevViewMode with the ViewLaunch session: the two can be live at
 	// the same time (jump to Proximity from the chase-cam) and one slot
 	// would let the second entry clobber the first's return address.
-	// Per-session UI state; not persisted, same as ViewMode itself.
+	// Not saved: a load points it at the map view (RestoreView).
 	ProxReturnView ViewMode
 
 	// ChaseReturnView is the same for the chase view (ADR 0080). ChaseYaw swings
@@ -273,9 +277,9 @@ type World struct {
 	// PrevViewMode because PrevViewMode's zero value (ViewFollow)
 	// collides with "no session" — the boolean is the unambiguous
 	// signal that session-scoped state (PrevViewMode, LaunchT0,
-	// LaunchMaxQ, LaunchTrail, LaunchZoom) is meaningful. Per-session
-	// UI state; not persisted (a reload re-routes naturally if the
-	// active craft is Landed).
+	// LaunchMaxQ, LaunchTrail) is meaningful. Per-session
+	// UI state; not persisted (RestoreView opens a new one for a save
+	// made in the launch view).
 	LaunchSessionActive bool
 
 	// PrevViewMode is the ViewMode the player was in when the route
@@ -311,13 +315,6 @@ type World struct {
 	// 1 s sim-time cadence. Cleared by the route handler at session
 	// open and by the switch-end release / hand-off. Not persisted.
 	LaunchTrail []TrailPoint
-
-	// LaunchZoom is the player's `+/-` zoom override for the chase-cam
-	// scene. 0 means auto-altitude-driven scale; non-zero pins the
-	// scale until session end (manual `v` cycle, switch-end, hand-off,
-	// or next route). Multiplicative ×0.8 per `+`, ×1.25 per `-`. Not
-	// persisted.
-	LaunchZoom float64
 
 	// lastActiveCraft + wasActiveLanded are per-tick shadows owned by
 	// the ViewLaunch state machine (internal/sim/view_launch.go).
@@ -2013,7 +2010,7 @@ func (w *World) groundImpactIn() (float64, bool) {
 	if c == nil {
 		return 0, false
 	}
-	t, ok := timeToRadius(c, c.Primary.RadiusMeters())
+	t, ok := timeToRadius(c, c.State.R.Norm()-c.Altitude()) // the engine end on the ground, at the nose it has now
 	if ok && inAtmosphere(c) {
 		// Drag breaks the drag-free conic: it says a canopy lands in 18 s that
 		// takes 225 s. Inside the air the fall is no faster than max(speed,
@@ -2178,6 +2175,9 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 	// stepThrust / the navball read commanded directly in that mode).
 	// ADR 0053 decision 5: the docking magnet owns the nose of the vessel
 	// it is pulling, so the slew is suspended for it.
+	// #1176: propellant burned since the last tick moved the center of mass;
+	// take it up before the nose turns about it.
+	Recenter(c)
 	if !w.InstantSAS && !w.dockMagnetPulls(c) && !w.ghostMagnetPulls(c) {
 		before := c.CurrentAttitudeDir.Unit()
 		c.SlewToward(w.slewTargetFor(c), secs)
@@ -2282,7 +2282,7 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 			}
 			tau, mid, open := 0.0, c.State, false
 			if c.ChuteState == spacecraft.ChuteArmed && c.Primary.Atmosphere != nil {
-				tau, mid, open = chuteOpeningWithin(c.State, dt, c.Primary.RadiusMeters(), drag(bc))
+				tau, mid, open = chuteOpeningWithin(c.State, dt, groundRadius(c), drag(bc))
 			}
 			if open {
 				c.State = mid // the canopy opens where the path crosses ChuteOpenAltM, not at the end of the step
@@ -2302,9 +2302,12 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 		// predicate runs here (not inside physics.ClampToSurface) so
 		// the physics package stays predicate-free and the sub-craft-
 		// point inverse projection has access to the live sim clock.
-		if clamped, hit := physics.ClampToSurface(c.State, c.Primary); hit {
-			outcome, lat, lon := classifySurfaceArrival(c, c.State.R, c.State.V, clock.Add(stepDur)) // contact is at the END of this sub-step
-			impactMS := physics.AirRelativeVelocity(c.State.R, c.State.V, c.Primary).Norm()          // vs the ground, not the spin
+		// The engine end meets the ground, not the center of mass (#1176).
+		bottom := c.State
+		bottom.R = c.EngineEnd()
+		if clamped, hit := physics.ClampToSurface(bottom, c.Primary); hit {
+			outcome, lat, lon := classifySurfaceArrival(c, bottom.R, bottom.V, clock.Add(stepDur)) // contact is at the END of this sub-step
+			impactMS := physics.AirRelativeVelocity(bottom.R, bottom.V, c.Primary).Norm()          // vs the ground, not the spin
 			w.applySurfaceArrival(c, clamped, outcome, lat, lon)
 			w.recordSurface(c, impactMS, lat, lon)
 			// The Landed/Crashed early returns above skip the burn
@@ -2598,6 +2601,7 @@ func (w *World) initCraftAttitude(c *spacecraft.Spacecraft) {
 		return
 	}
 	c.CurrentAttitudeDir = w.commandedDirFor(c)
+	Recenter(c)
 }
 
 func (w *World) slewTargetFor(c *spacecraft.Spacecraft) orbital.Vec3 {
@@ -2797,7 +2801,9 @@ func (w *World) canKeplerStep(c *spacecraft.Spacecraft, simDelta time.Duration) 
 		return false
 	}
 	if canKeplerStepState(c.State, c.Primary.GravitationalParameter(), c.Primary) {
-		return true
+		// A hull that could touch the ground at periapsis needs the contact test.
+		el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+		return el.Periapsis()-c.Primary.RadiusMeters() >= comReach(c)
 	}
 	// A coast whose path dips into the air is exact (no drag above the
 	// cutoff) until it gets there: stay analytic while the tick ends short of
@@ -2918,7 +2924,7 @@ func (w *World) chunkedSOIStep(c *spacecraft.Spacecraft, secs float64, step func
 		if el := orbital.ElementsFromState(c.State.R, c.State.V, mu); el.E < 1 && el.A > 0 {
 			periAlt := el.A*(1-el.E) - c.Primary.RadiusMeters()
 			// An air body's path still short of the cutoff is exact (canKeplerStep).
-			if tAir, inAir := airEntryIn(c); periAlt < 0 && !(inAir && tAir > 2*secs) {
+			if tAir, inAir := airEntryIn(c); periAlt < comReach(c) && !(inAir && tAir > 2*secs) {
 				c.State = entryState
 				c.Primary = entryPrimary
 				return false

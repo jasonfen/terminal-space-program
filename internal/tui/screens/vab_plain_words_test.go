@@ -3,6 +3,8 @@ package screens
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // GK Q4 (#589): the VAB's key list in plain words, same keys; a third KEYS row
@@ -10,7 +12,7 @@ import (
 func TestVABFooterUsesPlainWords(t *testing.T) {
 	v := NewVAB(Theme{})
 	v.Reset(testVABComps())
-	out := v.Render(140, 40)
+	out := ansi.Strip(v.Render(140, 40))
 	for _, want := range []string{
 		"[tab] other column", "[←/→] change part", "[PgUp/Dn] jump section",
 		"[+/-] count", "[ [ / ] ] move stage down / up", "[y] copy stage",

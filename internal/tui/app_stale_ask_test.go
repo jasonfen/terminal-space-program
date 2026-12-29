@@ -19,11 +19,11 @@ import (
 // the menu, a vessel switch from the sim side, a world swap from a load.
 // The tests mutate that state directly and then drive the real Update.
 
-func askShown(a *App) bool { return a.card != nil && !strings.Contains(a.View(), "[y/n]") }
+func askShown(a *App) bool { return a.card != nil && !strings.Contains(a.View().Content, "[y/n]") }
 
 func TestTransposeAskDropsWhenScreenChanges(t *testing.T) {
 	a := apolloReadyApp(t)
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	if !askShown(a) {
 		t.Fatal("setup: D raised no ask")
 	}
@@ -33,7 +33,7 @@ func TestTransposeAskDropsWhenScreenChanges(t *testing.T) {
 	if askShown(a) {
 		t.Error("transpose ask survived a screen change")
 	}
-	pressTwice(a, 'y')
+	a.Update(keyRunes("y"))
 	if got := a.world.ActiveCraft().Stages[0].Name; got != "Descent" {
 		t.Errorf("a stale y transposed the stack (Stages[0] = %q)", got)
 	}
@@ -41,7 +41,7 @@ func TestTransposeAskDropsWhenScreenChanges(t *testing.T) {
 
 func TestTransposeAskDropsWhenWorldReplaced(t *testing.T) {
 	a := apolloReadyApp(t)
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	if !askShown(a) {
 		t.Fatal("setup: D raised no ask")
 	}
@@ -68,7 +68,7 @@ func TestDeployAskDropsWhenActiveVesselChanges(t *testing.T) {
 	if askShown(a) {
 		t.Error("deploy ask survived a switch of the active vessel")
 	}
-	pressTwice(a, 'y')
+	a.Update(keyRunes("y"))
 	if len(a.world.Crafts) != n {
 		t.Error("a stale y deployed from the wrong vessel")
 	}
@@ -77,7 +77,7 @@ func TestDeployAskDropsWhenActiveVesselChanges(t *testing.T) {
 // The unchanged case still works: with nothing stale, the ask survives a tick.
 func TestAskSurvivesTicksWhileFresh(t *testing.T) {
 	a := apolloReadyApp(t)
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	a.Update(sim.TickMsg(time.Now()))
 	if !askShown(a) {
 		t.Error("a plain tick dropped a fresh ask")

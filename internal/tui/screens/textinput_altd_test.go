@@ -3,7 +3,7 @@ package screens
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -17,7 +17,7 @@ func TestTextInputsSurviveDeleteWordForward(t *testing.T) {
 	altDel := keytest.Alt(keytest.Code(tea.KeyDelete))
 	left := keytest.Code(tea.KeyLeft)
 
-	for name, chord := range map[string]tea.KeyMsg{"alt+d": altD, "alt+delete": altDel} {
+	for name, chord := range map[string]tea.KeyPressMsg{"alt+d": altD, "alt+delete": altDel} {
 		for _, row := range []int{2, 3} {
 			m := NewManeuver(savesTheme())
 			m.ResetEditing()

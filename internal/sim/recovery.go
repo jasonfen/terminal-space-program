@@ -532,10 +532,28 @@ func (w *World) RecoveryCutIn(c *spacecraft.Spacecraft) (secs float64, ok bool) 
 // RecoveryLandingWorks is whether a landing works from the stage's state now: a
 // plan has closed and the latest solve did not lose it, or the three-engine plan
 // stands. The badge reads DRY T- (the tank's clock) while it does not (ADR 0071
-// decision 6). It reads solver state; it solves nothing.
+// decision 6), nor under the floor, whatever plan still stands. It reads solver
+// state; it solves nothing.
 func (w *World) RecoveryLandingWorks(c *spacecraft.Spacecraft) bool {
 	rt := w.recRT[c.ID] // a nil map reads as absent
-	return rt != nil && ((rt.haveCut && !rt.lost) || rt.three.have)
+	return rt != nil && ((rt.haveCut && !rt.lost) || rt.three.have) && c.Stages[0].FuelMass >= recoveryFloorKg
+}
+
+// recoveryFloorKg is the least any cutoff leaves (the reserve is this and the
+// landing burn's own propellant): a tank under it can no longer land.
+const recoveryFloorKg = BoostbackFuelMarginKg + RecoveryPadKg
+
+var errUnderReserve = errors.New("under the landing reserve")
+
+// noWayHomeWhy is the latest refusal, or the bare fact while a plan still stands.
+func (rt *recoveryRuntime) noWayHomeWhy() error {
+	switch {
+	case rt.lost && rt.lostErr != nil:
+		return rt.lostErr
+	case !rt.seenFeasible && !rt.three.have && rt.noPlanErr != nil:
+		return rt.noPlanErr
+	}
+	return errUnderReserve
 }
 
 // noWayHomeFlash is decision 6's one Event Flash: in the words N refuses with, once.
@@ -609,7 +627,7 @@ func (w *World) recoverySlack(c *spacecraft.Spacecraft, fuel, warm float64, risi
 func (w *World) recoverySlackAt(c *spacecraft.Spacecraft, thr, fuel, warm float64, rising bool, coast, probeAhead float64) (slack, dv float64, risen bool, err error) {
 	st := c.Stages[0]
 	st.FuelMass = fuel
-	if thr > 0 && c.Stages[0].LandingThrottle > 0 && c.Stages[0].LandingThrottle < thr && heavyAfterBoostback(buildJettisonedCraft([]spacecraft.Stage{st}, c), c.State, probeAhead) {
+	if thr > 0 && c.Stages[0].LandingThrottle > 0 && c.Stages[0].LandingThrottle < thr && heavyAfterBoostback(buildJettisonedCraft([]spacecraft.Stage{st}, c, c.EngineEnd()), c.State, probeAhead) {
 		return 0, 0, rising, errRecoveryHeavy
 	}
 	if thr > 0 {
@@ -623,12 +641,13 @@ func (w *World) recoverySlackAt(c *spacecraft.Spacecraft, thr, fuel, warm float6
 	if !ok {
 		return 0, 0, rising, ErrDeorbitNoSite
 	}
-	b := buildJettisonedCraft([]spacecraft.Stage{st}, c)
+	b := buildJettisonedCraft([]spacecraft.Stage{st}, c, c.EngineEnd())
 	if recoveryTooHeavy(b) {
 		return 0, 0, rising, errRecoveryHeavy
 	}
 	w.recoverySolves++ // the solve itself, not the weight test
 	b.State = c.State
+	PlaceEngineEnd(b, c.EngineEnd())
 	b.State.M = b.TotalMass()
 	mu := b.Primary.GravitationalParameter()
 	lead := boostbackLead(b) + coast
@@ -669,7 +688,7 @@ func (w *World) recoverySlackAuto(c *spacecraft.Spacecraft, fuel float64, rt *re
 			}
 			st.LandingThrottle = thr
 		}
-		b := buildJettisonedCraft([]spacecraft.Stage{st}, c)
+		b := buildJettisonedCraft([]spacecraft.Stage{st}, c, c.EngineEnd())
 		if recoveryTooHeavy(b) {
 			continue
 		}
@@ -894,11 +913,10 @@ func (w *World) recoveryCutoff(c *spacecraft.Spacecraft, simDelta time.Duration)
 			rt.nextSolve = now.Add(time.Duration(math.Max(recoveryRetrySec, recoveryMinSec*tickWarp) * float64(time.Second)))
 		}
 	}
-	// A climb no plan has closed on (#992's flat climb): the tank can no longer land
-	// once it holds less than the margin plus the pad, the least any cutoff leaves
-	// (the reserve is that and the landing burn's own propellant).
-	if !rt.seenFeasible && !rt.three.have && st.FuelMass < BoostbackFuelMarginKg+RecoveryPadKg {
-		w.noWayHomeFlash(c, rt, rt.noPlanErr)
+	// No plan ever closed (#992's flat climb), one was lost, or one stands on a line
+	// that falls slower than the tank drains (#1039): no landing works from here.
+	if st.FuelMass < recoveryFloorKg {
+		w.noWayHomeFlash(c, rt, rt.noWayHomeWhy())
 	}
 	if near() {
 		// a ship typed far out gains slack while the stage gains speed, and its plan opens

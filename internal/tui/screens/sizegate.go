@@ -43,8 +43,8 @@ func RenderSizeGate(w, h int) string {
 	content := []string{
 		"TERMINAL TOO SMALL",
 		"",
-		fmt.Sprintf("now %d×%d — need at least %d×%d", w, h, MinTerminalWidth, MinTerminalHeight),
-		fmt.Sprintf("designed for %d×%d — chips compact gracefully below it", DesignWidth, DesignHeight),
+		fmt.Sprintf("now %d×%d: need at least %d×%d", w, h, MinTerminalWidth, MinTerminalHeight),
+		fmt.Sprintf("designed for %d×%d: chips compact gracefully below it", DesignWidth, DesignHeight),
 		"",
 		"resize the window to keep flying",
 	}

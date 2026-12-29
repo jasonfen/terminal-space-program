@@ -100,8 +100,8 @@ func TestRecommendRendezvousLadder_DifferentShape_RefusesPointingAtCircularize(t
 		t.Fatalf("stretched mover: err = %v, want ErrRendezvousShapeMismatch", err)
 	}
 	msg := ErrRendezvousShapeMismatch.Error()
-	if !strings.Contains(msg, "[C]") || strings.Contains(msg, "[H]") {
-		t.Errorf("shape refusal %q must point at [C] and never at [H]", msg)
+	if !strings.Contains(msg, "[p c]") || strings.Contains(msg, "[p h]") {
+		t.Errorf("shape refusal %q must point at [p c] and never at [p h]", msg)
 	}
 }
 

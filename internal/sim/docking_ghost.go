@@ -68,8 +68,8 @@ func GhostPortGeometry(g Ghost) PortGeometry {
 // known shape.
 func ghostPairGate(a *spacecraft.Spacecraft, g Ghost) (hasPort bool, portRangeM, relSpeedMS, alignDeg float64) {
 	ga, gg := VesselPortGeometry(a), GhostPortGeometry(g)
-	// A ghost carries no attitude rate on the wire: its port point reads its
-	// stack-bottom velocity, ours includes the pivot.
+	// A ghost carries no attitude rate on the wire: its port point reads the
+	// reported velocity, ours includes the pivot.
 	i, j := PortPair(ga, a.State.R, gg, g.RelPos, -1)
 	relSpeedMS = portRelVelocity(a.State.V, a.AttitudeRate, ga, i, g.Vel, orbital.Vec3{}, gg, j).Norm()
 	if !ga.HasPort() || !gg.HasPort() || !ga.Known || !gg.Known {

@@ -118,7 +118,7 @@ func TestRendezvousChipArmedWaitSelf(t *testing.T) {
 	joined := strings.Join(v.buildRendezvousChip(w), "\n")
 	for _, want := range []string{
 		"RENDEZVOUS",
-		"your Auto-Warp is running — coast starts when it releases",
+		"your Auto-Warp is running: coast starts when it releases",
 		"[/] cancel",
 	} {
 		if !strings.Contains(joined, want) {
@@ -208,7 +208,7 @@ func TestRendezvousChipCoastingAndDegraded(t *testing.T) {
 	// Hold-the-leader (v0.29 review): the freeze is surfaced, not silent.
 	w.RendezvousHold = true
 	joined = strings.Join(v.buildRendezvousChip(w), "\n")
-	if !strings.Contains(joined, "holding — waiting for gern") {
+	if !strings.Contains(joined, "holding: waiting for gern") {
 		t.Errorf("hold state not surfaced on the chip:\n%s", joined)
 	}
 }
@@ -303,7 +303,7 @@ func TestRendezvousChipPartnerAway(t *testing.T) {
 		RendezvousOwner: "SHA256:guest", RendezvousHandle: "gern",
 	}
 
-	const line = "gern is away — their session is still flying"
+	const line = "gern is away: their session is still flying"
 	if joined := strings.Join(v.buildRendezvousChip(w), "\n"); strings.Contains(joined, "away") {
 		t.Errorf("away line shown while the partner is at the controls:\n%s", joined)
 	}
@@ -349,7 +349,7 @@ func TestDockGuestChipStandingBlock(t *testing.T) {
 	// block, not a second one, and the live-owner exits stay put.
 	w.DockGuest.OwnerAway = true
 	joined = strings.Join(v.buildDockGuestChip(w), "\n")
-	if !strings.Contains(joined, "vex is away — their session is still flying") {
+	if !strings.Contains(joined, "vex is away: their session is still flying") {
 		t.Errorf("no standing away line while the stack owner is away:\n%s", joined)
 	}
 	if !strings.Contains(joined, "[U] ask to undock") {
@@ -478,7 +478,7 @@ func TestRendezvousChipHoldStillAppliesForGenuinePause(t *testing.T) {
 	w.RendezvousHold = true
 
 	joined := strings.Join(v.buildRendezvousChip(w), "\n")
-	if !strings.Contains(joined, "holding — waiting for gern") {
+	if !strings.Contains(joined, "holding: waiting for gern") {
 		t.Errorf("hold state not surfaced on the chip:\n%s", joined)
 	}
 	if strings.Contains(joined, "paced to") {
@@ -503,7 +503,7 @@ func TestRendezvousChipHoldWinsOverPaced(t *testing.T) {
 	w.RendezvousPaceWarp = 200
 
 	joined := strings.Join(v.buildRendezvousChip(w), "\n")
-	if !strings.Contains(joined, "holding — waiting for gern") {
+	if !strings.Contains(joined, "holding: waiting for gern") {
 		t.Errorf("hold did not win over paced:\n%s", joined)
 	}
 	if strings.Contains(joined, "paced to") {
@@ -535,7 +535,7 @@ func TestRendezvousChipApproachPhaseHoldLine(t *testing.T) {
 	w.RendezvousHold = true
 
 	joined := strings.Join(v.buildRendezvousChip(w), "\n")
-	if !strings.Contains(joined, "holding — waiting for gern") {
+	if !strings.Contains(joined, "holding: waiting for gern") {
 		t.Errorf("approach-phase hold line missing:\n%s", joined)
 	}
 }

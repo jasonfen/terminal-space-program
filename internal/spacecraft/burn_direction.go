@@ -189,6 +189,21 @@ func (s *Spacecraft) SeedHeadingTrim() {
 	if e < 0 {
 		s.PitchTrim = -s.PitchTrim
 	}
+	if s.AttitudeMode == BurnSite {
+		s.SiteTrimBack = e < 0
+	}
+}
+
+// NudgePitchTrim is one →(+) / ←(-) press. The brake points the nose back
+// along the flight, so seeding a heading there turns it round; the keys keep
+// the sense they had before that (#1130), or the same key lowers the nose and
+// then raises it. The heading itself must stay the nose's: ApplyHeadingTrim
+// steers the hold onto it, and the track's bearing would light the brake forward.
+func (s *Spacecraft) NudgePitchTrim(step float64) {
+	if s.AttitudeMode == BurnSite && s.HeadingTrim != 0 && s.SiteTrimBack {
+		step = -step
+	}
+	s.PitchTrim += step
 }
 
 // ApplyTrims is the one place both thrust paths (BurnDirection and the

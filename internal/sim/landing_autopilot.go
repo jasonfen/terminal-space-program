@@ -163,7 +163,7 @@ type apFrame struct {
 
 func apFrameOf(c *spacecraft.Spacecraft) apFrame {
 	r := c.State.R
-	f := apFrame{up: r.Unit(), alt: r.Norm() - c.Primary.RadiusMeters()}
+	f := apFrame{up: r.Unit(), alt: c.Altitude()}
 	f.vRel = physics.AirRelativeVelocity(r, c.State.V, c.Primary)
 	f.vz = f.vRel.Dot(f.up)
 	f.vh = f.vRel.Sub(f.up.Scale(f.vz))
@@ -652,10 +652,11 @@ func armLandingChute(c *spacecraft.Spacecraft) bool {
 }
 
 // dropForLanding stages off what landingDrop names once the engaged
-// autopilot's deorbit burn is flown, then arms the chute.
+// autopilot's deorbit burn is flown, then arms the chute. Never under q's nose
+// hold (#1200): it aims the nose and nothing else.
 func (w *World) dropForLanding(c *spacecraft.Spacecraft) {
 	ap := c.Landing
-	if ap == nil || !ap.Engaged || ap.Phase != spacecraft.PhaseCoast || c.ActiveBurn != nil || !landingDrop(c) {
+	if !ap.Owns() || ap.Phase != spacecraft.PhaseCoast || c.ActiveBurn != nil || !landingDrop(c) {
 		return
 	}
 	if _, pending := deorbitNode(c); pending {

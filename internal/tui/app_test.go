@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -167,6 +167,7 @@ func TestSettingsScreenRoundTripPersists(t *testing.T) {
 	if a.active != screenSettings {
 		t.Fatalf("after menu `t`, active = %v, want screenSettings", a.active)
 	}
+	a.Update(keytest.Code(tea.KeyTab)) // Chips
 
 	// The cursor opens on the first chip; it's enabled by default.
 	first := settings.AllChips[0]
@@ -304,18 +305,18 @@ func TestAutoWarpKeyToggleAndManualCancel(t *testing.T) {
 	})
 
 	// `G` engages.
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if !a.world.AutoWarpEngaged() {
 		t.Fatal("G did not engage Auto-Warp")
 	}
 	// `G` again disengages.
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if a.world.AutoWarpEngaged() {
 		t.Fatal("second G did not disengage Auto-Warp")
 	}
 
 	// Re-engage, then a manual `.` cancels it.
-	a.Update(keytest.Runes([]rune{'G'}))
+	a.Update(keytest.Runes([]rune{';'}))
 	if !a.world.AutoWarpEngaged() {
 		t.Fatal("re-engage failed")
 	}
@@ -867,7 +868,7 @@ func TestAttitudeInertialKeySetsHoldInBothEngineModes(t *testing.T) {
 func TestArrowsTurnTheInertialHoldNotTheTrims(t *testing.T) {
 	cases := []struct {
 		name string
-		key  tea.KeyMsg
+		key  tea.KeyPressMsg
 		step float64
 		up   bool // pitch (elevation changes) vs heading (stays level)
 	}{
@@ -1169,7 +1170,7 @@ func TestFreshGameOpensRightViewOnFeb24ButLoadedAndScenarioGamesDoNot(t *testing
 		t.Errorf("fresh game focus = %+v, want Earth", fresh.world.Focus)
 	}
 	fresh.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	bar := func() bool { return strings.Contains(ansi.Strip(fresh.View()), "┤ 1000 km") }
+	bar := func() bool { return strings.Contains(ansi.Strip(fresh.View().Content), "┤ 1000 km") }
 	if !bar() {
 		t.Errorf("fresh game scale bar does not read 1000 km")
 	}
@@ -1363,34 +1364,6 @@ func TestCommitTargetRowAimsAtThePortOrAuto(t *testing.T) {
 	}
 }
 
-// #1071: a mouse click on the Settings Look row cycles the look (the key path
-// is covered by F8 and the row's own key tests). Red when the click handler's
-// SettingsActionCycleLook case is unwired.
-func TestSettingsLookRowClickCyclesTheLook(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	a, err := New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.active = screenSettings
-	x, y := -1, -1
-	for row, line := range strings.Split(ansi.Strip(a.View()), "\n") {
-		if i := strings.Index(line, "Look (F8)"); i >= 0 {
-			x, y = len([]rune(line[:i])), row
-			break
-		}
-	}
-	if y < 0 {
-		t.Fatal("no Look row on the Settings screen at 140x40")
-	}
-	before := a.orbitView.Settings().LookMode()
-	a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if after := a.orbitView.Settings().LookMode(); after == before || after != settings.NextLook(before) {
-		t.Errorf("click on the Look row: look %q -> %q, want %q", before, after, settings.NextLook(before))
-	}
-}
-
 // ADR 0078 decision 5 review: the Settings row for coverage and the F3 `c` row
 // are one three-state setting, so a Settings toggle from the lap step lands on
 // off (tint gone), never on a chip-true state that keeps the lap tint.
@@ -1402,6 +1375,7 @@ func TestSettingsCoverageRowSharesTheLapCycle(t *testing.T) {
 	}
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.active = screenSettings
+	a.Update(keytest.Code(tea.KeyTab))
 	for i, c := range settings.AllChips {
 		if c == settings.ChipCoverageNow {
 			for ; i > 0; i-- {
@@ -1467,7 +1441,7 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.active = screenManeuver
 	count := func() (braille, block int) {
-		for _, r := range a.View() {
+		for _, r := range a.View().Content {
 			switch {
 			case r >= 0x2801 && r <= 0x28FF:
 				braille++
@@ -1486,24 +1460,16 @@ func TestF8ChangesTheManeuverPlannerPicture(t *testing.T) {
 	}
 }
 
-// A session opens in Follow, and Follow follows your vessel: a game saved
-// while focused on a body opens centred on the vessel, from the start-up
-// resume and from the Load menu alike (Jason, 2026-12-14).
+// A save from before the view was saved (#1135) opens in Follow on your
+// vessel; a save that names its view keeps its view and focus.
 func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
 	testStateDirs(t)
-	w, err := sim.NewWorld()
+	a, err := New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
-	a, err := NewWithWorld(w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
-		t.Errorf("resumed game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
-	}
-	a.world.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	body := sim.Focus{Kind: sim.FocusBody, BodyIdx: 3}
+	a.world.ViewMode, a.world.Focus = sim.ViewFollow, body
 	info, err := save.WriteNamed(a.world, "Focused on a body")
 	if err != nil {
 		t.Fatal(err)
@@ -1511,8 +1477,14 @@ func TestOpeningAGameInFollowCentresYourVessel(t *testing.T) {
 	if err := a.loadWorldByID(info.ID); err != nil {
 		t.Fatal(err)
 	}
+	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != body {
+		t.Errorf("loaded game: view %v focus %+v, want the saved ones", a.world.ViewMode, a.world.Focus)
+	}
+	if err := a.LoadSavePath("../save/testdata/v15_main_23e28e0.json"); err != nil {
+		t.Fatal(err)
+	}
 	if a.world.ViewMode != sim.ViewFollow || a.world.Focus != (sim.Focus{Kind: sim.FocusCraft}) {
-		t.Errorf("loaded game: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
+		t.Errorf("old save: view %v focus %+v, want Follow on your vessel", a.world.ViewMode, a.world.Focus)
 	}
 }
 

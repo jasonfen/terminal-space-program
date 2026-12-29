@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -38,7 +38,7 @@ import (
 // strip, led by the arrow trims, which work here (ADR 0052 decision 2) but
 // are the first thing a pilot reaching for the arrows to look around would
 // not expect to steer the vessel.
-const proximityHintStripText = "[←→↑↓] trim · [o] map · [F1] help · [t] target · [./,] warp"
+const proximityHintStripText = "[←→↑↓] trim · [G] map · [F1] help · [t] target · [./,] warp"
 
 // proximityFitMarginFrac is how much room past the current range the
 // entry fit leaves. Canvas.FitTo frames a circle of the given radius at
@@ -180,9 +180,9 @@ func (v *OrbitView) renderProximity(w *sim.World, totalCols, totalRows int) stri
 		if st.Docked {
 			who = "docked with " + who
 		}
-		label += " — " + who + "   →+V prograde  ↓" + proximityPrimaryName(w)
+		label += ", " + who + "   →+V prograde  ↓" + proximityPrimaryName(w)
 		if st.Surface {
-			label = "view: Landing — " + who + "   →track  ↑up"
+			label = "view: Landing, " + who + "   →track  ↑up"
 			if c := w.ActiveCraft(); c != nil && c.AttitudeMode == spacecraft.BurnSite {
 				hintStrip = landingSiteHintStripText
 				if c.Landing.Owns() {
@@ -530,7 +530,7 @@ func proximityGateRingCentre(st sim.ProximityState) orbital.Vec3 {
 	case g.Known && g.HasPort():
 		return g.PortPoint(st.TargetWorld, st.TargetPort)
 	case g.Known && g.NoseM > 0:
-		return st.TargetWorld.Add(g.Axis.Scale(g.NoseM/2 - sim.DockStrideM/2))
+		return g.EngineEnd(st.TargetWorld).Add(g.Axis.Scale(g.NoseM/2 - sim.DockStrideM/2))
 	}
 	return st.TargetWorld
 }
@@ -709,12 +709,12 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		}
 		if drew {
 			if st.Target.HasPort() {
-				v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(render.ColorTarget))
+				v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(string(render.ColorTarget)))
 			}
 		} else {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(render.ColorTarget))
+			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(string(render.ColorTarget)))
 		}
 	} else {
 		drew := false
@@ -726,9 +726,9 @@ func (v *OrbitView) drawProximityVessels(w *sim.World, st sim.ProximityState) {
 		if !drew {
 			v.canvas.FillColoredDiskTagged(st.TargetWorld, 1,
 				widgets.CellTag{Color: render.ColorTarget, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(render.ColorTarget))
+			v.canvas.SetCellOverlayColored(st.TargetWorld, '◆', lipgloss.Color(string(render.ColorTarget)))
 		} else if st.Target.HasPort() {
-			v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(render.ColorTarget))
+			v.drawProximityPortMarks(st.TargetWorld, st.Target, st.TargetPort, lipgloss.Color(string(render.ColorTarget)))
 		}
 	}
 
@@ -754,14 +754,14 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 	if onCanvas || (active != nil && v.hullReachesFrame(st.CraftWorld, active.Stages)) {
 		if active != nil && v.drawProximityHull(&v.proxOwnSpriteShown, active, st.CraftWorld) {
 			if st.Own.HasPort() {
-				v.drawProximityPortMarks(st.CraftWorld, st.Own, st.OwnPort, lipgloss.Color(activeColor))
+				v.drawProximityPortMarks(st.CraftWorld, st.Own, st.OwnPort, lipgloss.Color(string(activeColor)))
 			}
 			return
 		}
 		if onCanvas {
 			v.canvas.FillColoredDiskTagged(st.CraftWorld, 1,
 				widgets.CellTag{Color: activeColor, IsVessel: true})
-			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, lipgloss.Color(activeColor))
+			v.canvas.SetCellOverlayColored(st.CraftWorld, glyph, lipgloss.Color(string(activeColor)))
 			return
 		}
 	}
@@ -770,7 +770,7 @@ func (v *OrbitView) drawProximityOwnVessel(w *sim.World, st sim.ProximityState) 
 	// kind of silent nothing that reads as broken — so say what happened
 	// and which key undoes it.
 	// Bottom left, above the view label: the top left sits under the box.
-	v.canvas.SetCellLabelColored(1, v.canvas.Rows()-3, "your vessel is off frame — [-] zooms out",
+	v.canvas.SetCellLabelColored(1, v.canvas.Rows()-3, "your vessel is off frame: [-] zooms out",
 		v.theme.Warning.GetForeground())
 }
 
@@ -864,7 +864,7 @@ func (v *OrbitView) buildProximityChip(w *sim.World) []string {
 		return []string{
 			v.theme.Primary.Render("PROXIMITY"),
 			"  " + w.ProximityRefusal(),
-			"  [t] target a vessel · [o] back to the map",
+			"  [t] target a vessel · [G] back to the map",
 		}
 	}
 	if st.Surface {
@@ -1030,7 +1030,7 @@ func (v *OrbitView) buildProximityChipCompact(w *sim.World) []string {
 	if !ok {
 		return []string{
 			v.theme.Primary.Render("PROXIMITY") + "  " + w.ProximityRefusal(),
-			"  [t] target a vessel · [o] back to the map",
+			"  [t] target a vessel · [G] back to the map",
 		}
 	}
 	if st.Surface {
@@ -1091,7 +1091,7 @@ func (v *OrbitView) buildProximityHintChip(w *sim.World) []string {
 	// readouts the pilot is actually flying on, and a hint that pushes a
 	// readout off the canvas has cost more than it taught.
 	return []string{
-		v.theme.Primary.Render("CLOSE RANGE") + " — [o] proximity view",
+		v.theme.Primary.Render("CLOSE RANGE") + ", [G] proximity view",
 	}
 }
 

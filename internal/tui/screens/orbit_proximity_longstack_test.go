@@ -44,8 +44,8 @@ func TestProximityChipInsideZoneAgainstTheStartVessel(t *testing.T) {
 	if !ok {
 		t.Fatal("no ProximityState")
 	}
-	if st.RangeM < 55 {
-		t.Fatalf("fixture: anchors %.1f m apart, want > 55 (the point of the test)", st.RangeM)
+	if d := w.Crafts[0].EngineEnd().Sub(w.ActiveCraft().EngineEnd()).Norm(); d < 55 {
+		t.Fatalf("fixture: engine ends %.1f m apart, want > 55 (the point of the test)", d)
 	}
 	if !proximityInsideRing(st) {
 		t.Errorf("proximityInsideRing = false at a 0.8 m port gap (anchors %.1f m)", st.RangeM)

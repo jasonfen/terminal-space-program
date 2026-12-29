@@ -8,6 +8,9 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/physics"
 )
 
+// ReasonBurnTooLarge is the Reason sim turns into its own refusal.
+const ReasonBurnTooLarge = "burn too large: use H/I/m"
+
 // AxisLabel identifies which of the eight velocity-frame burn axes
 // RecommendRendezvousNudge picked. The sim layer (which does have
 // the spacecraft package in scope) maps this to a spacecraft.BurnMode
@@ -88,7 +91,7 @@ type RendezvousAdvisory struct {
 
 	LambertIdealDV float64 // m/s — |full Lambert ΔV| (always ≥ DV; gap shows projection loss)
 
-	Reason string // populated when Ok=false: "no improvement available" | "no lambert convergence" | "degenerate axes" | "horizon too short" | "burn too large — use H/I/m" | "burn drops periapsis unsafely"
+	Reason string // populated when Ok=false: "no improvement available" | "no lambert convergence" | "degenerate axes" | "horizon too short" | "burn too large: use H/I/m" | "burn drops periapsis unsafely"
 }
 
 // RecommendRendezvousNudge picks a single-burn nudge that brings the
@@ -299,7 +302,7 @@ func RecommendRendezvousNudge(
 		out.DV = bestProj
 		out.Axis = bestAxis
 		out.AxisUnit = bestAxisUnit
-		out.Reason = "burn too large — use H/I/m"
+		out.Reason = ReasonBurnTooLarge
 		return out
 	}
 

@@ -268,7 +268,7 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 			if len(m.input) > 0 {
 				m.input = m.input[:len(m.input)-1]
 			}
-		case s == "space" || s == KeySpace:
+		case s == KeySpace:
 			m.typeRune(' ')
 		case utf8.RuneCountInString(s) == 1:
 			r, _ := utf8.DecodeRuneInString(s)
@@ -289,7 +289,7 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 			if len(m.point) > 0 {
 				m.point = m.point[:len(m.point)-1]
 			}
-		case s == "space" || s == KeySpace:
+		case s == KeySpace:
 			m.typePoint(' ')
 		case utf8.RuneCountInString(s) == 1:
 			r, _ := utf8.DecodeRuneInString(s)
@@ -323,7 +323,7 @@ func (m *TargetMenu) HandleKey(s string) TargetMenuAction {
 				m.firstSelectable()
 			}
 			return TargetMenuNone
-		case s == "space" || s == KeySpace:
+		case s == KeySpace:
 			m.typeFind(' ')
 			return TargetMenuNone
 		case s != "up" && s != "down" && s != "left" && s != "right" && utf8.RuneCountInString(s) == 1:

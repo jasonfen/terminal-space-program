@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -48,12 +48,12 @@ func s7RoundTrip(t *testing.T, a *App) {
 // burn (the burn's start), read off the rendered frame.
 func TestSecondTransferCaptionMatchesEngineNodeRow(t *testing.T) {
 	a := s7Moon(t)
-	pressKey(a, 'H')
-	row := regexp.MustCompile(`node:\s+▸ in (\S+)\s+Prograde\s+3068 m/s`).FindStringSubmatch(a.View())
+	pressPlan(a, 'h')
+	row := regexp.MustCompile(`node:\s+▸ in (\S+)\s+Prograde\s+3068 m/s`).FindStringSubmatch(a.View().Content)
 	if row == nil {
-		t.Fatalf("setup: no queued Prograde node: row in the frame:\n%s", a.View())
+		t.Fatalf("setup: no queued Prograde node: row in the frame:\n%s", a.View().Content)
 	}
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	want := "transfer: a burn is already planted (Prograde 3068 m/s in " + row[1] + "); clear it in [m] first"
 	if a.statusMsg != want {
 		t.Errorf("flash = %q\nwant      %q", a.statusMsg, want)
@@ -64,11 +64,11 @@ func TestSecondTransferCaptionMatchesEngineNodeRow(t *testing.T) {
 // guard reads it, not a latch) and after the flash has expired.
 func TestSecondTransferRefusesAcrossSaveLoadAndFlashExpiry(t *testing.T) {
 	a := s7Moon(t)
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	n1, dv1 := triagePlanTotals(a)
 	s7RoundTrip(t, a)
 	a.statusMsg = ""
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	n2, dv2 := triagePlanTotals(a)
 	if n2 != n1 || dv2 > dv1*1.01 {
 		t.Errorf("after save/load a second H stacked: %d/%.0f -> %d/%.0f", n1, dv1, n2, dv2)
@@ -82,7 +82,7 @@ func TestSecondTransferRefusesAcrossSaveLoadAndFlashExpiry(t *testing.T) {
 // refuses and the half-flown burn is untouched.
 func TestSecondTransferRefusesMidDepartureUnderWarp(t *testing.T) {
 	a := s7Moon(t)
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	a.world.Clock.WarpIdx = 2 // 100x: Kepler coast to the node, RK4 once it ignites
 	for i := 0; i < 400 && a.world.ActiveCraft().ActiveBurn == nil; i++ {
 		triageTick(a, 1)
@@ -92,7 +92,7 @@ func TestSecondTransferRefusesMidDepartureUnderWarp(t *testing.T) {
 		t.Fatal("setup: the departure never ignited")
 	}
 	n1, dv1 := triagePlanTotals(a)
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	n2, dv2 := triagePlanTotals(a)
 	if n2 != n1 || dv2 != dv1 {
 		t.Errorf("mid-burn H changed the plan: %d/%.0f -> %d/%.0f", n1, dv1, n2, dv2)
@@ -109,10 +109,10 @@ func TestSecondTransferRefusesMidDepartureUnderWarp(t *testing.T) {
 // routes to the same method) and the refusal applies there too.
 func TestSecondTransferRefusesFromPlannerQuickPlans(t *testing.T) {
 	a := s7Moon(t)
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	n1, _ := triagePlanTotals(a)
 	pressKey(a, 'm')
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	if n2, _ := triagePlanTotals(a); n2 != n1 {
 		t.Errorf("planner H stacked: %d -> %d nodes", n1, n2)
 	}
@@ -129,7 +129,7 @@ func s7MercuryBurning(t *testing.T, warpIdx int) *App {
 	}
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, "Mercury")}
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	a.world.Clock.WarpIdx = warpIdx
 	triageTick(a, 20)
 	if a.world.ActiveCraft().ActiveBurn == nil {
@@ -156,13 +156,13 @@ func s7NoBurn(t *testing.T, a *App, what string) {
 func TestPlannerClearAllStopsBurnUnderWarpAndAcrossSaveLoad(t *testing.T) {
 	a := s7MercuryBurning(t, 2)
 	pressKey(a, 'm')
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	a.Update(cmd())
 	s7RoundTrip(t, a)
 	s7NoBurn(t, a, "after ctrl+k and save/load")
 	// And still nothing after the Moon plan is planted on top.
 	a.world.Target = sim.Target{Kind: sim.TargetBody, BodyIdx: triageBodyIdx(t, a, "Moon")}
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	if a.world.ActiveCraft().ActiveBurn != nil {
 		t.Error("planting the next transfer revived a burn")
 	}
@@ -178,8 +178,9 @@ func TestPlannerDeletingEveryRowStopsFiringBurn(t *testing.T) {
 			t.Fatal("the burn stopped before the last row was deleted")
 		}
 		pressKey(a, 'm')
-		a.Update(keytest.Code(tea.KeyUp)) // Plan Cursor off the new-node row onto the last planted row
-		_, cmd := a.Update(keytest.Code(tea.KeyCtrlD))
+		a.Update(keytest.Code(tea.KeyUp)) // round to + new node
+		a.Update(keytest.Code(tea.KeyUp)) // the last planted row
+		_, cmd := a.Update(keytest.Code('d', tea.ModCtrl))
 		if cmd == nil {
 			t.Fatal("ctrl+d produced no Cmd")
 		}
@@ -198,9 +199,9 @@ func TestPlannerDeletingEveryRowStopsFiringBurn(t *testing.T) {
 // flash is tied to a stopped burn, not to every clear).
 func TestPlannerClearAllWithNothingFiringDoesNotClaimAStop(t *testing.T) {
 	a := s7Moon(t)
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 	pressKey(a, 'm')
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	a.Update(cmd())
 	if strings.Contains(a.statusMsg, "burn stopped") {
 		t.Errorf("flash %q claims a burn stopped when none was firing", a.statusMsg)
@@ -229,7 +230,7 @@ func TestEngineNodeRowSaysWhyAnApsisNodeWaits(t *testing.T) {
 	if c.Nodes[0].IsResolved() {
 		t.Fatal("setup: the node resolved on a circular orbit")
 	}
-	row := rowWith(a.View(), "node:")
+	row := rowWith(a.View().Content, "node:")
 	if !strings.Contains(row, "next apo (undefined)") || !strings.Contains(row, "Prograde") || !strings.Contains(row, "300 m/s") {
 		t.Errorf("ENGINE node: row = %q, want `▸ next apo (undefined)  Prograde  300 m/s`", row)
 	}
@@ -250,7 +251,7 @@ func TestEngineNodeRowResolvedApsisNodeHasNoUndefined(t *testing.T) {
 	c.State.V = perp.Scale(1.05 * sqrtF(mu/r))
 	a.world.PlanNode(sim.ManeuverNode{Event: sim.TriggerNextApo, Mode: spacecraft.BurnPrograde, DV: 300, PrimaryID: c.Primary.ID})
 	triageTick(a, 2)
-	row := rowWith(a.View(), "node:")
+	row := rowWith(a.View().Content, "node:")
 	if strings.Contains(row, "undefined") || !strings.Contains(row, " in ") {
 		t.Errorf("ENGINE node: row = %q, want a countdown", row)
 	}

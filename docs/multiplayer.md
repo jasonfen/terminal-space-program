@@ -4,7 +4,7 @@ Terminal Space Program hosts a shared session straight from your own game.
 Guests join over ssh from any terminal; there is no separate server binary.
 This page is the long version. The [README](../README.md#multiplayer-ssh)
 has the three-command summary, and [controls.md](controls.md#global) lists
-every key on the session roster.
+every key on the Multiplayer page.
 
 ## Hosting
 
@@ -17,7 +17,7 @@ ssh -p 23234 your-host                         # guests join from any terminal
 ```
 
 You can also start hosting from inside a running game, with no restart and no
-`--serve`: open the `O` session roster and press `h`. Press it again to stop,
+`--serve`: open `O` Multiplayer and press `enter` (or `h`). Press it again to stop,
 which drops guests but keeps everyone's progress.
 
 Running the session lives on that roster too. The host mints (`i`) and revokes
@@ -40,7 +40,7 @@ save lives on the host, so you can come back from any terminal.
 
 Everyone warps time **independently**. Other players appear as dim "ghost"
 vessels, with their orbits drawn on your map, evaluated at *your* clock, and
-the `O` session roster shows who's ahead or behind.
+the `O` Multiplayer page shows who's ahead or behind.
 
 From that roster:
 
@@ -68,10 +68,10 @@ block names the rendezvous orbit when one was planted (their orbit / your
 orbit / the crossing) and how many laps.
 
 Either side cancels with `/`, and only with `/`: the manual warp keys and the
-auto-warp toggle (`G` / `[»Burn]`) are inert while the coast runs (it owns the
-rate), so a stray `.` or `G` can't tear the rendezvous down. If the encounter
+auto-warp toggle (`;` / `[»Burn]`) are inert while the coast runs (it owns the
+rate), so a stray `.` or `;` can't tear the rendezvous down. If the encounter
 drifts off the committed approach mid-coast, a warning chip says so. You arrive
-at closest approach at 1×, already coupled, and slide straight into the final
+at closest approach at 1x, already coupled, and slide straight into the final
 approach.
 
 ### The terminal phase
@@ -79,7 +79,7 @@ approach.
 The agreement doesn't end at arrival. Arriving hands the vessel back so you
 can brake at closest approach, but the two of you stay time-locked through the
 whole terminal phase (the burns, the waiting, the last few hundred metres) so
-nobody has to sit at 1× while the other lines up.
+nobody has to sit at 1x while the other lines up.
 
 In that phase the player who *proposed* the rendezvous flies the pair's clock.
 Whoever joined rides copilot, and can brake the pair (`,`) or release back to
@@ -96,7 +96,7 @@ to set up a better approach won't drop it.
 Proximity does the rest for players with no agreement. Come within 35 km of a
 player you're synced with, closing slower than 100 m/s, and your time-warp
 **couples** to theirs, so neither can skip ahead during the approach. A
-`TIME LOCK` line says who and at what rate. The session roster's `RANGE`
+`TIME LOCK` line says who and at what rate. The Multiplayer page's `RANGE`
 column shows how close you already are.
 
 ## Docking to a friend
@@ -115,7 +115,7 @@ magnet closes the last half metre.
   approacher's chip reads `capturing`; the other vessel is never moved or
   turned, and ends up docked to the approacher's vessel. Target your friend
   before you close in, so the pull is yours.
-- Both seats run at 1× while you are in the pull, since co-warp takes the
+- Both seats run at 1x while you are in the pull, since co-warp takes the
   slower of the two.
 - If their report carries no hull (an older client), their vessel draws as a
   diamond, reads `port: unknown` and cannot be captured.
@@ -143,7 +143,7 @@ Dock your vessel to theirs and you fly one shared stack.
   `J` to take the stick themselves. An empty seat needs nobody's permission.
 - After an undock, the pair is held apart even once you settle back into the
   docking gate, so a stray touch doesn't silently re-fuse two vessels you
-  meant to keep apart. The dock-gate ring in Proximity View (`o`) shows amber
+  meant to keep apart. The dock-gate ring in Proximity View (`G`) shows amber
   while it's held. Backing the ports more than 5 m apart, or waiting it out, releases the hold;
   pressing `alt+u` re-arms right where you are.
 

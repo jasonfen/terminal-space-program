@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -12,8 +12,8 @@ import (
 // #596: the VAB gains a picture of the rocket, drawn by the same function
 // that draws the pad rocket.
 
-// fgEscape is the foreground escape lipgloss writes for a #RRGGBB under the
-// forced profile (taken from lipgloss itself, which rounds channels).
+// fgEscape is the foreground escape lipgloss writes for a #RRGGBB (taken
+// from lipgloss itself).
 func fgEscape(hex string) string {
 	out := lipgloss.NewStyle().Foreground(lipgloss.Color(hex)).Render("x")
 	return strings.TrimSuffix(strings.SplitN(out, "x", 2)[0], "m")
@@ -63,7 +63,6 @@ func TestVABPicture_Geometry(t *testing.T) {
 // The stage built from parts shows up in the picture in its own colour, and
 // taking it out makes the picture shorter (it used to be skipped).
 func TestVABPicture_PartsBuiltStageIsInThePicture(t *testing.T) {
-	forceTrueColor(t)
 	v := partsVAB(t)
 	mid := v.resolveStage(v.stages[1])
 	if mid.LaunchSpriteColor == "" {
@@ -94,7 +93,6 @@ func TestVABPicture_SameStackAsLaunchComposer(t *testing.T) {
 
 // A stack taller than the box is scaled to fit, not clipped.
 func TestVABPicture_TallStackScalesToFit(t *testing.T) {
-	forceTrueColor(t)
 	v := NewVAB(Theme{})
 	v.Reset(spacecraft.Components)
 	v.stages = nil
@@ -136,8 +134,9 @@ func TestVABPicture_MarksFocusedStage(t *testing.T) {
 // hints stay on screen.
 func TestVABRender_PictureBoxKeepsKeysAtDesignSize(t *testing.T) {
 	v := partsVAB(t)
+	v.Head.Back = "menu"
 	out := v.Render(140, 38)
-	for _, want := range []string{"PICTURE", "[s] save", "[o] open", "[enter] open part into pieces", "[esc] back"} {
+	for _, want := range []string{"Picture", "[s] save", "[o] open", "[enter] open part into pieces", "[esc] menu"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("140-wide VAB lacks %q", want)
 		}
@@ -147,11 +146,15 @@ func TestVABRender_PictureBoxKeepsKeysAtDesignSize(t *testing.T) {
 	}
 }
 
-// Short terminal: the picture gives way, the keys do not.
-func TestVABRender_ShortTerminalDropsPictureNotKeys(t *testing.T) {
+// Below the picture's own column it stands under the stage list, and a list
+// that fills the page drops it, never the keys.
+func TestVABRender_NarrowFullListDropsPictureNotKeys(t *testing.T) {
 	v := partsVAB(t)
+	for range 8 {
+		v.HandleKey("y")
+	}
 	out := v.Render(100, 30)
-	if strings.Contains(out, "PICTURE") {
+	if strings.Contains(out, "Picture") {
 		t.Error("picture should not squeeze the stage list on a short terminal")
 	}
 	for _, want := range []string{"[s] save", "[o] open"} {

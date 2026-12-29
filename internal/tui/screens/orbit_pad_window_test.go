@@ -1,11 +1,12 @@
 package screens
 
 import (
-	"github.com/charmbracelet/lipgloss"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"

@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/charmbracelet/lipgloss"
+import "charm.land/lipgloss/v2"
 
 // Theme collects the lipgloss styles used across screens. Palette matches
 // designdocs/terminal-space-program/plan.md §Visual polish: primary cyan, warning amber, alert red,

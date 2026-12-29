@@ -3,14 +3,14 @@ package screens
 import (
 	"time"
 
-	"github.com/jasonfen/terminal-space-program/internal/planner"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"github.com/jasonfen/terminal-space-program/internal/planner"
+
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 )
 
 // Wave B review fix (REVIEW LOW 148): the bay wrapped a styled (dimmed
@@ -19,9 +19,6 @@ import (
 // space as blank. Colour forced on: under go test lipgloss emits no SGR and
 // the bug is invisible.
 func TestWrapBayLine_StyledLineBreaksOnSpaces(t *testing.T) {
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	plain := "  3 laps  burn T-4m57s  wait 1h52m  (burn drops periapsis unsafely)"
 	styled := lipgloss.NewStyle().Foreground(lipgloss.Color("#5F5F5F")).Render(plain)
@@ -86,7 +83,8 @@ func TestRendezvousPickerChip_StructuralRefusalWrapsOnWords(t *testing.T) {
 	v.OpenRendezvousPicker(planner.RendezvousCrossing, planner.RendezvousLadder{},
 		errString(`these orbits have no single crossing point, try "their orbit" or "your orbit"`))
 	var words []string
-	for _, l := range v.buildRendezvousPickerChip()[2:] {
+	chip := v.buildRendezvousPickerChip()
+	for _, l := range chip[2 : len(chip)-2] { // the refusal, above the keys
 		if w := lipgloss.Width(l); w > 54 {
 			t.Errorf("refusal line %d cells wide: %q", w, l)
 		}

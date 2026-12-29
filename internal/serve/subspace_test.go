@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/relay"
 	"github.com/jasonfen/terminal-space-program/internal/sessiondir"
@@ -242,7 +242,7 @@ func TestHostModelReports(t *testing.T) {
 		t.Error("host report carries no craft")
 	}
 	// The wrapper is transparent: the frame is still the game.
-	if out := stripANSI(m.View()); !strings.Contains(out, "warp 1x") {
+	if out := stripANSI(m.View().Content); !strings.Contains(out, "warp 1x") {
 		t.Errorf("wrapped host model broke rendering:\n%s", firstLines(out, 3))
 	}
 }

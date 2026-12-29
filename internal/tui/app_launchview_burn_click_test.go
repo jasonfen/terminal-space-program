@@ -5,14 +5,13 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
-	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
 
 // findHitCol scans row 0's columns [0, width) for the first one where
@@ -72,7 +71,7 @@ func TestLaunchViewBurnButtonClickTogglesAutoWarpNotMissions(t *testing.T) {
 		t.Fatal("test setup: LaunchView never computed a [»Burn] hit-test range")
 	}
 
-	a.Update(tea.MouseMsg{X: col, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: 0, Button: tea.MouseLeft})
 
 	if a.active == screenMissions {
 		t.Fatalf("clicking Launch View's [»Burn] button navigated to Missions (stale map hit-test), want it to stay on the flight screen")
@@ -110,7 +109,7 @@ func TestLaunchViewTitleRowButtonsOpenMenuAndMissions(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: launch view never computed a hit-test range", tc.name)
 		}
-		a.Update(tea.MouseMsg{X: col, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		a.Update(tea.MouseClickMsg{X: col, Y: 0, Button: tea.MouseLeft})
 		if a.active != tc.want {
 			t.Errorf("%s: click on the launch Title Row button left screen %v, want %v", tc.name, a.active, tc.want)
 		}
@@ -147,7 +146,7 @@ func TestLaunchViewNodesChipClickStillOpensManeuverScreen(t *testing.T) {
 		t.Fatal("test setup: NODES chip not found on Launch View with a node planted")
 	}
 
-	a.Update(tea.MouseMsg{X: col, Y: row, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	a.Update(tea.MouseClickMsg{X: col, Y: row, Button: tea.MouseLeft})
 
 	if a.active != screenManeuver {
 		t.Errorf("clicking the NODES chip on Launch View did not open the maneuver screen: active = %v", a.active)
@@ -185,7 +184,7 @@ func TestApsisWarpButtonsClick(t *testing.T) {
 	// glyphs returns the screen cells of the Ap/Pe row's » / ■ buttons and
 	// the cell of the "T" that opens Pe's countdown.
 	glyphs := func() (row int, cols []int, peT int) {
-		for y, l := range strings.Split(a.View(), "\n") {
+		for y, l := range strings.Split(a.View().Content, "\n") {
 			plain := ansi.Strip(l)
 			if !strings.Contains(plain, "Ap:") || !strings.Contains(plain, "Pe:") {
 				continue
@@ -202,7 +201,7 @@ func TestApsisWarpButtonsClick(t *testing.T) {
 		return
 	}
 	click := func(x, y int) {
-		a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		a.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	}
 	row, cols, peT := glyphs()
 	if len(cols) != 2 {
@@ -223,9 +222,9 @@ func TestApsisWarpButtonsClick(t *testing.T) {
 	}
 }
 
-// TestAltGWarpsToAnApsis: alt+g is the key for NAVIGATION's » buttons
+// TestColonWarpsToAnApsis: `:` is the key for NAVIGATION's » buttons
 // (sim.CycleApsisWarp pins the nearer / other / off order).
-func TestAltGWarpsToAnApsis(t *testing.T) {
+func TestColonWarpsToAnApsis(t *testing.T) {
 	a, err := New(nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -235,8 +234,8 @@ func TestAltGWarpsToAnApsis(t *testing.T) {
 	c := a.world.ActiveCraft()
 	c.Landed = false
 	c.State.V = c.State.V.Scale(1.05).Add(c.State.R.Unit().Scale(200))
-	a.Update(keytest.Alt(keytest.Runes([]rune{'g'})))
+	pressKey(a, ':')
 	if !a.world.ApsisWarpEngaged(true) && !a.world.ApsisWarpEngaged(false) {
-		t.Error("alt+g did not start an apsis warp")
+		t.Error(": did not start an apsis warp")
 	}
 }

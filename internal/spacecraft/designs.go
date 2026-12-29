@@ -138,6 +138,14 @@ func designFileName(id string) string {
 	return safe + ".json"
 }
 
+// DesignFileExists reports a file a save under id would replace, readable or not.
+func DesignFileExists(id string) bool { return fileExists(DesignsDir(), id) }
+
+func fileExists(dir, id string) bool {
+	_, err := os.Stat(filepath.Join(dir, designFileName(id)))
+	return dir != "" && err == nil
+}
+
 // SaveDesign writes a design to the store, creating the dir on first use.
 // Overwrites any existing design with the same ID (the VAB's save-over-name).
 func SaveDesign(d Design) error {

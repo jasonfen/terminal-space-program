@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -27,9 +27,9 @@ func TestPlanTransferRefusesLoudlyWithNoTarget(t *testing.T) {
 		t.Fatal("fresh world: active craft should be visible in its own system")
 	}
 
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 
-	want := "transfer: no target — press t to aim at a body"
+	want := "transfer: no target, press t to aim at a body"
 	if a.statusMsg != want {
 		t.Errorf("statusMsg = %q, want %q", a.statusMsg, want)
 	}
@@ -75,7 +75,7 @@ func TestManeuverPlannerCtrlKStillClearsAll(t *testing.T) {
 	// HandleKey's ctrl+k path returns a tea.Cmd (NodeClearAllMsg) rather
 	// than mutating state directly — the same two-step a real bubbletea
 	// run loop performs: execute the Cmd, feed its Msg back through Update.
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlK))
+	_, cmd := a.Update(keytest.Code('k', tea.ModCtrl))
 	if cmd == nil {
 		t.Fatal("ctrl+k produced no Cmd")
 	}
@@ -101,7 +101,7 @@ func TestManeuverPlannerQuickPlanHDispatchesAndReturnsToMap(t *testing.T) {
 	a.active = screenManeuver
 	before := len(a.world.ActiveCraft().Nodes)
 
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 
 	if a.active != screenOrbit {
 		t.Errorf("active screen = %v after H in the planner, want screenOrbit", a.active)
@@ -130,13 +130,37 @@ func TestManeuverPlannerQuickPlanGatedOffWhileTextFieldFocused(t *testing.T) {
 	}
 	before := len(a.world.ActiveCraft().Nodes)
 
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 
 	if a.active != screenManeuver {
 		t.Errorf("active screen = %v after H with a text field focused, want screenManeuver (H must not fire)", a.active)
 	}
 	if got := len(a.world.ActiveCraft().Nodes); got != before {
 		t.Errorf("H fired while a text field had focus: node count %d → %d", before, got)
+	}
+}
+
+// Editing a node with no target, then + new node: the new burn is bound to the
+// live target again, as when m opens the planner.
+func TestPlannerNewNodeAfterAnEditTakesTheLiveTarget(t *testing.T) {
+	a := newChromeApp(t, 140, 40)
+	if _, err := a.world.SpawnSisterCraft(); err != nil {
+		t.Fatal(err)
+	}
+	a.world.ActiveCraftIdx = 0
+	a.world.SetTargetCraft(1)
+	c := a.world.ActiveCraft()
+	c.Nodes = []spacecraft.ManeuverNode{{Mode: spacecraft.BurnPrograde, DV: 50, TriggerTime: a.world.Clock.SimTime.Add(time.Hour)}}
+	pressKey(a, 'm')
+	for _, k := range []rune{tea.KeyUp, tea.KeyUp, tea.KeyEnter, tea.KeyUp, tea.KeyEnter} { // node 1, load, + new node
+		a.Update(keytest.Code(k))
+	}
+	if a.maneuver.Editing() {
+		t.Fatal("setup: still editing node 1")
+	}
+	_, cmd := a.Update(keytest.Code(tea.KeyEnter))
+	if msg := cmd().(screens.BurnExecutedMsg); msg.TargetCraftID != a.world.Target.CraftID {
+		t.Errorf("new burn is bound to vessel %d, want the live target %d", msg.TargetCraftID, a.world.Target.CraftID)
 	}
 }
 

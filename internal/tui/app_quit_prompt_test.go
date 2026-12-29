@@ -1,10 +1,16 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/keylayout"
+	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
@@ -29,7 +35,7 @@ func TestCtrlCRaisesQuitPromptInsteadOfQuitting(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	_, cmd := a.Update(keytest.Code(tea.KeyCtrlC))
+	_, cmd := a.Update(keytest.Code('c', tea.ModCtrl))
 
 	if isQuitCmd(cmd) {
 		t.Fatal("ctrl+c quit immediately — it must raise the quit prompt instead (#474)")
@@ -55,12 +61,11 @@ func TestQuitPromptNoWritesNothing(t *testing.T) {
 	}
 	before := savesDirFiles(t, dir)
 
-	a.Update(keytest.Code(tea.KeyCtrlC))
-	a.Update(keyRunes("n")) // Save before quitting? No: Are you sure? (#699)
-	_, cmd := a.Update(keyRunes("y"))
+	a.Update(keytest.Code('c', tea.ModCtrl))
+	_, cmd := a.Update(keyRunes("n"))
 
 	if !isQuitCmd(cmd) {
-		t.Fatal("n, y did not quit")
+		t.Fatal("n did not quit")
 	}
 	if cardKindUp(a, cardQuit) {
 		t.Error("quit card still up after n")
@@ -81,7 +86,7 @@ func TestQuitPromptYesWritesAutosave(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	_, cmd := a.Update(keyRunes("y"))
 
 	if !isQuitCmd(cmd) {
@@ -108,7 +113,7 @@ func TestQuitPromptEscReturnsExactlyWhereYouWere(t *testing.T) {
 	wantActive := a.active
 	wantPaused := a.world.Clock.Paused
 
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	_, cmd := a.Update(keytest.Code(tea.KeyEsc))
 
 	if isQuitCmd(cmd) {
@@ -128,27 +133,35 @@ func TestQuitPromptEscReturnsExactlyWhereYouWere(t *testing.T) {
 	}
 }
 
-// TestQuitPromptYesSkipsPausedWorld (#474 follow-up) — the on-quit
-// write had no paused-world guard, unlike maybeAutosave's periodic
-// lane, so repeated quits from a frozen sim could fill all three ring
-// slots with identical snapshots and evict a state worth keeping.
-// [y] against a paused world must now skip the write.
-func TestQuitPromptYesSkipsPausedWorld(t *testing.T) {
+// Save and quit on a paused flight saves it, still paused: an earlier guard
+// skipped the write and the flight was lost.
+func TestQuitPromptYesSavesPausedWorld(t *testing.T) {
 	dir := testStateDirs(t)
 	a, err := New(nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.world.Clock.Paused = true
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	a.Update(keyRunes("0"))
+	if !a.world.Clock.Paused {
+		t.Fatal("setup: 0 did not pause")
+	}
 
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	_, cmd := a.Update(keyRunes("y"))
 
 	if !isQuitCmd(cmd) {
 		t.Fatal("[y] did not quit")
 	}
-	if files := savesDirFiles(t, dir); len(files) != 0 {
-		t.Fatalf("[y] wrote a paused world into the ring: %v", files)
+	if files := savesDirFiles(t, dir); len(files) != 1 || files[0] != "autosave-1.json" {
+		t.Fatalf("saves dir = %v, want exactly [autosave-1.json]", files)
+	}
+	w, err := save.LoadID("autosave-1.json")
+	if err != nil {
+		t.Fatalf("LoadID: %v", err)
+	}
+	if !w.Clock.Paused {
+		t.Error("the save is not paused, the flight was")
 	}
 }
 
@@ -173,7 +186,6 @@ func TestPersistNowWritesEvenWhenPaused(t *testing.T) {
 		t.Fatalf("PersistNow on a paused world: saves dir = %v, want exactly [autosave-1.json]", files)
 	}
 }
-
 
 // TestMenuQuitRowRaisesSameQuitPrompt (#474) — the pause menu's Quit
 // row used to run its own plain yes/no confirm ("Quit (autosaves on
@@ -226,7 +238,7 @@ func TestGuestQuitPromptHasNoDecline(t *testing.T) {
 	var wrote bool
 	a.guestSave = func(*sim.World) error { wrote = true; return nil }
 
-	a.Update(keytest.Code(tea.KeyCtrlC))
+	a.Update(keytest.Code('c', tea.ModCtrl))
 	_, cmd := a.Update(keytest.Runes([]rune{'n'}))
 
 	if isQuitCmd(cmd) {
@@ -239,7 +251,7 @@ func TestGuestQuitPromptHasNoDecline(t *testing.T) {
 		t.Fatal("[n] wrote through the guest sink")
 	}
 
-	_, cmd = pressTwice(a, 'y')
+	_, cmd = a.Update(keyRunes("y"))
 	if !isQuitCmd(cmd) {
 		t.Fatal("[y] did not quit the guest session")
 	}
@@ -248,30 +260,121 @@ func TestGuestQuitPromptHasNoDecline(t *testing.T) {
 	}
 }
 
+// Save and quit that cannot write keeps the game open and says why. A guest
+// leaves all the same: their card has no way to quit without saving.
+func TestSaveAndQuitStaysWhenTheWriteFails(t *testing.T) {
+	for _, guest := range []bool{false, true} {
+		testStateDirs(t)
+		a, err := New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if guest {
+			a.guestSave = func(*sim.World) error { return os.ErrPermission }
+		} else {
+			dir := mustSavesDir(t)
+			if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dir, []byte("in the way"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		a.Update(keytest.Code('c', tea.ModCtrl))
+		_, cmd := a.Update(keyRunes("y"))
+		if said := strings.Contains(a.statusMsg, "autosave failed"); isQuitCmd(cmd) != guest || said == guest {
+			t.Errorf("guest %v: quit %v, status %q", guest, isQuitCmd(cmd), a.statusMsg)
+		}
+	}
+}
 
+// The planner's hold is not a pause: quitting from it, from help over it or
+// from the boss shell over it saves a running flight.
+func TestSaveAndQuitFromThePlannerSavesARunningFlight(t *testing.T) {
+	for _, over := range []string{"", "F1", "`"} {
+		testStateDirs(t)
+		a, err := New(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+		a.Update(keyRunes("m"))
+		if a.active != screenManeuver || !a.world.Clock.Paused {
+			t.Fatalf("setup: m left screen %v paused %v", a.active, a.world.Clock.Paused)
+		}
+		switch over {
+		case "F1":
+			a.Update(keytest.Code(tea.KeyF1))
+		case "`":
+			a.Update(keyRunes(over))
+		}
+		a.Update(keytest.Code('c', tea.ModCtrl))
+		a.Update(keyRunes("y"))
+		w, err := save.LoadID("autosave-1.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w.Clock.Paused {
+			t.Errorf("over the planner %q: the save is paused", over)
+		}
+	}
+}
 
-// #699: on Are you sure? the default is No, so a habitual n, n lands back on
-// Save before quitting? and never quits; n, y quits without saving.
-func TestQuitCardDoubleNStaysAndNYQuitsWithoutSaving(t *testing.T) {
+// Under QWERTZ a card answers the letter it shows: the key that types y, not
+// the one at y's QWERTY place.
+func TestQuitCardAnswersTheTypedLetterUnderQWERTZ(t *testing.T) {
 	testStateDirs(t)
 	a, err := New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	a.Update(keytest.Code(tea.KeyCtrlC))
-	_, cmd := pressTwice(a, 'n')
-	if isQuitCmd(cmd) {
-		t.Fatal("n, n quit the game: the second n is No on Are you sure?")
+	a.layout = keylayout.QWERTZ
+	a.Update(keytest.Code('c', tea.ModCtrl))
+	if _, cmd := a.Update(keyRunes("z")); isQuitCmd(cmd) || !cardKindUp(a, cardQuit) {
+		t.Error("z answered the card")
 	}
-	if _, ok := cardUp(a, "Save before quitting?"); !ok {
-		t.Error("n, n did not return to Save before quitting?")
+	if _, cmd := a.Update(keyRunes("y")); !isQuitCmd(cmd) {
+		t.Error("y did not save and quit")
 	}
+}
 
-	a, _ = New(nil)
-	a.Update(keytest.Code(tea.KeyCtrlC))
-	a.Update(keyRunes("n"))
-	if _, cmd = a.Update(keyRunes("y")); !isQuitCmd(cmd) {
-		t.Fatal("n, y did not quit without saving")
+// Neither save on the quit card holds the VAB's edits, so the card says they
+// go, from the VAB and from F1 over it, and only then.
+func TestQuitCardNamesUnsavedVABEdits(t *testing.T) {
+	a := helpTestApp(t)
+	press(a, "esc")
+	press(a, "b")
+	says := func() bool {
+		a.Update(keytest.Code('c', tea.ModCtrl))
+		v := ansi.Strip(a.View().Content)
+		s := strings.Contains(v, "discards the unsaved VAB edits")
+		if s != strings.Contains(v, "▸ Back") {
+			t.Errorf("edits to lose %v, but the card opens elsewhere:\n%s", s, v)
+		}
+		press(a, "esc")
+		return s
+	}
+	if says() {
+		t.Error("an empty VAB has nothing to lose")
+	}
+	press(a, "right")
+	if !says() {
+		t.Error("the quit card does not say the VAB edits go")
+	}
+	a.Update(keytest.Code(tea.KeyF1))
+	if a.active != screenHelp || !says() {
+		t.Error("nor from F1 over the VAB")
+	}
+	press(a, "esc")
+	press(a, "`")
+	if a.active != screenBoss || !says() {
+		t.Error("nor from the boss key over the VAB")
+	}
+	a.Update(keytest.Code('d', tea.ModCtrl))
+	a.layout = keylayout.QWERTZ // the VAB's card answers the typed letter too
+	press(a, "esc")
+	press(a, "y")
+	if a.active == screenVAB || says() {
+		t.Error("still said after leaving the VAB")
 	}
 }

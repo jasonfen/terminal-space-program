@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -68,7 +68,7 @@ func approx(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 func TestPortArrowsTipTheNoseOneDegreeAcrossThePortFace(t *testing.T) {
 	cases := []struct {
 		name         string
-		msg          tea.KeyMsg
+		msg          tea.KeyPressMsg
 		wantU, wantR float64
 	}{
 		{"up", keyType(tea.KeyUp), 1, 0},
@@ -150,7 +150,7 @@ func TestSemicolonSwitchesWhichPairIsLive(t *testing.T) {
 	c := w.ActiveCraft()
 	w.NavMode = sim.NavTarget
 	c.PitchTrim, c.HeadingTrim = 0.1, 0.1
-	a.Update(keyRunes(";"))
+	a.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if w.NavMode != sim.NavPort {
 		t.Fatalf("; from TGT -> %v, want PORT", w.NavMode)
 	}
@@ -161,7 +161,7 @@ func TestSemicolonSwitchesWhichPairIsLive(t *testing.T) {
 	if c.PortPitchTrim == 0 {
 		t.Fatal("↑ in PORT did not set the port pair")
 	}
-	a.Update(keyRunes(";"))
+	a.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if w.NavMode == sim.NavPort {
 		t.Fatal("; did not leave PORT")
 	}

@@ -7,7 +7,7 @@ package screens
 import (
 	"fmt"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -125,7 +125,7 @@ func (v *OrbitView) drawSurfaceMarks(w *sim.World, scale float64, canvasReach in
 			v.drawLZCircles(w, s, targeted, col)
 			continue
 		}
-		v.canvas.SetCellOverlayColored(p, glyph, lipgloss.Color(col))
+		v.canvas.SetCellOverlayColored(p, glyph, lipgloss.Color(string(col)))
 	}
 	for _, c := range order {
 		rep := pos[c]
@@ -163,7 +163,7 @@ func (v *OrbitView) drawLZCircles(w *sim.World, s sim.Site, targeted bool, col r
 		} else if p.N == flown {
 			glyph = flagGlyph
 		}
-		v.canvas.SetCellOverlayColored(p.Pos, glyph, lipgloss.Color(col))
+		v.canvas.SetCellOverlayColored(p.Pos, glyph, lipgloss.Color(string(col)))
 	}
 }
 

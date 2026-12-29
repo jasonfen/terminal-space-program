@@ -6,7 +6,7 @@ A Kerbal Space Program for your terminal: a real orbital-mechanics rocket
 simulator drawn from real maps in the terminal, played from the keyboard, and
 shipped as a single static Go binary.
 
-<img align="right" width="400" src="media/orbit.webp" alt="Earth, drawn from a real map in solid blocks, turns under 1000x time warp while a vessel goes round its 500 km orbit (v0.76.0)">
+<img align="right" width="400" src="media/orbit.webp" alt="Earth, drawn from a real map in solid blocks, turns under 1000x time warp while a vessel goes round its 500 km orbit">
 
 I love Kerbal Space Program and I love TUI applications, so I married the two
 for whenever I'm bored and have a terminal available.
@@ -36,28 +36,28 @@ Falcon 9) with accurate thrust and fuel loadouts.
   Falcon Heavy with the first two Gateway modules or Europa Clipper, plus
   tugs, relays, landers and probes.
 - Hand-flown launches from named sites (KSC, Baikonur and others) in a
-  chase-cam launch view. On the pad with a target set, `G` warps you to the
+  launch view. On the pad with a target set, `;` warps you to the
   launch window.
 - Maneuver planning: plant and edit burn nodes, plan a Hohmann transfer with
-  inclination change in one key (`H`), use the Lambert and porkchop solvers
+  inclination change in two keys (`p h`), use the Lambert and porkchop solvers
   for trips to other planets, and watch a live preview of the orbit a burn
   will leave you in.
 - SOI pass preview. When your path enters a body's sphere of influence, the
   map draws the pass (entry, perilune, exit) and an SOI PASS readout. `j`
   steps a highlight through everything the map drew and names it; focusing
   the body with `f` fits the camera to the pass.
-- Rendezvous and docking. `K` plans a rendezvous with a target vessel, and
+- Rendezvous and docking. `p k` plans a rendezvous with a target vessel, and
   opens the Rendezvous Planner when you are too far apart in phase for one
-  nudge. The Proximity view (`o`) shows both hulls at true scale for the last
+  nudge. The Proximity view (`G`) shows both hulls at true scale for the last
   kilometres, with a Centerline scope for lining up the ports, and you fly
   the dock port to port.
 - Staging you manage yourself, boosters that light with their core,
   deployable payloads (a whole Starlink batch releases at once), and a CommNet
   link model.
-- A Vehicle Assembly Building (`Esc → Build (VAB)`) that builds stages from
+- A Vehicle Assembly Building (`Esc → Build a vessel`) that builds stages from
   engines, tanks, command cores, antennas and structure, with a live
   Δv / TWR / mass readout. You can crack open a shipped rocket to tweak it and
-  set a Σ Δv target, and your designs appear in the spawn form next to the
+  set a Σ Δv target, and your designs appear in the New vessel list next to the
   built-in fleet.
 - Flight School and a Challenge ladder of missions (`M`).
 - A Flight Recording for every vessel: a text file of what it did, a row at a
@@ -71,10 +71,11 @@ Falcon 9) with accurate thrust and fuel loadouts.
 
 ## Quick start
 
-You spawn as Apollo TLI-1, an Apollo S-IVB with the Lunar Module and the CSM
-still on top, in a 500 km circular Earth orbit tilted 51.6° to the equator, so
-a launch from the KSC pad can reach it. Press `t` to target the Moon (`T`
-clears it), then `H` to plant a transfer, or fly it all by hand. `F1` shows
+The game opens on a start menu: press `n` for a new flight. You are Apollo
+TLI-1, an Apollo S-IVB with the Lunar Module and the CSM still on top, in a
+500 km circular Earth orbit tilted 51.6° to the equator, so a launch from the
+KSC pad can reach it. Press `t` twice to target the Moon (`T` clears it), then
+`p h` to plant a transfer and `;` to warp to it, or fly it all by hand. `F1` shows
 every key in-game. The [controls & flight guide](docs/controls.md) has a tour,
 a launch walkthrough, and the full key list.
 
@@ -102,9 +103,9 @@ not draw them itself: Cascadia Mono, Iosevka and JuliaMono do. Through `mosh`
 the octants are dropped on a Mac client and on older Linux servers (use
 solid coarse there).
 
-Over ssh (a game on another machine, or a `--serve` guest), the game draws in
-full 24-bit colour only if your terminal's `COLORTERM` reaches the far end;
-otherwise it drops to 256 colours and planet textures band. Add
+Over ssh, the game asks your terminal whether it draws 24-bit colour, and most
+modern ones answer. If yours does not and its `COLORTERM` does not reach the far
+end, the game drops to 256 colours and planet textures band. Add
 `SendEnv COLORTERM` to `~/.ssh/config`, or in Ghostty set
 `shell-integration-features = ssh-env`. A plain sshd also needs
 `AcceptEnv COLORTERM`; `--serve` takes it as is.
@@ -221,8 +222,8 @@ Both need Go 1.26 or newer.
 
 ## Command-line flags
 
-By default the game opens with a vessel in low Earth orbit. Flags let you jump
-straight to a different start: a system, a body to orbit or launch from, an
+By default the game opens on the start menu. Flags let you skip it and jump
+straight to a start: a system, a body to orbit or launch from, an
 orbit altitude and inclination, or a named launch site.
 
 ```bash
@@ -254,7 +255,7 @@ ssh -p 23234 your-host                         # guests join from any terminal
 
 Guests enroll once with an invite code and get their own persistent space
 program on your machine. Everyone warps time independently; other players show
-as ghost orbits on your map, and the `O` session roster lets you target, sync
+as ghost orbits on your map, and the `O` Multiplayer page lets you target, sync
 to, spectate, or rendezvous-warp with them. Get close enough and your clocks
 couple, so you can dock across players, hand over control of a shared stack,
 and coordinate it all in the in-game chat (`~`).
@@ -291,7 +292,12 @@ load. The format is in the [command-line reference](docs/cli.md#custom-vehicles)
 
 ## Credits and license
 
-MIT. See [LICENSE](LICENSE).
+[AGPL-3.0](LICENSE) (`AGPL-3.0-only`), copyright 2026 jasonfen. You can play, change
+and share the game. If you give a changed version to others, or let others play on
+a server that runs one, offer them its source under the same license. Fixes and
+features are welcome back here: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Releases up to v0.77.2 are under the MIT license and stay that way.
 
 The visual foundation was lifted (with MIT attribution) from
 [furan917/go-solar-system](https://github.com/furan917/go-solar-system). See

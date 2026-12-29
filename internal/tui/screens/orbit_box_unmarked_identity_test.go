@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
@@ -72,6 +74,9 @@ func TestUnmarkedVesselBoxesByteIdentical(t *testing.T) {
 			"PROPELLANT": {v.buildPropellantBox(w), tc.want.propellant},
 			"STAGES":     {v.buildStagesBox(w), tc.want.stages},
 		} {
+			for i := range p[0] {
+				p[0][i] = ansi.Strip(p[0][i]) // the words and layout; the styles are pinned elsewhere
+			}
 			if !reflect.DeepEqual(p[0], p[1]) {
 				t.Errorf("%s burning=%v %s drifted:\n got %q\nwant %q", tc.id, tc.burning, name, p[0], p[1])
 			}

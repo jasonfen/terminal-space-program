@@ -85,7 +85,7 @@ func TestSSHEnrollFlow(t *testing.T) {
 		})
 	}
 	time.Sleep(150 * time.Millisecond) // let a settled 1x frame land
-	advanced := lastSimDate(sess.output())
+	advanced := lastSimDate(sess.screen())
 	if advanced == "" || advanced == d0 {
 		t.Fatalf("sim date did not advance (d0=%q advanced=%q)", d0, advanced)
 	}
@@ -96,9 +96,6 @@ func TestSSHEnrollFlow(t *testing.T) {
 	// actually ends the session, so confirm it.
 	mustWrite(t, sess, "\x03")
 	sess.waitFor(t, "saves automatically") // the guest quit card (2026-10-05)
-	mustWrite(t, sess, "y")
-	// ADR 0054 (call 1): picking the quit row asks once more on the card.
-	sess.waitFor(t, "yes, quit")
 	mustWrite(t, sess, "y")
 	deadline := time.Now().Add(10 * time.Second)
 	for !srv.store.HasPayload(fp) {
@@ -120,7 +117,7 @@ func TestSSHEnrollFlow(t *testing.T) {
 	// --- Reconnect with the same key: no card, no code — resume.
 	sess2 := dialGameSession(t, srv.Addr(), signer)
 	sess2.waitFor(t, "Sol")
-	out := stripANSI(sess2.output())
+	out := sess2.screen()
 	if strings.Contains(out, "[y/n]") || strings.Contains(out, "invite code:") {
 		t.Error("reconnect ran the enroll flow again")
 	}

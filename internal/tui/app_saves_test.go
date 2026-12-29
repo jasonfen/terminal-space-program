@@ -5,9 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/save"
@@ -94,9 +93,9 @@ func TestQuickloadKeySwapsWorld(t *testing.T) {
 		t.Fatal("F9 with a quicksave present did not raise the quickload card")
 	}
 
-	pressTwice(a, 'y') // ADR 0054: an action row asks once more
+	a.Update(keyRunes("y"))
 	if cardKindUp(a, cardQuickload) {
-		t.Error("quickload card still up after y, y")
+		t.Error("quickload card still up after y")
 	}
 	if a.world == old {
 		t.Fatal("F9 did not replace the world after confirming")
@@ -207,7 +206,7 @@ func TestQuickloadEmptyLanePointsToAutosave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	a.autosave() // a quit-style autosave lands in the ring; no quicksave
+	a.persistNow() // a quit-style autosave lands in the ring; no quicksave
 	old := a.world
 
 	a.Update(keytest.Code(tea.KeyF9))
@@ -233,8 +232,8 @@ func TestQuitAutosavesToRing(t *testing.T) {
 	}
 
 	// #474: ctrl+c only arms the quit prompt now; [y] is the write.
-	a.Update(keytest.Code(tea.KeyCtrlC))
-	pressTwice(a, 'y')
+	a.Update(keytest.Code('c', tea.ModCtrl))
+	a.Update(keyRunes("y"))
 	files := savesDirFiles(t, dir)
 	if len(files) != 1 || files[0] != "autosave-1.json" {
 		t.Fatalf("saves dir = %v, want exactly [autosave-1.json]", files)
@@ -265,49 +264,57 @@ func TestQuicksaveFlashIsBasename(t *testing.T) {
 	}
 }
 
-// TestOfferResumeAtLaunch: a solo launch with an autosave on disk asks
-// "Resume your last flight?"; y, y loads the newest autosave, n keeps the
-// new game. No autosave, no card.
-func TestOfferResumeAtLaunch(t *testing.T) {
+// #1135 through the App: zoom, save, look elsewhere, load, and the screen is
+// drawn at the saved scale again; a new process drops its new-game scale for it.
+func TestLoadRestoresViewAndZoomOnScreen(t *testing.T) {
 	testStateDirs(t)
-	a, err := New(nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	a.OfferResume()
-	if a.card != nil {
-		t.Fatal("card raised with no autosave on disk")
-	}
-
-	saved, err := sim.NewWorld()
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved.Clock.SimTime = saved.Clock.SimTime.Add(5 * time.Hour)
-	if err := save.WriteAutosave(saved); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct {
-		keys   string
-		resume bool
-	}{{"yy", true}, {"n", false}} {
+	start := func() *App {
 		a, err := New(nil)
 		if err != nil {
-			t.Fatalf("New: %v", err)
+			t.Fatal(err)
 		}
-		fresh := a.world
-		a.OfferResume()
-		if !cardKindUp(a, cardResume) {
-			t.Fatalf("%s: no resume card with an autosave on disk", c.keys)
+		a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+		return a
+	}
+	// The label of the view and the scale bar sit on the canvas's last row.
+	footer := func(a *App) string {
+		for _, l := range strings.Split(a.View().Content, "\n") {
+			if i := strings.Index(l, "├"); i >= 0 && strings.Contains(l, "view:") {
+				return strings.Fields(l[:i])[1] + l[i:]
+			}
 		}
-		for _, r := range c.keys {
-			a.Update(keytest.Runes([]rune{r}))
+		t.Fatalf("no view row in:\n%s", a.View().Content)
+		return ""
+	}
+	press := func(a *App, keys ...rune) {
+		for _, k := range keys {
+			a.Update(keytest.Runes([]rune{k}))
+			a.View()
 		}
-		if a.card != nil {
-			t.Errorf("%s: card still up", c.keys)
-		}
-		if got := a.world != fresh && a.world.Clock.SimTime.Equal(saved.Clock.SimTime); got != c.resume {
-			t.Errorf("%s: resumed = %v, want %v", c.keys, got, c.resume)
-		}
+	}
+	a := start()
+	a.View()
+	press(a, 'v', '-', '-', '-') // Right -> the next projection, zoomed out
+	want := footer(a)
+	info, err := save.WriteNamed(a.world, "zoomed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	press(a, '+', '+', '+', '+', '+')
+	if footer(a) == want {
+		t.Fatalf("fixture: zooming did not change %q", want)
+	}
+	if err := a.LoadSaveID(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := footer(a); got != want {
+		t.Errorf("load over a running game: %q, want %q", got, want)
+	}
+	b := start() // a fresh process has the new-game opening scale still to use
+	if err := b.LoadSaveID(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := footer(b); got != want {
+		t.Errorf("load before the first frame: %q, want %q", got, want)
 	}
 }

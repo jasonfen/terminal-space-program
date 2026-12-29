@@ -6,7 +6,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -162,9 +162,9 @@ func isScene(m sim.ViewMode) bool { return m == sim.ViewProximity || m == sim.Vi
 // renderChase composes the chase view's frame, in Render's shape.
 func (v *OrbitView) renderChase(w *sim.World, totalCols, totalRows int) string {
 	c, here := w.ActiveCraft(), w.CraftVisibleHere()
-	slot := zoomMemoryKey{systemIdx: w.SystemIdx, chase: true}
+	slot := sim.ZoomSlot{SystemIdx: w.SystemIdx, Chase: true}
 	if here {
-		slot.target = sim.Target{Kind: sim.TargetCraft, CraftID: c.ID}
+		slot.Target = sim.Target{Kind: sim.TargetCraft, CraftID: c.ID}
 	}
 	arrivingFrom := v.lastViewMode
 	// A Framing Event (ADR 0021 A): entering the view, another vessel, another system.
@@ -388,10 +388,10 @@ func (v *OrbitView) drawChaseVessels(w *sim.World, c *spacecraft.Spacecraft, k *
 			}
 			v.canvas.FillColoredDiskTagged(pos, 1, widgets.CellTag{Color: color})
 			if g := []rune(glyph); len(g) > 0 {
-				v.canvas.SetCellOverlayColored(pos, g[0], lipgloss.Color(color))
+				v.canvas.SetCellOverlayColored(pos, g[0], lipgloss.Color(string(color)))
 			}
 			if col, row, ok := v.canvasCell(pos); ok && name != "" {
-				v.canvas.SetCellLabelColored(col+2, row, name, lipgloss.Color(color))
+				v.canvas.SetCellLabelColored(col+2, row, name, lipgloss.Color(string(color)))
 			}
 		}})
 	}

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -15,7 +15,7 @@ import (
 // QWERTZ keyboard reaches the matcher as 'z' (and vice versa), so the QWERTY-
 // authored Keymap and raw-string handlers fire under the right physical key.
 func TestNormalizeKeyQWERTZ(t *testing.T) {
-	rune1 := func(s string) tea.KeyMsg {
+	rune1 := func(s string) tea.KeyPressMsg {
 		return keytest.Runes([]rune(s))
 	}
 	cases := []struct{ in, want string }{
@@ -33,11 +33,11 @@ func TestNormalizeKeyQWERTZ(t *testing.T) {
 // TestNormalizeKeyPassthrough — QWERTY is identity, and non-rune keys (arrows,
 // ctrl combos, function keys) are never touched regardless of layout.
 func TestNormalizeKeyPassthrough(t *testing.T) {
-	special := []tea.KeyMsg{
+	special := []tea.KeyPressMsg{
 		keytest.Code(tea.KeyUp),
-		keytest.Code(tea.KeyCtrlC),
+		keytest.Code('c', tea.ModCtrl),
 		keytest.Code(tea.KeyF1),
-		keytest.Code(tea.KeyShiftUp),
+		keytest.Code(tea.KeyUp, tea.ModShift),
 		keytest.Runes([]rune("z")), // identity under QWERTY
 	}
 	for _, m := range special {

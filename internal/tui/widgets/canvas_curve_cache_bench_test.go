@@ -26,7 +26,7 @@ func BenchmarkDrawEllipseClassCachedTaggedHit(b *testing.B) {
 	c.DrawEllipseClassCachedTagged("curve-1", el, orbital.Vec3{}, 360, ClassReal, orbital.Vec3{}, 0, tag)
 	_, computes := c.CurveCacheStats()
 	if computes != 1 {
-		b.Fatalf("warm-up should be exactly one compute, got %d — benchmark scenario is broken", computes)
+		b.Fatalf("warm-up should be exactly one compute, got %d: benchmark scenario is broken", computes)
 	}
 	if n := len(c.curveCache["curve-1"].points); n < 100 {
 		b.Fatalf("warm-up curve has only %d points, want >=100 for a representative hit-path measurement", n)
@@ -42,7 +42,7 @@ func BenchmarkDrawEllipseClassCachedTaggedHit(b *testing.B) {
 
 	_, computesAfter := c.CurveCacheStats()
 	if computesAfter != 1 {
-		b.Fatalf("benchmark loop recomputed (computes %d) — it measured misses, not hits", computesAfter)
+		b.Fatalf("benchmark loop recomputed (computes %d): it measured misses, not hits", computesAfter)
 	}
 	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*points), "ns/point")
 }

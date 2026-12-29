@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/planner"
@@ -1401,7 +1401,7 @@ func realisticChipSet(burning bool) []builtChip {
 	if burning {
 		nodesPriority = chipPriorityForced
 		nodesLines = []string{
-			"NODES", "  ● vessel 1 (active) — Retrograde, Δv 23626 m/s, T-87s",
+			"NODES", "  ● vessel 1 (active): Retrograde, Δv 23626 m/s, T-87s",
 			"  ▸ #1 T+15219s  Prograde  3054 m/s", "  fin 109s", "  (+3 more → [m])",
 		}
 		nodesCompact = []string{"NODES", "  ● Retrograde Δv 23626 m/s"}
@@ -1416,7 +1416,7 @@ func realisticChipSet(burning bool) []builtChip {
 			// exact inversion this PR exists to remove (F13).
 			lines: []string{"FRAME TRANSITION", "  Earth → Moon", "  at T-5d04h  (node #3)"}},
 		{id: settings.ChipMissions, corner: cornerTopLeft,
-			lines:   []string{"MISSION  Flight School: Plan a Burn", "  ▸ Warp to the node  0/1", "    Press [G] to auto-warp to the burn."},
+			lines:   []string{"MISSION  Flight School: Plan a Burn", "  ▸ Warp to the node  0/1", "    Press [;] to auto-warp to the burn."},
 			compact: []string{"MISSION  Flight School: Plan a Burn", "  ▸ Warp to the node  0/1"}},
 		{corner: cornerTopRight, priority: chipPriorityCore,
 			// #426: the Full form grew an `e:` row (eccentricity, always-on,

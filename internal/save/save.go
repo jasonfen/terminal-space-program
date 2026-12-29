@@ -185,7 +185,12 @@ import (
 // memory, and a landing's spent correction look. Absent decodes to no ascent and the engine off, the
 // truth for every earlier save, so there is no transform; the bump makes a v28
 // binary refuse the file instead of dropping an ascent mid climb.
-const SchemaVersion = 29
+//
+// #1135 bumps to v30 - Payload.view / map_view (ViewMode names) and zooms
+// (Zoom Memory, keyed as focus and target are written), and Craft.launch_zoom.
+// All additive: a v29 save names no view and opens in Follow on the active
+// vessel with no remembered zooms, so there is no migrate function.
+const SchemaVersion = 30
 
 // AscentWire is spacecraft.AscentAutopilot on the wire (schema v29), plus what
 // it flies on that a load otherwise resets: the lit engine, the throttle and
@@ -306,6 +311,19 @@ type Payload struct {
 	Nodes          []Node             `json:"nodes,omitempty"`
 	ActiveBurn     *ActiveBurn        `json:"active_burn,omitempty"`
 	Missions       []missions.Mission `json:"missions,omitempty"`
+	View           string             `json:"view,omitempty"`     // schema v30 (#1135): the view the game was saved in.
+	MapView        string             `json:"map_view,omitempty"` // schema v30: the map projection under View, where its key leads back.
+	Zooms          []ZoomMemory       `json:"zooms,omitempty"`    // schema v30: sim.World.Zooms.
+}
+
+// ZoomMemory is sim.ZoomEntry on the wire (schema v30).
+type ZoomMemory struct {
+	SystemIdx int     `json:"system_idx"`
+	Focus     Focus   `json:"focus"`
+	Target    *Target `json:"target,omitempty"`
+	Proximity bool    `json:"proximity,omitempty"`
+	Chase     bool    `json:"chase,omitempty"`
+	Zoom      float64 `json:"zoom"`
 }
 
 // Focus mirrors sim.Focus by value.
@@ -466,6 +484,9 @@ type Craft struct {
 	// same precedent as PitchTrim's own omitempty comment above.
 	HeadingTrim float64 `json:"heading_trim,omitempty"`
 
+	// SiteTrimBack (additive, omitempty): see spacecraft.Spacecraft.
+	SiteTrimBack bool `json:"site_trim_back,omitempty"`
+
 	// RendezvousPlan (schema v13 -> v14, Wave B review MEDIUM 2): the last
 	// Rendezvous Burn planted from the picker, kept after the node fires.
 	// Absent (nil) for any vessel with no plan, including every pre-v14 save.
@@ -515,13 +536,14 @@ type Craft struct {
 	DeployedBy                uint64       `json:"deployed_by,omitempty"` // schema v28 (#1169): the carrier that released it with Y
 	BatchClampExemptUntilNano int64        `json:"batch_clamp_exempt_until_unix_nano,omitempty"`
 	Raise                     *RaiseWire   `json:"raise,omitempty"`
-	Landing                   *LandingWire `json:"landing,omitempty"`  // schema v22 (ADR 0067)
-	Ascent                    *AscentWire  `json:"ascent,omitempty"`   // schema v29 (ADR 0081)
+	Landing                   *LandingWire `json:"landing,omitempty"` // schema v22 (ADR 0067)
+	Ascent                    *AscentWire  `json:"ascent,omitempty"`  // schema v29 (ADR 0081)
 	// Recovery (schema v29) is the landing-reserve solver's memory, only for a
 	// vessel saved mid ascent with its engine lit; never on a handed-over one.
-	Recovery *sim.RecoveryMemory `json:"recovery,omitempty"`
-	LZClaim                   *LZClaimWire `json:"lz_claim,omitempty"` // schema v24 (ADR 0068): absent = no claim
-	NavMode                   int          `json:"nav_mode,omitempty"` // schema v23 (ADR 0067 P22): this vessel's navball frame; ORBIT=0 omitted
+	Recovery   *sim.RecoveryMemory `json:"recovery,omitempty"`
+	LZClaim    *LZClaimWire        `json:"lz_claim,omitempty"`    // schema v24 (ADR 0068): absent = no claim
+	NavMode    int                 `json:"nav_mode,omitempty"`    // schema v23 (ADR 0067 P22): this vessel's navball frame; ORBIT=0 omitted
+	LaunchZoom float64             `json:"launch_zoom,omitempty"` // schema v30 (#1135): Spacecraft.LaunchZoom
 
 	// Crashed / CanSoftLand / OnPad / LandedLatDeg / LandedLonDeg
 	// (v0.11.4+, schema v6 additive — no bump, per ADR 0004). All
@@ -677,8 +699,8 @@ type Node struct {
 	PrimaryID       string  `json:"primary_id"`
 	Event           int     `json:"event,omitempty"`
 	// Engine (R9, additive under schema 25, no bump): the engine the burn was planned for; absent = main, then the load rule.
-	Engine int `json:"engine,omitempty"`
-	Throttle        float64 `json:"throttle,omitempty"`
+	Engine   int     `json:"engine,omitempty"`
+	Throttle float64 `json:"throttle,omitempty"`
 	// TargetCraftIdx is the retired pre-v7 one-based slate idx the node
 	// was bound to. Retained only to read v6 saves; migrateV6PayloadToV7
 	// converts it to TargetCraftID.
@@ -1077,6 +1099,23 @@ func payloadFromWorld(w *sim.World) Payload {
 	p.SaveID = w.SaveID
 	p.NextNodeID = w.NextNodeID
 	p.Missions = missions.Clone(w.Missions)
+	p.View, p.MapView = w.ViewMode.String(), w.MapView().String()
+	for _, e := range w.Zooms {
+		if e.Slot.Focus.Kind == sim.FocusGhost {
+			continue // Focus on the wire cannot name a ghost
+		}
+		z := ZoomMemory{
+			SystemIdx: e.Slot.SystemIdx,
+			Focus:     Focus{Kind: int(e.Slot.Focus.Kind), BodyIdx: e.Slot.Focus.BodyIdx},
+			Proximity: e.Slot.Proximity,
+			Chase:     e.Slot.Chase,
+			Zoom:      e.Zoom,
+		}
+		if e.Slot.Target != (sim.Target{}) {
+			z.Target = targetToWire(e.Slot.Target)
+		}
+		p.Zooms = append(p.Zooms, z)
+	}
 	return p
 }
 
@@ -1261,6 +1300,24 @@ func worldFromPayload(p Payload, systems []bodies.System) (*sim.World, error) {
 		}
 	} else if p.Missions != nil {
 		w.Missions = missions.Clone(p.Missions)
+	}
+	for _, z := range p.Zooms {
+		slot := sim.ZoomSlot{
+			SystemIdx: z.SystemIdx,
+			Focus:     sim.Focus{Kind: sim.FocusKind(z.Focus.Kind), BodyIdx: z.Focus.BodyIdx},
+			Proximity: z.Proximity,
+			Chase:     z.Chase,
+		}
+		if z.Target != nil {
+			slot.Target = targetFromWire(*z.Target)
+		}
+		w.SetZoom(slot, z.Zoom)
+	}
+	// Last: whether a view can open depends on the slate and target above.
+	if p.View == "" {
+		w.CentreOnYourVesselInFollow()
+	} else {
+		w.RestoreView(p.View, p.MapView)
 	}
 	return w, nil
 }

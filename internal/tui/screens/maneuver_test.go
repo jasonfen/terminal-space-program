@@ -6,21 +6,21 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
+	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
 )
 
-func keyMsg(s string) tea.KeyMsg {
+func keyMsg(s string) tea.KeyPressMsg {
 	switch s {
 	case "ctrl+k":
-		return keytest.Code(tea.KeyCtrlK)
+		return keytest.Code('k', tea.ModCtrl)
 	case "up":
 		return keytest.Code(tea.KeyUp)
 	case "down":
@@ -75,7 +75,7 @@ func TestManeuverRendersPlannedNodes(t *testing.T) {
 	}
 	m := NewManeuver(Theme{})
 
-	if out := m.Render(w, 120, 40, 0); !strings.Contains(out, "PLANNED NODES") || !strings.Contains(out, "+ new node") {
+	if out := m.Render(w, 120, 40); !strings.Contains(out, "Planned nodes") || !strings.Contains(out, "+ new node") {
 		t.Errorf("new-node row missing with no nodes planted:\n%s", out)
 	}
 
@@ -84,8 +84,8 @@ func TestManeuverRendersPlannedNodes(t *testing.T) {
 		spacecraft.ManeuverNode{DV: 120, TriggerTime: w.Clock.SimTime.Add(time.Hour)},
 		spacecraft.ManeuverNode{DV: 45, TriggerTime: w.Clock.SimTime.Add(2 * time.Hour)},
 	)
-	out := m.Render(w, 120, 40, 0)
-	if !strings.Contains(out, "PLANNED NODES (2)") {
+	out := m.Render(w, 120, 40)
+	if !strings.Contains(out, "Planned nodes (2)") {
 		t.Error("node-count header missing / wrong with 2 nodes planted")
 	}
 	if !strings.Contains(out, "120 m/s") || !strings.Contains(out, "45.00 m/s") {
@@ -111,18 +111,33 @@ func TestManeuverPlannedNodeRowShowsTMinusForFutureNode(t *testing.T) {
 		spacecraft.ManeuverNode{DV: 120, TriggerTime: w.Clock.SimTime.Add(time.Hour)},
 	)
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 120, 40, 0)
+	out := m.Render(w, 120, 40)
 	if !strings.Contains(out, "T-1h") {
 		t.Errorf("future planted node should read T- (countdown, not elapsed):\n%s", out)
 	}
 	if strings.Contains(out, "T+1h") {
 		t.Errorf("future planted node read T+ (the pre-fix, backwards sign):\n%s", out)
 	}
+
+	// #618: a finite burn counts to ignition in the list, in the form that
+	// edits it, and in ENGINE.
+	c.Nodes[0].Duration = c.BurnTimeForDVAt(120, 1)
+	want := readout.Countdown(c.Nodes[0].BurnStart().Sub(w.Clock.SimTime))
+	if want == "T-1h" || c.Nodes[0].Duration < 4*time.Second {
+		t.Fatalf("setup: a %v burn does not tell ignition from its middle", c.Nodes[0].Duration)
+	}
+	if n := strings.Count(m.Render(w, 120, 40), want); n != 1 {
+		t.Errorf("list: %q shown %d times, want 1", want, n)
+	}
+	m.LoadNode(0, c.Nodes[0])
+	if n := strings.Count(m.Render(w, 120, 40), want); n != 2 {
+		t.Errorf("list and form: %q shown %d times, want 2:\n%s", want, n, m.Render(w, 120, 40))
+	}
 }
 
 // TestPlanCursorNavigatesAndLoadsOnEnter — ADR 0047 §1 / #428: ↑/↓ move
-// the Plan Cursor through PLANNED NODES (bounded to [0, len(Nodes)],
-// the last row being the blank new-node row); Enter on an unloaded
+// the Plan Cursor through PLANNED NODES (after the fields, the
+// last row being the blank new-node row); Enter on an unloaded
 // planted node loads it into the form (mirrors the mouse LoadNode
 // path) instead of committing.
 func TestPlanCursorNavigatesAndLoadsOnEnter(t *testing.T) {
@@ -142,20 +157,31 @@ func TestPlanCursorNavigatesAndLoadsOnEnter(t *testing.T) {
 		t.Fatalf("fresh-open cursor = %d, want 2 (new-node row)", got)
 	}
 
-	// ↑ walks up into the planted nodes: 2 → 1 → 0, then stays at 0.
-	if cmd, done := m.HandleKey(keyMsg("up"), c.Nodes); cmd != nil || done {
-		t.Fatalf("up: unexpected cmd/done")
+	// One ▸ through the whole form: the five fields, the nodes, + new node,
+	// and round. A field's plan is the draft (row 2).
+	at := func() [2]int { return [2]int{m.focus, m.cursorRow(len(c.Nodes))} }
+	want := [][2]int{{0, 2}, {1, 2}, {2, 2}, {3, 2}, {4, 2}, {focusNodes, 0}, {focusNodes, 1}, {focusNodes, 2}, {0, 2}}
+	for i, wantAt := range want {
+		if got := at(); got != wantAt {
+			t.Fatalf("after %d downs: focus, node row = %v, want %v", i, got, wantAt)
+		}
+		if out := stripANSI(m.Render(w, 140, 40)); strings.Count(out, "▸") != 1 {
+			t.Errorf("after %d downs: %d ▸ on screen, want one", i, strings.Count(out, "▸"))
+		}
+		if i < len(want)-1 {
+			m.HandleKey(keyMsg("down"), c.Nodes)
+		}
 	}
-	if got := m.cursorRow(len(c.Nodes)); got != 1 {
-		t.Fatalf("cursor after one up = %d, want 1", got)
+	for i := len(want) - 2; i >= 5; i-- { // back up to node 0
+		m.HandleKey(keyMsg("up"), c.Nodes)
+		if got := at(); got != want[i] {
+			t.Fatalf("going up: focus, node row = %v, want %v", got, want[i])
+		}
 	}
-	m.HandleKey(keyMsg("up"), c.Nodes)
-	if got := m.cursorRow(len(c.Nodes)); got != 0 {
-		t.Fatalf("cursor after two ups = %d, want 0", got)
-	}
-	m.HandleKey(keyMsg("up"), c.Nodes) // one more — must clamp, not go negative
-	if got := m.cursorRow(len(c.Nodes)); got != 0 {
-		t.Fatalf("cursor clamped past 0 = %d, want 0", got)
+	// Nothing types into a field while the ▸ is in the list.
+	m.HandleKey(keyMsg("7"), c.Nodes)
+	if got := m.dvInput.Value(); got != "100" || m.TextFieldFocused() {
+		t.Errorf("a digit in the node list: Δv = %q, text field focused %v", got, m.TextFieldFocused())
 	}
 
 	// Enter on the unloaded node 0 must LOAD it, not commit — the form
@@ -180,6 +206,17 @@ func TestPlanCursorNavigatesAndLoadsOnEnter(t *testing.T) {
 	if _, ok := cmd2().(BurnExecutedMsg); !ok {
 		t.Errorf("second enter emitted %T, want BurnExecutedMsg", cmd2())
 	}
+
+	// + new node while node 0 is loaded starts a fresh one: planting must not
+	// replace node 0.
+	m.HandleKey(keyMsg("up"), c.Nodes)
+	if _, done := m.HandleKey(keyMsg("enter"), c.Nodes); done || m.Editing() || m.focus != 0 {
+		t.Fatalf("enter on + new node: done=%v editing=%v focus=%d, want a new form on Mode", done, m.Editing(), m.focus)
+	}
+	cmd3, _ := m.HandleKey(keyMsg("enter"), c.Nodes)
+	if msg := cmd3().(BurnExecutedMsg); msg.EditingIdx != -1 {
+		t.Errorf("planting after + new node replaces node %d", msg.EditingIdx)
+	}
 }
 
 // TestPlanCursorCtrlDDeletesCursorNode — ADR 0047 §1 / #428: ctrl+d
@@ -198,12 +235,13 @@ func TestPlanCursorCtrlDDeletesCursorNode(t *testing.T) {
 	m := NewManeuver(Theme{})
 	m.ResetEditing() // editingIdx == -1, nothing mouse-loaded
 
-	m.HandleKey(keyMsg("up"), c.Nodes) // cursor: new-row(1) → node 0
+	m.HandleKey(keyMsg("up"), c.Nodes) // round to + new node
+	m.HandleKey(keyMsg("up"), c.Nodes) // node 0
 	if got := m.cursorRow(len(c.Nodes)); got != 0 {
 		t.Fatalf("cursor after up = %d, want 0", got)
 	}
 
-	cmd, done := m.HandleKey(keytest.Code(tea.KeyCtrlD), c.Nodes)
+	cmd, done := m.HandleKey(keytest.Code('d', tea.ModCtrl), c.Nodes)
 	if !done || cmd == nil {
 		t.Fatalf("ctrl+d on cursor node with nothing mouse-loaded: got done=%v cmd=%v, want a NodeDeleteMsg", done, cmd)
 	}
@@ -232,9 +270,9 @@ func TestManeuverOverBudgetNodeMarked(t *testing.T) {
 		Mode: spacecraft.BurnPrograde, DV: over, TriggerTime: w.Clock.SimTime.Add(time.Hour),
 	})
 	m := NewManeuver(Theme{})
-	// Wide enough (formPanelWidth) that the row's own text isn't itself
-	// ellipsized — that behavior is TestManeuverEllipsizesNarrowRows's job.
-	out := m.Render(w, 260, 40, 0)
+	// Wide enough (formPanelWidth) that the row is not wrapped; wrapping is
+	// TestManeuverNarrowRowsWrap's job.
+	out := m.Render(w, 260, 40)
 	if !strings.Contains(out, "exceeds budget by 1521 m/s") {
 		t.Errorf("over-budget marker missing / wrong for a %.0f m/s node on a %.0f m/s budget:\n%s", over, budget, out)
 	}
@@ -261,7 +299,7 @@ func TestManeuverBudgetLineShowsAfterPlan(t *testing.T) {
 		Mode: spacecraft.BurnPrograde, DV: 100, TriggerTime: w.Clock.SimTime.Add(time.Hour),
 	})
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 140, 40, 0)
+	out := m.Render(w, 140, 40)
 	want := "after plan"
 	if !strings.Contains(out, want) {
 		t.Errorf("budget line missing %q:\n%s", want, out)
@@ -272,35 +310,38 @@ func TestManeuverBudgetLineShowsAfterPlan(t *testing.T) {
 	_ = budget
 }
 
-// TestManeuverQuickPlansBlockListsAllSix — ADR 0047 §4 / #428: the
-// QUICK PLANS block lists all seven one-key planners (N added by ADR 0066) regardless of
-// legality (illegal ones are dimmed with a reason, not hidden).
-func TestManeuverQuickPlansBlockListsAllSix(t *testing.T) {
+// The planner points at the plan menu, and the menu lists every plan whether
+// or not it can act: dim, not hidden.
+func TestPlanMenuListsEveryPlan(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	m := NewManeuver(Theme{})
-	// Wide enough that the reason text isn't itself ellipsized.
-	out := m.Render(w, 260, 40, 0)
-	if !strings.Contains(out, "QUICK PLANS") {
-		t.Fatalf("QUICK PLANS header missing:\n%s", out)
+	if out := NewManeuver(dimMarkerTheme()).Render(w, 140, 40); !strings.Contains(out, "[p] plan menu") {
+		t.Errorf("the planner does not name the plan menu:\n%s", out)
 	}
-	for _, key := range []string{"[H]", "[I]", "[C]", "[K]", "[N]", "[P]", "[R]"} {
-		if !strings.Contains(out, key) {
-			t.Errorf("QUICK PLANS block missing %s:\n%s", key, out)
+	out := NewPlanMenu(dimMarkerTheme(), w).Render()
+	for _, want := range []struct {
+		row string
+		dim bool
+	}{
+		{"ascent to orbit", true}, {"circularize", false}, {"plane match", false}, {"transfer to target body", true},
+		{"porkchop plot", true}, {"refine transfer", true}, {"rendezvous with target", true}, {"comsat spacing", false},
+		{"land on target site", true}, {"deorbit burn only", true},
+	} {
+		i := strings.Index(out, want.row)
+		if i < 0 {
+			t.Errorf("no row %q:\n%s", want.row, stripANSI(out))
+			continue
+		}
+		if dim := strings.HasSuffix(out[:i], "\x1b[38;5;240m"); dim != want.dim {
+			t.Errorf("%s: dim = %v, want %v", want.row, dim, want.dim)
 		}
 	}
-	// A fresh world has no target — H and P must
-	// show their reasons.
-	if !strings.Contains(out, "no target — press t to aim at a body") {
-		t.Errorf("H's no-target reason missing:\n%s", out)
-	}
-	if !strings.Contains(out, "no target, press t to aim at a planet") {
-		t.Errorf("P's no-target reason missing:\n%s", out)
-	}
-	if !strings.Contains(out, "deorbit onto target site") || !strings.Contains(out, "drop the S-IVB, then transpose (D)") {
-		t.Errorf("N's row or its refusal on the start stack missing:\n%s", out)
+	for _, l := range strings.Split(stripANSI(out), "\n") {
+		if n := len([]rune(l)); n != CardW {
+			t.Errorf("line is %d cells, want %d: %q", n, CardW, l)
+		}
 	}
 }
 
@@ -324,8 +365,8 @@ func TestManeuverShowsMissionReminderDuringTutorial(t *testing.T) {
 	}}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 120, 40, 0)
-	if !strings.Contains(out, "MISSION ▸ Change your view") {
+	out := m.Render(w, 120, 40)
+	if !strings.Contains(out, "Mission: Change your view") {
 		t.Errorf("planner missing the MISSION reminder line during a tutorial rung:\n%s", out)
 	}
 }
@@ -347,23 +388,21 @@ func TestManeuverOmitsMissionReminderForChallenges(t *testing.T) {
 	}}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramChallenge: true})
 	m := NewManeuver(Theme{})
-	out := m.Render(w, 120, 40, 0)
-	if strings.Contains(out, "MISSION ▸") {
+	out := m.Render(w, 120, 40)
+	if strings.Contains(out, "Mission:") {
 		t.Errorf("planner should not show a MISSION reminder for a challenge rung:\n%s", out)
 	}
 }
 
-// TestManeuverMissionReminderEllipsizesLikeEveryOtherRow — the reminder is
-// truncated by the same ansi.Truncate pass every other panel row gets
-// (formPanelWidth), never left to widen the panel: a long objective label
-// gets cut with an ellipsis at a narrow render, same as the QUICK PLANS
-// reason text TestManeuverEllipsizesNarrowRows already pins.
-func TestManeuverMissionReminderEllipsizesLikeEveryOtherRow(t *testing.T) {
+// TestManeuverNarrowRowsWrap (#428, ADR 0082): a row too long for the panel
+// wraps; nothing is cut with "…". A long
+// mission step is all there at the Playable Floor width.
+func TestManeuverNarrowRowsWrap(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	longLabel := "This is a deliberately very long objective label meant to test truncation behaviour"
+	longLabel := "This is a deliberately very long objective label meant to test wrapping behaviour"
 	w.Missions = []missions.Mission{{
 		ID:      "tut-launch",
 		Name:    "Flight School: Off the Pad",
@@ -374,53 +413,55 @@ func TestManeuverMissionReminderEllipsizesLikeEveryOtherRow(t *testing.T) {
 	}}
 	w.SetEnabledMissionPrograms(map[string]bool{missions.ProgramTutorial: true})
 	m := NewManeuver(Theme{})
-
-	narrow := m.Render(w, 104, 24, 0)
-	if strings.Contains(narrow, longLabel) {
-		t.Errorf("MISSION reminder's full long label survived un-ellipsized at 104 cols (panel width %d):\n%s", formPanelWidth(104), narrow)
+	m.Resize(104, 60)
+	out := stripANSI(m.Render(w, 104, 60))
+	// The panel's text, the map cut off each row, as one run of words.
+	var panel []string
+	for _, l := range strings.Split(out, "\n") {
+		// The zero Theme draws no box: the panel starts two cells past the map.
+		if r := []rune(l); len(r) > m.canvas.Cols()+2 {
+			panel = append(panel, strings.Fields(string(r[m.canvas.Cols()+2:]))...)
+		}
 	}
-
-	wide := m.Render(w, 260, 40, 0)
-	if !strings.Contains(wide, longLabel) {
-		t.Errorf("MISSION reminder missing at a wide (260-col) render, where it should fit unellipsized:\n%s", wide)
+	text := strings.Join(panel, " ")
+	for _, want := range []string{longLabel} {
+		if !strings.Contains(text, want) {
+			t.Errorf("panel (width %d) lost %q:\n%s", formPanelWidth(104), want, out)
+		}
+	}
+	if strings.Contains(out, "…  ") || strings.Contains(out, "…\n") {
+		t.Errorf("a row is cut with an ellipsis:\n%s", out)
 	}
 }
 
-// TestManeuverEllipsizesNarrowRows — #428 mechanical fix: at a narrow
-// terminal width (104×24, the review's own repro) a row too long for
-// the form panel ellipsizes with "…" instead of the caller (or the
-// outer terminal) hard-clipping it mid-word. formPanelWidth's own
-// arithmetic is asserted directly — sane and independent of exactly
-// how wide the braille canvas box renders in characters — and then a
-// known-long QUICK PLANS reason is checked against it: present in full
-// at a width that fits it, cut with "…" at one that doesn't.
-func TestManeuverEllipsizesNarrowRows(t *testing.T) {
-	if got := formPanelWidth(104); got <= 0 || got > 104 {
-		t.Fatalf("formPanelWidth(104) = %d, want a small positive width", got)
-	}
+// TestManeuverShortScreenScrolls: at the Playable Floor the column does not
+// fit; it follows the Plan Cursor and pgup/pgdn reach the rest.
+func TestManeuverShortScreenScrolls(t *testing.T) {
 	w, err := sim.NewWorld()
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	// The full row ("  [H] transfer to target body — " + this reason)
-	// is ~70 characters — comfortably wider than formPanelWidth(104)
-	// (40) — so ansi.Truncate must cut it, and since it truncates from
-	// the right, the reason text at the row's tail is exactly what
-	// goes missing.
-	longReason := "no target — press t to aim at a body"
 	m := NewManeuver(Theme{})
-
-	narrow := m.Render(w, 104, 24, 0)
-	if strings.Contains(narrow, longReason) {
-		t.Errorf("H's full no-target reason survived un-ellipsized at 104 cols (panel width %d):\n%s", formPanelWidth(104), narrow)
+	m.ResetEditing()
+	m.Resize(104, 23)
+	frame := func() string { return stripANSI(m.Render(w, 104, 24)) }
+	out := frame()
+	if n := len(strings.Split(out, "\n")); n != 24 {
+		t.Fatalf("%d rows, want 24", n)
 	}
-	if !strings.Contains(narrow, "…") {
-		t.Errorf("expected an ellipsis on at least one row at 104 cols:\n%s", narrow)
+	if !strings.Contains(out, "Burn plan") || !strings.Contains(out, "more") || !strings.Contains(out, "[pgup/pgdn] scroll") {
+		t.Fatalf("a short screen should scroll and say so:\n%s", out)
 	}
-
-	wide := m.Render(w, 260, 40, 0)
-	if !strings.Contains(wide, longReason) {
-		t.Errorf("H's no-target reason missing at a wide (260-col) render, where it should fit unellipsized:\n%s", wide)
+	for i := 0; i < 20; i++ {
+		m.HandleKey(keyMsg("pgdown"), nil)
+		out = frame()
+	}
+	if !strings.Contains(out, "new DN angle") {
+		t.Errorf("pgdn never reaches the last projected value:\n%s", out)
+	}
+	m.HandleKey(keyMsg("tab"), nil)
+	if out = frame(); !strings.Contains(out, "▸ Fire at") {
+		t.Errorf("moving the cursor should bring its row back:\n%s", out)
 	}
 }
 
@@ -455,7 +496,7 @@ func TestManeuverRenderFitsWithinCols(t *testing.T) {
 		// regardless of cols, which would make this test check a
 		// combination the running game never actually renders.
 		m.Resize(cols, 40)
-		out := m.Render(w, cols, 40, 0)
+		out := m.Render(w, cols, 40)
 		for i, line := range strings.Split(out, "\n") {
 			if n := len([]rune(stripANSI(line))); n > cols {
 				t.Errorf("cols=%d: rendered row %d is %d runes wide (overflows the terminal, will soft-wrap): %q", cols, i, n, line)
@@ -485,20 +526,6 @@ func dimMarkerTheme() Theme {
 // the cursor row's own highlight (Primary/Warning) and the new-node
 // row's hint are allowed to differ.
 func TestManeuverPlannedNodeRowsNotDimmed(t *testing.T) {
-	// go test's stdout is not a TTY, so termenv's lazy env detection
-	// (cached process-wide via sync.Once) settles on the colorless
-	// Ascii profile the first time anything asks, which makes every
-	// theme's Render a no-op regardless of what color it was given:
-	// dimMarkerTheme's Dim style would never emit the escape code this
-	// test looks for. SetColorProfile bypasses that detection outright.
-	// Same idiom as TestOrbitChipSubSurfacePeriapsisIsWarningColoured /
-	// TestOrbitRenderDiskCacheHitMatchesUncachedAfterPan: read the
-	// process's ambient profile first and restore exactly that in
-	// t.Cleanup, so every test that runs after this one sees the same
-	// color output it would have without this test existing.
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
 
 	w, err := sim.NewWorld()
 	if err != nil {
@@ -511,15 +538,12 @@ func TestManeuverPlannedNodeRowsNotDimmed(t *testing.T) {
 	)
 	m := NewManeuver(dimMarkerTheme())
 	m.ResetEditing()
-	// cursorIdx starts unset (-1), which cursorRow resolves to the
-	// blank new-node row (index == len(nodes) == 2). One "up" lands the
-	// cursor on node index 1 (the 55.00 m/s row); a second "up" moves
-	// it on to node index 0, leaving node index 1's row neither the
-	// cursor row (Primary-styled) nor loaded into the form
-	// (editingIdx == -1), the plain case this test targets.
-	m.HandleKey(keyMsg("up"), c.Nodes)
-	m.HandleKey(keyMsg("up"), c.Nodes)
-	out := m.Render(w, 120, 40, 0)
+	// The ▸ on node 0 leaves node 1's row (55.00 m/s) neither the cursor's
+	// nor loaded into the form, the plain case this test targets.
+	for range 3 { // round to + new node, node 1, node 0
+		m.HandleKey(keyMsg("up"), c.Nodes)
+	}
+	out := m.Render(w, 120, 40)
 	// readout.DeltaV's <100 rule renders 55 as "55.00 m/s", not "55 m/s".
 	var found bool
 	for _, line := range strings.Split(out, "\n") {
@@ -545,12 +569,12 @@ func TestFreshPlanFireAtReadsNow(t *testing.T) {
 	}
 	m := NewManeuver(Theme{})
 	m.ResetEditing()
-	out := m.Render(w, 120, 40, 0)
-	if !regexp.MustCompile(`fire at:\s+now`).MatchString(out) {
-		t.Errorf("fresh plan should read `fire at: now`:\n%s", out)
+	out := m.Render(w, 120, 40)
+	if !regexp.MustCompile(`Fire at\s+now`).MatchString(out) {
+		t.Errorf("fresh plan should read `Fire at now`:\n%s", out)
 	}
 	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "fire at:") && strings.HasSuffix(strings.TrimSpace(line), "T+") {
+		if strings.Contains(line, "Fire at ") && strings.HasSuffix(strings.TrimSpace(line), "T+") {
 			t.Errorf("bare T+ survives: %q", line)
 		}
 	}
@@ -573,7 +597,7 @@ func TestManeuverRenderFitsBodyHeight(t *testing.T) {
 		// not, which would hide the two border rows this test is about.
 		m := NewManeuver(Theme{HUDBox: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)})
 		m.Resize(cols, rows)
-		lines := strings.Split(m.Render(w, cols, rows, 0), "\n")
+		lines := strings.Split(m.Render(w, cols, rows), "\n")
 		if len(lines) > rows {
 			t.Errorf("%dx%d: body is %d rows tall, want <= %d", cols, rows, len(lines), rows)
 		}
@@ -587,7 +611,7 @@ func TestManeuverPlannerMirrorsTheOrientationCue(t *testing.T) {
 	w.ViewMode = sim.ViewTop
 	m := NewManeuver(Theme{HUDBox: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)})
 	m.Resize(140, 39)
-	out := stripANSI(m.Render(w, 140, 39, 0))
+	out := stripANSI(m.Render(w, 140, 39))
 	for _, want := range []string{"N ⊙", "plane ○ 90° open", "view: Top"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("planner canvas lacks %q:\n%s", want, out)
@@ -595,24 +619,25 @@ func TestManeuverPlannerMirrorsTheOrientationCue(t *testing.T) {
 	}
 }
 
-// TestManeuverPlannerLeavesTheLastRowForTheFlash (review #555 L1): the
-// legend is the second-to-last row and the last row is empty, so the App's
-// flash overlay lands on the empty row. Body height stays exact.
-func TestManeuverPlannerLeavesTheLastRowForTheFlash(t *testing.T) {
+// TestManeuverPlannerLeavesARowForTheFlash (review #555 L1): the key line is
+// the last row and the status line above it takes the flash, so neither
+// covers the other. The frame's height stays exact.
+func TestManeuverPlannerLeavesARowForTheFlash(t *testing.T) {
 	w, _, _ := leoWorld(t)
 	for _, sz := range [][2]int{{140, 39}, {181, 48}} {
 		m := NewManeuver(Theme{HUDBox: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)})
 		m.Resize(sz[0], sz[1])
-		lines := strings.Split(stripANSI(m.Render(w, sz[0], sz[1], 0)), "\n")
+		m.Head.Status = "hello flash"
+		lines := strings.Split(stripANSI(m.Render(w, sz[0], sz[1])), "\n")
 		if len(lines) != sz[1] {
 			t.Errorf("%dx%d: %d rows, want exactly %d", sz[0], sz[1], len(lines), sz[1])
 			continue
 		}
-		if !strings.Contains(lines[len(lines)-2], "[tab] field") {
-			t.Errorf("%dx%d: legend is not the second-to-last row: %q", sz[0], sz[1], lines[len(lines)-2])
+		if !strings.Contains(lines[len(lines)-1], "[↑/↓] move") {
+			t.Errorf("%dx%d: key line is not the last row: %q", sz[0], sz[1], lines[len(lines)-1])
 		}
-		if strings.TrimSpace(lines[len(lines)-1]) != "" {
-			t.Errorf("%dx%d: last row is not empty: %q", sz[0], sz[1], lines[len(lines)-1])
+		if strings.TrimSpace(lines[len(lines)-2]) != "hello flash" {
+			t.Errorf("%dx%d: status line = %q", sz[0], sz[1], lines[len(lines)-2])
 		}
 	}
 }
@@ -625,11 +650,11 @@ func TestManeuverThrustRowNewtonsBelowKilonewton(t *testing.T) {
 		thrust float64
 		want   string
 	}{
-		{"PPE", 2.33, "thrust: 2.33 N "},
-		{"Starlink", 0.2, "thrust: 0.2 N "},
-		{"below boundary", 999.4, "thrust: 999 N "},
-		{"boundary 999.5", 999.5, "thrust: 1.000 kN "},
-		{"kN engine", 934000, "thrust: 934.0 kN "},
+		{"PPE", 2.33, "thrust 2.33 N · Isp"},
+		{"Starlink", 0.2, "thrust 0.2 N · Isp"},
+		{"below boundary", 999.4, "thrust 999 N · Isp"},
+		{"boundary 999.5", 999.5, "thrust 1.000 kN · Isp"},
+		{"kN engine", 934000, "thrust 934.0 kN · Isp"},
 	}
 	for _, tc := range cases {
 		w, err := sim.NewWorld()
@@ -637,7 +662,7 @@ func TestManeuverThrustRowNewtonsBelowKilonewton(t *testing.T) {
 			t.Fatalf("NewWorld: %v", err)
 		}
 		w.ActiveCraft().Thrust = tc.thrust
-		out := NewManeuver(Theme{}).Render(w, 140, 40, 0)
+		out := NewManeuver(Theme{}).Render(w, 140, 40)
 		if !strings.Contains(out, tc.want) {
 			t.Errorf("%s (%.1f N): want %q in:\n%s", tc.name, tc.thrust, tc.want, out)
 		}
@@ -656,7 +681,7 @@ func TestManeuverPlannerFollowsLook(t *testing.T) {
 		s := settings.Default()
 		s.SetLook(tc)
 		m.SetSettings(s)
-		out := m.Render(w, 140, 40, 0)
+		out := m.Render(w, 140, 40)
 		braille, block := 0, 0
 		for _, r := range out {
 			switch {

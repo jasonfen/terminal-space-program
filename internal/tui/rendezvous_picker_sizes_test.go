@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -44,7 +44,7 @@ func rendezvousPickerSizesApp(t *testing.T, phaseDeg float64) *App {
 // [H] first` refusal, and Enter plants the row read.
 func TestRendezvousK_DifferentSizes_ShowsRowsNotRefusal(t *testing.T) {
 	a := rendezvousPickerSizesApp(t, 200)
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatalf("K did not open the picker")
 	}

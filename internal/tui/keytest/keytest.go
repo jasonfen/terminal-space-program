@@ -2,16 +2,41 @@
 // a Bubble Tea key message is written in one place (#1199).
 package keytest
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	"unicode"
+
+	tea "charm.land/bubbletea/v2"
+)
 
 // Runes is typed text: a letter, a symbol, or a paste.
-func Runes(rs []rune) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: rs} }
+func Runes(rs []rune) tea.KeyPressMsg {
+	if len(rs) != 1 {
+		return tea.KeyPressMsg{Code: tea.KeyExtended, Text: string(rs)}
+	}
+	r := rs[0]
+	k := tea.KeyPressMsg{Code: unicode.ToLower(r), Text: string(r)}
+	if unicode.IsUpper(r) {
+		k.Mod, k.ShiftedCode = tea.ModShift, r
+	}
+	return k
+}
 
-// Code is a named key: enter, esc, an arrow, a function key, a ctrl chord.
-func Code(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t} }
+// Code is a named key with no text: enter, esc, an arrow, a function key, a
+// ctrl chord (Code('c', tea.ModCtrl)), a shifted arrow.
+func Code(c rune, mod ...tea.KeyMod) tea.KeyPressMsg {
+	k := tea.KeyPressMsg{Code: c}
+	for _, m := range mod {
+		k.Mod |= m
+	}
+	return k
+}
 
 // Space is the space bar as the terminal delivers it.
-func Space() tea.KeyMsg { return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}} }
+func Space() tea.KeyPressMsg { return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "} }
 
-// Alt holds alt with k.
-func Alt(k tea.KeyMsg) tea.KeyMsg { k.Alt = true; return k }
+// Alt holds alt with k; an alt chord carries no text.
+func Alt(k tea.KeyPressMsg) tea.KeyPressMsg {
+	k.Mod |= tea.ModAlt
+	k.Text = ""
+	return k
+}

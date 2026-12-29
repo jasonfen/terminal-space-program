@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/tui"
 	"github.com/jasonfen/terminal-space-program/internal/tui/screens"
@@ -91,7 +91,7 @@ func breakDir(t *testing.T, dir string) {
 func footer(t *testing.T, m tea.Model) string {
 	t.Helper()
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	lines := strings.Split(stripANSI(m.View()), "\n")
+	lines := strings.Split(stripANSI(m.View().Content), "\n")
 	if len(lines) > 4 {
 		lines = lines[len(lines)-4:]
 	}

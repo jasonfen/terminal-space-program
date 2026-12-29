@@ -7,9 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
 	"github.com/jasonfen/terminal-space-program/internal/settings"
@@ -238,8 +235,6 @@ func TestTurnedHullPortsSitOnTheHull(t *testing.T) {
 // The arrow holds until the hull is 6 dots long, the equal case drawing the
 // hull, in dots and in the solid looks.
 func TestMapDrawsTheHullFromSixDots(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	for _, look := range settings.LookSteps {
 		w := hullInOrbit(t, "Gateway", 400e3)
 		c := w.ActiveCraft()
@@ -424,8 +419,8 @@ func matedStation(t *testing.T, mates ...spacecraft.DockMate) *spacecraft.Spacec
 		m := mates[i]
 		comps = append(comps, spacecraft.DockedComponent{Name: "V", Stages: []spacecraft.Stage{tug}, Mate: &m})
 	}
-	c := &spacecraft.Spacecraft{DockedComponents: comps, CurrentAttitudeDir: orbital.Vec3{Y: 1}}
-	c.State.R, c.State.V = orbital.Vec3{X: 1}, orbital.Vec3{Y: -1} // the sim's side-a direction is then +X
+	c := &spacecraft.Spacecraft{DockedComponents: comps, CurrentAttitudeDir: orbital.Vec3{Y: 1}, Com: spacecraft.ComOffset{Set: true}} // State.R at the engine end
+	c.State.R, c.State.V = orbital.Vec3{X: 1}, orbital.Vec3{Y: -1}                                                                     // the sim's side-a direction is then +X
 	for _, k := range comps {
 		c.Stages = append(c.Stages, k.Stages...)
 	}
@@ -700,8 +695,6 @@ func TestHullReadsInTheDotsLook(t *testing.T) {
 	if full == 0 || part == 0 {
 		t.Fatalf("setup: %d full cells, %d part cells", full, part)
 	}
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	frame := cv.String()
 	var paints []render.Color // of cells all one paint: a cell shows one colour
 	for row := range s.rows {

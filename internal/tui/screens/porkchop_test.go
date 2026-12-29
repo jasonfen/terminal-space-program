@@ -5,9 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -91,7 +90,7 @@ func TestPorkchopOptionsSubmenu(t *testing.T) {
 	p.tofDays = []float64{100}
 	p.grid = [][]float64{{1000}}
 
-	key := func(s string) tea.KeyMsg { return keytest.Runes([]rune(s)) }
+	key := func(s string) tea.KeyPressMsg { return keytest.Runes([]rune(s)) }
 
 	p.HandleKey(key("o"))
 	if !p.optsOpen {
@@ -155,11 +154,7 @@ func TestPorkchopPendingPlantCarriesOptions(t *testing.T) {
 // "█" (the cursor); the click position of that glyph, read from the actual
 // render, must hit-test to the selection.
 func TestPorkchopHitCellLandsOnTheDrawnCell(t *testing.T) {
-	// The cursor is the only Warning-coloured cell; under go test lipgloss
-	// is colourless unless the profile is forced.
-	ambient := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(ambient) })
+	// The cursor is the only Warning-coloured cell.
 	p := NewPorkchop(Theme{Warning: lipgloss.NewStyle().Foreground(lipgloss.Color("#FFAF00"))})
 	w, err := sim.NewWorld()
 	if err != nil {

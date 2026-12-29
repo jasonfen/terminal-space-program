@@ -1027,7 +1027,8 @@ func TestOneBurnProfileAtTheContactSpeed(t *testing.T) {
 			t.Fatal(err)
 		}
 		up := c.State.R.Unit()
-		c.State.R = up.Scale(c.Primary.RadiusMeters() + 100)
+		c.CurrentAttitudeDir = up
+		PlaceEngineEnd(c, up.Scale(c.Primary.RadiusMeters()+100))
 		c.State.V = up.Scale(-tc.down).Add(physics.AtmosphereOmega(c.Primary).Cross(c.State.R))
 		lat, lon, _, _ := w.apTarget(c)
 		f := apFrameOf(c)
@@ -1045,6 +1046,7 @@ func dragonFromOrbit(t *testing.T, body string, altM float64) (*World, *spacecra
 	w, c := entryWorld(t, "", body, "Dragon", altM, true)
 	c.Stages = c.Stages[len(c.Stages)-1:]
 	c.SyncFields()
+	Recenter(c) // before N plans from this state
 	return w, c
 }
 
@@ -1080,6 +1082,31 @@ func TestNDropsTheTrunkAfterTheBurn(t *testing.T) {
 		d := HaversineM(lat, lon, s.LatDeg, s.LonDeg, c.Primary.RadiusMeters())
 		if !c.Landed || len(c.Stages) != 1 || d > 50 {
 			t.Errorf("%s: landed=%v crashed=%v stages=%d, %.0f m from the flag: want landed, trunk gone, within 50 m", tc.body, c.Landed, c.Crashed, len(c.Stages), d)
+		}
+	}
+}
+
+// #1200: q's nose hold drops nothing, on the two stacks N would drop from: the
+// Apollo still docked to its LM, and a Dragon on its Trunk.
+func TestNoseHoldDropsNoStage(t *testing.T) {
+	for _, tc := range []struct {
+		loadout string
+		setup   func(*testing.T, *World)
+	}{{"Apollo-TLI", transposed}, {"Dragon", func(*testing.T, *World) {}}} {
+		w, _ := loadoutOverSite(t, tc.loadout)
+		tc.setup(t, w)
+		w.SetTargetSite(w.Sites[0].ID)
+		c := w.ActiveCraft()
+		stages, vessels := len(c.Stages), len(w.Crafts)
+		if err := w.EngageLandingNoseHold(); err != nil {
+			t.Fatalf("%s: q: %v", tc.loadout, err)
+		}
+		for i := 0; i < 20; i++ {
+			w.Tick()
+		}
+		if c.AttitudeMode != spacecraft.BurnSite || len(c.Stages) != stages || len(w.Crafts) != vessels {
+			t.Errorf("%s: hold %v, stages %d -> %d, vessels %d -> %d; want Site+ and nothing dropped",
+				tc.loadout, c.AttitudeMode, stages, len(c.Stages), vessels, len(w.Crafts))
 		}
 	}
 }

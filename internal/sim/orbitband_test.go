@@ -276,7 +276,7 @@ func TestClampToOrbitBand_RaisedNoteWording(t *testing.T) {
 	// Review finding #3: the note states both ends, with units on every
 	// number — the CLI path has no other output telling the player where
 	// they actually landed.
-	want := fmt.Sprintf("raised from %s km to %s km — %s's air reaches %s km",
+	want := fmt.Sprintf("raised from %s km to %s km: %s's air reaches %s km",
 		CommaKm(requested), CommaKm(band.FloorM), earth.EnglishName, CommaKm(earth.Atmosphere.CutoffAltitude))
 	if note != want {
 		t.Errorf("note = %q, want %q", note, want)
@@ -303,7 +303,7 @@ func TestClampToOrbitBand_RaisedNoteAtAirlessBodyCitesNoAir(t *testing.T) {
 	if strings.Contains(note, "air") {
 		t.Errorf("note = %q, must not claim an airless body has air", note)
 	}
-	want := fmt.Sprintf("raised from %s km to %s km — %s km is as close as any orbit gets",
+	want := fmt.Sprintf("raised from %s km to %s km: %s km is as close as any orbit gets",
 		CommaKm(requested), CommaKm(OrbitFloorMarginM), CommaKm(OrbitFloorMarginM))
 	if note != want {
 		t.Errorf("note = %q, want %q", note, want)
@@ -330,7 +330,7 @@ func TestClampToOrbitBand_LoweredNoteWording(t *testing.T) {
 		t.Errorf("clamped = %.1f, want ceiling %.1f", got, band.CeilingM)
 	}
 	soiAlt := physics.SOIRadius(moon, earth) - moon.RadiusMeters()
-	want := fmt.Sprintf("lowered from %s km to %s km — %s's grip reaches %s km",
+	want := fmt.Sprintf("lowered from %s km to %s km: %s's grip reaches %s km",
 		CommaKm(requested), CommaKm(band.CeilingM), moon.EnglishName, CommaKm(soiAlt))
 	if note != want {
 		t.Errorf("note = %q, want %q", note, want)
@@ -381,7 +381,7 @@ func TestClampToOrbitBand_NoOrbitNoteWording(t *testing.T) {
 	if got != requested {
 		t.Errorf("clampedM = %.1f, want the unchanged requested %.1f on a refused clamp", got, requested)
 	}
-	want := fmt.Sprintf("%s owns everything outside %s's surface — no orbit exists here; try the launchpad instead",
+	want := fmt.Sprintf("%s owns everything outside %s's surface: no orbit exists here; try the launchpad instead",
 		mars.EnglishName, phobos.EnglishName)
 	if note != want {
 		t.Errorf("note = %q, want %q", note, want)

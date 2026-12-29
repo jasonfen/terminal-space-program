@@ -20,10 +20,12 @@
           version = "dev";
           src = self;
           # Changes whenever go.mod/go.sum do: CI's flake build fails and prints the new one.
-          vendorHash = "sha256-E38bkMuBZlmBpl1shEVsJs+LaMTDhanRLyTIMLZlpdM=";
+          vendorHash = "sha256-qqywFQG/qkgIdnTnMpA5efdlnJjzzKsW5C5cOzMiTdw=";
           ldflags = old.ldflags ++ [
             "-X github.com/jasonfen/terminal-space-program/internal/version.Commit=${self.shortRev or "dirty"}"
           ];
+          # nixpkgs says MIT until its package is at 1.0.
+          meta = old.meta // { license = nixpkgs.lib.licenses.agpl3Only; };
           # CI runs the test suite; an install should not.
           doCheck = false;
         });

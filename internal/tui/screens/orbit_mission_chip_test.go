@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/missions"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -233,7 +233,7 @@ func TestBuildMissionBoxShowsSendoff(t *testing.T) {
 // never resize).
 func TestMissionChipHintWrapsInsteadOfWideningTheBox(t *testing.T) {
 	v := NewOrbitView(chipTestTheme())
-	longHint := "Warp to your burn ([G]) or fire it manually ([b]) once the countdown reaches zero and the node is armed."
+	longHint := "Warp to your burn ([;]) or fire it manually ([b]) once the countdown reaches zero and the node is armed."
 	m := &missions.Mission{
 		ID:      "tut",
 		Name:    "Flight School",

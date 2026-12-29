@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // Navball palette. v0.9.6-polish retuned this toward KSP's navball:
@@ -295,13 +295,13 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		}
 	}
 
-	skyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballSky))
-	groundStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGround))
-	skyEdgeStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballSkyEdge))
-	groundEdgeStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGroundEdge))
-	horizonStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballHorizon))
-	skyGridStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballSkyGrid))
-	groundGridStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGroundGrid))
+	skyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballSky)))
+	groundStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballGround)))
+	skyEdgeStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballSkyEdge)))
+	groundEdgeStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballGroundEdge)))
+	horizonStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballHorizon)))
+	skyGridStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballSkyGrid)))
+	groundGridStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballGroundGrid)))
 
 	// Pre-pass: project every in-disk dot once. The horizon line needs to
 	// compare a dot with its neighbours, so the (lat, lon) field is
@@ -372,7 +372,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// paint draws overlay glyph g on a cell, on the ball's colour in a solid look.
 	paint := func(row, col int, style lipgloss.Style, g string) string {
 		if ballBG != nil && ballBG[row][col] != "" {
-			style = style.Background(lipgloss.Color(ballBG[row][col]))
+			style = style.Background(lipgloss.Color(string(ballBG[row][col])))
 		}
 		return style.Render(g)
 	}
@@ -474,7 +474,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	// (#1082), so the rungs sit exactly one row apart. Rungs are placed nearest
 	// the centre first and a row already holding a rung is skipped.
 	// Markers and the reticle are painted after and win a contested cell.
-	rungStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGrid))
+	rungStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballGrid)))
 	type rungCand struct {
 		lat      int
 		col, row int
@@ -525,7 +525,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		l0 := rg.col - 1
 		dash, dashStyle := "─", rungStyle
 		if rg.row == dotCy/4 {
-			dash, dashStyle = "━", lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballCentreRung))
+			dash, dashStyle = "━", lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballCentreRung)))
 		}
 		put := func(c int, g string, st lipgloss.Style) {
 			// Rungs never paint over the horizon line or the blank margin.
@@ -559,7 +559,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 	centerCol := dotCx / 2
 	centerRow := dotCy / 4
 	if centerCol >= 0 && centerCol < cols && centerRow >= 0 && centerRow < rows && cells[centerRow][centerCol] != " " && !rungRowTaken[centerRow] {
-		cells[centerRow][centerCol] = paint(centerRow, centerCol, lipgloss.NewStyle().Foreground(lipgloss.Color(ColorNavballGrid)).Faint(true), "+")
+		cells[centerRow][centerCol] = paint(centerRow, centerCol, lipgloss.NewStyle().Foreground(lipgloss.Color(string(ColorNavballGrid))).Faint(true), "+")
 	}
 
 	// Resolve each marker to a cell once, projecting through the same
@@ -657,7 +657,7 @@ func NavballStringBlocks(cols, rows int, subLatDeg, subLonDeg float64, markers [
 		if p.m.Glyph == 0 {
 			glyph = "•"
 		}
-		cells[p.row][p.col] = paint(p.row, p.col, lipgloss.NewStyle().Foreground(lipgloss.Color(p.m.Color)).Bold(true), glyph)
+		cells[p.row][p.col] = paint(p.row, p.col, lipgloss.NewStyle().Foreground(lipgloss.Color(string(p.m.Color))).Bold(true), glyph)
 	}
 
 	// A glyph that won one digit cell of a rung leaves the other digit

@@ -153,6 +153,7 @@ func dockPair(t *testing.T, own, tgt []string, offsetFromTgtPort orbital.Vec3, o
 	for _, id := range tgt {
 		b.Stages = append(b.Stages, stageOf(t, id))
 	}
+	a.Com, b.Com = spacecraft.ComOffset{}, spacecraft.ComOffset{} // new stacks: read their own centers of mass
 	// Target keeps its spawn state; its nose points along-track so the
 	// port face's up is radial and right is cross-track.
 	b.State = a.State
@@ -630,7 +631,7 @@ func TestSideDirIsPerpendicularInPlaneAndStillWhileInertial(t *testing.T) {
 // and pins exactly where the flip is.
 func TestSideDirFlipsOnlyAtTheTwoSingularSpots(t *testing.T) {
 	r, v := circleRV(0.3)
-	flipAt := math.Asin(sideEpsilon / 2)
+	flipAt := math.Asin(spacecraft.SideEpsilon / 2)
 	for k := 0; k < 12; k++ {
 		phi := float64(k) * math.Pi / 6
 		d := orbital.Vec3{X: math.Cos(phi), Y: math.Sin(phi)}
@@ -661,7 +662,7 @@ func TestSideDirFlipsOnlyAtTheTwoSingularSpots(t *testing.T) {
 // for a nose parked on the normal, within 0.1 rad of it, and exactly on the
 // singular spot, where the zero sum falls back to the fixed direction.
 func TestSideDirNeverFlipsByItselfWhileInertial(t *testing.T) {
-	spot := math.Asin(sideEpsilon / 2)
+	spot := math.Asin(spacecraft.SideEpsilon / 2)
 	for _, axis := range []orbital.Vec3{
 		{Z: 1}, {X: 0.05, Z: 1}, {X: -0.099, Z: 1}, {Y: 0.09, Z: 1},
 		{X: math.Sin(spot), Z: math.Cos(spot)}, {X: -math.Sin(spot), Z: math.Cos(spot)}, // on the spots
@@ -684,14 +685,14 @@ func TestSideDirNeverFlipsByItselfWhileInertial(t *testing.T) {
 	}
 }
 
-// Equal case: at exactly sin(theta) = sideEpsilon the fade has run out and
+// Equal case: at exactly sin(theta) = spacecraft.SideEpsilon the fade has run out and
 // the plain in-plane direction takes over, with no step across the boundary.
 func TestSideDirFadeBoundaryIsContinuous(t *testing.T) {
 	r, v := circleRV(0.3)
 	at := func(sin float64) orbital.Vec3 {
 		return SideDir(orbital.Vec3{Y: sin, Z: math.Sqrt(1 - sin*sin)}, r, v)
 	}
-	if d := angleBetween(at(sideEpsilon-1e-9), at(sideEpsilon+1e-9)); d > 1e-6 {
+	if d := angleBetween(at(spacecraft.SideEpsilon-1e-9), at(spacecraft.SideEpsilon+1e-9)); d > 1e-6 {
 		t.Errorf("step %.3g rad across the fade boundary", d)
 	}
 }

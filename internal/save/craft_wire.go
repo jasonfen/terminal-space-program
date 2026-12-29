@@ -42,7 +42,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 		Isp:                c.Isp,
 		Thrust:             c.Thrust,
 		PrimaryID:          c.Primary.ID,
-		R:                  vec3From(c.State.R),
+		R:                  vec3From(c.EngineEnd()), // #1176: a save carries the engine end
 		V:                  vec3From(c.State.V),
 		M:                  c.State.M,
 		Monoprop:           c.Monoprop,
@@ -57,6 +57,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 		Color:              c.Color,
 		PitchTrim:          c.PitchTrim,
 		HeadingTrim:        c.HeadingTrim,
+		SiteTrimBack:       c.SiteTrimBack,
 		BoosterThrottle:    copyFloatPtr(c.BoosterThrottle),
 		CurrentAttitudeDir: vec3From(c.CurrentAttitudeDir),
 		Landed:             c.Landed,
@@ -200,15 +201,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 	// ghost target) just carries a ref that never resolves — inert, same
 	// as any other stale target.
 	if c.Target.Kind != spacecraft.TargetNone {
-		wc.Target = &Target{
-			Kind:       int(c.Target.Kind),
-			BodyIdx:    c.Target.BodyIdx,
-			CraftID:    c.Target.CraftID,
-			GhostOwner: c.Target.GhostOwner,
-			SiteID:     c.Target.SiteID,
-			LZ:         c.Target.LZ,
-			Port:       c.Target.Port,
-		}
+		wc.Target = targetToWire(c.Target)
 	}
 	if k := c.LZClaim; k.N > 0 { // schema v24 (ADR 0068)
 		wc.LZClaim = &LZClaimWire{Owner: k.Owner, SiteID: k.SiteID, N: k.N}
@@ -218,6 +211,7 @@ func CraftToWire(c *spacecraft.Spacecraft) Craft {
 	wc.BatchID, wc.BatchLead, wc.Raise = c.BatchID, c.BatchLead, raiseToWire(c.Raise)
 	wc.Landing = landingToWire(c.Landing) // schema v22 (ADR 0067)
 	wc.NavMode = c.NavFrame               // schema v23 (ADR 0067 P22)
+	wc.LaunchZoom = c.LaunchZoom          // schema v30 (#1135)
 	wc.Ascent = ascentToWire(c)           // schema v29 (ADR 0081)
 	wc.BatchClampExemptUntilNano = timeToNano(c.BatchClampExemptUntil)
 	wc.LiftoffSimTimeNano = timeToNano(c.LiftoffSimTime) // schema v18
@@ -330,6 +324,7 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 		Color:              wc.Color,
 		PitchTrim:          wc.PitchTrim,
 		HeadingTrim:        wc.HeadingTrim,
+		SiteTrimBack:       wc.SiteTrimBack,
 		BoosterThrottle:    copyFloatPtr(wc.BoosterThrottle),
 		CurrentAttitudeDir: vec3To(wc.CurrentAttitudeDir),
 		Landed:             wc.Landed,
@@ -420,6 +415,7 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 	// fix) records components that still claim the dropped stages; trim them
 	// so the loaded composite tiles its stack.
 	c.ReconcileDockedComponents()
+	sim.PlaceEngineEnd(c, c.State.R) // #1176: wc.R is the engine end; the stack and nose are complete here
 	// v0.8.1+: per-craft Nodes / ActiveBurn loaded directly from each Craft
 	// entry.
 	for _, n := range wc.Nodes {
@@ -504,20 +500,13 @@ func CraftFromWire(wc Craft, systems []bodies.System) (*spacecraft.Spacecraft, e
 	// which decodes to "" — harmless since those saves never wrote
 	// Kind==TargetGhost in the first place (it was normalised away).
 	if wc.Target != nil {
-		c.Target = spacecraft.Target{
-			Kind:       spacecraft.TargetKind(wc.Target.Kind),
-			BodyIdx:    wc.Target.BodyIdx,
-			CraftID:    wc.Target.CraftID,
-			GhostOwner: wc.Target.GhostOwner,
-			SiteID:     wc.Target.SiteID,
-			LZ:         wc.Target.LZ,
-			Port:       wc.Target.Port,
-		}
+		c.Target = targetFromWire(*wc.Target)
 	}
 	if k := wc.LZClaim; k != nil {
 		c.LZClaim = spacecraft.LZClaim{Owner: k.Owner, SiteID: k.SiteID, N: k.N}
 	}
 	c.DeployedBy = wc.DeployedBy
+	c.LaunchZoom = wc.LaunchZoom
 	c.BatchID, c.BatchLead, c.Raise = wc.BatchID, wc.BatchLead, raiseFromWire(wc.Raise)
 	c.Landing = landingFromWire(wc.Landing)
 	// R9: a burn's engine is not on the wire (no schema bump). N's own nodes
@@ -756,5 +745,29 @@ func dropCorruptMates(comps []spacecraft.DockedComponent) {
 		for k := range comps {
 			comps[k].Mate = nil
 		}
+	}
+}
+
+func targetToWire(t spacecraft.Target) *Target {
+	return &Target{
+		Kind:       int(t.Kind),
+		BodyIdx:    t.BodyIdx,
+		CraftID:    t.CraftID,
+		GhostOwner: t.GhostOwner,
+		SiteID:     t.SiteID,
+		LZ:         t.LZ,
+		Port:       t.Port,
+	}
+}
+
+func targetFromWire(t Target) spacecraft.Target {
+	return spacecraft.Target{
+		Kind:       spacecraft.TargetKind(t.Kind),
+		BodyIdx:    t.BodyIdx,
+		CraftID:    t.CraftID,
+		GhostOwner: t.GhostOwner,
+		SiteID:     t.SiteID,
+		LZ:         t.LZ,
+		Port:       t.Port,
 	}
 }

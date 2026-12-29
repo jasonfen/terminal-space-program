@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
@@ -22,7 +24,7 @@ func inertUnderEngine() []spacecraft.Stage {
 func TestStagePipsPaintLitStage(t *testing.T) {
 	v := NewOrbitView(launchThemeForTest())
 	c := spacecraft.NewFromStages(inertUnderEngine())
-	if got := v.stagePips(c); got != "◇◉" {
+	if got := ansi.Strip(v.stagePips(c)); got != "◇◉" {
 		t.Errorf("stagePips = %q, want %q", got, "◇◉")
 	}
 	w, err := sim.NewWorld()
@@ -31,7 +33,7 @@ func TestStagePipsPaintLitStage(t *testing.T) {
 	}
 	w.Crafts[w.ActiveCraftIdx].Stages = inertUnderEngine()
 	w.ActiveCraft().SyncFields()
-	line := strings.Join(v.buildStagesBox(w), "\n")
+	line := ansi.Strip(strings.Join(v.buildStagesBox(w), "\n"))
 	if !strings.Contains(line, "◇◉") || !strings.Contains(line, "Adapter (1/2)") {
 		t.Errorf("STAGES line = %q, want pips ◇◉ and the bottom stage's name Adapter (1/2)", line)
 	}
@@ -44,7 +46,7 @@ func TestStagePipsBottomLitUnchanged(t *testing.T) {
 		{FuelMass: 10, FuelCapacity: 10, Thrust: 5},
 		{FuelMass: 10, FuelCapacity: 10, Thrust: 5},
 	})
-	if got := v.stagePips(c); got != "◉●" {
+	if got := ansi.Strip(v.stagePips(c)); got != "◉●" {
 		t.Errorf("stagePips = %q, want %q", got, "◉●")
 	}
 }

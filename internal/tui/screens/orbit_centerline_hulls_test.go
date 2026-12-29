@@ -7,9 +7,6 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
-
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/tui/widgets"
@@ -462,19 +459,15 @@ func TestCenterlineHullsClipAtTheRim(t *testing.T) {
 	}
 }
 
-// Colours: theirs in the TARGET colour, yours in your vessel's. The profile
-// is forced, or the escape codes are not there to read.
+// Colours: theirs in the TARGET colour, yours in your vessel's.
 func TestCenterlineHullColours(t *testing.T) {
-	prev := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(prev) })
 	w := hullWorld(t, "dragon-crew", "dragon-cargo", 5, 0, 0)
 	w.ActiveCraft().Color = "#AA00FF"
 	v, _ := renderSplit(t, w)
 	stepOf(t, v, 16)
 	rows := strings.Split(v.cl.String(), "\n")
 	// Cells holding hull dots of exactly one circle and nothing of the scope's
-	// furniture: their colour is that hull's. #3DDC84 renders as 60;220;131.
+	// furniture: their colour is that hull's. #3DDC84 renders as 61;220;132.
 	own, theirs := map[[2]int]bool{}, map[[2]int]bool{}
 	furniture := map[[2]int]bool{}
 	for py := 0; py < 56; py++ {
@@ -510,7 +503,7 @@ func TestCenterlineHullColours(t *testing.T) {
 		}
 	}
 	check("your", own, theirs, "170;0;255")
-	check("their", theirs, own, "60;220;131")
+	check("their", theirs, own, "61;220;132")
 }
 
 // cellFG is the foreground "r;g;b" in force at visible cell col of an ANSI row.
@@ -550,7 +543,7 @@ func TestCenterlineHullsLeaveTheCrossVisible(t *testing.T) {
 	v, out := renderSplit(t, w)
 	stepOf(t, v, 4)
 	st, _ := w.ProximityState()
-	if math.Abs(math.Abs(st.MisalignUpDeg)-2) > 0.2 || math.Abs(st.OffAxisUpM-1) > 1e-6 {
+	if math.Abs(math.Abs(st.MisalignUpDeg)-2) > 0.2 || math.Abs(st.OffAxisUpM-1) > 2e-6 { // the ghost's frame stands at its engine end, 2 m along the orbit: 3e-7 rad over 3 m
 		t.Fatalf("fixture lean %.2f deg, lateral %.2f m up, want 2 and 1", st.MisalignUpDeg, st.OffAxisUpM)
 	}
 	crossUpM := 1.0 + math.Copysign(0.25, st.MisalignUpDeg)

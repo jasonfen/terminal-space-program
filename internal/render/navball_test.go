@@ -6,9 +6,6 @@ import (
 	"math"
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 )
 
 // TestNavballStringDimensions confirms the painter returns the
@@ -296,7 +293,7 @@ func navCells(out string) [][]navCell {
 				j++
 			}
 			p := strings.Split(string(rs[i+2:j]), ";")
-			if len(p) == 1 && p[0] == "0" {
+			if len(p) == 1 && (p[0] == "0" || p[0] == "") {
 				fg, bg = "", ""
 			}
 			for k := 0; k+4 < len(p); k++ {
@@ -322,18 +319,12 @@ func navRGB(c Color) string {
 	return fmt.Sprintf("%d;%d;%d", r, g, b)
 }
 
-func navTrueColour(t *testing.T) {
-	t.Helper()
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
-}
-
 // Guard (ADR 0072 decision 4): the dots look is the solid-look work's baseline.
 // Re-pinned for the equidistant even ball (#1082), then for the centre-row number
 // keeping its column (heavy white dashes, no +); taken over five poses, three sizes,
-// with and without markers.
+// with and without markers. Re-pinned at the Charm v2 move (#1199) after showing
+// every cell the same: only the escape bytes changed.
 func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
-	navTrueColour(t)
 	ms := []NavballMarker{{LatDeg: 0, LonDeg: 0, Glyph: '⊕', Color: ColorNavballMarkerPrograde}, {LatDeg: 20, LonDeg: 40, Glyph: '△', Color: ColorNavballMarkerNormal}, {LatDeg: -50, LonDeg: -100, Glyph: '◇', Color: ColorNavballMarkerRadial}}
 	h := sha256.New()
 	for _, p := range [][2]float64{{0, 0}, {35, 20}, {-62, 170}, {89.5, 0}, {12, -178}} {
@@ -342,7 +333,7 @@ func TestNavballDotsLookIsByteIdenticalToMain(t *testing.T) {
 			fmt.Fprintf(h, "%s|", NavballString(sz[0], sz[1], p[0], p[1], nil))
 		}
 	}
-	const want = "be698337762c073560f35a9610a87b5706fca52ecf1f9be40e0415bd097960b1"
+	const want = "7dd5a86b83142cbbcf8d3fa36b9a3e951553bfe3b865cdbabb72b7cd0b416ac4"
 	if got := fmt.Sprintf("%x", h.Sum(nil)); got != want {
 		t.Errorf("dots navball hash %s, want %s", got, want)
 	}
@@ -382,7 +373,6 @@ func TestBodyProjectionIsByteIdenticalToMain(t *testing.T) {
 // Guard: the solid navball is blue over brown with the horizon as the sharp
 // edge, no pale band; the dots navball does draw the band (positive control).
 func TestNavballSolidHorizonIsTheSharpEdgeBetweenBlueAndBrown(t *testing.T) {
-	navTrueColour(t)
 	hz := navRGB(ColorNavballHorizon)
 	seen := func(out string) (sky, ground, horizon bool) {
 		for _, row := range navCells(out) {
@@ -466,7 +456,6 @@ func TestNavballSolidGridIsOnePixelWide(t *testing.T) {
 // background in the dots look. Pitch 2 shows the + (no number on the centre
 // row); pitch 7 puts the 10 there, with heavy dashes and no + (Jason 2026-12-06).
 func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
-	navTrueColour(t)
 	ms := []NavballMarker{{LatDeg: 20, LonDeg: 0, Glyph: '△', Color: ColorNavballMarkerNormal}}
 	onBall := func(c navCell) bool {
 		return c.bg == navRGB(ColorNavballSky) || c.bg == navRGB(ColorNavballGround)
@@ -504,7 +493,6 @@ func TestNavballSolidOverlaysSitOnTheBallsColour(t *testing.T) {
 // cell, the solid one must hold no rung dash or digit. Swept over whole-degree
 // pitches at the 140x40 navball size (26x13), the sweep includes +60..+74.
 func TestNavballSolidRungsNeverPaintOverTheHorizon(t *testing.T) {
-	navTrueColour(t)
 	hz := navRGB(ColorNavballHorizon)
 	horizonCells := 0
 	for pitch := -88; pitch <= 88; pitch++ {

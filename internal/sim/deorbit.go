@@ -121,6 +121,13 @@ func landingStackRefusal(c *spacecraft.Spacecraft) error {
 		if drop >= len(c.DockedComponents[0].Stages) {
 			return ErrDeorbitUndock
 		}
+	case !c.CanSoftLand && !c.HasParachute && !landingDrop(c):
+		// a lander further up, under a pod: the bottom stage would crash with it (#1201)
+		for _, s := range c.Stages[1:] {
+			if s.CanSoftLand {
+				return fmt.Errorf("drop the %s first (space)", c.Stages[0].Name)
+			}
+		}
 	}
 	return nil
 }
@@ -363,7 +370,7 @@ func afterBurnCraft(c *spacecraft.Spacecraft, s physics.StateVector) *spacecraft
 	if burned := c.TotalMass() - s.M; burned > 0 {
 		v.BurnFuel(burned)
 	}
-	v.State = s
+	v.State, v.Com = s, spacecraft.ComOffset{} // s is the center of mass; read the offset the lighter stack has
 	if landingDrop(&v) {
 		// N drops these once the burn is done: the fall flies the landing stage
 		v.Stages = v.Stages[len(v.Stages)-1:]

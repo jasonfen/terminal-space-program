@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/sim"
@@ -134,7 +134,7 @@ func TestPurgeKickBacksUpDeletesAndForgetsOverSSH(t *testing.T) {
 	if n := namedInLedger(t, f.srv, f.gfp, "pilot2"); len(n) != 0 {
 		t.Errorf("something still names the purged player: %v", n)
 	}
-	want := "terminal-space-program: kicked from this session by " + f.hostHandle(t) + " — ask them for a new invite"
+	want := "terminal-space-program: kicked from this session by " + f.hostHandle(t) + ", ask them for a new invite"
 	if got := f.guest.stderr(); !strings.Contains(got, want) {
 		t.Errorf("guest stderr = %q, want %q", got, want)
 	}

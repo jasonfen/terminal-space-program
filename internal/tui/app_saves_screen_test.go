@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -52,7 +52,7 @@ func TestMenuOpensSavesScreenBothModes(t *testing.T) {
 
 	openSavesVia(t, a, "s")
 	if a.saves.Mode() != screens.SavesModeSave {
-		t.Errorf("[Save Game] opened mode %v, want save-mode", a.saves.Mode())
+		t.Errorf("[Save your game] opened mode %v, want save-mode", a.saves.Mode())
 	}
 	press(a, "esc") // back to the menu that opened it (B11 / G9 Q3)
 	if a.active != screenMenu {
@@ -62,7 +62,7 @@ func TestMenuOpensSavesScreenBothModes(t *testing.T) {
 
 	openSavesVia(t, a, "l")
 	if a.saves.Mode() != screens.SavesModeLoad {
-		t.Errorf("[Load Game] opened mode %v, want load-mode", a.saves.Mode())
+		t.Errorf("[Load a game] opened mode %v, want load-mode", a.saves.Mode())
 	}
 }
 
@@ -126,7 +126,6 @@ func TestSavesScreenOverwritePreservesOthers(t *testing.T) {
 	press(a, "down")
 	press(a, "enter") // overwrite confirm
 	press(a, "y")
-	press(a, "y")               // the card asks once more (ADR 0054 call 1)
 	if a.active != screenMenu { // back to the opener (B11 / G9 Q3)
 		t.Fatalf("active = %v after overwrite, want the pause menu that opened Saves", a.active)
 	}
@@ -211,7 +210,6 @@ func TestSavesScreenDeleteRemovesRow(t *testing.T) {
 	openSavesVia(t, a, "l")
 	press(a, "d")
 	press(a, "y")
-	press(a, "y") // the card asks once more (ADR 0054 call 1)
 	infos, err := save.List()
 	if err != nil {
 		t.Fatalf("List: %v", err)
@@ -246,7 +244,6 @@ func TestSavesScreenLoadConfirmGatesWorldSwap(t *testing.T) {
 		t.Fatal("Enter swapped the world before the confirm")
 	}
 	press(a, "y")
-	press(a, "y") // the card asks once more (ADR 0054 call 1)
 	if a.world == old {
 		t.Fatal("confirmed load did not swap the world")
 	}

@@ -58,10 +58,10 @@ func TestNavballButtonReadsPort(t *testing.T) {
 }
 
 func TestHelpManualFlightRowsNamePort(t *testing.T) {
-	_, semi := helpRow(t, ";")
+	_, nav := helpRow(t, "tab")
 	for _, want := range []string{"Target", "Port"} {
-		if !strings.Contains(semi, want) {
-			t.Errorf("`;` row omits %q: %q", want, semi)
+		if !strings.Contains(nav, want) {
+			t.Errorf("`tab` row omits %q: %q", want, nav)
 		}
 	}
 	for key, want := range map[string]string{"w / s": "up / down", "a / d": "left / right", "q / e": "in / out"} {

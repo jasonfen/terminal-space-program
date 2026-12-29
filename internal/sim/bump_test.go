@@ -374,12 +374,12 @@ func hullPair(t *testing.T, offX, noseGap float64) (a0, a1, b0, b1 orbital.Vec3,
 	t.Helper()
 	sa := spacecraft.NewFromLoadout("S-IVB-1")
 	sa.CurrentAttitudeDir = orbital.Vec3{Y: 1}
-	sa.State.R = orbital.Vec3{}
+	PlaceEngineEnd(sa, orbital.Vec3{})
 	a0, a1, wa, _ = hullSegment(sa)
 	sb := spacecraft.NewFromLoadout("S-IVB-1")
 	sb.CurrentAttitudeDir = orbital.Vec3{Y: -1}
 	// B hangs above A, nose down: its nose sits noseGap above A's nose.
-	sb.State.R = orbital.Vec3{X: offX, Y: a1.Y + noseGap + 17.25}
+	PlaceEngineEnd(sb, orbital.Vec3{X: offX, Y: a1.Y + noseGap + 17.25})
 	b0, b1, wb, _ = hullSegment(sb)
 	return
 }
@@ -433,6 +433,7 @@ func TestHullsSideOnHitStillTouchesAtTheSurface(t *testing.T) {
 	// into A's flank, 8 m up the hull.
 	sa := spacecraft.NewFromLoadout("S-IVB-1")
 	sa.CurrentAttitudeDir = orbital.Vec3{Y: 1}
+	PlaceEngineEnd(sa, orbital.Vec3{})
 	a0, a1, wa, _ := hullSegment(sa) // wa = 6.6 m: radii sum of two S-IVBs
 	for _, c := range []struct {
 		x     float64
@@ -440,8 +441,8 @@ func TestHullsSideOnHitStillTouchesAtTheSurface(t *testing.T) {
 	}{{wa + 0.5, false}, {wa - 0.5, true}} {
 		sb := spacecraft.NewFromLoadout("S-IVB-1")
 		sb.CurrentAttitudeDir = orbital.Vec3{X: -1}
-		// B's nose is 17.25 m from its R along -X.
-		sb.State.R = orbital.Vec3{X: c.x + 17.25, Y: 8}
+		// B's nose is 17.25 m from its engine end along -X.
+		PlaceEngineEnd(sb, orbital.Vec3{X: c.x + 17.25, Y: 8})
 		b0, b1, wb, _ := hullSegment(sb)
 		if touch, _ := hullsTouch(a0, a1, wa, b0, b1, wb); touch != c.touch {
 			t.Errorf("flank hit with nose %.1f m from the axis: touch = %v, want %v", c.x, touch, c.touch)
@@ -453,8 +454,9 @@ func TestHullsSideOnHitStillTouchesAtTheSurface(t *testing.T) {
 // gate): the noses meet and the pair bounces, opening at 0.5 m/s.
 func TestBumpNoseToNoseHeadOnOpensAtHalf(t *testing.T) {
 	w, a, b := bumpWorld(t, 0, 0)
-	b.State.R = a.State.R.Add(orbital.Vec3{Y: 60})
 	b.CurrentAttitudeDir = orbital.Vec3{Y: -1}
+	Recenter(a)
+	PlaceEngineEnd(b, a.EngineEnd().Add(orbital.Vec3{Y: 60}))
 	b.State.V = a.State.V.Add(orbital.Vec3{Y: -1})
 	w.localReArms = append(w.localReArms, localReArm{idA: a.ID, idB: b.ID})
 	var gapAtBump float64
@@ -469,8 +471,8 @@ func TestBumpNoseToNoseHeadOnOpensAtHalf(t *testing.T) {
 	if w.LastBumpEvent == nil {
 		t.Fatal("nose-to-nose hulls passed through each other")
 	}
-	// A's nose is at R+17.25; B's nose is at B.R-17.25 (it points down).
-	gapAtBump = (b.State.R.Y - 17.25) - (a.State.R.Y + 17.25)
+	// A's nose is 17.25 m over its engine end; B's as far under its own (it points down).
+	gapAtBump = (b.EngineEnd().Y - 17.25) - (a.EngineEnd().Y + 17.25)
 	if gapAtBump > 0.1 || gapAtBump < -0.3 {
 		t.Errorf("bumped with the noses %.2f m apart (negative = interpenetrating), want the moment they meet", gapAtBump)
 	}
@@ -485,8 +487,9 @@ func TestBumpNoseToNoseHeadOnOpensAtHalf(t *testing.T) {
 func TestBumpNoseToNoseFeelAtTenTimesStaysShallow(t *testing.T) {
 	for _, step := range []float64{0.05, 0.5} {
 		w, a, b := bumpWorld(t, 0, 0)
-		b.State.R = a.State.R.Add(orbital.Vec3{Y: 60.23})
 		b.CurrentAttitudeDir = orbital.Vec3{Y: -1}
+		Recenter(a)
+		PlaceEngineEnd(b, a.EngineEnd().Add(orbital.Vec3{Y: 60.23}))
 		b.State.V = a.State.V.Add(orbital.Vec3{Y: -1})
 		w.localReArms = append(w.localReArms, localReArm{idA: a.ID, idB: b.ID})
 		bumps, ticksIn, deepest := 0, 0, 0.0
@@ -498,7 +501,7 @@ func TestBumpNoseToNoseFeelAtTenTimesStaysShallow(t *testing.T) {
 			if w.LastBumpEvent != nil {
 				bumps++
 			}
-			gap := (b.State.R.Y - 17.25) - (a.State.R.Y + 17.25)
+			gap := (b.EngineEnd().Y - 17.25) - (a.EngineEnd().Y + 17.25)
 			if bumps > 0 && gap < 0 {
 				ticksIn++
 				deepest = math.Max(deepest, -gap)
@@ -762,7 +765,7 @@ func TestBumpSeesAVisitorOnARadialPort(t *testing.T) {
 }
 
 // layoutExtentU is how far along the vessel's axis its drawn blocks reach (the
-// stack origin is 0), counting a cross-axis block's drawn half-width when radial.
+// vessel position is 0), counting a cross-axis block's drawn half-width when radial.
 func layoutExtentU(g PortGeometry, radial bool) float64 {
 	hi := math.Inf(-1)
 	for _, b := range g.Blocks {
@@ -816,7 +819,7 @@ func TestBumpPastTheDrawnEndOfALaidOutVesselIsEmptySpace(t *testing.T) {
 				e     float64
 				touch bool
 			}{{-0.01, true}, {0.01, false}} {
-				third.State.R = st.State.R.Add(g.Axis.Scale(hi + dockPortTipInsetM + c.e))
+				PlaceEngineEnd(third, st.State.R.Add(g.Axis.Scale(hi+dockPortTipInsetM+c.e)))
 				if got, _, ok := vesselHullsTouch(st, third); !ok || got != c.touch {
 					t.Errorf("third bottom %+.2f m from the drawn end: touch %v, want %v", c.e, got, c.touch)
 				}
@@ -972,7 +975,8 @@ func ramStation(t *testing.T, visitors int) (*World, *spacecraft.Spacecraft) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		v.State.R, v.State.V = g.State.R, g.State.V
+		v.State.V = g.State.V
+		PlaceEngineEnd(v, g.EngineEnd())
 		vi := len(w.Crafts) - 1
 		w.SetActiveCraftIdx(vi)
 		w.SetTargetCraft(0)
@@ -1001,7 +1005,7 @@ func ramInto(t *testing.T, visitors int, angDeg, speed, aimU float64) (bumps int
 	g.HoldInertial()
 	tip := VesselPortGeometry(tug).PortPoint(tug.State.R, 0).Sub(tug.State.R)
 	dist := math.Max(6, speed*2)
-	tug.State.R = g.State.R.Add(gg.Axis.Scale(aimU)).Sub(nose.Scale(dist)).Sub(tip)
+	tug.State.R = g.EngineEnd().Add(gg.Axis.Scale(aimU)).Sub(nose.Scale(dist)).Sub(tip)
 	tug.State.V = g.State.V.Add(nose.Scale(speed))
 	if craftHullDistanceM(tug, g) < 0.5 {
 		return -1, 0, 0 // the start line begins inside a side visitor: not a ram

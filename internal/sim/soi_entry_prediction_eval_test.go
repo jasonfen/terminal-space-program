@@ -263,9 +263,9 @@ func runSOIEvalScenario(t *testing.T, sc soiEvalScenario) {
 
 	variants := soiEvalVariants()
 	for _, siteA := range []bool{true, false} {
-		site := "site A (segment predictor — dashed Projected Orbit)"
+		site := "site A (segment predictor: dashed Projected Orbit)"
 		if !siteA {
-			site = "site B (node-chain propagator — feeds ArrivalCapturePreview)"
+			site = "site B (node-chain propagator: feeds ArrivalCapturePreview)"
 		}
 		t.Logf("--- %s ---", site)
 		header := fmt.Sprintf("%12s", "t-to-entry")

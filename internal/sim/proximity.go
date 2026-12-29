@@ -64,7 +64,7 @@ type ProximityState struct {
 	VRelMS float64
 	// HullGapM is the distance between the two HULLS (HullDistanceM), the
 	// measure of every "inside 50 m" rule and of the chip's range: row.
-	// RangeM above stays anchor to anchor (stack bottom to stack bottom) for
+	// RangeM above stays position to position (center of mass to center of mass) for
 	// closing, the camera fit and the map TARGET box; HullGapM equals it
 	// when either shape is unknown.
 	HullGapM  float64
@@ -88,8 +88,8 @@ type ProximityState struct {
 	// HasPort is true (both vessels carry a port and both attitudes are
 	// known) and are zero otherwise.
 	//
-	// PortRangeM is port to port, not hull to hull (RangeM is stack bottom
-	// to stack bottom). AlignDeg is angle(a_own, -a_target): 0 when the
+	// PortRangeM is port to port, not hull to hull (RangeM is center of
+	// mass to center of mass). AlignDeg is angle(a_own, -a_target): 0 when the
 	// noses point straight at each other. OffAxisUpM / OffAxisRightM are
 	// the TARGET's port relative to yours, split across the target's port
 	// face (PortFaceBasis): positive up / right means push that way to
@@ -302,7 +302,7 @@ func (w *World) surfaceProximityState(c *spacecraft.Spacecraft) (ProximityState,
 		}
 	}
 	primaryPos := w.BodyPosition(c.Primary)
-	rel, relV := c.State.R.Sub(rT), c.State.V.Sub(vT)
+	rel, relV := c.EngineEnd().Sub(rT), c.State.V.Sub(vT) // the engine end is what lands on the site
 	st := ProximityState{
 		Frame:         orbital.LVLHFrame{AlongTrack: fwd, RadialOut: up, CrossTrack: left},
 		TargetWorld:   primaryPos.Add(rT),
@@ -314,7 +314,7 @@ func (w *World) surfaceProximityState(c *spacecraft.Spacecraft) (ProximityState,
 		VRelMS:        relV.Norm(),
 		TargetName:    w.TargetName(),
 		Surface:       true,
-		AltM:          c.State.R.Norm() - c.Primary.RadiusMeters(),
+		AltM:          c.Altitude(),
 		AltRateMS:     c.State.V.Dot(c.State.R.Unit()),
 		FwdVelMS:      vGround.Dot(fwdV),
 		LatVelMS:      -vGround.Dot(leftV),
@@ -350,6 +350,7 @@ func (w *World) dockedProximityState(c *spacecraft.Spacecraft) (ProximityState, 
 			off, side = places[k-1].PointU, places[k-1].PointL
 		}
 	}
+	off, side = off+own.Base.U, side+own.Base.L // from the vessel position
 	primaryPos := w.BodyPosition(c.Primary)
 	craft := primaryPos.Add(c.State.R)
 	return ProximityState{
@@ -475,14 +476,14 @@ func (w *World) ProximityRefusal() string {
 	}
 	switch w.Target.Kind {
 	case TargetNone:
-		return "no target — [t] target menu to pick a vessel"
+		return "no target: [t] target menu to pick a vessel"
 	case TargetBody:
-		return "needs a VESSEL target, not a body — [t] target menu to pick a vessel"
+		return "needs a VESSEL target, not a body: [t] target menu to pick a vessel"
 	case TargetSite:
 		if s, ok := w.targetSite(); ok {
 			return "that site is on " + s.Body + ", not your primary"
 		}
-		return "that site no longer exists — [t] target menu"
+		return "that site no longer exists: [t] target menu"
 	}
 	if g, p, ok := w.ResolveTargetGhost(); ok && g.Landed {
 		return "target is parked on " + p.EnglishName + ", not your primary"
@@ -824,7 +825,7 @@ func (w *World) LandingStopArc() (LandingArc, bool) {
 	now, primaryPos := w.Clock.SimTime, w.BodyPosition(c.Primary)
 	pts := make([]orbital.Vec3, 0, len(trace))
 	for _, s := range trace {
-		if s.R.Norm() < c.Primary.RadiusMeters() { // a brake that meets the ground ends there, not under it
+		if s.R.Norm() < groundRadius(c) { // a brake that meets the ground ends there, not under it
 			break
 		}
 		at := now.Add(time.Duration((lead + s.T) * float64(time.Second)))

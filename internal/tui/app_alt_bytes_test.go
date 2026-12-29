@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 )
@@ -16,12 +16,12 @@ import (
 // own byte parser produces, then quits once it has seen n of them.
 type keyRecorder struct {
 	n    int
-	keys []tea.KeyMsg
+	keys []tea.KeyPressMsg
 }
 
 func (k *keyRecorder) Init() tea.Cmd { return nil }
 func (k *keyRecorder) Update(m tea.Msg) (tea.Model, tea.Cmd) {
-	if km, ok := m.(tea.KeyMsg); ok {
+	if km, ok := m.(tea.KeyPressMsg); ok {
 		k.keys = append(k.keys, km)
 		if len(k.keys) >= k.n {
 			return k, tea.Quit
@@ -29,11 +29,11 @@ func (k *keyRecorder) Update(m tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	return k, nil
 }
-func (k *keyRecorder) View() string { return "" }
+func (k *keyRecorder) View() tea.View { return tea.View{} }
 
 // parseTerminalBytes pushes raw terminal bytes through Bubble Tea's real input
 // parser and returns the KeyMsgs it emits.
-func parseTerminalBytes(t *testing.T, raw string, n int) []tea.KeyMsg {
+func parseTerminalBytes(t *testing.T, raw string, n int) []tea.KeyPressMsg {
 	t.Helper()
 	rec := &keyRecorder{n: n}
 	p := tea.NewProgram(rec, tea.WithInput(strings.NewReader(raw)), tea.WithOutput(io.Discard), tea.WithoutSignals())
@@ -103,7 +103,7 @@ func TestPlanInclinationOnThePadRefusesInPlainWords(t *testing.T) {
 			a.world.SetTargetBody(i)
 		}
 	}
-	pressKey(a, 'I')
+	pressPlan(a, 'i')
 	got := a.statusMsg
 	if strings.Contains(got, "planinclination") || strings.Contains(got, "already at target") {
 		t.Errorf("pad refusal still reads as a no-op: %q", got)
@@ -129,7 +129,7 @@ func TestPlanInclinationNoOpFlashHasNoPackagePrefix(t *testing.T) {
 	}
 	_ = pad
 	a.world.ActiveCraftIdx = idx
-	pressKey(a, 'I')
+	pressPlan(a, 'i')
 	if strings.Contains(a.statusMsg, "planinclination") {
 		t.Errorf("flash repeats the package prefix: %q", a.statusMsg)
 	}

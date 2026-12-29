@@ -1,6 +1,6 @@
-// The pad card's `recover:` row (ADR 0069 decisions 12 and 13): where each
+// The pad's Recover rows (ADR 0069 decisions 12 and 13): where each
 // droppable stage flies home from the drop. One-line reason for a new file:
-// spawn.go is 1,800 lines and this row is one cohesive field with its own state.
+// spawn.go is 1,400 lines and this is one cohesive field with its own state.
 
 package screens
 
@@ -11,10 +11,6 @@ import (
 	"github.com/jasonfen/terminal-space-program/internal/sim"
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 )
-
-// recoverFieldIdx is the form-field index of the `recover:` row. It is reachable
-// (Tab includes it) only on a launchpad spawn of a craft with a recoverable stage.
-const recoverFieldIdx = 7
 
 // maxShipKmDigits caps the typed ship distance ("3000" is the longest).
 const maxShipKmDigits = 4
@@ -30,14 +26,11 @@ func (s *SpawnCraft) SetRecoverLZ(f func(parentID string, latDeg, lonDeg float64
 // recoverGroups are the stage indices the row offers a choice for, empty unless
 // the position is the launchpad.
 func (s *SpawnCraft) recoverGroups() []int {
-	if s.posMode != posLaunchpad {
+	if s.mode() != posLaunchpad {
 		return nil
 	}
 	return sim.RecoverableStages(s.selectedCraftStages())
 }
-
-// recoverOffered reports whether the row exists for the current craft and position.
-func (s *SpawnCraft) recoverOffered() bool { return len(s.recoverGroups()) > 0 }
 
 // recoverHalves is how many LZs group k needs: one a half, two for a booster pair.
 func (s *SpawnCraft) recoverHalves(k int) int {
@@ -72,7 +65,7 @@ func (s *SpawnCraft) recoverPick(k int) spacecraft.RecoverPick {
 	if k < 0 || k >= len(groups) {
 		return spacecraft.RecoverPick{}
 	}
-	if p, ok := s.recoverSet[groups[k]]; ok && s.recoverModeOffered(k, p.Mode) {
+	if p, ok := s.recoverSet[s.vesselKey()][groups[k]]; ok && s.recoverModeOffered(k, p.Mode) {
 		return p
 	}
 	return sim.DefaultRecoverPick(s.selectedCraftStages(), groups, k, s.recoverLZName(k) != "")
@@ -134,10 +127,19 @@ func (s *SpawnCraft) stepRecover(step int) {
 	if p.Mode == spacecraft.RecoverShip && was != spacecraft.RecoverShip {
 		p.ShipKm = sim.RecoverShipStartKm(s.selectedCraftStages(), groups, s.recCur)
 	}
+	s.setRecover(groups[s.recCur], p)
+}
+
+// setRecover keeps stage i's choice for the picked vessel.
+func (s *SpawnCraft) setRecover(i int, p spacecraft.RecoverPick) {
+	key := s.vesselKey()
 	if s.recoverSet == nil {
-		s.recoverSet = map[int]spacecraft.RecoverPick{}
+		s.recoverSet = map[string]map[int]spacecraft.RecoverPick{}
 	}
-	s.recoverSet[groups[s.recCur]] = p
+	if s.recoverSet[key] == nil {
+		s.recoverSet[key] = map[int]spacecraft.RecoverPick{}
+	}
+	s.recoverSet[key][i] = p
 }
 
 // handleRecoverInputKey drives the ship-distance box: digits and backspace edit,
@@ -146,20 +148,17 @@ func (s *SpawnCraft) stepRecover(step int) {
 func (s *SpawnCraft) handleRecoverInputKey(key string) SpawnAction {
 	switch key {
 	case "esc":
-		s.recEditing, s.recInput, s.recLeftBox = false, "", true
+		s.recEditing, s.recInput = false, ""
 	case "enter":
 		if km, err := strconv.Atoi(s.recInput); err == nil && km > 0 {
 			groups := s.recoverGroups()
 			if s.recCur < len(groups) {
 				p := s.recoverPick(s.recCur)
 				p.Mode, p.ShipKm = spacecraft.RecoverShip, float64(min(km, int(sim.RecoveryShipMaxKm)))
-				if s.recoverSet == nil {
-					s.recoverSet = map[int]spacecraft.RecoverPick{}
-				}
-				s.recoverSet[groups[s.recCur]] = p
+				s.setRecover(groups[s.recCur], p)
 			}
 		}
-		s.recEditing, s.recInput, s.recLeftBox = false, "", true
+		s.recEditing, s.recInput = false, ""
 	case "backspace":
 		if n := len(s.recInput); n > 0 {
 			s.recInput = s.recInput[:n-1]
@@ -172,44 +171,16 @@ func (s *SpawnCraft) handleRecoverInputKey(key string) SpawnAction {
 	return SpawnActionNone
 }
 
-// recoverLines is the `recover:` row and the note under it.
-func (s *SpawnCraft) recoverLines() []string {
-	groups := s.recoverGroups()
-	focused := s.fieldIdx == recoverFieldIdx
-	var parts []string
-	hasLZ := false
-	for k := range groups {
-		p := s.recoverPick(k)
-		var v string
-		switch p.Mode {
-		case spacecraft.RecoverLZ:
-			v, hasLZ = "LZ", true
-		case spacecraft.RecoverShip:
-			v = fmt.Sprintf("drone ship %.0f km", p.ShipKm)
-			if p.ShipKm <= 0 {
-				v = "drone ship auto"
-			}
-			if focused && s.recEditing && k == s.recCur {
-				v = fmt.Sprintf("drone ship [%s_] km", s.recInput)
-			}
-		default:
-			v = "none"
+// recoverValue is group k's choice as its row words it.
+func recoverValue(p spacecraft.RecoverPick) string {
+	switch p.Mode {
+	case spacecraft.RecoverLZ:
+		return "LZ"
+	case spacecraft.RecoverShip:
+		if p.ShipKm <= 0 {
+			return "drone ship auto"
 		}
-		tok := s.recoverLabel(k) + " " + v
-		if focused && k == s.recCur {
-			tok = s.theme.Warning.Render("‹ " + tok + " ›")
-		}
-		parts = append(parts, tok)
+		return fmt.Sprintf("drone ship %.0f km", p.ShipKm)
 	}
-	// one stage a line: the box is 38 cells inside, "‹ boosters drone ship [3000_] km ›" is 34
-	var lines []string
-	for _, p := range parts {
-		lines = append(lines, "  "+p)
-	}
-	if hasLZ {
-		lines = append(lines, "  "+s.theme.Dim.Render("LZ: "+s.recoverLZName(-1)))
-	} else if name := s.recoverLZName(-1); name != "" && s.recoverLZName(0) == "" {
-		lines = append(lines, "  "+s.theme.Dim.Render(name+": no free LZ")) // R2: a full site is not offered
-	}
-	return lines
+	return "none"
 }

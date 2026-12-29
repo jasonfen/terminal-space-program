@@ -2,14 +2,14 @@ package screens
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/muesli/termenv"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
@@ -111,8 +111,8 @@ func TestFormatLaunchHUD(t *testing.T) {
 			"T+ 01:09:05  downrange: 300.0 km  Q: 0.000 kPa (max 0.500)"},
 		// A non-empty badge appends after Q's max with the strip's two-space
 		// gap; same numbers as the tracer bullet, so only the badge differs.
-		{"orbit ready badge", 2*time.Minute + 34*time.Second, 15_400, 18_345, 24_500, "● ORBIT READY [C]",
-			"T+ 00:02:34  downrange: 15.40 km  Q: 18.34 kPa (max 24.50)  ● ORBIT READY [C]"},
+		{"orbit ready badge", 2*time.Minute + 34*time.Second, 15_400, 18_345, 24_500, "● ORBIT READY [p c]",
+			"T+ 00:02:34  downrange: 15.40 km  Q: 18.34 kPa (max 24.50)  ● ORBIT READY [p c]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -674,7 +674,7 @@ func TestChaseHAxisAlignsWithHorizVelocityDuringBraking(t *testing.T) {
 	dot := hAxis.Dot(vHat)
 	if dot <= 0 {
 		t.Fatalf("braking descent: hAxis·v̂_horiz = %.4f (want > 0; the issue #378 "+
-			"measurement was exactly -1.000 — screen-right pointed against travel)", dot)
+			"measurement was exactly -1.000: screen-right pointed against travel)", dot)
 	}
 	if dot < 0.999 {
 		t.Errorf("braking descent: hAxis·v̂_horiz = %.4f (want ~1.0 — hAxis should be "+
@@ -698,7 +698,7 @@ func TestChaseHAxisSenseStableAcrossAttitudeFlip(t *testing.T) {
 
 	if dot := hAxisRetro.Dot(hAxisPro); dot < 0.999 {
 		t.Errorf("chase axis changed when attitude flipped prograde<->retrograde at a "+
-			"fixed velocity: hAxisRetro·hAxisPro = %.4f (want ~1.0 — pointing the nose "+
+			"fixed velocity: hAxisRetro·hAxisPro = %.4f (want ~1.0, pointing the nose "+
 			"around must not mirror the world)", dot)
 	}
 }
@@ -870,7 +870,7 @@ func TestChaseHAxisLatchesThroughSpeedFloorAtTouchdown(t *testing.T) {
 
 	if dot := axisBefore.Dot(axisAfter); dot < 0.999 {
 		t.Errorf("axis moved across the speed-floor dip at touchdown: "+
-			"before·after = %.4f (want ~1.0 — should hold, not recompute)", dot)
+			"before·after = %.4f (want ~1.0: should hold, not recompute)", dot)
 	}
 
 	// Prove it didn't merely coincide with holding — check it did NOT
@@ -981,7 +981,7 @@ func TestChaseHAxisResetsOnLiftoffAfterTouchdownLatch(t *testing.T) {
 	axisLanded := v.chaseHAxis(c, moon, camFromBody, localUp)
 	if dot := axisDescending.Dot(axisLanded); dot < 0.999 {
 		t.Errorf("axis moved across touchdown itself: descending·landed = %.4f "+
-			"(want ~1.0 — the latch must hold through landing, not reset there)", dot)
+			"(want ~1.0: the latch must hold through landing, not reset there)", dot)
 	}
 
 	// Liftoff: Landed flips true -> false (StartManualBurn /
@@ -996,12 +996,12 @@ func TestChaseHAxisResetsOnLiftoffAfterTouchdownLatch(t *testing.T) {
 
 	if dot := axisAscending.Dot(eastV); dot < 0.999 {
 		t.Errorf("post-liftoff axis is not surface-frame east: dot(ascending,east) = %.4f "+
-			"(want ~1.0 — a relaunch should start from the same fallback a fresh pad "+
+			"(want ~1.0: a relaunch should start from the same fallback a fresh pad "+
 			"spawn gets)", dot)
 	}
 	if dot := axisAscending.Dot(axisLanded); dot > 0.5 {
 		t.Errorf("post-liftoff axis still resembles the stale touchdown heading: "+
-			"dot(ascending,landed) = %.4f (want small — liftoff should have cleared "+
+			"dot(ascending,landed) = %.4f (want small: liftoff should have cleared "+
 			"the touchdown latch)", dot)
 	}
 }
@@ -1164,7 +1164,7 @@ func TestLaunchTowerCulledOnFarHemisphere(t *testing.T) {
 
 	th := launchThemeForTest()
 	v := NewLaunchView(th, NewOrbitView(th))
-	w.LaunchZoom = 2e5 // far enough out to have the pad's side of the planet in view
+	w.ActiveCraft().LaunchZoom = 2e5 // far enough out to have the pad's side of the planet in view
 	out := v.Render(w, 120, 40)
 	if n := towerInk(v, 0, 1<<20); n != 0 {
 		t.Errorf("%d cells of tower from the far side of the planet:\n%s", n, out)
@@ -1459,7 +1459,6 @@ func shipV(t *testing.T, kind sim.SiteKind, altM float64) (frame string, ground 
 
 func shipVView(t *testing.T, kind sim.SiteKind, altM float64) (string, *LaunchView, *sim.World) {
 	t.Helper()
-	forceTrueColor(t)
 	w := moonSiteDescentWorld(t, false)
 	w.Sites[0].Kind = kind
 	st, ok := w.ProximityState()
@@ -1563,26 +1562,22 @@ func TestLaunchViewCanvasFollowsTheLookSetting(t *testing.T) {
 }
 
 // frameExact must draw the same rounded border as lipgloss does round a block
-// whose lines are all innerCols wide, in every colour profile.
+// whose lines are all innerCols wide, in every kind of colour.
 func TestFrameExactMatchesLipgloss(t *testing.T) {
-	for _, prof := range []termenv.Profile{termenv.Ascii, termenv.ANSI256, termenv.TrueColor} {
-		lipgloss.SetColorProfile(prof)
-		for _, fg := range []lipgloss.TerminalColor{lipgloss.Color("4"), lipgloss.Color("#1F5F93"), lipgloss.NoColor{}} {
-			for _, rows := range []int{1, 3, 25} {
-				var lines []string
-				for r := 0; r < rows; r++ {
-					lines = append(lines, "⠀⣿"+lipgloss.NewStyle().Foreground(lipgloss.Color("#FFD93D")).Render("➤")+strings.Repeat("▚", 6)+string(rune(0x2800+r))+"│")
-				}
-				content := strings.Join(lines, "\n")
-				inner := lipgloss.Width(lines[0])
-				want := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(fg).Render(content)
-				if got := frameExact(content, inner, fg); got != want {
-					t.Fatalf("profile %v fg %v rows %d:\n got %q\nwant %q", prof, fg, rows, got, want)
-				}
+	for _, fg := range []color.Color{lipgloss.Color("4"), lipgloss.Color("#1F5F93"), lipgloss.NoColor{}} {
+		for _, rows := range []int{1, 3, 25} {
+			var lines []string
+			for r := 0; r < rows; r++ {
+				lines = append(lines, "⠀⣿"+lipgloss.NewStyle().Foreground(lipgloss.Color("#FFD93D")).Render("➤")+strings.Repeat("▚", 6)+string(rune(0x2800+r))+"│")
+			}
+			content := strings.Join(lines, "\n")
+			inner := lipgloss.Width(lines[0])
+			want := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(fg).Render(content)
+			if got := frameExact(content, inner, fg); got != want {
+				t.Fatalf("fg %v rows %d:\n got %q\nwant %q", fg, rows, got, want)
 			}
 		}
 	}
-	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
 }
 
 // A parked rocket stands on the ground, not in it: at the closest zoom its
@@ -1592,7 +1587,7 @@ func TestLaunchViewHullStandsOnTheGround(t *testing.T) {
 	c := w.ActiveCraft()
 	for _, stages := range [][]spacecraft.Stage{c.Stages, stagesOf(t, "f9-s1")} {
 		c.Stages = stages
-		w.LaunchZoom = sim.LaunchClosestMPerDot
+		w.ActiveCraft().LaunchZoom = sim.LaunchClosestMPerDot
 		v.Render(w, 140, 40)
 		v.canvas.Clear()
 		ground := c.State.R
@@ -1619,8 +1614,6 @@ func TestLaunchViewHullStandsOnTheGround(t *testing.T) {
 // A vessel parked at the pad draws the same scene every time while the planet
 // turns under it: no cell between the rocket and the tower flips (#1163).
 func TestLaunchViewParkedSceneHoldsStill(t *testing.T) {
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	defer lipgloss.SetColorProfile(termenv.Ascii)
 	for _, look := range settings.LookSteps {
 		for _, tc := range []struct {
 			id   string
@@ -1637,7 +1630,7 @@ func TestLaunchViewParkedSceneHoldsStill(t *testing.T) {
 				w.ViewMode = sim.ViewLaunch
 			}
 			v.hudSource.declutter = true
-			w.LaunchZoom = zoom
+			w.ActiveCraft().LaunchZoom = zoom
 			scene := func() string {
 				v.Render(w, 140, 40)
 				return v.canvas.String()
@@ -1717,7 +1710,7 @@ func TestLaunchViewAirScaleStaysOffTheHull(t *testing.T) {
 		for range 20 {
 			w.Tick()
 		}
-		w.LaunchZoom = zoom
+		w.ActiveCraft().LaunchZoom = zoom
 		th := launchThemeForTest()
 		v := NewLaunchView(th, NewOrbitView(th))
 		v.hudSource.declutter = true

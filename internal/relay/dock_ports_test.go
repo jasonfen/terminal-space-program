@@ -35,9 +35,14 @@ func tugWorld(t *testing.T) (*sim.World, *spacecraft.Spacecraft) {
 	tug.State = physics.StateVector{R: old.State.R, V: old.State.V, M: tug.TotalMass()}
 	tug.CurrentAttitudeDir = old.State.V.Unit()
 	tug.ID = old.ID
+	sim.Recenter(tug)
 	w.Crafts[0] = tug
 	return w, tug
 }
+
+// tugPortM is the RCS Tug's port from its engine end, 6 m of hull less the
+// 0.75 m tail: what the wire carried before #1176 and still does.
+const tugPortM = 5.25
 
 // A report carries the attitude, hull length, hull width and port list the
 // vessel derives for itself, and they survive JSON.
@@ -52,13 +57,16 @@ func TestReportCarriesAttitudeNoseWidthAndPort(t *testing.T) {
 	if cs.Attitude != want.Axis {
 		t.Errorf("attitude = %v, want %v", cs.Attitude, want.Axis)
 	}
+	if cs.R != tug.EngineEnd() || cs.R == tug.State.R {
+		t.Errorf("R = %v, want the engine end %v (center of mass %v)", cs.R, tug.EngineEnd(), tug.State.R)
+	}
 	if cs.NoseM != want.NoseM || cs.WidthM != want.WidthM {
 		t.Errorf("hull = %v x %v, want %v x %v", cs.NoseM, cs.WidthM, want.NoseM, want.WidthM)
 	}
 	if cs.WidthM != 1.0 { // the RCS Tug's published diameter (ADR 0061), not the sprite's 6 m
 		t.Errorf("RCS Tug width_m = %v, want 1.0", cs.WidthM)
 	}
-	if len(cs.Ports) != 1 || cs.Ports[0].OffsetM != want.Ports[0].OffsetM || cs.Ports[0].Name != want.Ports[0].Name {
+	if len(cs.Ports) != 1 || cs.Ports[0].OffsetM != tugPortM || cs.Ports[0].Name != want.Ports[0].Name {
 		t.Errorf("ports = %+v, want %+v", cs.Ports, want.Ports)
 	}
 	b, err := json.Marshal(cs)
@@ -115,7 +123,7 @@ func TestGhostDecodesReportedShape(t *testing.T) {
 	if g.Attitude != want.Axis || g.NoseM != want.NoseM || g.WidthM != want.WidthM {
 		t.Errorf("ghost hull = %v %v x %v, want %v %v x %v", g.Attitude, g.NoseM, g.WidthM, want.Axis, want.NoseM, want.WidthM)
 	}
-	if len(g.Ports) != 1 || g.Ports[0].OffsetM != want.Ports[0].OffsetM || g.Ports[0].Name != want.Ports[0].Name {
+	if len(g.Ports) != 1 || g.Ports[0].OffsetM != tugPortM || g.Ports[0].Name != want.Ports[0].Name {
 		t.Errorf("ghost ports = %+v, want %+v", g.Ports, want.Ports)
 	}
 	if !sim.GhostPortGeometry(g).HasPort() {
@@ -143,7 +151,7 @@ func contactWorld(t *testing.T, gapM, relMS, tiltDeg float64, withShape bool) (*
 	// The friend's nose points back at the viewer, tilted about the orbit
 	// normal (world Z for this equatorial start).
 	fAxis := orbital.Rotate(axis.Scale(-1), orbital.Vec3{Z: 1}, tiltDeg*math.Pi/180).Unit()
-	fR := portA.Add(axis.Scale(gapM)).Sub(fAxis.Scale(geo.Ports[0].OffsetM))
+	fR := portA.Add(axis.Scale(gapM)).Sub(fAxis.Scale(sim.ReportPorts(tug)[0].OffsetM)) // a report carries the engine end
 	fV := tug.State.V.Sub(axis.Scale(relMS))
 	cs := CraftState{
 		ID: 42, Name: "Friend", System: w.System().Name, Primary: tug.Primary.ID,
@@ -151,7 +159,7 @@ func contactWorld(t *testing.T, gapM, relMS, tiltDeg float64, withShape bool) (*
 	}
 	if withShape {
 		cs.Attitude, cs.NoseM, cs.WidthM = fAxis, geo.NoseM, geo.WidthM
-		cs.Ports = []PortState{{OffsetM: geo.Ports[0].OffsetM, Name: geo.Ports[0].Name}}
+		cs.Ports = []PortState{{OffsetM: sim.ReportPorts(tug)[0].OffsetM, Name: geo.Ports[0].Name}}
 	}
 	w.Clock.WarpIdx = 0
 	return w, CraftReport{Owner: friendFP, SubspaceTime: w.Clock.SimTime, Crafts: []CraftState{cs}}

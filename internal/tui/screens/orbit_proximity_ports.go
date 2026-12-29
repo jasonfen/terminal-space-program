@@ -2,8 +2,9 @@ package screens
 
 import (
 	"fmt"
+	"image/color"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/orbital"
 	"github.com/jasonfen/terminal-space-program/internal/render"
@@ -274,12 +275,12 @@ func proximityPortLineClass(w *sim.World, st sim.ProximityState) widgets.LineCla
 // (along the axis, and out along the side direction for a radial port), the
 // aimed one in aimedColor and the rest dim, each with its name when the vessel
 // has more than the one nose port (ADR 0074 Q3).
-func (v *OrbitView) drawProximityPortMarks(anchor orbital.Vec3, g sim.PortGeometry, aimed int, aimedColor lipgloss.TerminalColor) {
+func (v *OrbitView) drawProximityPortMarks(anchor orbital.Vec3, g sim.PortGeometry, aimed int, aimedColor color.Color) {
 	named := len(g.Ports) > 1 || (len(g.Ports) == 1 && (g.Ports[0].End != "top" || g.Ports[0].Comp != 0))
 	for i, p := range g.Ports {
 		at := proximityPortAt(anchor, g, i)
 		col := render.ColorDim
-		var colour lipgloss.TerminalColor = lipgloss.Color(col)
+		var colour color.Color = lipgloss.Color(string(col))
 		if i == aimed {
 			colour = aimedColor
 		}
@@ -374,6 +375,7 @@ func (v *OrbitView) drawProximityHullBox(shown *bool, heightCells float64, ancho
 	sx, sy := stackDirScreen(attitude, basis)
 	along := attitude.Unit() // as long as the camera sees it
 	across := basis.X.Scale(-sy).Add(basis.Y.Scale(sx))
+	anchor = pg.EngineEnd(anchor)
 	tail := -sim.DockPortTipInsetM()
 	head, half := pg.NoseM+tail, pg.WidthM/2
 	corner := func(a, u float64) orbital.Vec3 {

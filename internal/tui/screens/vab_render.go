@@ -2,10 +2,11 @@ package screens
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jasonfen/terminal-space-program/internal/spacecraft"
 	"github.com/jasonfen/terminal-space-program/internal/tui/readout"
@@ -15,6 +16,18 @@ import (
 // (handled here, like SpawnCraft) so its keys never fall through to the
 // orbit flight controls.
 func (v *VAB) HandleKey(key string) VABAction {
+	if v.lose != nil {
+		id, done := v.answerCard(key)
+		if !done {
+			return VABActionNone
+		}
+		act := v.lose
+		v.lose, v.card = nil, nil
+		if id != rowDiscard {
+			return VABActionNone
+		}
+		return act()
+	}
 	switch v.mode {
 	case vabModeNaming:
 		return v.handleNamingKey(key)
@@ -34,7 +47,7 @@ func (v *VAB) HandleKey(key string) VABAction {
 func (v *VAB) handleBuildKey(key string) VABAction {
 	switch key {
 	case "esc":
-		return VABActionCancel
+		return v.orAskDiscard("Leave the VAB?", "leave", func() VABAction { return VABActionCancel })
 	// ←/→ (and h/l for vim parity) edit the focused vehicle row — swap its
 	// component within kind (ADR 0032 §3). They no longer switch columns.
 	case "left", "h":
@@ -123,8 +136,8 @@ func (v *VAB) handleFindKey(key string) VABAction {
 	case "pgdown":
 		v.jumpKind(+1)
 	default:
-		if r := []rune(key); len(r) == 1 && r[0] >= ' ' && r[0] != 0x7f {
-			v.find += key
+		if r, ok := typed(key); ok {
+			v.find += string(r)
 			v.applyFind()
 		}
 	}
@@ -181,6 +194,15 @@ func (v *VAB) moveCursor(step int) {
 }
 
 func (v *VAB) handleNamingKey(key string) VABAction {
+	if v.subAsk {
+		if id, done := v.answerCard(key); done {
+			v.subAsk, v.card = false, nil
+			if id == rowSubReplace {
+				v.saveDesign()
+			}
+		}
+		return VABActionNone
+	}
 	switch key {
 	case "esc":
 		v.mode = vabModeBuild
@@ -189,25 +211,50 @@ func (v *VAB) handleNamingKey(key string) VABAction {
 			v.flash = "name can't be empty"
 			return VABActionNone
 		}
-		if err := spacecraft.SaveDesign(v.toDesign()); err != nil {
-			v.flash = "save failed: " + err.Error()
-		} else {
-			v.flash = fmt.Sprintf("saved design %q", v.name)
+		// Saving the design you opened over itself is an edit; another one's
+		// name asks, as S does for a subassembly.
+		id := slugifyDesign(v.name)
+		v.refreshDesigns()
+		if i := slices.IndexFunc(v.designs, func(d spacecraft.Design) bool { return d.ID() == id }); (i >= 0 || spacecraft.DesignFileExists(id)) && id != v.openID {
+			name := strings.TrimSpace(v.name) // a file the list can't read has no name to show
+			if i >= 0 {
+				name = v.designs[i].Name()
+			}
+			v.flash = ""
+			v.askReplace(name, "")
+			return VABActionNone
 		}
-		v.mode = vabModeBuild
+		v.saveDesign()
 	case "backspace":
 		if r := []rune(v.name); len(r) > 0 {
 			v.name = string(r[:len(r)-1])
 		}
 	default:
-		// Bubble Tea reports the spacebar as " " (a single rune), not "space",
-		// so the single-rune default covers it along with every printable
-		// character; multi-rune keys (arrows, "tab", …) are ignored.
-		if len([]rune(key)) == 1 {
-			v.name += key
+		// Named keys (arrows, "tab", …) are ignored.
+		if r, ok := typed(key); ok {
+			v.name += string(r)
 		}
 	}
 	return VABActionNone
+}
+
+func (v *VAB) saveDesign() {
+	if err := spacecraft.SaveDesign(v.toDesign()); err != nil {
+		v.flash = "save failed: " + err.Error()
+	} else {
+		v.openID, v.clean = slugifyDesign(v.name), v.stackKey()
+		v.flash = fmt.Sprintf("saved design %q", v.name)
+	}
+	v.mode = vabModeBuild
+}
+
+// askReplace raises the card for saving under a name that is taken.
+func (v *VAB) askReplace(name, note string) {
+	v.subAsk = true
+	v.card = NewCard(v.theme, fmt.Sprintf("replace %q?", name), note, []CardRow{
+		{ID: rowSubReplace, Label: "replace", Key: "y", Letters: []string{"y", "Y"}},
+		{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
+	}, 1)
 }
 
 func (v *VAB) handleLoadKey(key string) VABAction {
@@ -215,27 +262,43 @@ func (v *VAB) handleLoadKey(key string) VABAction {
 		return v.cardKey(key)
 	}
 	n := v.loadCount()
+	if v.loadFind.on {
+		switch key {
+		case "esc":
+			v.loadFind = findLine{}
+			return VABActionNone
+		case "up":
+			v.loadStep(-1, true)
+			return VABActionNone
+		case "down":
+			v.loadStep(+1, true)
+			return VABActionNone
+		case "enter":
+			if !slices.Contains(v.loadShown(), v.loadIdx) {
+				return VABActionNone // nothing matches
+			}
+		default:
+			if v.loadFind.key(key) {
+				if shown := v.loadShown(); len(shown) > 0 && !slices.Contains(shown, v.loadIdx) {
+					v.loadIdx = shown[0]
+				}
+			}
+			return VABActionNone
+		}
+	}
 	switch key {
 	case "esc":
 		v.mode = vabModeBuild
+	case "/":
+		v.flash = ""
+		v.loadFind.on = n > 0
 	case "up":
-		if n > 0 {
-			v.loadIdx = wrapIdx(v.loadIdx-1, n)
-		}
+		v.loadStep(-1, true)
 	case "down":
-		if n > 0 {
-			v.loadIdx = wrapIdx(v.loadIdx+1, n)
-		}
+		v.loadStep(+1, true)
 	case "enter":
-		if v.loadIdx >= 0 && v.loadIdx < len(v.designs) {
-			v.loadDesign(v.designs[v.loadIdx])
-			v.flash = fmt.Sprintf("loaded %q", v.name)
-		} else if sa, ok := v.loadedSubRow(); ok {
-			v.loadSubassembly(sa)
-			v.flash = fmt.Sprintf("loaded %q", sa.Name())
-		} else if d, ok := v.loadedBuiltInRow(); ok {
-			v.loadBuiltIn(d)
-			v.flash = fmt.Sprintf("loaded %q", d.Name())
+		if v.loadIdx >= 0 && v.loadIdx < n {
+			return v.orAskDiscard(fmt.Sprintf("Open %q?", v.loadName(v.loadIdx)), "open", v.openRow)
 		}
 	case "x":
 		if _, builtIn := v.loadedBuiltInRow(); builtIn {
@@ -245,6 +308,85 @@ func (v *VAB) handleLoadKey(key string) VABAction {
 		}
 	}
 	return VABActionNone
+}
+
+// openRow loads the `o` list's highlighted row.
+func (v *VAB) openRow() VABAction {
+	name := v.loadName(v.loadIdx)
+	if sa, ok := v.loadedSubRow(); ok {
+		v.loadSubassembly(sa)
+	} else if d, ok := v.loadedBuiltInRow(); ok {
+		v.loadBuiltIn(d)
+	} else {
+		v.loadDesign(v.designs[v.loadIdx])
+	}
+	v.flash = fmt.Sprintf("loaded %q", name)
+	return VABActionNone
+}
+
+// orAskDiscard runs act, asking first when it would lose unsaved edits.
+func (v *VAB) orAskDiscard(title, verb string, act func() VABAction) VABAction {
+	if !v.Unsaved() {
+		return act()
+	}
+	v.lose = act
+	v.card = NewCard(v.theme, title, "discards the unsaved edits", []CardRow{
+		{ID: rowDiscard, Label: verb, Key: "y", Letters: []string{"y", "Y"}},
+		{ID: rowDesignOut, Label: "keep editing", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
+	}, 1)
+	return VABActionNone
+}
+
+// loadName is the name of the `o` list's entry i (designs, then
+// subassemblies, then built-ins).
+func (v *VAB) loadName(i int) string {
+	if i < len(v.designs) {
+		return v.designs[i].Name()
+	}
+	if i -= len(v.designs); i < len(v.userSubs) {
+		return v.userSubs[i].Name()
+	}
+	return v.builtIns[i-len(v.userSubs)].Name()
+}
+
+// loadShown is the entries the `o` list shows: all, or the find's matches.
+func (v *VAB) loadShown() []int {
+	var out []int
+	for i := range v.loadCount() {
+		if !v.loadFind.on || v.loadFind.matches(v.loadName(i)) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// loadStep moves the `o` cursor over the shown entries, wrapping for the arrow
+// keys and stopping at the ends for the wheel.
+func (v *VAB) loadStep(d int, wrap bool) {
+	shown := v.loadShown()
+	if len(shown) == 0 {
+		return
+	}
+	i := max(0, slices.Index(shown, v.loadIdx)) + d
+	if wrap {
+		i = wrapIdx(i, len(shown))
+	}
+	v.loadIdx = shown[clampI(i, 0, len(shown)-1)]
+}
+
+// Wheel moves the focused list's cursor, stopping at its ends; a card and the
+// typed boxes hold it still.
+func (v *VAB) Wheel(delta int) {
+	switch {
+	case v.ActiveCard() != nil:
+	case v.mode == vabModeLoad:
+		v.loadStep(delta, false)
+	case v.mode != vabModeBuild && v.mode != vabModeFind:
+	case v.focus == focusStack:
+		v.moveStackCursor(delta)
+	case len(v.palette) > 0:
+		v.paletteIdx = clampI(v.paletteIdx+delta, 0, len(v.palette)-1)
+	}
 }
 
 // loadCount is the rows `o` lists: the designs, the player's subassemblies,
@@ -275,7 +417,7 @@ func (v *VAB) loadedSubRow() (spacecraft.Subassembly, bool) {
 // 10.4).
 func (v *VAB) loadSubassembly(sa spacecraft.Subassembly) {
 	v.loadDesign(sa.Design)
-	v.name = ""
+	v.name, v.openID = "", ""
 	v.loadedSub = &loadedSubassembly{name: sa.Name(), role: sa.Role()}
 }
 
@@ -283,6 +425,7 @@ const (
 	rowDesignDelete = "delete"
 	rowDesignOut    = "out"
 	rowSubReplace   = "replace"
+	rowDiscard      = "discard"
 )
 
 // raiseDelete opens the delete card on the highlighted design or subassembly
@@ -298,14 +441,14 @@ func (v *VAB) raiseDelete() {
 	}
 	v.card = NewCard(v.theme, "Delete "+kind+" '"+name+"'?", "This cannot be undone.", []CardRow{
 		{ID: rowDesignDelete, Label: "delete", Key: "y", Letters: []string{"y", "Y"}},
-		{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true},
+		{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}},
 	}, 1)
 }
 
 // ActiveCard is the ask on screen, or nil. The App composites it over the
 // dimmed screen and routes clicks to it.
 func (v *VAB) ActiveCard() *Card {
-	if (v.mode == vabModeLoad && v.confirmDelete) || (v.mode == vabModeSavingSub && v.subAsk) {
+	if v.lose != nil || (v.mode == vabModeLoad && v.confirmDelete) || ((v.mode == vabModeSavingSub || v.mode == vabModeNaming) && v.subAsk) {
 		return v.card
 	}
 	return nil
@@ -313,10 +456,9 @@ func (v *VAB) ActiveCard() *Card {
 
 // answerCard feeds a key to the open card: up/down move the ▸, enter picks the
 // highlighted row, y / n / esc pick directly, every other key is swallowed. done
-// is true once a row is answered, with that row's ID; an action row asks once
-// more on the same card before it acts (call 1).
+// is true once a row is answered, with that row's ID.
 func (v *VAB) answerCard(key string) (id string, done bool) {
-	var row int
+	row := 0
 	switch key {
 	case "up", "k":
 		v.card.Up()
@@ -325,15 +467,12 @@ func (v *VAB) answerCard(key string) (id string, done bool) {
 		v.card.Down()
 		return "", false
 	case "enter":
-		row, done = v.card.Enter()
+		row = v.card.Choice()
 	default:
 		var ok bool
-		if row, done, ok = v.card.Letter(key); !ok {
+		if row, ok = v.card.Letter(key); !ok {
 			return "", false
 		}
-	}
-	if !done {
-		return "", false
 	}
 	return v.card.RowID(row), true
 }
@@ -356,6 +495,9 @@ func (v *VAB) cardKey(key string) VABAction {
 		did := v.designs[v.loadIdx].ID()
 		if err := spacecraft.DeleteDesign(did); err == nil {
 			v.refreshDesigns()
+			if did == v.openID { // the screen now holds the only copy
+				v.openID, v.clean = "", ""
+			}
 			v.flash = fmt.Sprintf("deleted %q", did)
 		} else {
 			v.flash = "delete failed: " + err.Error()
@@ -376,6 +518,7 @@ func (v *VAB) enterLoadMode() {
 	v.refreshDesigns()
 	v.builtIns = builtInDesigns()
 	v.loadIdx = 0
+	v.loadFind = findLine{}
 	v.confirmDelete, v.card = false, nil
 	v.mode = vabModeLoad
 	v.flash = ""
@@ -482,16 +625,17 @@ func (v *VAB) handleSubKey(key string) VABAction {
 			return VABActionNone
 		}
 		v.flash = ""
-		if old, ok := v.subByID[slugifyDesign(name)]; ok {
+		old, ok := v.subByID[slugifyDesign(name)]
+		if !ok && spacecraft.SubassemblyFileExists(slugifyDesign(name)) {
+			v.askReplace(name, "")
+			return VABActionNone
+		}
+		if ok {
 			note := ""
 			if old.Shipped() {
 				note = fmt.Sprintf("replaces the built-in %q", old.Name())
 			}
-			v.subAsk = true
-			v.card = NewCard(v.theme, fmt.Sprintf("replace %q?", old.Name()), note, []CardRow{
-				{ID: rowSubReplace, Label: "replace", Key: "y", Letters: []string{"y", "Y"}},
-				{ID: rowDesignOut, Label: "keep it", Key: "n  esc", Letters: []string{"n", "N", "esc"}, Out: true},
-			}, 1)
+			v.askReplace(old.Name(), note)
 			return VABActionNone
 		}
 		v.saveSubassembly()
@@ -500,8 +644,8 @@ func (v *VAB) handleSubKey(key string) VABAction {
 			v.subName = string(r[:len(r)-1])
 		}
 	default:
-		if len([]rune(key)) == 1 {
-			v.subName += key
+		if r, ok := typed(key); ok {
+			v.subName += string(r)
 		}
 	}
 	return VABActionNone
@@ -517,6 +661,9 @@ func (v *VAB) saveSubassembly() {
 		v.flash = "save failed: " + err.Error()
 	} else {
 		v.flash = fmt.Sprintf("saved subassembly %q", name)
+		if v.subFrom == 0 { // the whole vehicle
+			v.clean = v.stackKey()
+		}
 		v.buildPalette()
 	}
 	v.mode = vabModeBuild
@@ -538,17 +685,12 @@ func (v *VAB) TitleScreen() string {
 	return "Vehicle Assembly (VAB)"
 }
 
-// Render returns the VAB screen for the current mode inside the shared form
-// frame (B11 / G9 Q4). width x height is the whole framed block (the App's
-// Title Row sits above it).
+// Render draws the current mode as an open page (ADR 0082). width x height is
+// the whole screen.
 func (v *VAB) Render(width, height int) string {
 	switch v.mode {
-	case vabModeNaming:
-		return v.renderNaming(width, height)
 	case vabModeLoad:
 		return v.renderLoad(width, height)
-	case vabModeTarget:
-		return v.renderTarget(width, height)
 	case vabModeSavingSub:
 		return v.renderSavingSub(width, height)
 	default:
@@ -556,217 +698,273 @@ func (v *VAB) Render(width, height int) string {
 	}
 }
 
-// vabBuildHints are the build screen's three key-hint rows, in plain words
-// (GK Q4, #589: "open part into pieces", not "crack part"). #373: they used
-// to be single un-wrapped strings that ran off the right edge at 104
-// columns and hid "[s] save" / "[o] open" outright; wrapFooterHints wraps
-// whole "[key] hint" pairs instead of cutting mid-token.
-const (
-	vabHints1 = "[tab] other column  [↑/↓] move  [←/→] change part  [PgUp/Dn] jump section  [a] add above cursor  [n] new stage  [x] remove"
-	vabHints2 = "[+/-] count  [ [ / ] ] move stage down / up  [y] copy stage  [enter] open part into pieces  [d] payload from here up"
-	vabHints3 = "[c] drops with stage below  [b] lights with stage above  [t] Δv goal  [s] save  [S] save from here up  [o] open  [/] find part"
-)
+// packLines joins parts with sep into as few lines of w cells as they need,
+// never splitting a part.
+func packLines(parts []string, sep string, w int) []string {
+	var out []string
+	for _, p := range parts {
+		if n := len(out); n > 0 && lipgloss.Width(out[n-1]+sep+p) <= w {
+			out[n-1] += sep + p
+		} else {
+			out = append(out, p)
+		}
+	}
+	return out
+}
 
-// renderBuild lays out the VAB as three titled boxes in the frame (B11 / G9
-// Q4): PALETTE and INSPECT stacked on the left, VEHICLE on the right, and a
-// KEYS box along the bottom (the hint rows are too long for the frame's
-// one-row bottom edge, which carries just the way out). The boxes are
-// aligned per row so a single linear cursor reads naturally down whichever
-// column has focus (ADR 0030 §2).
-func (v *VAB) renderBuild(width, height int) string {
-	inner := width - 2*frameInset
-	palW := clampI(inner*42/100, 30, 52)
-	vehW := inner - palW - 1
-	if vehW < 28 {
-		vehW = 28
-	}
-
-	var keys []string
-	if v.flash != "" {
-		keys = append(keys, v.theme.Warning.Render(v.flash))
-	}
-	for _, ln := range wrapFooterHints(vabHints1, inner-2) {
-		keys = append(keys, v.theme.Footer.Render(ln))
-	}
-	for _, ln := range wrapFooterHints(vabHints2, inner-2) {
-		keys = append(keys, v.theme.Footer.Render(ln))
-	}
-	for _, ln := range wrapFooterHints(vabHints3, inner-2) {
-		keys = append(keys, v.theme.Footer.Render(ln))
-	}
-	keysBox := formBox(v.theme, "KEYS", keys, inner)
-
-	// The vehicle column windows around the cursor into whatever height the
-	// keys box leaves (#501): frame rows, keys box, then the vehicle box's
-	// own top edge, title and bottom edge.
-	vehRows := 0
-	avail := 0 // rows the right column may use, boxes included
-	if height > 0 {
-		avail = height - 2 - len(keysBox)
-		vehRows = avail - 3
+// page is openPage for the VAB: facts, key hints and the status wrap onto more
+// rows rather than being cut. body is told how many rows it has.
+func (v *VAB) page(width, height int, title string, facts []string, keys []keyHint, body func(rows int) []string) string {
+	height = maxInt(pageChromeRows, height)
+	avail := maxInt(1, width-2*pageMargin)
+	indent := strings.Repeat(" ", pageMargin)
+	// openPage draws the last key line; the ones over it go in above.
+	keyRows := v.keyRows(keys, avail)
+	var above []string
+	for _, ln := range keyRows[:len(keyRows)-1] {
+		above = append(above, ln) // openPage indents them
 	}
 
+	// The App's flash is the newer news; else the VAB's own.
+	var status []string
+	if v.Head.Status != "" {
+		status = []string{v.Head.Status}
+	} else {
+		for _, ln := range wrapText(v.flash, avail) {
+			status = append(status, v.theme.Warning.Render(ln))
+		}
+	}
+	head := v.Head
+	head.Status = ""
+	if len(status) > 0 {
+		head.Status = status[len(status)-1]
+	}
+
+	factRows := packLines(facts, v.theme.Dim.Render(" · "), avail)
+	fact := ""
+	var lines []string
+	if len(factRows) > 0 {
+		fact, lines = factRows[0], factRows[1:]
+	}
+	// A status of three rows or more takes body rows; two use the gap above it.
+	room := maxInt(0, pageBodyHeight(height)-len(above)-maxInt(0, len(status)-2)-len(lines))
+	lines = append(lines, body(room)...)
+	if n := room + len(factRows) - 1; len(lines) > n && n >= 0 {
+		lines = lines[:n]
+	}
+	// keyRows' last line is drawn here, over openPage's own single-dot one.
+	out := strings.Split(openPage(v.theme, width, height, head, v.theme.Title.Render(title), fact, lines, nil, above...), "\n")
+	out[height-1] = clipLine(indent+keyRows[len(keyRows)-1], width)
+	for i, ln := range status[:maxInt(0, len(status)-1)] {
+		if row := height - 3 - len(above) - (len(status) - 1) + i; row > 3 {
+			out[row] = clipLine(indent+ln, width)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// keyRows packs the key hints into lines, two spaces apart where they need
+// more than one: every build key fits three lines at the Design Size.
+func (v *VAB) keyRows(keys []keyHint, w int) []string {
+	if one := keyLine(v.theme, keys); lipgloss.Width(one) <= w {
+		return []string{one} // one line reads as on every page
+	}
+	hints := make([]string, len(keys))
+	for i, k := range keys {
+		hints[i] = keyLine(v.theme, []keyHint{k})
+	}
+	return packLines(hints, "  ", w)
+}
+
+// facts is the build page's fact line: design name, Σ Δv, mass, TWR. The box
+// being typed into (name, Σ Δv goal) sits where its value shows.
+func (v *VAB) facts() []string {
+	stats := v.Stats()
+	typing := func(s string) string { return v.theme.Warning.Render(s + "▏") }
 	name := v.name
 	if name == "" {
 		name = "(unsaved)"
 	}
-	designLine := v.theme.Dim.Render("design: ") + v.theme.Primary.Render(name)
-
-	// The PICTURE box (#596) takes whatever the right column has left under
-	// the stage list. It is offered only when the whole list fits above it
-	// (or windows no tighter than vabVehicleMinBox); on a short terminal the
-	// list keeps its rows and the picture is dropped, never the keys.
-	picRows := 0 // picture box height; 0 = not shown
-	if avail > 0 && len(v.stages) > 0 {
-		natural := 3 + 1 + len(v.renderVehicleColumn(vehW-2, 0)) // box edges+title, design line, body
-		vehBox := natural
-		if vehBox > avail-vabPictureMinBox {
-			vehBox = avail - vabPictureMinBox
-		}
-		if vehBox >= vabVehicleMinBox || vehBox >= natural {
-			picRows = clampI(avail-vehBox, vabPictureMinBox, vabPictureMaxBox)
-			vehRows = vehBox - 3
-		}
+	if v.mode == vabModeNaming {
+		name = typing(v.name)
 	}
-	vehLines := append([]string{designLine}, v.renderVehicleColumn(vehW-2, vehRows-1)...)
-
-	// The palette box takes every row above the INSPECT box, whose body is at
-	// most five lines (ADR 0056 §2); the KEYS box is never shortened.
-	palRows := vabPaletteFloor
-	if avail > 0 {
-		palRows = maxInt(vabPaletteFloor, avail-vabInspectRows-3)
-	}
-	palTitle := "PALETTE  components · parts"
-	if v.mode == vabModeFind {
-		palTitle += "  find: " + v.find + "▏"
-	} else if v.find != "" {
-		palTitle += "  find: " + v.find
-	}
-	palLines := v.renderPalette(palW-2, palRows)
-	for avail > 0 && len(palLines) < palRows { // a narrowed list keeps the box's height, so INSPECT stays put
-		palLines = append(palLines, "")
-	}
-	left := formBox(v.theme, v.focusTitle(truncWidth(palTitle, palW-2), focusPalette), palLines, palW)
-	left = append(left, v.renderInspector(palW)...)
-	right := formBox(v.theme, v.focusTitle("VEHICLE  top → bottom", focusStack), vehLines, vehW)
-	if picRows > 0 {
-		right = append(right, formBox(v.theme, "PICTURE", v.renderPicture(vehW-2, picRows-3), vehW)...)
-	}
-
-	body := joinBoxes(left, right, palW, 1)
-	body = append(body, keysBox...)
-	return formFrame(v.theme, body, width, height, v.theme.Footer.Render("[esc] back to the menu"))
-}
-
-// focusTitle is a box title that goes bold cyan while its column has focus
-// (B11 / G9 Q5: focus needs no triangle of its own).
-func (v *VAB) focusTitle(label string, col vabFocus) string {
-	if v.focus == col {
-		return v.theme.Title.Render(label)
-	}
-	return label
-}
-
-// vabPaletteFloor is the fewest rows the palette box shows, the Compact Form
-// size; vabInspectRows is the INSPECT box at its tallest (five body lines plus
-// its three edge and title rows).
-const (
-	vabPaletteFloor = 9
-	vabInspectRows  = 8
-)
-
-// renderPalette windows the palette around the cursor into rows lines (never
-// fewer than vabPaletteFloor), headers counted, with kind-section headers; the glyph is colored by kind (the shared legend, ADR 0030 §6) and
-// the label is the name plus, for fuelled parts, the chemistry in text (#597);
-// full stats live in the inspector.
-func (v *VAB) renderPalette(w, rows int) []string {
-	if len(v.palette) == 0 {
-		if v.find != "" {
-			return []string{v.theme.Dim.Render(truncWidth(fmt.Sprintf("  (no part matches %q)", v.find), w))}
-		}
-		return []string{v.theme.Dim.Render("  (catalog parts only)")}
-	}
-	if rows < vabPaletteFloor {
-		rows = vabPaletteFloor
-	}
-	// Flatten to display rows (a header row where the kind changes, then the
-	// item), so the window counts headers like the box does.
-	type prow struct {
-		header string
-		item   int // palette index, -1 for a header
-	}
-	var flat []prow
-	cursorRow := 0
-	lastKind := "\x00"
-	for i, it := range v.palette {
-		if kind, _ := v.paletteItemLabel(it); kind != lastKind {
-			flat = append(flat, prow{header: kind, item: -1})
-			lastKind = kind
-		}
-		if i == v.paletteIdx {
-			cursorRow = len(flat)
-		}
-		flat = append(flat, prow{item: i})
-	}
-	start := cursorRow - rows/2
-	if start+rows > len(flat) {
-		start = len(flat) - rows
-	}
-	if start < 0 {
-		start = 0
-	}
-	end := minInt(len(flat), start+rows)
-	var lines []string
-	for _, r := range flat[start:end] {
-		if r.item < 0 {
-			lines = append(lines, v.theme.Dim.Render("· "+r.header+" ·"))
+	out := []string{v.theme.Dim.Render("design: ") + name}
+	for i, part := range strings.Split(v.targetReadout(stats), " · ") {
+		if i == 0 && v.mode == vabModeTarget {
+			carrier := ""
+			if _, after, ok := strings.Cut(part, "m/s"); ok {
+				carrier = after
+			}
+			out = append(out, v.theme.Dim.Render(fmt.Sprintf("Σ Δv %.0f / ", stats.TotalDV))+typing(v.targetInput)+v.theme.Dim.Render(" m/s"+carrier))
 			continue
 		}
-		i := r.item
-		it := v.palette[i]
-		_, label := v.paletteItemLabel(it)
-		glyph := "  "
-		if it.isComponent {
-			glyph = v.componentStyle(it.id).Render(v.componentGlyph(it.id)) + " "
+		out = append(out, v.theme.Dim.Render(part))
+	}
+	return out
+}
+
+// buildKeys is the build page's key lines: every key of the mode it is in.
+func (v *VAB) buildKeys() []keyHint {
+	switch v.mode {
+	case vabModeNaming:
+		return []keyHint{{"enter", "save"}, {"esc", "cancel"}}
+	case vabModeTarget:
+		return []keyHint{{"enter", "set"}, {"empty ⏎", "clear"}, {"esc", "cancel"}}
+	case vabModeFind:
+		return []keyHint{{"type", "a name"}, {"↑/↓", "move"}, {"PgUp/Dn", "jump section"}, {"enter", "keep"}, {"esc", "clear"}}
+	}
+	return v.allKeys()
+}
+
+// allKeys is the build screen's keys.
+func (v *VAB) allKeys() []keyHint {
+	return []keyHint{
+		{"tab", "other column"}, {"↑/↓", "move"}, {"←/→", "change part"}, {"PgUp/Dn", "jump section"},
+		{"a", "add above cursor"}, {"n", "new stage"}, {"x", "remove"}, {"+/-", "count"},
+		{" [ / ] ", "move stage down / up"}, {"y", "copy stage"}, {"enter", "open part into pieces"},
+		{"d", "payload from here up"}, {"esc", v.Head.Back}, {"c", "drops with stage below"}, {"b", "lights with stage above"},
+		{"t", "Δv goal"}, {"s", "save"}, {"S", "save from here up"}, {"o", "open"}, {"/", "find part"},
+	}
+}
+
+// Column widths: the picture stands beside the stage list from vabBesideW
+// cells of body, under it below that.
+const (
+	vabBesideW    = 124
+	vabColGap     = 2
+	vabPartsMinW  = 43 // the longest catalog part row
+	vabPartsMaxW  = 46
+	vabVehMinW    = 52
+	vabPictureMax = 24
+	vabUnderMinH  = 8 // fewest picture rows under the stage list
+)
+
+func (v *VAB) renderBuild(width, height int) string {
+	keys := v.buildKeys()
+	avail := maxInt(1, width-2*pageMargin)
+	// find and the typed boxes have fewer keys; the columns stay where they were.
+	spare := len(v.keyRows(v.allKeys(), avail)) - len(v.keyRows(keys, avail))
+	return v.page(width, height, v.TitleScreen(), v.facts(), keys, func(rows int) []string {
+		return v.columns(avail, rows-maxInt(0, spare))
+	})
+}
+
+// columns is the three areas side by side: parts (Inspect under them), the
+// vehicle and the picture.
+func (v *VAB) columns(w, rows int) []string {
+	head := func(s string) string { return v.theme.Dim.Render(s) }
+	partsW := clampI(w*42/100, vabPartsMinW, vabPartsMaxW)
+	vehW := maxInt(24, w-partsW-vabColGap)
+	beside := w >= vabBesideW
+	if beside {
+		vehW = vabVehMinW + (w-132)/2
+		vehW = clampI(vehW, vabVehMinW-8, 72)
+	}
+
+	title := "Parts"
+	switch {
+	case v.mode == vabModeFind:
+		title += "   find: " + v.find + "▏"
+	case v.find != "":
+		title += "   find: " + v.find
+	}
+	insp := v.renderInspector(partsW)
+	// Inspect keeps eight rows so the part list does not jump with it.
+	listH := maxInt(6, rows-2-maxInt(8, len(insp))) // a short screen clips Inspect, not the list
+	list := v.renderPalette(partsW, listH)
+	left := append([]string{head(title)}, list...)
+	for len(left) < 1+listH {
+		left = append(left, "")
+	}
+	left = append(append(left, ""), insp...)
+
+	mid := append([]string{head("Vehicle, top to bottom")}, v.renderVehicleColumn(vehW, rows-1)...)
+	var right []string
+	if beside {
+		picW := w - partsW - vehW - 2*vabColGap
+		right = append([]string{head("Picture")}, v.renderPicture(picW, clampI(minInt(rows-1, listH), 0, vabPictureMax))...)
+	} else if room := rows - len(mid) - 2; room >= vabUnderMinH {
+		mid = append(append(mid, "", head("Picture")), v.renderPicture(vehW, minInt(room, vabPictureMax))...)
+	}
+
+	out := make([]string, maxInt(len(left), maxInt(len(mid), len(right))))
+	cell := func(col []string, i int) string {
+		if i < len(col) {
+			return col[i]
 		}
+		return ""
+	}
+	gap := strings.Repeat(" ", vabColGap)
+	for i := range out {
+		out[i] = padCells(cell(left, i), partsW) + gap + padCells(cell(mid, i), vehW)
+		if beside {
+			out[i] += gap + cell(right, i)
+		}
+	}
+	return out
+}
+
+// renderPalette is the part list, w wide and at most rows tall, on the shared
+// list: a kind glyph (colored, the shared legend, ADR 0030 §6) and the name
+// plus, for fuelled parts, the chemistry in text (#597); full stats live in
+// Inspect. Its cursor is bright only while the column has focus.
+func (v *VAB) renderPalette(w, rows int) []string {
+	if len(v.palette) == 0 {
+		msg := "(catalog parts only)"
+		if v.find != "" {
+			msg = fmt.Sprintf("(no part matches %q)", v.find)
+		}
+		var out []string
+		for _, ln := range wrapText(msg, w-2) {
+			out = append(out, "  "+v.theme.Dim.Render(ln))
+		}
+		return out
+	}
+	lit := v.focus == focusPalette && (v.mode == vabModeBuild || v.mode == vabModeFind)
+	var list []listRow
+	cursor := 0
+	lastKind := "\x00"
+	for i, it := range v.palette {
+		kind, label := v.paletteItemLabel(it)
+		if kind != lastKind {
+			list = append(list, listRow{head: true, text: "· " + kind + " ·"})
+			lastKind = kind
+		}
+		glyph, room := "", w-2
 		if it.isComponent {
-			// #597: the chemistry is named in text; the glyph hue is the
-			// kind colour and two chemistries sit in near-identical yellows.
 			if ft := v.comps[it.id].FuelType; ft != "" {
 				label += " · " + ft
 			}
+			glyph, room = v.componentGlyph(it.id), w-4
+			if i != v.paletteIdx || !lit { // the bright row is one colour
+				glyph = v.componentStyle(it.id).Render(glyph)
+			}
+			glyph += " "
 		}
-		label = truncWidth(label, w-5)
-		marker := "  "
-		var styled string
-		switch {
-		case i == v.paletteIdx && v.focus == focusPalette:
-			marker = v.theme.Primary.Render("▸") + " "
-			styled = v.theme.Warning.Render(label)
-		case i == v.paletteIdx:
-			marker = v.theme.Primary.Render("▸") + " "
-			styled = v.theme.Primary.Render(label)
-		default:
-			styled = label // readable default foreground, not the disabled grey (#500)
+		if i == v.paletteIdx {
+			cursor = len(list)
 		}
-		lines = append(lines, marker+glyph+styled)
+		list = append(list, listRow{text: glyph + truncWidth(label, room), unlit: !lit})
 	}
-	return lines
+	return renderList(v.theme, list, cursor, rows)
 }
 
-// renderInspector is the INSPECT box (a formBox, the same rounded box every
-// form uses) describing the item
-// under the cursor of the FOCUSED column: the palette item, or the vehicle
-// row (component group or stage) when the vehicle column has focus (#501,
-// ADR 0030 §7).
+// renderInspector is the Inspect block, w wide, describing the item under the
+// cursor of the FOCUSED column: the palette item, or the vehicle row
+// (component group or stage) when the vehicle column has focus (#501, ADR 0030
+// §7). Text wraps.
 func (v *VAB) renderInspector(w int) []string {
 	if w < 12 {
 		return nil
 	}
-	inner := w - 2 // inside the box borders
+	inner := w - 2 // the block's indent
 	var body []string
-	add := func(s string) { body = append(body, s) }
-	addText := func(text string) { add(truncWidth(text, inner)) }
+	add := func(s string) { body = append(body, "  "+s) }
+	addText := func(text string) {
+		for _, ln := range wrapText(text, inner) {
+			add(ln)
+		}
+	}
 
 	switch {
 	case v.focus == focusStack && v.inspectStackRow(inner, add, addText):
@@ -778,24 +976,22 @@ func (v *VAB) renderInspector(w int) []string {
 			v.inspectSubassembly(it.subassemblyID, add, addText)
 		} else if it.isComponent {
 			v.inspectComponent(it.id, inner, add, addText)
-			add(v.inspectAddLine(inner))
+			v.inspectAddLine(add, addText)
 		} else if m, ok := spacecraft.StageCatalog[it.id]; ok {
-			add(v.theme.Primary.Render(truncWidth(partDisplayName(it.id), inner)))
+			addText(partDisplayName(it.id))
 			tier := "catalog part · " + m.Tier
 			if f := spacecraft.PartFleet(it.id); f != "" {
 				tier += " · " + f + " fleet"
 			}
 			addText(tier)
-			if m.Description != "" {
-				addText(m.Description)
-			}
+			addText(m.Description)
 			addText("adds as a new opaque stage above the cursor")
 		} else {
-			add(v.theme.Primary.Render(truncWidth(it.id, inner)))
+			addText(it.id)
 		}
 	}
 
-	return formBox(v.theme, "INSPECT", body, w)
+	return append([]string{v.theme.Dim.Render("Inspect")}, body...)
 }
 
 // inspectSubassembly describes a palette subassembly: its role and stage
@@ -803,7 +999,7 @@ func (v *VAB) renderInspector(w int) []string {
 func (v *VAB) inspectSubassembly(id string, add func(string), addText func(string)) {
 	sa, ok := v.subByID[id]
 	if !ok {
-		add(v.theme.Primary.Render(id))
+		addText(id)
 		return
 	}
 	block := subassemblyStages(sa)
@@ -817,7 +1013,7 @@ func (v *VAB) inspectSubassembly(id string, add func(string), addText func(strin
 		rcs = rcs || stages[i].RCSThrust > 0
 		burns = burns || stages[i].Thrust > 0
 	}
-	add(v.theme.Primary.Render(sa.Name()))
+	addText(sa.Name())
 	addText(sa.Role() + " · " + stageCount(len(block)))
 	switch {
 	case burns:
@@ -833,7 +1029,13 @@ func (v *VAB) inspectSubassembly(id string, add func(string), addText func(strin
 // inspectComponent writes the component's name line, stats and description.
 func (v *VAB) inspectComponent(id string, inner int, add func(string), addText func(string)) {
 	c := v.comps[id]
-	add(v.componentStyle(id).Render(v.componentGlyph(id)) + " " + v.theme.Primary.Render(truncWidth(v.compName(c), inner-2)))
+	for i, ln := range wrapText(v.compName(c), inner-2) {
+		lead := "  "
+		if i == 0 {
+			lead = v.componentStyle(id).Render(v.componentGlyph(id)) + " "
+		}
+		add(lead + ln)
+	}
 	switch c.Kind {
 	case spacecraft.ComponentEngine:
 		addText(fmt.Sprintf("engine · %s", c.FuelType))
@@ -852,9 +1054,7 @@ func (v *VAB) inspectComponent(id string, inner int, add func(string), addText f
 	default:
 		addText(fmt.Sprintf("structure · dry %.0f kg", c.DryMassKg))
 	}
-	for _, ln := range wrapText(c.Description, inner) {
-		add(ln)
-	}
+	addText(c.Description)
 }
 
 // inspectStackRow describes the vehicle row under the stack cursor; false when
@@ -867,10 +1067,12 @@ func (v *VAB) inspectStackRow(inner int, add func(string), addText func(string))
 	if r.isHeader() {
 		i := r.stageIdx
 		stats := v.Stats()
-		add(v.theme.Primary.Render(truncWidth(fmt.Sprintf("Stage S%d", i+1), inner)))
-		addText(v.stageLabel(v.stages[i]))
+		parts := []string{fmt.Sprintf("Stage S%d", i+1), v.stageLabel(v.stages[i])}
 		if i < len(stats.StageDV) {
-			addText(fmt.Sprintf("Δv %.0f m/s", stats.StageDV[i]))
+			parts = append(parts, fmt.Sprintf("Δv %.0f m/s", stats.StageDV[i]))
+		}
+		for _, ln := range packLines(parts, " · ", inner) {
+			addText(ln)
 		}
 		if v.resolveStage(v.stages[i]).HasPort() {
 			addText("port: nose") // ADR 0056 decision 7
@@ -889,7 +1091,7 @@ func (v *VAB) inspectStackRow(inner int, add func(string), addText func(string))
 	}
 	g := groups[r.group]
 	if g.placeholder {
-		add(v.theme.Primary.Render(truncWidth(g.kind+": empty slot", inner)))
+		addText(g.kind + ": empty slot")
 		addText(fmt.Sprintf("[←/→] picks %s %s for S%d", aOrAn(g.kind), g.kind, r.stageIdx+1))
 		return true
 	}
@@ -904,19 +1106,24 @@ func (v *VAB) inspectStackRow(inner int, add func(string), addText func(string))
 
 // inspectAddLine previews where the selected palette item would land and
 // whether it is fuel-compatible with the active stage.
-func (v *VAB) inspectAddLine(w int) string {
+func (v *VAB) inspectAddLine(add, addText func(string)) {
 	it := v.palette[v.paletteIdx]
 	if len(v.stages) == 0 {
-		return truncWidth("adds to a new stage", w)
+		addText("adds to a new stage")
+		return
 	}
 	i := clampI(v.stageIdx, 0, len(v.stages)-1)
 	if v.stages[i].isCatalog() {
-		return truncWidth("starts a new stage (block is opaque)", w)
+		addText("starts a new stage (block is opaque)")
+		return
 	}
 	if warn := v.fuelConflict(v.stages[i].components, it.id); warn != "" {
-		return v.theme.Warning.Render(truncWidth("✗ "+warn, w))
+		for _, ln := range wrapText("✗ "+warn, vabPartsMinW-2) {
+			add(v.theme.Warning.Render(ln))
+		}
+		return
 	}
-	return truncWidth(fmt.Sprintf("adds to S%d", i+1), w)
+	addText(fmt.Sprintf("adds to S%d", i+1))
 }
 
 // partDisplayName is a catalog part's name, followed by its ID in brackets
@@ -960,58 +1167,84 @@ func (v *VAB) paletteItemLabel(it vabPaletteItem) (kind, label string) {
 	return c.Kind, v.compName(c)
 }
 
-// renderVehicleColumn is the right column: the stats strip and the glyph
-// vehicle view — stage headers with their kind-folded component groups, seam
-// and decouple markers, and soft-validation warnings (ADR 0030 §1-§4).
+// seamLine marks a payload seam between two stages.
+const seamLine = "── payload seam ([Y] deploys, [U] undocks) ──"
+
+// wrapUnder wraps text to w cells after lead, later lines indented to it.
+func wrapUnder(lead, text string, w int) []string {
+	indent := strings.Repeat(" ", lipgloss.Width(lead))
+	if lipgloss.Width(lead+text) <= w {
+		return []string{lead + text}
+	}
+	lines := wrapText(text, w-len(indent))
+	for i := range lines {
+		if i == 0 {
+			lines[i] = lead + lines[i]
+		} else {
+			lines[i] = indent + lines[i]
+		}
+	}
+	return lines
+}
+
+// renderVehicleColumn is the middle column: the tank hint, the glyph vehicle
+// view (stage headers with their kind-folded component groups, seam and
+// decouple markers) and the soft-validation warnings (ADR 0030 §1-§4), at most
+// h rows (0: all).
 func (v *VAB) renderVehicleColumn(w, h int) []string {
 	var lines []string
-	stages := v.resolvedStages()
-	stats := v.statsOf(stages)
-	lines = append(lines, v.theme.Primary.Render(truncWidth(v.targetReadout(stats), w)))
-	if hint := v.tankHint(); hint != "" {
-		lines = append(lines, v.theme.Warning.Render(truncWidth("  ↳ "+hint, w)))
+	warning := func(lead, text string) {
+		for _, ln := range wrapUnder(lead, text, w) {
+			lines = append(lines, v.theme.Warning.Render(ln))
+		}
 	}
-	lines = append(lines, "")
+	stats := v.statsOf(v.resolvedStages())
+	if hint := v.tankHint(); hint != "" {
+		warning("  ↳ ", hint)
+	}
 	if len(v.stages) == 0 {
-		lines = append(lines, v.theme.Dim.Render("(empty: [n] new stage · [tab] palette · [a] add)"))
+		for _, ln := range wrapText("(empty: [n] new stage · [tab] palette · [a] add)", w) {
+			lines = append(lines, v.theme.Dim.Render(ln))
+		}
 		return lines
 	}
 	rows := v.stackRows()
-	var body []string     // scrollable rows; cursorLine indexes the cursor's row
+	var body []string     // scrollable lines; cursorLine indexes the cursor's row
 	var blockStart []bool // parallel to body: true where a stage block begins (dock seam or header)
-	push := func(line string, starts bool) {
-		body = append(body, line)
-		blockStart = append(blockStart, starts)
+	push := func(starts bool, ls ...string) {
+		for i, ln := range ls {
+			body = append(body, ln)
+			blockStart = append(blockStart, starts && i == 0)
+		}
 	}
+	lit := v.focus == focusStack && v.mode == vabModeBuild
 	cursorLine := 0
 	for idx, r := range rows {
 		cursorOn := idx == v.stackCursor
-		sel := cursorOn && v.focus == focusStack
+		sel := cursorOn && lit
+		seamed := false
+		// A dock seam below the stage above (i+1) sits between it and this
+		// stage: render the divider just before this header (top-down).
+		if up := r.stageIdx + 1; r.isHeader() && up < len(v.stages) && v.stages[up].dockSeamBelow {
+			for i, ln := range wrapUnder("", seamLine, w) {
+				push(i == 0, v.theme.Warning.Render(ln))
+			}
+			seamed = true
+		}
 		if cursorOn {
 			cursorLine = len(body)
 		}
 		if r.isHeader() {
-			// A dock seam below the stage above (i+1) sits between it and this
-			// stage — render the divider just before this header (top-down).
-			if up := r.stageIdx + 1; up < len(v.stages) && v.stages[up].dockSeamBelow {
-				push(v.theme.Warning.Render(truncWidth("── payload seam ([Y] deploys, [U] undocks) ──", w)), true)
-				if cursorOn {
-					cursorLine = len(body) - 1
-				}
-				push(v.stageHeaderLine(r.stageIdx, stats, sel, cursorOn, w), false)
-			} else {
-				push(v.stageHeaderLine(r.stageIdx, stats, sel, cursorOn, w), true)
-			}
-		} else {
-			groups := v.rowGroups(r.stageIdx)
-			if r.group < len(groups) {
-				push(v.groupLine(groups[r.group], sel, cursorOn, w), false)
-			}
+			push(!seamed, v.stageHeaderLines(r.stageIdx, stats, sel, cursorOn, w)...)
+		} else if groups := v.rowGroups(r.stageIdx); r.group < len(groups) {
+			push(false, v.groupLines(groups[r.group], sel, cursorOn, w)...)
 		}
 	}
 	var tail []string
 	for _, warn := range v.Warnings() {
-		tail = append(tail, v.theme.Warning.Render(truncWidth("⚠ "+warn, w)))
+		for _, ln := range wrapUnder("⚠ ", warn, w) {
+			tail = append(tail, v.theme.Warning.Render(ln))
+		}
 	}
 	if h > 0 {
 		body = v.windowRows(body, blockStart, cursorLine, h-len(lines)-len(tail), w)
@@ -1081,9 +1314,9 @@ func btoi(b bool) int {
 	return 0
 }
 
-// stageHeaderLine renders one stage header: its number, fuel chemistry (or
-// catalog name), engine summary, per-stage Δv, and a fused-decouple marker.
-func (v *VAB) stageHeaderLine(i int, stats spacecraft.VehicleStats, sel, cursorOn bool, w int) string {
+// stageHeaderLines renders one stage header: its number, fuel chemistry (or
+// catalog name), engine summary, per-stage Δv, and its marks.
+func (v *VAB) stageHeaderLines(i int, stats spacecraft.VehicleStats, sel, cursorOn bool, w int) []string {
 	st := v.resolveStage(v.stages[i])
 	eng := "no engine"
 	if st.Thrust > 0 {
@@ -1111,50 +1344,67 @@ func (v *VAB) stageHeaderLine(i int, stats spacecraft.VehicleStats, sel, cursorO
 	if st.CargoHold {
 		tag += " · hold" // ADR 0057 decision 5.1: the stage can receive cargo
 	}
-	text := truncWidth(fmt.Sprintf("S%d  %s · %s · Δv %.0f%s", i+1, chem, eng, stats.StageDV[i], tag), w-2)
-	marker := "  "
-	switch {
-	case sel:
-		marker = v.theme.Primary.Render("▸") + " "
-		text = v.theme.Warning.Render(text)
-	case cursorOn:
-		marker = v.theme.Primary.Render("▸") + " "
-		text = v.theme.Primary.Render(text)
-	default:
-		text = v.theme.Primary.Render(text)
+	lines := wrapUnder(fmt.Sprintf("S%d  ", i+1), fmt.Sprintf("%s · %s · Δv %.0f%s", chem, eng, stats.StageDV[i], tag), w-2)
+	for n, ln := range lines {
+		marker := "  "
+		if n == 0 && cursorOn {
+			marker = "▸ "
+		}
+		switch {
+		case sel:
+			lines[n] = v.theme.Primary.Render(marker + ln)
+		case n == 0 && cursorOn:
+			lines[n] = v.theme.Dim.Render(marker) + ln
+		default:
+			lines[n] = marker + ln
+		}
 	}
-	return marker + text
+	return lines
 }
 
-// groupLine renders one kind-folded component group: a kind-colored glyph, the
+// groupLines renders one kind-folded component group: a kind-colored glyph, the
 // component name, and a ×N count when clustered (ADR 0030 §4).
-func (v *VAB) groupLine(g vabGroup, sel, cursorOn bool, w int) string {
+func (v *VAB) groupLines(g vabGroup, sel, cursorOn bool, w int) []string {
 	var glyph, name string
+	var style lipgloss.Style
 	if g.placeholder {
 		// "engine —" / "tank —": a dim prompt row ←/→ fills in (ADR 0032 §5).
-		glyph = v.theme.Dim.Render(glyphForKind(g.kind))
+		glyph, style = glyphForKind(g.kind), v.theme.Dim
 		name = g.kind + " —"
 	} else {
-		glyph = v.componentStyle(g.compID).Render(v.componentGlyph(g.compID))
+		glyph, style = v.componentGlyph(g.compID), v.componentStyle(g.compID)
 		name = v.compName(v.comps[g.compID])
 		if g.count > 1 {
 			name += fmt.Sprintf(" ×%d", g.count)
 		}
 	}
-	name = truncWidth(name, w-10)
-	marker := "    "
-	if cursorOn {
-		cur := "  " + v.theme.Primary.Render("▸") + " "
+	if sel {
+		name = "‹ " + name + " ›" // the one "left/right swaps this" mark (B11 / G9 Q5)
+	}
+	lines := wrapUnder("", name, w-6)
+	for n, ln := range lines {
+		lead := "      "
+		if n == 0 {
+			marker := "    "
+			if cursorOn {
+				marker = "  ▸ "
+			}
+			switch {
+			case sel:
+				lead = marker + glyph + " "
+			case cursorOn:
+				lead = v.theme.Dim.Render(marker) + style.Render(glyph) + " "
+			default:
+				lead = marker + style.Render(glyph) + " "
+			}
+		}
 		if sel {
-			marker = cur
-			// ‹ name › is the one "left/right swaps this" mark (B11 / G9 Q5).
-			name = v.theme.Warning.Render("‹ " + name + " ›")
+			lines[n] = v.theme.Primary.Render(lead + ln)
 		} else {
-			marker = cur
-			name = v.theme.Primary.Render(name)
+			lines[n] = lead + ln
 		}
 	}
-	return marker + glyph + " " + name
+	return lines
 }
 
 // truncWidth truncates plain (un-styled) text to a display width, appending an
@@ -1253,65 +1503,33 @@ func (v *VAB) stageLabel(vs vabStage) string {
 	return fmt.Sprintf("%d components", len(vs.components))
 }
 
-// vabModalBox puts a modal's lines in one titled box, centred-ish at the top
-// of the frame, with the legend on the bottom edge.
-func (v *VAB) vabModalBox(title string, lines []string, width, height int, legend string) string {
-	inner := width - 2*frameInset
-	return formFrame(v.theme, formBox(v.theme, title, lines, clampI(inner, 30, 100)), width, height, v.theme.Footer.Render(legend))
-}
-
-func (v *VAB) renderNaming(width, height int) string {
-	var lines []string
-	lines = append(lines, "  "+v.theme.Primary.Render("name: ")+v.theme.Warning.Render(v.name+"▏"))
-	lines = append(lines, "")
-	if v.flash != "" {
-		lines = append(lines, "  "+v.theme.Warning.Render(v.flash))
-		lines = append(lines, "")
-	}
-	// #501: show the vehicle being named, windowed to what the prompt leaves.
-	vehW := clampI(width-2*frameInset-4, 28, 96)
-	room := 0
-	if height > 0 {
-		room = maxInt(0, height-len(lines)-6)
-	}
-	if room >= 6 || height <= 0 {
-		for _, ln := range v.renderVehicleColumn(vehW, room) {
-			lines = append(lines, "  "+ln)
-		}
-	}
-	return v.vabModalBox("SAVE DESIGN", lines, width, height, "[enter] save · [esc] cancel")
-}
-
-// renderSavingSub is the SAVE SUBASSEMBLY card (ADR 0056 decision 4): the name,
-// the role, and the stages that will be saved with their marks.
+// renderSavingSub is the save-from-here-up page (ADR 0056 decision 4): the
+// name, the role, and the stages that will be saved with their marks.
 func (v *VAB) renderSavingSub(width, height int) string {
-	var lines []string
-	lines = append(lines, "  "+v.theme.Primary.Render("name: ")+v.theme.Warning.Render(v.subName+"▏"))
-	lines = append(lines, "  "+v.theme.Primary.Render("role: ")+v.theme.Warning.Render("‹ "+v.subRole+" ›")+v.theme.Dim.Render("   (←/→: payload or stage)"))
-	lines = append(lines, "")
 	run := v.stages[v.subFrom:]
 	mass := 0.0
 	for _, st := range v.resolvedStages()[v.subFrom:] {
 		mass += st.DryMass + st.FuelMass + st.MonopropMass
 	}
-	lines = append(lines, "  "+v.theme.Primary.Render(fmt.Sprintf("%s, from S%d up · %s", stageCount(len(run)), v.subFrom+1, massLabel(mass))))
-	if v.flash != "" {
-		lines = append(lines, "  "+v.theme.Warning.Render(v.flash))
+	facts := []string{
+		v.theme.Dim.Render(fmt.Sprintf("%s, from S%d up", stageCount(len(run)), v.subFrom+1)),
+		v.theme.Dim.Render(massLabel(mass)),
 	}
-	lines = append(lines, "")
-	room := 1 << 20
-	if height > 0 {
-		room = maxInt(0, height-len(lines)-6)
-	}
-	inner := clampI(width-2*frameInset-4, 28, 96)
-	preview := v.renderRangePreview(v.subFrom, inner)
-	if len(preview) > room {
-		preview = append(preview[:maxInt(0, room-1)], v.theme.Dim.Render("…"))
-	}
-	for _, ln := range preview {
-		lines = append(lines, "  "+ln)
-	}
-	return v.vabModalBox("SAVE SUBASSEMBLY", lines, width, height, "[enter] save · [esc] cancel")
+	keys := []keyHint{{"←/→", "payload or stage"}, {"enter", "save"}, {"esc", "cancel"}}
+	return v.page(width, height, v.TitleScreen(), facts, keys, func(rows int) []string {
+		lines := []string{
+			v.theme.Primary.Render("▸ name  ") + v.theme.Warning.Render(v.subName+"▏"),
+			"  role  ‹ " + v.subRole + " ›",
+			"",
+		}
+		room := maxInt(1, rows-len(lines))
+		preview := v.renderRangePreview(v.subFrom, clampI(width-2*pageMargin, 28, 72))
+		if len(preview) > room {
+			hidden := len(preview) - (room - 1)
+			preview = append(preview[:room-1], v.theme.Dim.Render(fmt.Sprintf("  ▼ %d more", hidden)))
+		}
+		return append(lines, preview...)
+	})
 }
 
 // renderRangePreview draws stages [from, top] top first, each header with its
@@ -1321,11 +1539,13 @@ func (v *VAB) renderRangePreview(from, w int) []string {
 	var out []string
 	for i := len(v.stages) - 1; i >= from; i-- {
 		if i+1 < len(v.stages) && v.stages[i+1].dockSeamBelow {
-			out = append(out, v.theme.Warning.Render(truncWidth("── payload seam ([Y] deploys, [U] undocks) ──", w)))
+			for _, ln := range wrapUnder("", seamLine, w) {
+				out = append(out, v.theme.Warning.Render(ln))
+			}
 		}
-		out = append(out, v.stageHeaderLine(i, stats, false, false, w))
+		out = append(out, v.stageHeaderLines(i, stats, false, false, w)...)
 		for _, g := range v.rowGroups(i) {
-			out = append(out, v.groupLine(g, false, false, w))
+			out = append(out, v.groupLines(g, false, false, w)...)
 		}
 	}
 	return out
@@ -1339,62 +1559,55 @@ func massLabel(kg float64) string {
 	return fmt.Sprintf("%.0f kg", kg)
 }
 
-// renderTarget is the Σ Δv target input modal (ADR 0032 §8).
-func (v *VAB) renderTarget(width, height int) string {
-	var lines []string
-	lines = append(lines, "  "+v.theme.Primary.Render("target Σ Δv (m/s): ")+v.theme.Warning.Render(v.targetInput+"▏"))
-	lines = append(lines, "")
-	lines = append(lines, "  "+v.theme.Dim.Render(fmt.Sprintf("current Σ Δv: %.0f m/s", v.Stats().TotalDV)))
-	if v.flash != "" {
-		lines = append(lines, "", "  "+v.theme.Warning.Render(v.flash))
-	}
-	return v.vabModalBox("Σ Δv TARGET", lines, width, height, "[enter] set · [empty ⏎] clear · [esc] cancel")
-}
-
+// renderLoad is the Load design page: the designs, the player's
+// subassemblies and the built-ins on the shared list, with `/` find.
 func (v *VAB) renderLoad(width, height int) string {
-	var lines []string
-	cursorLine := 0
-	row := func(i int, text string) {
-		marker := "  "
-		if i == v.loadIdx {
-			marker = v.theme.Primary.Render("▸") + " "
-			text = v.theme.Warning.Render(text)
-			cursorLine = len(lines)
-		} else {
-			text = v.theme.Dim.Render(text)
+	var rows []listRow
+	cursor := -1
+	shown := v.loadShown()
+	i := 0 // index over all three groups
+	group := func(heading, empty string, n int, text func(int) string) {
+		start := len(rows)
+		rows = append(rows, listRow{head: true, text: heading})
+		if n == 0 && !v.loadFind.on {
+			rows = append(rows, listRow{head: true, text: "  " + empty})
 		}
-		lines = append(lines, "  "+marker+text)
+		for j := range n {
+			if slices.Contains(shown, i) {
+				if i == v.loadIdx {
+					cursor = len(rows)
+				}
+				rows = append(rows, listRow{text: text(j)})
+			}
+			i++
+		}
+		if v.loadFind.on && len(rows) == start+1 {
+			rows = rows[:start] // no match in this group
+		}
 	}
-	lines = append(lines, "  "+v.theme.Primary.Render("YOUR DESIGNS"))
-	if len(v.designs) == 0 {
-		lines = append(lines, "  "+v.theme.Dim.Render("  (no saved designs yet)"))
+	group("YOUR DESIGNS", "(no saved designs yet)", len(v.designs), func(j int) string {
+		return fmt.Sprintf("%s  (%s)", v.designs[j].Name(), stageCount(len(v.designs[j].Loadout.Parts)))
+	})
+	group("SUBASSEMBLIES", "(none saved yet)", len(v.userSubs), func(j int) string {
+		sa := v.userSubs[j]
+		return fmt.Sprintf("%s  (%s · %s)", sa.Name(), sa.Role(), stageCount(len(sa.Loadout.Parts)))
+	})
+	group("BUILT IN", "(none)", len(v.builtIns), func(j int) string {
+		return fmt.Sprintf("%s  (%s)", v.builtIns[j].Name(), stageCount(len(v.builtIns[j].Loadout.Parts)))
+	})
+
+	title := v.TitleScreen()
+	keys := []keyHint{{"↑/↓", "move"}, {"enter", "load"}, {"/", "find"}, {"x", "delete"}, {"esc", "back to the VAB"}}
+	if v.loadFind.on {
+		title += "   find: " + string(v.loadFind.text) + "▏"
+		keys = []keyHint{{"type", "a name"}, {"↑/↓", "move"}, {"enter", "load"}, {"esc", "clear"}}
 	}
-	for i, d := range v.designs {
-		row(i, fmt.Sprintf("%s  (%s)", d.Name(), stageCount(len(d.Loadout.Parts))))
-	}
-	lines = append(lines, "  "+v.theme.Primary.Render("SUBASSEMBLIES"))
-	if len(v.userSubs) == 0 {
-		lines = append(lines, "  "+v.theme.Dim.Render("  (none saved yet)"))
-	}
-	for i, sa := range v.userSubs {
-		row(len(v.designs)+i, fmt.Sprintf("%s  (%s · %s)", sa.Name(), sa.Role(), stageCount(len(sa.Loadout.Parts))))
-	}
-	lines = append(lines, "  "+v.theme.Primary.Render("BUILT IN"))
-	base := len(v.designs) + len(v.userSubs)
-	for i, d := range v.builtIns {
-		row(base+i, fmt.Sprintf("%s  (%s)", d.Name(), stageCount(len(d.Loadout.Parts))))
-	}
-	// The card has height-5 body rows (frame, box edges and title take the
-	// rest); the flash sits under the window, so it is reserved first.
-	var tail []string
-	if v.flash != "" {
-		tail = []string{"", "  " + v.theme.Warning.Render(v.flash)}
-	}
-	if height > 0 {
-		lines = v.windowRows(lines, nil, cursorLine, height-5-len(tail), clampI(width-2*frameInset, 30, 100)-2)
-	}
-	lines = append(lines, tail...)
-	return v.vabModalBox("LOAD DESIGN", lines, width, height, "[↑/↓] pick · [enter] load · [x] delete · [esc] back")
+	return v.page(width, height, title, nil, keys, func(room int) []string {
+		if len(shown) == 0 && v.loadFind.on {
+			return []string{"  " + v.theme.Dim.Render(fmt.Sprintf("(no design matches %q)", string(v.loadFind.text)))}
+		}
+		return renderList(v.theme, rows, cursor, room)
+	})
 }
 
 // stageCount is "1 stage" / "3 stages".

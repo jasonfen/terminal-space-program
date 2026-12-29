@@ -3,16 +3,22 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
 )
+
+// indexPage is the F1 index's fact line.
+const indexPage = "    20 pages"
 
 // GK Q3 (#589): F1 opens help from every screen, on that screen's own page,
 // and F1 or esc puts the player back exactly where they were: same screen,
 // same focus, any half-typed text kept. Everything runs through App.Update
-// and App.View() at 140x40; "exactly" is a byte-equal View.
+// and App.View().Content at 140x40; "exactly" is a byte-equal View.
 
 // typeText sends s one rune at a time, the way a terminal delivers typing.
 func typeText(a *App, s string) {
@@ -21,7 +27,7 @@ func typeText(a *App, s string) {
 	}
 }
 
-func f1() tea.KeyMsg { return keytest.Code(tea.KeyF1) }
+func f1() tea.KeyPressMsg { return keytest.Code(tea.KeyF1) }
 
 func helpTestApp(t *testing.T) *App {
 	t.Helper()
@@ -30,6 +36,8 @@ func helpTestApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	// Held still: the vessel's blink would otherwise change colour between two views.
+	a.orbitView.SetBlinkClock(func() time.Time { return time.UnixMilli(0) })
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	return a
 }
@@ -37,7 +45,7 @@ func helpTestApp(t *testing.T) *App {
 type helpScreenCase struct {
 	name   string
 	screen screenID
-	// page is the position-line prefix of the help page F1 must open on.
+	// page is the fact or title line of the help page F1 must open on.
 	page  string
 	setup func(t *testing.T) *App
 	// typed, when set, must be on screen before F1 and after the return.
@@ -46,37 +54,36 @@ type helpScreenCase struct {
 
 func helpScreenCases() []helpScreenCase {
 	return []helpScreenCase{
-		{"map", screenOrbit, "INDEX · ", helpTestApp, ""},
-		{"body info", screenBodyInfo, "INDEX · ", func(t *testing.T) *App {
+		{"map", screenOrbit, indexPage, helpTestApp, ""},
+		{"body info", screenBodyInfo, indexPage, func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "i")
 			return a
 		}, ""},
-		{"missions", screenMissions, "MISSIONS · ", func(t *testing.T) *App {
+		{"missions", screenMissions, "    MISSIONS ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "M")
 			return a
 		}, ""},
-		{"pause menu", screenMenu, "PAUSE MENU · ", func(t *testing.T) *App {
+		{"pause menu", screenMenu, "    PAUSE MENU ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			return a
 		}, ""},
-		{"spawn form on ALTITUDE", screenSpawn, "SPAWN FORM · ", func(t *testing.T) *App {
+		{"spawn form on ALTITUDE", screenSpawn, "    NEW VESSEL ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
-			for i := 0; i < 4; i++ {
-				a.Update(keytest.Code(tea.KeyTab))
-			}
+			press(a, "enter")
+			press(a, "down")
+			press(a, "down")
 			return a
 		}, ""},
-		{"spawn ALTITUDE box with a half-typed number", screenSpawn, "SPAWN FORM · ", func(t *testing.T) *App {
+		{"spawn ALTITUDE box with a half-typed number", screenSpawn, "    NEW VESSEL ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
-			for i := 0; i < 4; i++ {
-				a.Update(keytest.Code(tea.KeyTab))
-			}
 			press(a, "enter")
+			press(a, "down")
+			press(a, "down")
 			press(a, "7")
 			press(a, "7")
 			press(a, "7")
@@ -85,13 +92,13 @@ func helpScreenCases() []helpScreenCase {
 			}
 			return a
 		}, "777"},
-		{"VAB", screenVAB, "VEHICLE ASSEMBLY · ", func(t *testing.T) *App {
+		{"VAB", screenVAB, "    VEHICLE ASSEMBLY ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			press(a, "b")
 			return a
 		}, ""},
-		{"VAB name box with a half-typed name", screenVAB, "VEHICLE ASSEMBLY · ", func(t *testing.T) *App {
+		{"VAB name box with a half-typed name", screenVAB, "    VEHICLE ASSEMBLY ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			press(a, "b")
@@ -100,8 +107,8 @@ func helpScreenCases() []helpScreenCase {
 			typeText(a, "zq")
 			return a
 		}, "zq"},
-		{"roster", screenSession, "MULTIPLAYER · ", func(t *testing.T) *App { return rosterApp(t) }, ""},
-		{"roster invite box with a half-typed handle", screenSession, "MULTIPLAYER · ", func(t *testing.T) *App {
+		{"roster", screenSession, "    MULTIPLAYER ", func(t *testing.T) *App { return rosterApp(t) }, ""},
+		{"roster invite box with a half-typed handle", screenSession, "    MULTIPLAYER ", func(t *testing.T) *App {
 			a := rosterApp(t)
 			press(a, "i")
 			typeText(a, "zq")
@@ -110,12 +117,12 @@ func helpScreenCases() []helpScreenCase {
 			}
 			return a
 		}, "zq"},
-		{"maneuver planner", screenManeuver, "PLAN BURNS · ", func(t *testing.T) *App {
+		{"maneuver planner", screenManeuver, "    MANEUVER PLANNING ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "m")
 			return a
 		}, ""},
-		{"maneuver planner dv box with a half-typed number", screenManeuver, "PLAN BURNS · ", func(t *testing.T) *App {
+		{"maneuver planner dv box with a half-typed number", screenManeuver, "    MANEUVER PLANNING ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "m")
 			for i := 0; i < 2 && !a.maneuver.TextFieldFocused(); i++ {
@@ -129,21 +136,21 @@ func helpScreenCases() []helpScreenCase {
 			press(a, "9")
 			return a
 		}, "429"},
-		{"porkchop", screenPorkchop, "PLAN BURNS · ", func(t *testing.T) *App {
+		{"porkchop", screenPorkchop, "    MANEUVER PLANNING ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			a.world.SetTargetBody(bodyIdx(t, a, "venus"))
-			press(a, "P")
+			pressPlan(a, 'p')
 			if a.active != screenPorkchop {
 				t.Fatalf("setup: P did not open the porkchop (active=%v)", a.active)
 			}
 			return a
 		}, ""},
-		{"saves list", screenSaves, "SAVES · ", func(t *testing.T) *App {
+		{"saves list", screenSaves, "    SAVES ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			openSavesVia(t, a, "l")
 			return a
 		}, ""},
-		{"saves name box with a half-typed name", screenSaves, "SAVES · ", func(t *testing.T) *App {
+		{"saves name box with a half-typed name", screenSaves, "    SAVES ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			openSavesVia(t, a, "s")
 			press(a, "enter") // New save... row opens the name box
@@ -153,16 +160,15 @@ func helpScreenCases() []helpScreenCase {
 			typeText(a, "zq")
 			return a
 		}, "zq"},
-		{"settings", screenSettings, "PAUSE MENU · ", func(t *testing.T) *App {
+		{"settings", screenSettings, "    PAUSE MENU ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "esc")
 			press(a, "t")
 			return a
 		}, ""},
-		{"keyboard layout", screenControls, "PAUSE MENU · ", func(t *testing.T) *App {
+		{"start menu", screenStart, "    PAUSE MENU", func(t *testing.T) *App {
 			a := helpTestApp(t)
-			press(a, "esc")
-			press(a, "k")
+			a.ShowStartMenu()
 			return a
 		}, ""},
 	}
@@ -176,7 +182,7 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if a.active != c.screen {
 					t.Fatalf("setup: active = %v, want %v", a.active, c.screen)
 				}
-				before := a.View()
+				before := a.View().Content
 				if c.typed != "" && !strings.Contains(before, c.typed) {
 					t.Fatalf("setup: %q is not on screen before F1", c.typed)
 				}
@@ -186,7 +192,7 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if a.active != screenHelp {
 					t.Fatalf("F1 left the player on screen %v, want help", a.active)
 				}
-				if v := a.View(); !strings.Contains(v, c.page) {
+				if v := ansi.Strip(a.View().Content); !strings.Contains(v, c.page) {
 					t.Fatalf("help did not open on %q:\n%s", c.page, v)
 				}
 
@@ -201,10 +207,10 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 				if a.fromMenu != fromMenu {
 					t.Errorf("fromMenu changed %v -> %v across help", fromMenu, a.fromMenu)
 				}
-				if after := a.View(); after != before {
+				if after := a.View().Content; after != before {
 					t.Errorf("%s did not restore the screen exactly:\n--- before\n%s\n--- after\n%s", closer, before, after)
 				}
-				if c.typed != "" && !strings.Contains(a.View(), c.typed) {
+				if c.typed != "" && !strings.Contains(a.View().Content, c.typed) {
 					t.Errorf("typed text %q was thrown away", c.typed)
 				}
 			})
@@ -217,10 +223,9 @@ func TestF1OpensOnTheScreensOwnPageAndReturnsInPlace(t *testing.T) {
 func TestF1KeepsTheSpawnBoxLive(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "n")
-	for i := 0; i < 4; i++ {
-		a.Update(keytest.Code(tea.KeyTab))
-	}
 	press(a, "enter")
+	press(a, "down")
+	press(a, "down")
 	press(a, "6")
 	press(a, "6")
 	press(a, "6")
@@ -275,8 +280,8 @@ func TestQuestionMarkStaysATypedCharacterInNameBoxes(t *testing.T) {
 			if !c.in(a) {
 				t.Fatalf("? took the player out of the box (active=%v)", a.active)
 			}
-			if !strings.Contains(a.View(), "zq?") {
-				t.Errorf("? was not typed into the box:\n%s", a.View())
+			if !strings.Contains(a.View().Content, "zq?") {
+				t.Errorf("? was not typed into the box:\n%s", a.View().Content)
 			}
 			// Only F1 gets out, and it comes straight back with the text.
 			a.Update(f1())
@@ -284,7 +289,7 @@ func TestQuestionMarkStaysATypedCharacterInNameBoxes(t *testing.T) {
 				t.Fatalf("F1 did not open help from the box")
 			}
 			a.Update(f1())
-			if !strings.Contains(a.View(), "zq?") {
+			if !strings.Contains(a.View().Content, "zq?") {
 				t.Errorf("the typed name did not survive F1")
 			}
 		})
@@ -296,7 +301,46 @@ func TestQuestionMarkOpensHelpOnTheFormsPage(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "n")
 	press(a, "?")
-	if a.active != screenHelp || !strings.Contains(a.View(), "SPAWN FORM · ") {
+	if a.active != screenHelp || !strings.Contains(ansi.Strip(a.View().Content), "    NEW VESSEL ") {
 		t.Fatalf("? on the spawn form: active=%v", a.active)
+	}
+}
+
+// #1243: while the `/` find is open every key is text, and F1 from a form still
+// comes back to it with nothing lost.
+func TestF1FindTakesTextAndReturnsToTheForm(t *testing.T) {
+	a := helpTestApp(t)
+	a.layout = keylayout.QWERTZ
+	press(a, "n")
+	press(a, "enter")
+	press(a, "down")
+	press(a, "down")
+	press(a, "6")
+	a.Update(f1())
+	press(a, "/")
+	typeText(a, "z?`/1")
+	if v := ansi.Strip(a.View().Content); a.active != screenHelp || !strings.Contains(v, "find: z?`/1▏") {
+		t.Fatalf("keys in the find were acted on (active=%v):\n%s", a.active, v)
+	}
+	a.Update(f1())
+	if a.active != screenSpawn || !a.spawn.CapturingText() {
+		t.Fatalf("F1 from the find: active=%v", a.active)
+	}
+	a.Update(f1())
+	press(a, "/")
+	typeText(a, "esc")
+	for i, want := range []string{"[esc] results", "find: esc▏", "[esc / F1] back to where you were"} {
+		if i == 0 {
+			press(a, "enter")
+		} else {
+			press(a, "esc")
+		}
+		if v := ansi.Strip(a.View().Content); a.active != screenHelp || !strings.Contains(v, want) {
+			t.Fatalf("step %d lacks %q (active=%v):\n%s", i, want, a.active, v)
+		}
+	}
+	press(a, "esc")
+	if a.active != screenSpawn || !a.spawn.CapturingText() {
+		t.Fatalf("esc did not return to the form: active=%v", a.active)
 	}
 }

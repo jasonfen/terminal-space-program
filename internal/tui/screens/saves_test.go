@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/save"
 	"github.com/jasonfen/terminal-space-program/internal/tui/keytest"
@@ -64,7 +65,7 @@ func savesFixture() []save.SaveInfo {
 	}
 }
 
-func keyRunes(s string) tea.KeyMsg {
+func keyRunes(s string) tea.KeyPressMsg {
 	return keytest.Runes([]rune(s))
 }
 
@@ -131,16 +132,16 @@ func TestSavesSaveModeShowsNewRow(t *testing.T) {
 // day); Enter again commits a SavesActionSaveNew carrying it.
 func TestSavesSaveAsDefaultName(t *testing.T) {
 	sc := NewSavesScreen(savesTheme())
-	sc.Open(SavesModeSave, savesFixture(), "Kern Stack — 2000-03-14")
+	sc.Open(SavesModeSave, savesFixture(), "Kern Stack: 2000-03-14")
 
 	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionNone {
 		t.Fatalf("enter on New save row returned %v, want None (opens naming)", cmd.Kind)
 	}
-	if out := sc.Render(110, 40); !strings.Contains(out, "Kern Stack — 2000-03-14") {
+	if out := sc.Render(110, 40); !strings.Contains(out, "Kern Stack: 2000-03-14") {
 		t.Fatalf("naming input not prefilled with the default name\n%s", out)
 	}
 	cmd := sc.HandleKey(keyEnter)
-	if cmd.Kind != SavesActionSaveNew || cmd.Name != "Kern Stack — 2000-03-14" {
+	if cmd.Kind != SavesActionSaveNew || cmd.Name != "Kern Stack: 2000-03-14" {
 		t.Fatalf("commit = %+v, want SaveNew with the default name", cmd)
 	}
 }
@@ -185,7 +186,6 @@ func TestSavesOverwriteTargetsSelectedFile(t *testing.T) {
 	if sc.ActiveCard() == nil || !strings.Contains(sc.ActiveCard().Render(), "Overwrite") {
 		t.Fatalf("no overwrite card raised")
 	}
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionOverwrite || cmd.ID != "save-1.json" {
 		t.Fatalf("confirm = %+v, want Overwrite of save-1.json (the selected file)", cmd)
@@ -258,7 +258,6 @@ func TestSavesLoadConfirmGate(t *testing.T) {
 		t.Fatalf("n returned %v, want None (back to browse)", cmd.Kind)
 	}
 	sc.HandleKey(keyEnter)
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionLoad || cmd.ID != "save-100.json" {
 		t.Fatalf("confirm = %+v, want Load save-100.json", cmd)
@@ -278,7 +277,6 @@ func TestSavesDeleteConfirm(t *testing.T) {
 	if sc.ActiveCard() == nil || !strings.Contains(sc.ActiveCard().Render(), "Delete") {
 		t.Fatalf("missing the delete card")
 	}
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionDelete || cmd.ID != "autosave-1.json" {
 		t.Fatalf("confirm = %+v, want Delete autosave-1.json", cmd)
@@ -317,7 +315,6 @@ func TestSavesUnreadableRowNotLoadable(t *testing.T) {
 	}
 	// Delete still works — the player can clear the bad file.
 	sc.HandleKey(keyRunes("d"))
-	sc.HandleKey(keyRunes("y"))
 	cmd := sc.HandleKey(keyRunes("y"))
 	if cmd.Kind != SavesActionDelete || cmd.ID != "save-newer.json" {
 		t.Fatalf("delete of unreadable = %+v, want Delete save-newer.json", cmd)
@@ -357,35 +354,6 @@ func TestSavesEscCancels(t *testing.T) {
 	if cmd := sc.HandleKey(keyEsc); cmd.Kind != SavesActionCancel {
 		t.Fatalf("esc in browse returned %v, want Cancel", cmd.Kind)
 	}
-}
-
-// TestSavesClickTargets — mouse path: clicking a row moves the cursor;
-// clicking the selected row activates it (same as Enter). A click on a
-// confirm card's rows is the App's (TestSavesCardClickAnswers).
-func TestSavesClickTargets(t *testing.T) {
-	sc := NewSavesScreen(savesTheme())
-	sc.Open(SavesModeLoad, savesFixture(), "default")
-	_ = sc.Render(110, 40) // populate click ranges
-
-	// Click the second row: selects it, no action yet.
-	btn := sc.rowBtns[1]
-	col := (btn.colStart + btn.colEnd) / 2
-	if cmd := sc.HandleClick(col+frameInset, btn.row+frameInset); cmd.Kind != SavesActionNone {
-		t.Fatalf("first row click returned %v, want None", cmd.Kind)
-	}
-	if sc.cursor != 1 {
-		t.Fatalf("cursor = %d after row click, want 1", sc.cursor)
-	}
-	// Click it again: activates (the load card opens).
-	_ = sc.Render(110, 40)
-	if cmd := sc.HandleClick(col+frameInset, btn.row+frameInset); cmd.Kind != SavesActionNone {
-		t.Fatalf("second row click returned %v, want None (confirm gate)", cmd.Kind)
-	}
-	if sc.state != savesStateConfirmLoad {
-		t.Fatalf("state = %v after activating row click, want confirm-load", sc.state)
-	}
-	// [Back] is the App's Title Row button now (B11), covered by
-	// TestFormScreensWearTheSharedTitleRow in package tui.
 }
 
 // TestSavesPadCellDisplayWidth — finding 8. padCell measures cells by
@@ -429,7 +397,7 @@ func TestSavesRenderNeverExceedsHeight(t *testing.T) {
 	}
 	sc := NewSavesScreen(savesTheme())
 	sc.Open(SavesModeLoad, entries, "default")
-	for _, h := range []int{5, 6, 7, 8, 10} {
+	for _, h := range []int{8, 9, 10, 12} {
 		out := sc.Render(80, h)
 		if lines := strings.Count(out, "\n") + 1; lines > h {
 			t.Errorf("Render(_, %d) = %d lines, want <= %d\n%s", h, lines, h, out)
@@ -440,7 +408,7 @@ func TestSavesRenderNeverExceedsHeight(t *testing.T) {
 // TestSavesListWindowsToHeight — finding 7. A list taller than the height
 // budget renders only a cursor-centred window (so the title/header never
 // scroll off the top of the alt-screen), with "more" indicators; the
-// cursor row stays visible and off-window rows record no click target.
+// cursor row stays visible.
 func TestSavesListWindowsToHeight(t *testing.T) {
 	var entries []save.SaveInfo
 	for i := 0; i < 20; i++ {
@@ -468,13 +436,6 @@ func TestSavesListWindowsToHeight(t *testing.T) {
 	}
 	if !strings.Contains(out, "more") {
 		t.Errorf("no ↑/↓ more indicator rendered\n%s", out)
-	}
-	// Off-window rows carry no click target; the cursor row does.
-	if sc.rowBtns[0].set {
-		t.Error("off-window row 0 recorded a click target — clicks would misfire")
-	}
-	if !sc.rowBtns[10].set {
-		t.Error("cursor row 10 has no click target")
 	}
 }
 
@@ -540,5 +501,147 @@ func TestSaveDisplayNamesMatchBrowser(t *testing.T) {
 	}
 	if got := SaveDisplayNames(infos)[2]; got != "[AUTOSAVE 2]" {
 		t.Errorf("second autosave = %q", got)
+	}
+}
+
+// plainPage is a render without its colours.
+func plainPage(s string) string { return ansi.Strip(s) }
+
+// TestSavesOpenPage (ADR 0082): no border, the clock top right, the fact line,
+// the key line last and naming only what works on the highlighted row, and the
+// highlighted row wholly in the primary colour.
+func TestSavesOpenPage(t *testing.T) {
+	th := plainThemeColored()
+	th.Primary = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
+	sc := NewSavesScreen(th)
+	sc.Head = PageHead{Clock: "2000-02-24  warp 1x", Status: "a status", Back: "menu"}
+	sc.Open(SavesModeLoad, savesFixture(), "default")
+	out := sc.Render(140, 40)
+	rows := strings.Split(plainPage(out), "\n")
+	if len(rows) != 40 {
+		t.Fatalf("%d rows, want 40", len(rows))
+	}
+	if strings.ContainsAny(plainPage(out), "╭│╰") {
+		t.Errorf("an open page has no border:\n%s", out)
+	}
+	for i, want := range map[int]string{
+		1:  "    Load a game",
+		2:  "    3 saves",
+		4:  "      NAME                          SAVED",
+		5:  "    ▸ Apollo run",
+		37: "    a status",
+		39: "    [↑/↓] move · [enter] load · [/] find · [r] rename · [d] delete · [esc] menu",
+	} {
+		if !strings.HasPrefix(rows[i], want) {
+			t.Errorf("row %d = %q, want prefix %q", i, rows[i], want)
+		}
+	}
+	if !strings.HasSuffix(rows[1], "warp 1x") || lipgloss.Width(rows[1]) != 136 {
+		t.Errorf("clock not at the right margin: %q", rows[1])
+	}
+	first := strings.Split(out, "\n")[5]
+	if !strings.Contains(first, th.Primary.Render("▸ "+strings.TrimSpace(plainPage(first))[len("▸ "):])) {
+		t.Errorf("the highlighted row is not one primary run: %q", first)
+	}
+	// The autosave row cannot be renamed, so the key line does not offer it.
+	sc.HandleKey(keyDown)
+	if line := strings.Split(plainPage(sc.Render(140, 40)), "\n")[39]; strings.Contains(line, "rename") {
+		t.Errorf("autosave row offers rename: %q", line)
+	}
+}
+
+// TestSavesFind: `/` keeps the rows whose name or vessel contains the text,
+// capitals ignored; enter acts on the match and esc restores the list with the
+// cursor still on it.
+func TestSavesFind(t *testing.T) {
+	sc := NewSavesScreen(savesTheme())
+	sc.Open(SavesModeSave, savesFixture(), "default")
+	sc.HandleKey(keyRunes("/"))
+	if !sc.CapturingText() {
+		t.Fatal("find does not capture text")
+	}
+	for _, r := range "PROBE" { // a vessel name, on the autosave row
+		sc.HandleKey(keyRunes(string(r)))
+	}
+	out := plainPage(sc.Render(140, 40))
+	for _, want := range []string{"find: PROBE▏", "1 of 3 saves", "▸ [AUTOSAVE 1]", "[type] a name or vessel · [esc] clear"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("find page lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "Apollo run") || strings.Contains(out, "New save") {
+		t.Errorf("find kept a row that does not match:\n%s", out)
+	}
+	sc.HandleKey(keyRunes("d")) // a letter here, not delete
+	if out := plainPage(sc.Render(140, 40)); sc.ActiveCard() != nil || !strings.Contains(out, `(no save matches "PROBEd")`) || !strings.Contains(out, "0 of 3 saves") {
+		t.Errorf("no-match find:\n%s", out)
+	}
+	sc.HandleKey(keytest.Code(tea.KeyBackspace))
+	if cmd := sc.HandleKey(keyEsc); cmd.Kind != SavesActionNone || sc.CapturingText() {
+		t.Fatalf("esc on a find = %+v, want only the find cleared", cmd)
+	}
+	if info, ok := sc.entryAt(sc.cursor); !ok || info.ID != "autosave-1.json" {
+		t.Errorf("cursor left the found save: %+v", info)
+	}
+	// Name matches too, and enter asks to load it.
+	sc.Open(SavesModeLoad, savesFixture(), "default")
+	sc.HandleKey(keyRunes("/"))
+	sc.HandleKey(keyRunes("o"))
+	sc.HandleKey(keyRunes("l"))
+	sc.HandleKey(keyEnter)
+	if sc.ActiveCard() == nil || !strings.Contains(sc.ActiveCard().Render(), "Apollo run") {
+		t.Errorf("enter on a match raised no load card for it")
+	}
+}
+
+// TestSavesTakenName: a new save under a taken name asks to overwrite that
+// file, and the way out returns to the name box; a rename onto it stays put.
+func TestSavesTakenName(t *testing.T) {
+	sc := NewSavesScreen(savesTheme())
+	sc.Open(SavesModeSave, savesFixture(), "Apollo run")
+	sc.HandleKey(keyEnter)
+	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionNone || sc.ActiveCard() == nil {
+		t.Fatalf("taken name: got %+v, card %v; want the overwrite card", cmd, sc.ActiveCard())
+	}
+	sc.HandleKey(keyRunes("n"))
+	if sc.state != savesStateNameNew || sc.input.Value() != "Apollo run" {
+		t.Fatalf("way out: state %v, box %q; want the name box as typed", sc.state, sc.input.Value())
+	}
+	sc.HandleKey(keyEnter)
+	if cmd := sc.HandleKey(keyRunes("y")); cmd.Kind != SavesActionOverwrite || cmd.ID != "save-100.json" {
+		t.Fatalf("yes = %+v, want Overwrite of save-100.json", cmd)
+	}
+
+	entries := savesFixture()
+	entries[2].Meta.Name = "Other"
+	sc.Open(SavesModeLoad, entries, "")
+	sc.HandleKey(keyRunes("r"))
+	sc.input.SetValue("Other")
+	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionNone || !strings.Contains(sc.Render(140, 40), "name taken") {
+		t.Fatalf("rename onto a taken name = %+v, want it refused and said", cmd)
+	}
+	sc.input.SetValue("Apollo run") // its own name is free
+	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionRename {
+		t.Fatalf("rename to its own name = %+v, want Rename", cmd)
+	}
+}
+
+// TestSavesNewRowStandsOut: New save is styled apart, cursor on it or not, and
+// its name is typed in its place, in the same style.
+func TestSavesNewRowStandsOut(t *testing.T) {
+	sc := NewSavesScreen(savesTheme())
+	sc.Open(SavesModeSave, savesFixture(), "x")
+	want := actionStyle.Render("New save")
+	for _, on := range []string{"on it", "off it"} {
+		if !strings.Contains(sc.Render(140, 40), want) || want == "New save" {
+			t.Errorf("cursor %s: New save is not in the action style", on)
+		}
+		sc.HandleKey(keyDown)
+	}
+	sc.Open(SavesModeSave, savesFixture(), "Moon trip")
+	sc.HandleKey(keyEnter)
+	out := sc.Render(140, 40)
+	if !strings.Contains(out, "▸ "+actionStyle.Render("Moon trip")) || strings.Contains(out, "New save") {
+		t.Errorf("the name is not typed in the New save row's place\n%s", out)
 	}
 }

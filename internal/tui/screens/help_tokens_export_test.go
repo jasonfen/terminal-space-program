@@ -21,7 +21,7 @@ var helpTokenConnectors = []string{" / ", " → "}
 func HelpKeyTokens() map[string]bool {
 	tokens := map[string]bool{}
 	for _, s := range helpSections {
-		for _, r := range s.rows {
+		for _, r := range s.rows() {
 			for _, tok := range splitHelpToken(r[0]) {
 				tokens[tok] = true
 			}
@@ -48,6 +48,9 @@ func splitHelpToken(cell string) []string {
 	var out []string
 	for _, p := range pieces {
 		p = strings.TrimSpace(p)
+		if len(p) > 1 {
+			p = strings.TrimSuffix(p, ":") // a readout key spells its HUD label
+		}
 		if p == "" {
 			continue
 		}

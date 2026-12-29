@@ -148,6 +148,9 @@ func ListSubassemblies() ([]Subassembly, []CatalogWarning) {
 	return subs, warnings
 }
 
+// SubassemblyFileExists is DesignFileExists for the player's subassemblies.
+func SubassemblyFileExists(id string) bool { return fileExists(SubassembliesDir(), id) }
+
 // SaveSubassembly writes a block to the player's store, overwriting any file
 // of the same ID.
 func SaveSubassembly(s Subassembly) error {
