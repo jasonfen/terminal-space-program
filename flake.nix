@@ -24,6 +24,8 @@
           ldflags = old.ldflags ++ [
             "-X github.com/jasonfen/terminal-space-program/internal/version.Commit=${self.shortRev or "dirty"}"
           ];
+          # nixpkgs says MIT until its package is at 1.0.
+          meta = old.meta // { license = nixpkgs.lib.licenses.agpl3Only; };
           # CI runs the test suite; an install should not.
           doCheck = false;
         });

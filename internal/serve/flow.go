@@ -103,7 +103,7 @@ func (m guestFlow) updateCode(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		code := string(m.input)
 		inv, err := m.store.Peek(code)
 		if err != nil {
-			m.errMsg = "unknown or already-used code — check with your host"
+			m.errMsg = "unknown or already-used code: check with your host"
 			m.input = nil
 			return m, nil
 		}
@@ -195,7 +195,7 @@ func (m guestFlow) viewString() string {
 			"    (JetBrains Mono, Fira Code, Menlo, and most Nerd Fonts work)",
 			"  · make sure your terminal advertises color: TERM=xterm-256color",
 			"",
-			"  Reconnect when ready — press any key to disconnect.",
+			"  Reconnect when ready: press any key to disconnect.",
 			"",
 		}, "\n")
 	}
@@ -203,7 +203,7 @@ func (m guestFlow) viewString() string {
 	case phaseCode:
 		lines := []string{
 			"",
-			"  TERMINAL SPACE PROGRAM — join session",
+			"  TERMINAL SPACE PROGRAM: join session",
 			"",
 			"  invite code: " + string(m.input) + "▌",
 			"",
@@ -216,7 +216,7 @@ func (m guestFlow) viewString() string {
 	case phaseHandle:
 		lines := []string{
 			"",
-			"  TERMINAL SPACE PROGRAM — join session",
+			"  TERMINAL SPACE PROGRAM: join session",
 			"",
 			"  your handle: " + string(m.input) + "▌",
 			"",
@@ -224,7 +224,7 @@ func (m guestFlow) viewString() string {
 		if m.errMsg != "" {
 			lines = append(lines, "  "+m.errMsg, "")
 		}
-		lines = append(lines, "  (edit if you like — enter to join, esc to disconnect)")
+		lines = append(lines, "  (edit if you like: enter to join, esc to disconnect)")
 		return strings.Join(lines, "\n")
 	}
 	// phaseCard — the terminal capability check (v0.27 S2): braille
@@ -235,7 +235,7 @@ func (m guestFlow) viewString() string {
 	}
 	return strings.Join([]string{
 		"",
-		"  TERMINAL SPACE PROGRAM — connection check",
+		"  TERMINAL SPACE PROGRAM: connection check",
 		"",
 		"  braille:  ⠁⠃⠇⡇⣇⣧⣷⣿⣷⣧⣇⡇⠇⠃⠁   (should be a smooth ramp of dots)",
 		"  colors:   " + strings.Join(swatches, " ") + "   (should be six distinct colors)",

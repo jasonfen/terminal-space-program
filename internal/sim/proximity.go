@@ -476,14 +476,14 @@ func (w *World) ProximityRefusal() string {
 	}
 	switch w.Target.Kind {
 	case TargetNone:
-		return "no target — [t] target menu to pick a vessel"
+		return "no target: [t] target menu to pick a vessel"
 	case TargetBody:
-		return "needs a VESSEL target, not a body — [t] target menu to pick a vessel"
+		return "needs a VESSEL target, not a body: [t] target menu to pick a vessel"
 	case TargetSite:
 		if s, ok := w.targetSite(); ok {
 			return "that site is on " + s.Body + ", not your primary"
 		}
-		return "that site no longer exists — [t] target menu"
+		return "that site no longer exists: [t] target menu"
 	}
 	if g, p, ok := w.ResolveTargetGhost(); ok && g.Landed {
 		return "target is parked on " + p.EnglishName + ", not your primary"

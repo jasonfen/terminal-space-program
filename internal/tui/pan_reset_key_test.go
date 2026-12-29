@@ -41,9 +41,9 @@ func TestGSnapsThePanBackAndKeepsFocus(t *testing.T) {
 	}
 }
 
-// alt+s (was alt+g until alt+g became the apsis warp, 2026-11-03): the
+// alt+v (was alt+g until alt+g became the apsis warp, 2026-11-03): the
 // camera on the whole system.
-func TestAltSFocusesTheWholeSystem(t *testing.T) {
+func TestAltVFocusesTheWholeSystem(t *testing.T) {
 	a, err := New(nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -52,7 +52,11 @@ func TestAltSFocusesTheWholeSystem(t *testing.T) {
 	a.active = screenOrbit
 	a.world.Focus = sim.Focus{Kind: sim.FocusCraft}
 	a.Update(keytest.Alt(keytest.Runes([]rune{'s'})))
+	if a.world.Focus.Kind != sim.FocusCraft {
+		t.Errorf("alt+s still moves the camera: %+v", a.world.Focus)
+	}
+	a.Update(keytest.Alt(keytest.Runes([]rune{'v'})))
 	if a.world.Focus.Kind != sim.FocusSystem {
-		t.Errorf("alt+s left Focus at %+v, want the whole system", a.world.Focus)
+		t.Errorf("alt+v left Focus at %+v, want the whole system", a.world.Focus)
 	}
 }

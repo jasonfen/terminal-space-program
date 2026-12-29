@@ -118,6 +118,7 @@ var helpSections = []helpSection{
 			{"alt+↑ / alt+↓", "heading trim 1° left / right (fine); PORT: 0.25°"},
 			{"alt", "the Alt key on Windows and Linux; Option on a Mac"},
 			{"alt on a Mac", "Ghostty on US layouts as-is, else macos-option-as-alt; Terminal.app: Option as Meta; iTerm2: Esc+"},
+			{"alt in Zellij", "Zellij takes alt+l, alt+f and the alt+arrows; its locked mode (ctrl+g) passes them on"},
 			{"planted burn", "ignores the pitch and heading trims: it flies its node's direction; manual burns and pulses keep them"},
 			{"|", "reset pitch trim and heading trim to 0 (PORT: the port-face trims; Site+ auto: the aim)"},
 		}},
@@ -154,7 +155,7 @@ var helpSections = []helpSection{
 		{"FOCUS, ZOOM AND PAN", [][2]string{
 			{"f / F", "cycle camera focus forward / back (system → bodies → your vessel; exits spectate)"},
 			{"g", "snap a pan back onto what you follow; in the launch view [V]: back to automatic zoom"},
-			{"alt+s", "reset camera to the whole system"},
+			{"alt+v", "reset camera to the whole system"},
 			{"+ / -", "zoom in / out, kept in a save; chase view: camera closer / farther, view narrows (67° to 25°)"},
 			{"shift+← / shift+→", "pan the view left / right ([g] or any refocus clears it)"},
 			{"shift+↑ / shift+↓", "pan the view up / down (plain arrows are the flight trims)"},
@@ -438,7 +439,7 @@ var helpSections = []helpSection{
 	}},
 	{"VEHICLE ASSEMBLY (VAB)", []helpGroup{
 		{"PART SELECTION", [][2]string{
-			{"esc → b", "open the VAB from the pause menu (Build)"},
+			{"esc → b", "open the VAB from the pause menu (Build a vessel)"},
 			{"tab", "other column (palette / vehicle), the only column switch"},
 			{"↑ / ↓", "move cursor in the active column (the wheel does too, here and in the design list)"},
 			{"pgup / pgdn", "jump section: previous / next tier or kind (palette) or stage (vehicle)"},
@@ -487,7 +488,7 @@ var helpSections = []helpSection{
 			{"Continue", "the newest autosave that loads, or the flight Main menu left"},
 		}},
 	}},
-	{"SAVES (menu → Save / Load Game)", []helpGroup{
+	{"SAVES (menu → Save your game / Load a game)", []helpGroup{
 		{"", [][2]string{
 			{"↑ / ↓", "move the save cursor (the wheel does too)"},
 			{"/", "find by name or vessel; ↑ / ↓ and enter work on the matches, esc clears"},
@@ -559,6 +560,8 @@ var firstFlight = []helpSection{
 			{"t", "twice to target the Moon ([T] clears it)"},
 			{"H", "with the Moon targeted, plant a transfer: burn markers appear (three from this start)"},
 			{"G", "once a burn is planted, warp to 30 s before it; the burn fires itself"},
+			{"space", "when a burn shows STALLED on an empty stage, drop the stage"},
+			{"f", "during the trip, move the camera from body to body; - zooms out"},
 			{"b", "with no burn planted: light and cut by hand, PROPELLANT's Δv counts down; Flight School clears above 700 km"},
 		}},
 	}},

@@ -674,7 +674,7 @@ func TestChaseHAxisAlignsWithHorizVelocityDuringBraking(t *testing.T) {
 	dot := hAxis.Dot(vHat)
 	if dot <= 0 {
 		t.Fatalf("braking descent: hAxis·v̂_horiz = %.4f (want > 0; the issue #378 "+
-			"measurement was exactly -1.000 — screen-right pointed against travel)", dot)
+			"measurement was exactly -1.000: screen-right pointed against travel)", dot)
 	}
 	if dot < 0.999 {
 		t.Errorf("braking descent: hAxis·v̂_horiz = %.4f (want ~1.0 — hAxis should be "+
@@ -698,7 +698,7 @@ func TestChaseHAxisSenseStableAcrossAttitudeFlip(t *testing.T) {
 
 	if dot := hAxisRetro.Dot(hAxisPro); dot < 0.999 {
 		t.Errorf("chase axis changed when attitude flipped prograde<->retrograde at a "+
-			"fixed velocity: hAxisRetro·hAxisPro = %.4f (want ~1.0 — pointing the nose "+
+			"fixed velocity: hAxisRetro·hAxisPro = %.4f (want ~1.0, pointing the nose "+
 			"around must not mirror the world)", dot)
 	}
 }
@@ -870,7 +870,7 @@ func TestChaseHAxisLatchesThroughSpeedFloorAtTouchdown(t *testing.T) {
 
 	if dot := axisBefore.Dot(axisAfter); dot < 0.999 {
 		t.Errorf("axis moved across the speed-floor dip at touchdown: "+
-			"before·after = %.4f (want ~1.0 — should hold, not recompute)", dot)
+			"before·after = %.4f (want ~1.0: should hold, not recompute)", dot)
 	}
 
 	// Prove it didn't merely coincide with holding — check it did NOT
@@ -981,7 +981,7 @@ func TestChaseHAxisResetsOnLiftoffAfterTouchdownLatch(t *testing.T) {
 	axisLanded := v.chaseHAxis(c, moon, camFromBody, localUp)
 	if dot := axisDescending.Dot(axisLanded); dot < 0.999 {
 		t.Errorf("axis moved across touchdown itself: descending·landed = %.4f "+
-			"(want ~1.0 — the latch must hold through landing, not reset there)", dot)
+			"(want ~1.0: the latch must hold through landing, not reset there)", dot)
 	}
 
 	// Liftoff: Landed flips true -> false (StartManualBurn /
@@ -996,12 +996,12 @@ func TestChaseHAxisResetsOnLiftoffAfterTouchdownLatch(t *testing.T) {
 
 	if dot := axisAscending.Dot(eastV); dot < 0.999 {
 		t.Errorf("post-liftoff axis is not surface-frame east: dot(ascending,east) = %.4f "+
-			"(want ~1.0 — a relaunch should start from the same fallback a fresh pad "+
+			"(want ~1.0: a relaunch should start from the same fallback a fresh pad "+
 			"spawn gets)", dot)
 	}
 	if dot := axisAscending.Dot(axisLanded); dot > 0.5 {
 		t.Errorf("post-liftoff axis still resembles the stale touchdown heading: "+
-			"dot(ascending,landed) = %.4f (want small — liftoff should have cleared "+
+			"dot(ascending,landed) = %.4f (want small: liftoff should have cleared "+
 			"the touchdown latch)", dot)
 	}
 }

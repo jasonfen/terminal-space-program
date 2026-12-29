@@ -132,16 +132,16 @@ func TestSavesSaveModeShowsNewRow(t *testing.T) {
 // day); Enter again commits a SavesActionSaveNew carrying it.
 func TestSavesSaveAsDefaultName(t *testing.T) {
 	sc := NewSavesScreen(savesTheme())
-	sc.Open(SavesModeSave, savesFixture(), "Kern Stack — 2000-03-14")
+	sc.Open(SavesModeSave, savesFixture(), "Kern Stack: 2000-03-14")
 
 	if cmd := sc.HandleKey(keyEnter); cmd.Kind != SavesActionNone {
 		t.Fatalf("enter on New save row returned %v, want None (opens naming)", cmd.Kind)
 	}
-	if out := sc.Render(110, 40); !strings.Contains(out, "Kern Stack — 2000-03-14") {
+	if out := sc.Render(110, 40); !strings.Contains(out, "Kern Stack: 2000-03-14") {
 		t.Fatalf("naming input not prefilled with the default name\n%s", out)
 	}
 	cmd := sc.HandleKey(keyEnter)
-	if cmd.Kind != SavesActionSaveNew || cmd.Name != "Kern Stack — 2000-03-14" {
+	if cmd.Kind != SavesActionSaveNew || cmd.Name != "Kern Stack: 2000-03-14" {
 		t.Fatalf("commit = %+v, want SaveNew with the default name", cmd)
 	}
 }

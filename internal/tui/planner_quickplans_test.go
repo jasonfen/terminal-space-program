@@ -29,7 +29,7 @@ func TestPlanTransferRefusesLoudlyWithNoTarget(t *testing.T) {
 
 	pressKey(a, 'H')
 
-	want := "transfer: no target — press t to aim at a body"
+	want := "transfer: no target, press t to aim at a body"
 	if a.statusMsg != want {
 		t.Errorf("statusMsg = %q, want %q", a.statusMsg, want)
 	}

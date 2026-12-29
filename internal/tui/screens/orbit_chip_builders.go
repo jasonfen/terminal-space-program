@@ -379,16 +379,16 @@ func (v *OrbitView) buildSessionEventsChip(w *sim.World) []string {
 		case sim.SessionEventCoWarpReleased:
 			plain("◇ warp released with " + e.Handle)
 		case sim.SessionEventRendezvousArmed:
-			plain("◇ " + e.Handle + " wants to rendezvous — [y] join")
+			plain("◇ " + e.Handle + " wants to rendezvous: [y] join")
 		case sim.SessionEventRendezvousArrived:
-			plain("◇ rendezvous: encounter reached — " + e.Handle + " alongside")
+			plain("◇ rendezvous: encounter reached, " + e.Handle + " alongside")
 		case sim.SessionEventRendezvousCancelled:
 			plain("◇ rendezvous with " + e.Handle + " cancelled")
 		case sim.SessionEventRendezvousWaypoint:
 			// #252: the standing intent passed an encounter outside couple
 			// range and re-aimed — the RENDEZVOUS chip carries the new τ/CA,
 			// this moment just says the advance was deliberate.
-			plain("◇ rendezvous: waypoint passed — coasting on with " + e.Handle)
+			plain("◇ rendezvous: waypoint passed, coasting on with " + e.Handle)
 		case sim.SessionEventDocked:
 			plain("◇ docked to " + handleVesselLabel(w, e.Handle))
 		case sim.SessionEventUndocked:
@@ -403,7 +403,7 @@ func (v *OrbitView) buildSessionEventsChip(w *sim.World) []string {
 			// #307: two rows because the second one is the way out — the
 			// refusal alone would leave the player stuck with no next move.
 			rows = append(rows,
-				row{text: "⚠ undock refused — your vessel is not on top of the stack", alert: true},
+				row{text: "⚠ undock refused: your vessel is not on top of the stack", alert: true},
 				row{text: "  have " + e.Handle + " hand control back, then release"})
 		case sim.SessionEventTransferRefused:
 			// ADR 0040 §2: the reason travels with the moment, so the chip
@@ -417,17 +417,17 @@ func (v *OrbitView) buildSessionEventsChip(w *sim.World) []string {
 		case sim.SessionEventParcelReturned:
 			rows = append(rows,
 				row{text: "◇ " + e.Handle + " released your vessel while you were away"},
-				row{text: "  it is back on your slate — throttle zero, main engine, no hold"})
+				row{text: "  it is back on your slate: throttle zero, main engine, no hold"})
 		case sim.SessionEventReleaseRefused:
 			rows = append(rows,
-				row{text: "⚠ release refused — " + e.Handle + "'s vessel sits under yours", alert: true},
+				row{text: "⚠ release refused: " + e.Handle + "'s vessel sits under yours", alert: true},
 				row{text: "  hand control back [J], then they release"})
 		case sim.SessionEventControlReclaimed:
 			rows = append(rows,
 				row{text: "⚠ " + e.Handle + " took the stack back while you were away", alert: true},
 				row{text: "  they were docked to it and your seat was empty"})
 		case sim.SessionEventDockLost:
-			rows = append(rows, row{text: "⚠ dock to " + e.Handle + "'s stack ended — it no longer exists", alert: true})
+			rows = append(rows, row{text: "⚠ dock to " + e.Handle + "'s stack ended: it no longer exists", alert: true})
 		case sim.SessionEventTargetLockLost:
 			msg := "⚠ target lock lost on reconnect"
 			if e.Handle != "" {
@@ -444,7 +444,7 @@ func (v *OrbitView) buildSessionEventsChip(w *sim.World) []string {
 			if held == "" {
 				held = "commitment"
 			}
-			plain("◇ " + e.Handle + " went quiet — " + held + " held")
+			plain("◇ " + e.Handle + " went quiet: " + held + " held")
 		case sim.SessionEventBack:
 			plain("◇ " + e.Handle + " is back")
 		case sim.SessionEventResumed:
@@ -452,7 +452,7 @@ func (v *OrbitView) buildSessionEventsChip(w *sim.World) []string {
 			// S6). Sim-time, not wall clock: what matters is how far their
 			// craft flew, which under warp bears no relation to how long
 			// their laptop was shut.
-			resumed := "◇ resumed — " + readout.Duration(e.Elapsed) + " ran while you were away"
+			resumed := "◇ resumed: " + readout.Duration(e.Elapsed) + " ran while you were away"
 			if e.Detail != "" {
 				// The replay is bounded so it cannot bury the orbit view; say
 				// so rather than truncating in silence.
@@ -460,9 +460,9 @@ func (v *OrbitView) buildSessionEventsChip(w *sim.World) []string {
 			}
 			plain(resumed)
 		case sim.SessionEventTimedOut:
-			rows = append(rows, row{text: "⚠ " + e.Handle + "'s session timed out — they never came back", alert: true})
+			rows = append(rows, row{text: "⚠ " + e.Handle + "'s session timed out: they never came back", alert: true})
 		case sim.SessionEventServerRestart:
-			rows = append(rows, row{text: "⚠ server restarting — reconnect in a moment, progress saved", alert: true})
+			rows = append(rows, row{text: "⚠ server restarting: reconnect in a moment, progress saved", alert: true})
 		}
 	}
 	if len(rows) == 0 {
@@ -599,15 +599,15 @@ func (v *OrbitView) buildRendezvousChip(w *sim.World) []string {
 		// per rune, so a width-2 emoji (💤) desyncs the two and overflows
 		// the canvas row by one cell for every away line overlaid.
 		if w.RendezvousPartnerAway {
-			lines = append(lines, "  "+v.theme.Warning.Render("z "+aw.RendezvousHandle+" is away — their session is still flying"))
+			lines = append(lines, "  "+v.theme.Warning.Render("z "+aw.RendezvousHandle+" is away: their session is still flying"))
 		}
 		if w.RendezvousDegraded {
-			lines = append(lines, "  "+v.theme.Alert.Render("⚠ encounter degraded — partner drifted off the plan"))
+			lines = append(lines, "  "+v.theme.Alert.Render("⚠ encounter degraded: partner drifted off the plan"))
 		}
 		return append(lines, v.theme.Dim.Render("  [/] cancel"))
 	case w.RendezvousArm != nil:
 		arm := w.RendezvousArm
-		status := v.theme.Warning.Render("  armed → " + arm.Handle + CraftTag(arm.CraftName) + " — waiting for them to join")
+		status := v.theme.Warning.Render("  armed → " + arm.Handle + CraftTag(arm.CraftName) + ", waiting for them to join")
 		switch wt := w.RendezvousWait; wt.Reason {
 		case sim.RendezvousWaitSubspaceGap:
 			// #250: "waiting for them to join" would blame the partner for
@@ -620,12 +620,12 @@ func (v *OrbitView) buildRendezvousChip(w *sim.World) []string {
 				who = arm.Handle + " is " + readout.Duration(-wt.AheadBy) + " ahead of you"
 				fix = "Sync to rejoin"
 			}
-			status = v.theme.Alert.Render("  cannot couple — " + who + " — " + fix)
+			status = v.theme.Alert.Render("  cannot couple: " + who + ", " + fix)
 		case sim.RendezvousWaitSelf:
 			// #260: same misattribution family — the partner DID join, and
 			// the viewer's own Sync or node-chase is what defers the coast.
 			// Own the wait instead of blaming them or advising a Sync.
-			status = v.theme.Warning.Render("  your Auto-Warp is running — coast starts when it releases")
+			status = v.theme.Warning.Render("  your Auto-Warp is running: coast starts when it releases")
 		}
 		armTauIn := arm.Tau.Sub(now)
 		if armTauIn < 0 {
@@ -655,7 +655,7 @@ func (v *OrbitView) buildRendezvousChip(w *sim.World) []string {
 			}
 			lines := []string{
 				v.theme.Primary.Render("RENDEZVOUS"),
-				v.theme.Dim.Render("  ◇ " + inv.Handle + CraftTag(inv.CraftName) + " wants to rendezvous — " + gap),
+				v.theme.Dim.Render("  ◇ " + inv.Handle + CraftTag(inv.CraftName) + " wants to rendezvous: " + gap),
 			}
 			lines = append(lines, rendezvousInviteEncounterLines(inv, now)...)
 			if line := rendezvousOrbitLine(inv.RendezvousOrbitLabel, inv.RendezvousLaps); line != "" {
@@ -674,7 +674,7 @@ func (v *OrbitView) buildRendezvousChip(w *sim.World) []string {
 		// Name the seat at the moment it is taken (ADR 0037 §2): roles
 		// are fixed at invite time, so this prompt is the only place the
 		// asymmetry is a choice rather than a later surprise.
-		return append(lines, v.theme.Warning.Render("  [y] join as copilot — "+inv.Handle+" sets the pair's warp"))
+		return append(lines, v.theme.Warning.Render("  [y] join as copilot: "+inv.Handle+" sets the pair's warp"))
 	}
 	return nil
 }
@@ -739,7 +739,7 @@ func (v *OrbitView) rendezvousUnplannedLines(w *sim.World) []string {
 	case w.RendezvousMutualUnplanned && arm.Initiator:
 		lines = append(lines, v.theme.Dim.Render("  no plan yet, pick a Rendezvous [K], then Engage to commit"))
 	case w.RendezvousMutualUnplanned:
-		lines = append(lines, v.theme.Dim.Render("  no plan yet — holding for "+arm.Handle+"'s call"))
+		lines = append(lines, v.theme.Dim.Render("  no plan yet: holding for "+arm.Handle+"'s call"))
 	default:
 		lines = append(lines, v.theme.Warning.Render("  waiting for them to join"))
 	}
@@ -763,7 +763,7 @@ func rendezvousTrendLines(arm sim.RendezvousArm, theme Theme) []string {
 	case arm.CommittedCA > arm.PrevCommittedCA:
 		return []string{
 			theme.Alert.Render("  ⚠ CA growing each pass (" + readout.Distance(arm.PrevCommittedCA) + " → " + readout.Distance(arm.CommittedCA) + ")"),
-			theme.Alert.Render("    — phasing direction is wrong"),
+			theme.Alert.Render("    phasing direction is wrong"),
 		}
 	}
 	return nil
@@ -795,9 +795,9 @@ func (v *OrbitView) rendezvousApproachLines(w *sim.World) []string {
 	// unseated pair is on plain min-wins and saying "pilot" would be a lie.
 	switch rr.Seat {
 	case sim.RendezvousSeatPilot:
-		lines = append(lines, rendezvousChipRow("seat:", "pilot — your warp keys fly the pair"))
+		lines = append(lines, rendezvousChipRow("seat:", "pilot: your warp keys fly the pair"))
 	case sim.RendezvousSeatCopilot:
-		lines = append(lines, rendezvousChipRow("seat:", "copilot — [,] brakes the pair, [.] follows"))
+		lines = append(lines, rendezvousChipRow("seat:", "copilot: [,] brakes the pair, [.] follows"))
 	}
 	lines = append(lines, rendezvousChipRow("rate:", WarpLabel(w.EffectiveWarp())))
 	if held := rendezvousHoldLabel(w.RendezvousRateHold(), handle); held != "" {
@@ -810,7 +810,7 @@ func (v *OrbitView) rendezvousApproachLines(w *sim.World) []string {
 	// Away lasts hours, the went-quiet moment lasts six seconds. "z" stays
 	// width-1 (see buildRendezvousChip's note on the ☾-class trap).
 	if w.RendezvousPartnerAway {
-		lines = append(lines, "  "+v.theme.Warning.Render("z "+handle+" is away — their session is still flying"))
+		lines = append(lines, "  "+v.theme.Warning.Render("z "+handle+" is away: their session is still flying"))
 	}
 	return append(lines, v.theme.Dim.Render("  [/] cancel"))
 }
@@ -833,9 +833,9 @@ func (v *OrbitView) rendezvousApproachLines(w *sim.World) []string {
 func (v *OrbitView) rendezvousHoldOrPaceLine(w *sim.World, handle string) string {
 	switch {
 	case w.RendezvousHold:
-		return "  " + v.theme.Warning.Render("⏸ holding — waiting for "+handle)
+		return "  " + v.theme.Warning.Render("⏸ holding: waiting for "+handle)
 	case w.RendezvousPaced:
-		return "  " + v.theme.Warning.Render("coasting "+WarpLabel(w.EffectiveWarp())+" — paced to "+handle)
+		return "  " + v.theme.Warning.Render("coasting "+WarpLabel(w.EffectiveWarp())+", paced to "+handle)
 	}
 	return ""
 }
@@ -846,7 +846,7 @@ func (v *OrbitView) rendezvousHoldOrPaceLine(w *sim.World, handle string) string
 func rendezvousHoldLabel(h sim.RendezvousRateHolder, handle string) string {
 	switch h {
 	case sim.RendezvousRateFollowing:
-		return handle + "'s warp — they fly the clock"
+		return handle + "'s warp: they fly the clock"
 	case sim.RendezvousRatePartnerBraking:
 		return handle + " braking the pair"
 	case sim.RendezvousRatePartnerBurning:
@@ -881,7 +881,7 @@ func (v *OrbitView) buildTimeLockChip(w *sim.World) []string {
 	}
 	return []string{
 		v.theme.Primary.Render("TIME LOCK"),
-		v.theme.Dim.Render("  warp locked with " + partners + " — " + WarpLabel(w.EffectiveWarp())),
+		v.theme.Dim.Render("  warp locked with " + partners + ": " + WarpLabel(w.EffectiveWarp())),
 	}
 }
 
@@ -999,7 +999,7 @@ func (v *OrbitView) buildDockGuestChip(w *sim.World) []string {
 	if dg.OwnerAway {
 		// "z" not 💤 — chip glyphs must be width-1 (see the away line in
 		// buildRendezvousChip for why).
-		lines = append(lines, "  "+v.theme.Warning.Render("z "+handle+" is away — their session is still flying"))
+		lines = append(lines, "  "+v.theme.Warning.Render("z "+handle+" is away: their session is still flying"))
 	}
 	return lines
 }
@@ -1218,7 +1218,7 @@ func (v *OrbitView) buildCaptureChip(w *sim.World) []string {
 	incLabel := readout.Angle(incDeg)
 	switch {
 	case cap.Hyperbolic:
-		incLabel = v.theme.Alert.Render("escape — capture failed")
+		incLabel = v.theme.Alert.Render("escape: capture failed")
 	case incDeg > 90:
 		incLabel = v.theme.Alert.Render(incLabel + " (retrograde)")
 	case incDeg > 30:

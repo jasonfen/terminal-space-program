@@ -63,7 +63,7 @@ func (m reportingModel) reclaimStack() (tea.Model, tea.Cmd) {
 func (s *Server) reclaimFromEmptySeat(rec relay.DockRecord, reclaimer string) error {
 	defer s.admit.enter(rec.Owner)()
 	if s.presence.isOnline(rec.Owner) {
-		return errors.New("they just took their seat back — ask them to hand it over")
+		return errors.New("they just took their seat back: ask them to hand it over")
 	}
 	// A payload that does not exist is repaired as an empty World, so a guest
 	// riding a stack whose owner never saved gets their Vessel back.

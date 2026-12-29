@@ -1,12 +1,11 @@
 # Command-line reference
 
-`terminal-space-program` opens, by default, with a vessel in a 500 km low Earth
-orbit. The flags below let you boot straight into a different starting
-scenario: a system, a body to orbit or launch from, an orbit shape, a launch
+`terminal-space-program` opens, by default, on the start menu. The flags below
+skip it and boot straight into a starting scenario: a system, a body to orbit or launch from, an orbit shape, a launch
 site, and a vessel. They only shape a **fresh** game; loading a save from the
 in-game menu restores that save unchanged.
 
-All flags are optional. With none, the start is exactly as before.
+All flags are optional. With none, you get the start menu.
 
 ## Quick examples
 
@@ -44,6 +43,15 @@ terminal-space-program --list-launch-sites
 | `--list-bodies` | List bodies (their IDs). Honours `--system`; otherwise lists every system. |
 | `--list-loadouts` | List the merged catalog: every loadout with its resolved stages, then the parts catalog. Reflects your user overlay (see [Custom vehicles](#custom-vehicles)), so a modded loadout shows up here once it loads. |
 | `--list-launch-sites` | List the named launch sites. |
+
+### Saves and multiplayer
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--load NAME` | (none) | Start on a save: its name as the Load menu shows it (e.g. `"[AUTOSAVE 1]"`), or a file path. With `--serve`, the host's own game starts from it; guests keep their own. |
+| `--serve` | off | Host a multiplayer session: play here and accept SSH guests. |
+| `--serve-port N` | `23234` | The port guests connect to. |
+| `--reset-fleet` | off | With `--serve`: at startup, replace every enrolled player's vessels with one default vessel on a shared 500 km ring and align all clocks. Previous saves are backed up. |
 
 ### Where to start
 

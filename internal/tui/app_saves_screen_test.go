@@ -52,7 +52,7 @@ func TestMenuOpensSavesScreenBothModes(t *testing.T) {
 
 	openSavesVia(t, a, "s")
 	if a.saves.Mode() != screens.SavesModeSave {
-		t.Errorf("[Save Game] opened mode %v, want save-mode", a.saves.Mode())
+		t.Errorf("[Save your game] opened mode %v, want save-mode", a.saves.Mode())
 	}
 	press(a, "esc") // back to the menu that opened it (B11 / G9 Q3)
 	if a.active != screenMenu {
@@ -62,7 +62,7 @@ func TestMenuOpensSavesScreenBothModes(t *testing.T) {
 
 	openSavesVia(t, a, "l")
 	if a.saves.Mode() != screens.SavesModeLoad {
-		t.Errorf("[Load Game] opened mode %v, want load-mode", a.saves.Mode())
+		t.Errorf("[Load a game] opened mode %v, want load-mode", a.saves.Mode())
 	}
 }
 

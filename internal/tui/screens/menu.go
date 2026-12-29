@@ -53,7 +53,7 @@ func NewMenu(th Theme) *Menu {
 	return m
 }
 
-// Reset puts the cursor on Save Game, not on Main menu above it (enter would
+// Reset puts the cursor on Save your game, not on Main menu above it (enter would
 // leave the flight), and forgets the click targets, so a stale hit-test from the
 // previous time the menu was open can't linger.
 func (m *Menu) Reset() {
@@ -95,12 +95,12 @@ type menuRow struct {
 // decision 6), written as the flight key that opens the same screen.
 var menuRows = []menuRow{
 	{"e", "Main menu", MenuActionMainMenu},
-	{"s", "Save Game", MenuActionSave},
-	{"l", "Load Game", MenuActionLoad},
+	{"s", "Save your game", MenuActionSave},
+	{"l", "Load a game", MenuActionLoad},
 	{"n", "New vessel", MenuActionNewVessel},
 	{"M", "Missions", MenuActionMissions},
 	{"O", "Multiplayer", MenuActionMultiplayer},
-	{"b", "Build (VAB)", MenuActionVAB},
+	{"b", "Build a vessel", MenuActionVAB},
 	{"t", "Settings", MenuActionSettings},
 	// #425: a real pointer to the F1 overlay, the actual keybinding list.
 	{"h", "Help", MenuActionHelp},

@@ -41,7 +41,7 @@ behind a one-row `▸ +N hidden` marker rather than overlap each other.
 
 ## Quick tour
 
-You start as a vessel called **Apollo TLI-1** in a 500 km circular orbit
+The game opens on the start menu; `n` starts a new flight. You are a vessel called **Apollo TLI-1** in a 500 km circular orbit
 around Earth, tilted 51.6° to the equator (so a launch from the KSC pad can
 meet it), moving prograde (the direction of travel). It is the S-IVB with the
 Lunar Module and the CSM still on top, the way a Saturn V stack sits after
@@ -207,7 +207,7 @@ Display.
 | `+` / `-` | Zoom in / out. Zoom is remembered per focus, per target in the Proximity view (`o`), for the chase view (`F4`) and per vessel in the launch view (`V`), and a save keeps them. Close in on a vessel and its arrow becomes its hull, at true size and seen from your angle, down to 0.15 m a dot |
 | `f` / `F` | Cycle what the camera follows, forward / back (whole system → each body → your vessel). Focusing a body your trajectory passes fits the camera to its sphere of influence so the capture curve fills the canvas. Also the way back from spectating another player |
 | `g` | Snap a pan back onto what you're following; focus and zoom stay as they are. In the launch view (`V`): back to the automatic zoom |
-| `alt+s` | Reset the camera to the whole system (clears any pan) |
+| `alt+v` | Reset the camera to the whole system (clears any pan) |
 | `v` | Cycle the projection: Follow (a loaded game opens in the view it was saved in, and a brand-new game on the Right view; the map centres your vessel and looks down at it from 35° above its orbit, so the orbit shows its curve (straight down once landed); your orbit runs left to right at the same angle all the way round, its north side up (landed: north up and east to the right, like a map); the camera rides round the body with you, so the ground streams beneath you; `f` / `F` still move the centre once you are in Follow) → Tilted (a 3D-style perspective) → Top → Right → Bottom → Left → Orbit-flat. Two rows above the `view:` label read which way north points (`N ↑` up the screen, `N ⊙` toward you, `N ⊗` away; in Tilted and Orbit-flat a degree figure, `N ↑ 42°`, is how far north tilts out of the screen toward or away from you, 0° being flat on the screen, and it is not the orbit ring's `plane` angle) and how open your orbit ring looks (`plane ◠ 67° open`: 0° `─` is a flat line, 90° `○` a full circle); the maneuver planner shows the same cue. The camera re-frames once when focus, view, or system changes and otherwise stays where you put it |
 | `>` / `<` | Tilt the view up / down in 5° steps: in Follow, the camera's angle above your orbit (35° to start, 0° looks straight down at the ground, 90° straight down on the orbit, below 0° up from under it to -90°); in Tilted, the 3D tilt. Camera only: a missed shift can move the view, never the vessel |
 | `{` / `}` | Turn the view left / right in 5° steps, wrapping (follow and tilted views; each keeps its own angle) |
@@ -501,7 +501,7 @@ Click, and the wheel in every menu but the pause menu, the target menu (`t`) and
 |---|---|
 | `[»Burn]` (top-right) | Auto-warp on / off: to the next burn, or on the pad to the launch window, or on a descent to the brake cue (same as `G`). Shows `[■Burn]` while running, dimmed with nothing to warp to |
 | `»` after `Ap` / `Pe` (NAVIGATION) | Warp to 30 s before that apsis, then drop to 1x, like `[»Burn]`; the countdown beside it takes the click too. Shows `■` while running (click again to cancel), dimmed inside the last 30 s. Only an orbit with a countdown on that apsis has one. Key: `alt+g` |
-| `[Menu]` (top-right) | Pause menu, same as `esc`: Main menu `e`, Save Game `s`, Load Game `l`, New vessel `n`, Missions `M`, Multiplayer `O`, Build (VAB) `b`, Settings `t`, Help `h`, Quit `q`. Main menu autosaves the flight and opens the start menu; not there for an SSH guest or while hosting |
+| `[Menu]` (top-right) | Pause menu, same as `esc`: Main menu `e`, Save your game `s`, Load a game `l`, New vessel `n`, Missions `M`, Multiplayer `O`, Build a vessel `b`, Settings `t`, Help `h`, Quit `q`. Main menu autosaves the flight and opens the start menu; not there for an SSH guest or while hosting |
 | Settings → **Empty readings** | What the instrument boxes do with boxes and rows that have nothing to say. **Full**: every box and row always drawn, dashes and all, TARGET included. **Tidy** (default): no TARGET box while nothing is targeted, and NAVIGATION drops its trailing dash rows while TARGET is absent. **Compact**: Tidy, plus every box drops its trailing dash rows. Rows fold from the bottom of a box only; box widths never change |
 | Settings → **Recording window** | How much of a vessel's Flight Recording is kept: sim-days, default 7; older rows are dropped from the file as it is written |
 | `[Missions]` (top-right) | Mission ladder (same as `M`). Flight School is on unless switched off; the Challenge ladder stays opt-in; enable it in `[Menu]` → Settings |
@@ -803,7 +803,7 @@ with `spacing: orbit not round: circularize [C] first` (eccentricity above 0.01)
 `spacing: docked with another player's vessel`, or
 `spacing: second burn still to come` (between the two burns).
 
-### Vehicle Assembly Building (`esc → Build (VAB)`)
+### Vehicle Assembly Building (`esc → Build a vessel`)
 
 Design a custom vehicle from fine parts and save it to launch later. You
 compose **components** (engines, fuel tanks, command cores, antennas,
@@ -891,12 +891,12 @@ heading. Flight School is on by default; if you'd rather fly unguided, `M`,
 | `2` | Turn the Challenge ladder on / off |
 | `esc` | Back to where you opened it |
 
-### Saves (`esc → [Save Game]` / `[Load Game]`)
+### Saves (`esc → [Save your game]` / `[Load a game]`)
 
 One browser for every save: your named saves plus the managed quicksave
 (`F5`) and the three rotating autosaves, newest first, with when it was
-saved, the in-game date, and the vessel you were flying. `[Save Game]` opens
-it for saving (with a `New save` row), `[Load Game]` for loading.
+saved, the in-game date, and the vessel you were flying. `[Save your game]` opens
+it for saving (with a `New save` row), `[Load a game]` for loading.
 
 A solo launch opens on the [start menu](#start-menu); Continue resumes the
 newest autosave. A `--serve` host resumes it without asking.

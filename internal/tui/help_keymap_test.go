@@ -147,7 +147,7 @@ func TestControlsDocNamesApsisWarpButton(t *testing.T) {
 		"| `»` after `Ap` / `Pe` (NAVIGATION) | Warp to 30 s before that apsis",
 		"| `alt+g` | Warp to 30 s before the nearer apsis",
 		"On an open chute `space` cuts it, for good",
-		"| `alt+s` | Reset the camera to the whole system",
+		"| `alt+v` | Reset the camera to the whole system",
 		"| ground | Coasting into the ground (engine off, periapsis below the surface), warp glides down",
 	} {
 		if !strings.Contains(string(doc), want) {

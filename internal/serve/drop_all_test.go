@@ -15,7 +15,7 @@ import (
 
 func (f *dropFixture) wantStopLine(t *testing.T) {
 	t.Helper()
-	want := "terminal-space-program: " + f.hostHandle(t) + " stopped hosting — reconnect when they host again; your progress is saved"
+	want := "terminal-space-program: " + f.hostHandle(t) + " stopped hosting, reconnect when they host again; your progress is saved"
 	if got := f.guest.stderr(); !strings.Contains(got, want) {
 		t.Errorf("guest stderr = %q, want it to contain %q", got, want)
 	}
@@ -127,7 +127,7 @@ func TestAdminRestartDropsGuestsAfterTheChipWindowThenExits42(t *testing.T) {
 	if !o.guestGone {
 		t.Error("the process exited while the guest's session was still alive (the old drain waited out 8 s and still left them)")
 	}
-	if got := f.guest.stderr(); !strings.Contains(got, "terminal-space-program: server restarting — reconnect in a moment; your progress is saved") {
+	if got := f.guest.stderr(); !strings.Contains(got, "terminal-space-program: server restarting, reconnect in a moment; your progress is saved") {
 		t.Errorf("guest stderr = %q, want the restart line", got)
 	}
 	for _, w := range o.waits {
@@ -171,7 +171,7 @@ func TestSigtermSharesTheRestartDrop(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Error("SIGTERM exited the process while the guest's session was still alive")
 	}
-	if got := f.guest.stderr(); !strings.Contains(got, "terminal-space-program: server restarting — reconnect in a moment; your progress is saved") {
+	if got := f.guest.stderr(); !strings.Contains(got, "terminal-space-program: server restarting, reconnect in a moment; your progress is saved") {
 		t.Errorf("guest stderr = %q, want the restart line", got)
 	}
 }

@@ -1468,7 +1468,7 @@ func TestProximityStaysUpWhileDocked(t *testing.T) {
 	}
 	for _, want := range []string{
 		"PROXIMITY  " + partner + "  docked",
-		"view: Proximity — docked with " + partner,
+		"view: Proximity, docked with " + partner,
 		"hold:", "trim:", "throttle:", "rcs:", "monoprop:",
 		"axial 1:", // ADR 0074 Q7: the docked box lists each port with the vessel on it
 	} {

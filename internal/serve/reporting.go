@@ -286,7 +286,7 @@ func (m reportingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// can drop in the gap between the roster tick that showed
 			// them online and Enter (v0.32 review finding). Mirrors the
 			// App-side refusals, which all keep the text.
-			m.app.Toast(chat.ToHandle + " is offline — not sent")
+			m.app.Toast(chat.ToHandle + " is offline: not sent")
 			m.app.RestoreChatDraft("@" + chat.ToHandle + " " + chat.Text)
 			return m, nil
 		}
@@ -918,7 +918,7 @@ func (m reportingModel) startHosting() (tea.Model, tea.Cmd) {
 	m.owner = sessiondir.HostFingerprint
 	m.rep = relay.NewReporter(srv.relay, m.owner)
 	m.app.SetOnPersisted(hostAck(srv))
-	m.app.Toast(fmt.Sprintf("hosting on %s — invite guests with serve invite", srv.Addr()))
+	m.app.Toast(fmt.Sprintf("hosting on %s: invite guests with serve invite", srv.Addr()))
 	// Populate the roster now so the Session screen flips to host-mode
 	// immediately instead of on the next tick.
 	m.refreshSession(time.Now())
@@ -1040,7 +1040,7 @@ func (m reportingModel) restartServer() (tea.Model, tea.Cmd) {
 	}
 	// Announce now so the next tick carries the warning to every screen.
 	srv.presence.event(sim.SessionEventServerRestart, actor, "", "")
-	m.app.Toast("restarting server — draining sessions, " + restartNote)
+	m.app.Toast("restarting server: draining sessions, " + restartNote)
 	go func() {
 		<-srv.after(restartAnnounceGrace)
 		srv.drainAndClose(&dropRecord{kind: dropRestart})

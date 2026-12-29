@@ -40,7 +40,7 @@ func TestCommitmentForRendezvous(t *testing.T) {
 		want    bool
 	}{
 		{
-			name:    "mutually armed — the coast both players committed to",
+			name:    "mutually armed: the coast both players committed to",
 			reports: []relay.CraftReport{armed(fpA, fpB, tau), armed(fpB, fpA, tau)},
 			want:    true,
 		},

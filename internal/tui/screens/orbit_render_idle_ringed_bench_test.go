@@ -30,7 +30,7 @@ func BenchmarkOrbitViewRenderIdleRinged(b *testing.B) {
 		}
 	}
 	if satIdx < 0 {
-		b.Fatal("saturn not found in the default system — benchmark scenario is broken")
+		b.Fatal("saturn not found in the default system: benchmark scenario is broken")
 	}
 	w.Focus = sim.Focus{Kind: sim.FocusBody, BodyIdx: satIdx}
 	v.Render(w, 0, 120, 40) // warm the Framing Event / zoom fit

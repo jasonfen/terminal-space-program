@@ -455,13 +455,13 @@ func (s *Server) sessionHandler(sess ssh.Session) tea.Model {
 	if held || s.presence.isOnline(fp) {
 		switch s.displaceAbsent(fp) {
 		case reclaimRefused:
-			wish.Fatalln(sess, "terminal-space-program: this key already has a live session — disconnect it first")
+			wish.Fatalln(sess, "terminal-space-program: this key already has a live session, disconnect it first")
 			return nil
 		case reclaimStalled:
 			// Their old session is gone; telling them to disconnect it would
 			// be a lie, and loading its world now could lose the write still
 			// in flight.
-			wish.Fatalln(sess, "terminal-space-program: your previous session is still shutting down — reconnect in a moment")
+			wish.Fatalln(sess, "terminal-space-program: your previous session is still shutting down, reconnect in a moment")
 			return nil
 		}
 		reclaimed = true
@@ -470,7 +470,7 @@ func (s *Server) sessionHandler(sess ssh.Session) tea.Model {
 	app, err := s.newGuestApp(fp)
 	if err != nil {
 		if errors.Is(err, save.ErrCatalogMismatch) {
-			wish.Fatalln(sess, "terminal-space-program: your saved program was created under a different body catalog than this build — ask your host to sort the session directory out")
+			wish.Fatalln(sess, "terminal-space-program: your saved program was created under a different body catalog than this build, ask your host to sort the session directory out")
 			return nil
 		}
 		wish.Fatalln(sess, "terminal-space-program:", err)

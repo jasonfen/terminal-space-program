@@ -44,7 +44,7 @@ func (w *World) HohmannPreviewFor(bodyIdx int) HohmannPreview {
 	}
 	target := sys.Bodies[bodyIdx]
 	if target.SemimajorAxis == 0 {
-		return HohmannPreview{TargetName: target.EnglishName, Note: "system primary — no orbital radius"}
+		return HohmannPreview{TargetName: target.EnglishName, Note: "system primary: no orbital radius"}
 	}
 	if w.ActiveCraft() == nil {
 		return HohmannPreview{TargetName: target.EnglishName, Note: "no vessel"}
@@ -73,7 +73,7 @@ func (w *World) HohmannPreviewFor(bodyIdx int) HohmannPreview {
 		// PlanMoonEscape.
 		return HohmannPreview{
 			TargetName: target.EnglishName,
-			Note:       "moon → parent — use [H] for escape transfer",
+			Note:       "moon → parent: use [H] for escape transfer",
 		}
 	case target.ParentID != "" && target.ParentID == w.ActiveCraft().Primary.ParentID && target.ID != w.ActiveCraft().Primary.ID:
 		// Sibling moons: the craft orbits one moon and the target is a

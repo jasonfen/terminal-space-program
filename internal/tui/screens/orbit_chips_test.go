@@ -1401,7 +1401,7 @@ func realisticChipSet(burning bool) []builtChip {
 	if burning {
 		nodesPriority = chipPriorityForced
 		nodesLines = []string{
-			"NODES", "  ● vessel 1 (active) — Retrograde, Δv 23626 m/s, T-87s",
+			"NODES", "  ● vessel 1 (active): Retrograde, Δv 23626 m/s, T-87s",
 			"  ▸ #1 T+15219s  Prograde  3054 m/s", "  fin 109s", "  (+3 more → [m])",
 		}
 		nodesCompact = []string{"NODES", "  ● Retrograde Δv 23626 m/s"}

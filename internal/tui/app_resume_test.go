@@ -47,7 +47,7 @@ func TestResumeNewestAutosave(t *testing.T) {
 	if got := a.World().Clock.SimTime; !got.Equal(last.Clock.SimTime) {
 		t.Errorf("resumed World is at %v, want the newest slot's %v", got, last.Clock.SimTime)
 	}
-	if !strings.Contains(a.statusMsg, "resumed autosave") {
+	if !strings.Contains(a.statusMsg, "resumed [AUTOSAVE 1]") {
 		t.Errorf("no footer message saying what happened: %q", a.statusMsg)
 	}
 }

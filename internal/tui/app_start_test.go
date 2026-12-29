@@ -265,7 +265,7 @@ func TestMainMenuThenContinueThenNewFlight(t *testing.T) {
 	at := flown.Clock.SimTime
 
 	a.Update(keytest.Code(tea.KeyEsc))
-	a.Update(keytest.Code(tea.KeyUp)) // from Save Game to Main menu
+	a.Update(keytest.Code(tea.KeyUp)) // from Save your game to Main menu
 	a.Update(keytest.Code(tea.KeyEnter))
 	if a.active != screenStart || a.menuHeld || flown.Clock.Paused {
 		t.Fatalf("Main menu: screen %v held %v paused %v", a.active, a.menuHeld, flown.Clock.Paused)

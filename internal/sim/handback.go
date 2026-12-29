@@ -132,7 +132,7 @@ func (w *World) GuestReleaseRefusal(idx int) string {
 		return "release: this vessel carries nobody else's vessel"
 	}
 	if _, _, _, ok := guestTopBlock(c, guestOwner, 0); !ok {
-		return "release: their vessel sits under yours — hand control back [J], then they release"
+		return "release: their vessel sits under yours, hand control back [J], then they release"
 	}
 	return ""
 }

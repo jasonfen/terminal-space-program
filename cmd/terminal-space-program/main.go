@@ -60,10 +60,16 @@ func main() {
 	flag.BoolVar(&listBodies, "list-bodies", false, "list bodies (honours --system) and exit")
 	flag.BoolVar(&listLoadout, "list-loadouts", false, "list vessel loadouts and exit")
 	flag.BoolVar(&listSites, "list-launch-sites", false, "list named launch sites and exit")
-	flag.BoolVar(&serveMode, "serve", false, "host a multiplayer session: play here and accept SSH guests (ADR 0034)")
+	flag.BoolVar(&serveMode, "serve", false, "host a multiplayer session: play here and accept SSH guests")
 	flag.IntVar(&servePort, "serve-port", serve.DefaultPort, "SSH listener port for --serve")
-	flag.BoolVar(&resetFleet, "reset-fleet", false, "with --serve: one-shot fleet reset at startup — wipe every enrolled player's vessel slate to one default vessel on a shared 500x500 km ring and align all subspace clocks (previous saves are backed up)")
+	flag.BoolVar(&resetFleet, "reset-fleet", false, "with --serve: one-shot fleet reset at startup: wipe every enrolled player's vessel slate to one default vessel on a shared 500x500 km ring and align all subspace clocks (previous saves are backed up)")
 	flag.StringVar(&loadArg, "load", "", "start on a save: its name as the Load menu shows it (e.g. \"[AUTOSAVE 1]\"), or a file path; with --serve the host's own game starts from it (guests keep their own)")
+	flag.Usage = func() {
+		fmt.Fprint(flag.CommandLine.Output(), "terminal-space-program: an orbital flight simulator for the terminal.\n"+
+			"Run it with no flags for the start menu. In the game, F1 lists every key.\n"+
+			"More: https://github.com/jasonfen/terminal-space-program/blob/main/docs/cli.md\n\nFlags:\n")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 
 	if showVersion {
@@ -214,7 +220,7 @@ func main() {
 				os.Exit(1)
 			}
 			alignHostAfterReset(app, epoch)
-			fmt.Fprintf(os.Stderr, "terminal-space-program: fleet reset — %d player(s) on the shared 500x500 km ring, subspace epoch %s\n",
+			fmt.Fprintf(os.Stderr, "terminal-space-program: fleet reset, %d player(s) on the shared 500x500 km ring, subspace epoch %s\n",
 				len(entries), epoch.UTC().Format(time.RFC3339))
 			for _, e := range entries {
 				switch {

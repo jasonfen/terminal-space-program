@@ -45,7 +45,7 @@ var (
 	// ErrTransposeNotReady — Transpose called on a craft that is not in
 	// the pre-transposition [Descent, Ascent, SM, CM] shape (ADR 0009).
 	// The player must drop the three Saturn stages first.
-	ErrTransposeNotReady = errors.New("transpose: stack not in [Descent, Ascent, SM, CM] shape — drop the launch vehicle first")
+	ErrTransposeNotReady = errors.New("transpose: stack not in [Descent, Ascent, SM, CM] shape, drop the launch vehicle first")
 )
 
 // stagePressRefusal is the one answer to "would `space` drop anything here":

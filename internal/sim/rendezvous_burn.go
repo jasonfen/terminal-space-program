@@ -27,7 +27,7 @@ import (
 // Rendezvous Orbit has no solution" apart from "this specific lap row is
 // unaffordable".
 var (
-	ErrRendezvousPlaneMismatch = transferError("your planes differ — match theirs [I] first")
+	ErrRendezvousPlaneMismatch = transferError("your planes differ, match theirs [I] first")
 	ErrRendezvousNoCrossing    = transferError("these orbits have no single crossing point, try \"their orbit\" or \"your orbit\"")
 	ErrRendezvousUnaffordable  = transferError("rendezvous burn exceeds remaining Δv budget")
 	ErrRendezvousNoSolution    = transferError("no rendezvous solution on this lap count")

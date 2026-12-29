@@ -232,8 +232,8 @@ type App struct {
 	vab *screens.VAB
 
 	// saves is the unified Saves browser (v0.26 / ADR 0033 §F), reached
-	// from both pause-menu items ([Save Game] opens it in save-mode,
-	// [Load Game] in load-mode). The screen is filesystem-free: the App
+	// from both pause-menu items ([Save your game] opens it in save-mode,
+	// [Load a game] in load-mode). The screen is filesystem-free: the App
 	// passes the save.List() listing at open/refresh and dispatches the
 	// returned SavesCommands against the save package.
 	saves *screens.SavesScreen
@@ -499,14 +499,14 @@ func (a *App) ResumeNewestAutosave() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, in := range infos {
+	for i, in := range infos {
 		if in.Lane != save.LaneAutosave || in.Unreadable {
 			continue
 		}
 		if err := a.loadWorldByID(in.ID); err != nil {
 			continue // a slot that will not load (catalog changed) is skipped, not fatal
 		}
-		a.flash("resumed autosave " + in.ID)
+		a.flash("resumed " + screens.SaveDisplayNames(infos)[i])
 		return in.ID, nil
 	}
 	return "", errors.New("no readable autosave to resume")
@@ -613,7 +613,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if e.Cancelled {
 				a.flash(fmt.Sprintf("%s: node cancelled, target gone", e.CraftName))
 			} else {
-				a.flash(fmt.Sprintf("%s: burn held off — target lock not resolved", e.CraftName))
+				a.flash(fmt.Sprintf("%s: burn held off, target lock not resolved", e.CraftName))
 			}
 			a.world.LastNodeTargetRefusal = nil
 		}
@@ -640,7 +640,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// and means no event is ever silently unseen.
 		var burnMsgs []string
 		for _, e := range a.world.PendingBurnFiredEvents {
-			burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d firing — %.0f m/s", e.CraftName, e.NodeIndex+1, e.DV))
+			burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d firing, %.0f m/s", e.CraftName, e.NodeIndex+1, e.DV))
 		}
 		a.world.PendingBurnFiredEvents = nil
 		for _, e := range a.world.PendingBurnFinishedEvents {
@@ -651,9 +651,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// "burned 0 m/s" (a false statement about a burn that
 				// just delivered real Δv) but simply an unknown figure.
 				// Drop the clause rather than print a fabricated number.
-				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned — %d remaining", e.CraftName, e.NodeIndex+1, e.NodesRemaining))
+				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned, %d remaining", e.CraftName, e.NodeIndex+1, e.NodesRemaining))
 			} else {
-				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned — %.0f m/s, %d remaining", e.CraftName, e.NodeIndex+1, e.DV, e.NodesRemaining))
+				burnMsgs = append(burnMsgs, fmt.Sprintf("%s: node %d burned, %.0f m/s, %d remaining", e.CraftName, e.NodeIndex+1, e.DV, e.NodesRemaining))
 			}
 		}
 		a.world.PendingBurnFinishedEvents = nil
@@ -1197,7 +1197,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.active == screenOrbit && m.Text == "~" {
 			if a.world.Session == nil {
 				// Solo: say so — a dead key reads as broken (v0.30 lesson).
-				a.toast("chat is multiplayer — host or join a session [O]")
+				a.toast("chat is multiplayer: host or join a session [O]")
 				return a, nil
 			}
 			a.chatOpen = true
@@ -1253,7 +1253,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			action := a.spawn.HandleKey(m.String())
 			switch action {
 			case screens.SpawnActionEmptyStack:
-				a.flash("custom stack is empty — add a part with [a]")
+				a.flash("custom stack is empty: add a part with [a]")
 			case screens.SpawnActionConfirm:
 				spec := a.spawnSpec()
 				if c, err := a.world.SpawnCraft(spec); err == nil {
@@ -1558,7 +1558,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if inv.AheadBy > 0 {
 					advice = "they must Sync to your time"
 				}
-				a.toast(fmt.Sprintf("can't join %s — subspace gap, %s", inv.Handle, advice))
+				a.toast(fmt.Sprintf("can't join %s: subspace gap, %s", inv.Handle, advice))
 				return a, nil
 			}
 			// Joining takes the COPILOT seat (ADR 0037 §2): the initiator
@@ -1572,13 +1572,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// path that can change it (see RendezvousArm's doc comment).
 				a.world.SetRendezvousOrbit(inv.RendezvousOrbitLabel, inv.RendezvousLaps)
 				if inv.Tau.IsZero() {
-					a.toast(fmt.Sprintf("rendezvous agreed with %s — no plan yet; you fly copilot ([,] brakes the pair, [/] cancels)", inv.Handle))
+					a.toast(fmt.Sprintf("rendezvous agreed with %s: no plan yet; you fly copilot ([,] brakes the pair, [/] cancels)", inv.Handle))
 				} else {
-					a.toast(fmt.Sprintf("rendezvous with %s — coasting together; you fly copilot ([,] brakes the pair, [/] cancels)%s",
+					a.toast(fmt.Sprintf("rendezvous with %s: coasting together; you fly copilot ([,] brakes the pair, [/] cancels)%s",
 						inv.Handle, rendezvousGapNoteSuffix(a.world, inv.CA)))
 				}
 			} else {
-				a.toast(fmt.Sprintf("can't join %s — the encounter time has passed", inv.Handle))
+				a.toast(fmt.Sprintf("can't join %s: the encounter time has passed", inv.Handle))
 			}
 			return a, nil
 		case key.Matches(m, a.keys.WarpUp):
@@ -1598,7 +1598,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// with a toast pointing at [/]. Plain node-chase / Sync
 			// Auto-Warp keeps cancel-on-warp-key below.
 			if a.world.RendezvousWarpEngaged() {
-				a.toast("rendezvous coast owns the rate — [/] to cancel")
+				a.toast("rendezvous coast owns the rate: [/] to cancel")
 				return a, nil
 			}
 			// Copilot seat (ADR 0037 §2): warp up RELEASES the brake back
@@ -1616,7 +1616,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Same refusal as WarpUp during a rendezvous coast — see the
 			// rationale above.
 			if a.world.RendezvousWarpEngaged() {
-				a.toast("rendezvous coast owns the rate — [/] to cancel")
+				a.toast("rendezvous coast owns the rate: [/] to cancel")
 				return a, nil
 			}
 			// Copilot seat (ADR 0037 §2): warp down BRAKES the pair — the
@@ -1652,7 +1652,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		case key.Matches(m, a.keys.ApsisWarp):
 			if a.world.RendezvousWarpEngaged() {
-				a.toast("rendezvous coast running — [/] to cancel")
+				a.toast("rendezvous coast running: [/] to cancel")
 				return a, nil
 			}
 			wasOn := a.world.AutoWarpEngaged()
@@ -1898,9 +1898,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if a.active == screenOrbit {
 				entered, refusal := a.world.ToggleLaunchView()
 				if refusal != "" {
-					a.toast("launch view — " + refusal)
+					a.toast("launch view: " + refusal)
 				} else if entered {
-					a.toast("launch view — [V] returns to the map")
+					a.toast("launch view: [V] returns to the map")
 				}
 			}
 			return a, nil
@@ -1915,15 +1915,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				entered, refusal := a.world.ToggleProximityView()
 				switch {
 				case refusal != "":
-					a.toast("proximity view — " + refusal)
+					a.toast("proximity view: " + refusal)
 				case entered:
 					if st, ok := a.world.ProximityState(); ok && st.Docked {
-						a.toast(fmt.Sprintf("proximity view — docked with %s; [o] returns to the map", st.TargetName))
+						a.toast(fmt.Sprintf("proximity view: docked with %s; [o] returns to the map", st.TargetName))
 					} else {
-						a.toast(fmt.Sprintf("proximity view — %s centred; [o] returns to the map", a.world.TargetName()))
+						a.toast(fmt.Sprintf("proximity view: %s centred; [o] returns to the map", a.world.TargetName()))
 					}
 				default:
-					a.toast("proximity view off — back on the map")
+					a.toast("proximity view off: back on the map")
 				}
 			}
 			return a, nil
@@ -2631,7 +2631,7 @@ func (a *App) doSave() error {
 
 // errGuestSaves refuses the local Saves surface in a guest session —
 // the per-player payload autosaves server-side instead (v0.27 S3).
-var errGuestSaves = errors.New("no local saves in a session — your program autosaves server-side")
+var errGuestSaves = errors.New("no local saves in a session: your program autosaves server-side")
 
 // errGuestSettings refuses the Settings/Controls screens in a guest
 // session — they write the host machine's settings file (v0.27 review
@@ -2661,9 +2661,9 @@ func (a *App) doLoad() error {
 	err := a.loadWorldByID(save.QuicksaveID)
 	if errors.Is(err, fs.ErrNotExist) {
 		if a.hasResumableAutosave() {
-			return errors.New("no quicksave — press Esc → Load to resume your autosave")
+			return errors.New("no quicksave: press Esc → Load to resume your autosave")
 		}
-		return errors.New("no quicksave yet — press F5 first")
+		return errors.New("no quicksave yet: press F5 first")
 	}
 	return err
 }
@@ -2885,7 +2885,7 @@ func (a *App) askEndFlight(name string) {
 		[]screens.CardRow{yesRow("remove the wreckage"), outRow("keep it")}, 1),
 		func(a *App, id string) (tea.Model, tea.Cmd) {
 			if id == rowYes && a.world.EndFlightActive() {
-				a.flash("● END FLIGHT — wreckage removed")
+				a.flash("● END FLIGHT: wreckage removed")
 			}
 			return a, nil
 		})
@@ -3892,16 +3892,16 @@ func (a *App) sendChat() (tea.Model, tea.Cmd) {
 		p, rest, matches := a.chatResolveDM(text[1:])
 		if matches == 0 {
 			first, _, _ := strings.Cut(text[1:], " ")
-			a.toast("no online player \"" + first + "\" — not sent")
+			a.toast("no online player \"" + first + "\": not sent")
 			return a, nil
 		}
 		if matches > 1 {
-			a.toast("\"" + p.Handle + "\" is ambiguous — two players share it; not sent")
+			a.toast("\"" + p.Handle + "\" is ambiguous: two players share it; not sent")
 			return a, nil
 		}
 		rest = strings.TrimSpace(rest)
 		if rest == "" {
-			a.toast("message is empty — not sent")
+			a.toast("message is empty: not sent")
 			return a, nil
 		}
 		msg = ChatSendMsg{Text: rest, To: p.Fingerprint, ToHandle: p.Handle}
@@ -4034,16 +4034,16 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		// alike. Fits once to the ghost's drawn orbit extent (Framing Event)
 		// then tracks it; [f]/[alt+g] refocus away from it.
 		a.world.SpectateGhost(cmd.Owner, cmd.CraftID)
-		a.flash(fmt.Sprintf("spectating %s — [f] to return", cmd.Handle))
+		a.flash(fmt.Sprintf("spectating %s: [f] to return", cmd.Handle))
 		a.toMap()
 	case screens.SessionCmdSync:
 		// Sync-to (v0.27 S7 / ADR 0034): Auto-Warp to the player's
 		// subspace time. The screen already refused backward targets;
 		// this guard covers a slate that moved between frames.
 		if a.world.EngageSyncWarp(cmd.Time, cmd.Owner, cmd.Handle) {
-			a.flash(fmt.Sprintf("syncing to %s — auto-warp engaged", cmd.Handle))
+			a.flash(fmt.Sprintf("syncing to %s: auto-warp engaged", cmd.Handle))
 		} else {
-			a.flash(fmt.Sprintf("can't sync — %s is no longer ahead", cmd.Handle))
+			a.flash(fmt.Sprintf("can't sync: %s is no longer ahead", cmd.Handle))
 		}
 		a.toMap()
 	case screens.SessionCmdRendezvous:
@@ -4073,7 +4073,7 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		switch {
 		case !ok:
 			a.world.RestoreTarget(prevTarget, prevNav)
-			a.flash(fmt.Sprintf("can't rendezvous with %s — no reported position", cmd.Handle))
+			a.flash(fmt.Sprintf("can't rendezvous with %s: no reported position", cmd.Handle))
 		// The seat is fixed here (ADR 0037 §2): proposing the rendezvous
 		// makes you pilot-in-command of the pair's time once the terminal
 		// phase begins.
@@ -4089,14 +4089,14 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 			// catch a wrong-vessel arm before the invitation goes out.
 			craftTag := screens.CraftTag(a.world.RendezvousArm.CraftName)
 			if plan.Tau.IsZero() {
-				a.flash(fmt.Sprintf("rendezvous agreed with %s%s — no plan yet, waiting for them to join",
+				a.flash(fmt.Sprintf("rendezvous agreed with %s%s: no plan yet, waiting for them to join",
 					cmd.Handle, craftTag))
 			} else {
-				a.flash(fmt.Sprintf("rendezvous armed toward %s%s — waiting for them to join%s",
+				a.flash(fmt.Sprintf("rendezvous armed toward %s%s: waiting for them to join%s",
 					cmd.Handle, craftTag, rendezvousGapNoteSuffix(a.world, plan.CommittedCA)))
 			}
 		default:
-			a.flash(fmt.Sprintf("can't arm rendezvous with %s — encounter is in the past", cmd.Handle))
+			a.flash(fmt.Sprintf("can't arm rendezvous with %s: encounter is in the past", cmd.Handle))
 		}
 		a.toMap()
 	case screens.SessionCmdToast:
@@ -4107,7 +4107,7 @@ func (a *App) applySessionCommand(cmd screens.SessionCommand) (tea.Model, tea.Cm
 		// can never start a listener of its own — the same guard that
 		// refuses guests local saves + settings.
 		if a.guestSave != nil {
-			a.toast("guests can't host — you're already in someone's session")
+			a.toast("guests can't host: you're already in someone's session")
 			return a, nil
 		}
 		if a.atStart {
@@ -4240,7 +4240,7 @@ func (a *App) brakeRendezvousPair() bool {
 	if !ok {
 		return false
 	}
-	a.toast(fmt.Sprintf("braking the pair to %s — [.] releases back to following %s",
+	a.toast(fmt.Sprintf("braking the pair to %s: [.] releases back to following %s",
 		screens.WarpLabel(brake), a.world.RendezvousRate.Handle))
 	return true
 }
@@ -4252,10 +4252,10 @@ func (a *App) releaseRendezvousBrake() bool {
 	brake, ok := a.world.StepRendezvousBrake(true)
 	switch {
 	case !ok:
-		a.toast(fmt.Sprintf("you're copilot — %s flies the pair's clock; [,] brakes, [/] cancels",
+		a.toast(fmt.Sprintf("you're copilot: %s flies the pair's clock; [,] brakes, [/] cancels",
 			a.world.RendezvousRate.Handle))
 	case brake == 0:
-		a.toast(fmt.Sprintf("following %s — the pair runs at their warp", a.world.RendezvousRate.Handle))
+		a.toast(fmt.Sprintf("following %s: the pair runs at their warp", a.world.RendezvousRate.Handle))
 	default:
 		a.toast(fmt.Sprintf("brake eased to %s", screens.WarpLabel(brake)))
 	}
@@ -4279,7 +4279,7 @@ func (a *App) releaseRendezvousBrake() bool {
 // instead. Plain node-chase / Sync Auto-Warp keeps today's toggle.
 func (a *App) toggleAutoWarpBurn() bool {
 	if a.world.RendezvousWarpEngaged() {
-		a.toast("rendezvous coast running — [/] to cancel")
+		a.toast("rendezvous coast running: [/] to cancel")
 		return false
 	}
 	if a.retrimInLaunchWindowLead() {
@@ -4295,7 +4295,7 @@ func (a *App) toggleAutoWarpBurn() bool {
 // for the same reason as toggleAutoWarpBurn (#259).
 func (a *App) toggleApsisWarp(apo bool) {
 	if a.world.RendezvousWarpEngaged() {
-		a.toast("rendezvous coast running — [/] to cancel")
+		a.toast("rendezvous coast running: [/] to cancel")
 		return
 	}
 	if a.world.ToggleApsisWarp(apo) {
@@ -4331,7 +4331,7 @@ func rendezvousGapNoteSuffix(w *sim.World, ca float64) string {
 	if !w.RendezvousNeedsBurnToClose(ca) {
 		return ""
 	}
-	return " — a burn will be needed to close this"
+	return ", a burn will be needed to close this"
 }
 
 // commitInspect binds the currently-inspected entity into the Target
@@ -5329,13 +5329,13 @@ func (a *App) doPlanTransfer() {
 			a.flash(cmp)
 		}
 	case sim.TargetCraft:
-		a.flash("H targets bodies — for vessels, plan via [m]")
+		a.flash("H targets bodies: for vessels, plan via [m]")
 	default:
 		// #428 mechanical fix: this used to be a deliberate silent
 		// no-op (there was "genuinely nothing to name" for TargetNone)
 		// — the UX review found that indistinguishable from a broken
 		// keybinding. Refuse out loud like every sibling guard does.
-		a.refuse("transfer", "no target — press t to aim at a body")
+		a.refuse("transfer", "no target, press t to aim at a body")
 	}
 }
 
@@ -5492,7 +5492,7 @@ func (a *App) doPlanPlaneMatch() {
 		if plan.AtAN {
 			nodeLabel = "AN"
 		}
-		a.flash(fmt.Sprintf("inclination plan — %.1f m/s at next %s",
+		a.flash(fmt.Sprintf("inclination plan: %.1f m/s at next %s",
 			plan.DV, nodeLabel))
 	}
 	a.world.RecordAction(missions.ActionPlanIncl) // ADR 0025 §7
@@ -5640,7 +5640,7 @@ func (a *App) doRefinePlan() {
 	if err != nil {
 		a.refuse("refine", err.Error())
 	} else {
-		a.flash(fmt.Sprintf("refined — correction %.1f m/s, arrival %.1f m/s", corr, arr))
+		a.flash(fmt.Sprintf("refined: correction %.1f m/s, arrival %.1f m/s", corr, arr))
 	}
 	a.world.RecordAction(missions.ActionRefinePlan) // ADR 0025 §7
 }
