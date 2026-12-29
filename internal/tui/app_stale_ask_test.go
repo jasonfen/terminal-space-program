@@ -23,7 +23,7 @@ func askShown(a *App) bool { return a.card != nil && !strings.Contains(a.View().
 
 func TestTransposeAskDropsWhenScreenChanges(t *testing.T) {
 	a := apolloReadyApp(t)
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	if !askShown(a) {
 		t.Fatal("setup: D raised no ask")
 	}
@@ -41,7 +41,7 @@ func TestTransposeAskDropsWhenScreenChanges(t *testing.T) {
 
 func TestTransposeAskDropsWhenWorldReplaced(t *testing.T) {
 	a := apolloReadyApp(t)
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	if !askShown(a) {
 		t.Fatal("setup: D raised no ask")
 	}
@@ -77,7 +77,7 @@ func TestDeployAskDropsWhenActiveVesselChanges(t *testing.T) {
 // The unchanged case still works: with nothing stale, the ask survives a tick.
 func TestAskSurvivesTicksWhileFresh(t *testing.T) {
 	a := apolloReadyApp(t)
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	a.Update(sim.TickMsg(time.Now()))
 	if !askShown(a) {
 		t.Error("a plain tick dropped a fresh ask")

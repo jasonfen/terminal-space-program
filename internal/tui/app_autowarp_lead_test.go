@@ -33,7 +33,7 @@ func TestGInsideTheLaunchWindowLeadRetrimsTheHeading(t *testing.T) {
 		t.Fatal("setup: Auto-Warp should have nothing to warp to inside the lead")
 	}
 
-	pressKey(a, 'G')
+	pressKey(a, ';')
 
 	gotDeg := (spacecraft.HeadingTrimDueEastRad + c.HeadingTrim) * 180 / math.Pi
 	if want := math.Round(lw.HeadingDeg); math.Abs(gotDeg-want) > 1e-9 {
@@ -53,7 +53,7 @@ func TestGInsideTheLaunchWindowLeadRetrimsTheHeading(t *testing.T) {
 // With no target there is no window at all, and G keeps refusing.
 func TestGOffThePadStillRefusesWithNothingToWarpTo(t *testing.T) {
 	a, _ := padApp(t) // no target: no window
-	pressKey(a, 'G')
+	pressKey(a, ';')
 	if a.statusMsg != "auto-warp: no burn planned to warp to" {
 		t.Errorf("statusMsg = %q, want the no-burn refusal", a.statusMsg)
 	}

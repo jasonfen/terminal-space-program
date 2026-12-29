@@ -30,7 +30,7 @@ func TestRendezvousPicker_YourOrbitUnsafeRow_RefusalPointsAtTheirOrbit(t *testin
 	// default seed is inclined (#566), so put the active vessel on the equator.
 	makeActiveEquatorial(a.world)
 	a.world.SetTargetCraft(1)
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}
@@ -46,8 +46,8 @@ func TestRendezvousPicker_YourOrbitUnsafeRow_RefusalPointsAtTheirOrbit(t *testin
 			if !strings.Contains(msg, "their orbit") {
 				t.Errorf("refusal %q should point the pilot at [←] their orbit", msg)
 			}
-			if strings.Contains(msg, "[C]") {
-				t.Errorf("refusal %q names [C], which is about the wrong vessel here", msg)
+			if strings.Contains(msg, "[p c]") {
+				t.Errorf("refusal %q names [p c], which is about the wrong vessel here", msg)
 			}
 			return
 		}
@@ -59,7 +59,7 @@ func TestRendezvousPicker_YourOrbitUnsafeRow_RefusalPointsAtTheirOrbit(t *testin
 // to spare at the 140 floor. Pin a ceiling through the real K path.
 func TestRendezvousPicker_OpenFlashFitsTheDesignFloorWithRoom(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}
@@ -68,8 +68,8 @@ func TestRendezvousPicker_OpenFlashFitsTheDesignFloorWithRoom(t *testing.T) {
 	}
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	// ADR 0082: the picker's own keys are in its card; [G] is what comes next.
-	if !strings.Contains(a.statusMsg, "[G]") || strings.Contains(a.statusMsg, "Enter") {
-		t.Errorf("open flash should name [G] and leave the picker keys to the card: %q", a.statusMsg)
+	if !strings.Contains(a.statusMsg, "[;]") || strings.Contains(a.statusMsg, "Enter") {
+		t.Errorf("open flash should name [;] and leave the picker keys to the card: %q", a.statusMsg)
 	}
 	view := ansi.Strip(a.View().Content)
 	for _, want := range []string{"Rendezvous plan", "▸", "[←/→] orbit  [↑/↓] laps  [enter] plant  [esc] close"} {
@@ -87,7 +87,7 @@ func TestRendezvousPlan_TargetBoxReadsPlanBeforeAndAfterBurn(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	c := a.world.ActiveCraft()
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}

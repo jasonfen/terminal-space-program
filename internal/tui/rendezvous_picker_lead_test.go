@@ -30,7 +30,7 @@ func advanceSimSeconds(t *testing.T, a *App, secs float64) {
 func TestRendezvousPicker_OpenDropsWarpToRealtime(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	a.world.Clock.WarpIdx = 3 // 1000x coasting
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}
@@ -49,7 +49,7 @@ func TestRendezvousPicker_OpenDropsWarpToRealtime(t *testing.T) {
 func TestRendezvousPickerEnter_AfterClockMoved_PlantsTheRowRead(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	c := a.world.ActiveCraft()
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}
@@ -96,7 +96,7 @@ func TestRendezvousPickerEnter_AfterClockMoved_PlantsTheRowRead(t *testing.T) {
 func TestRendezvousPickerEnter_ExpiredRow_RefusesPlantsNothing(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	c := a.world.ActiveCraft()
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	a.world.Clock.WarpIdx = 3
 	advanceSimSeconds(t, a, 400) // past the 300 s lead
 	a.world.Clock.WarpIdx = 0
@@ -116,7 +116,7 @@ func TestRendezvousPickerEnter_ExpiredRow_RefusesPlantsNothing(t *testing.T) {
 func TestRendezvousPickerK_AfterExpiry_ReSolvesAndEnterPlants(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	c := a.world.ActiveCraft()
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("picker did not open")
 	}
@@ -129,7 +129,7 @@ func TestRendezvousPickerK_AfterExpiry_ReSolvesAndEnterPlants(t *testing.T) {
 	if len(c.Nodes) != 0 {
 		t.Fatalf("expired row planted %d nodes, want 0", len(c.Nodes))
 	}
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("K closed the picker, want it open with fresh rows")
 	}

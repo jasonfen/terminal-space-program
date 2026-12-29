@@ -1339,44 +1339,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// typing a number is never hijacked into planting a burn.
 			if !a.maneuver.TextFieldFocused() {
 				switch {
-				case key.Matches(m, a.keys.PlanTransfer):
-					a.doPlanTransfer()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanIncl):
-					a.doPlanPlaneMatch()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanCircularize):
-					a.closeManeuverToOrbit() // first: the card's stamp names the screen it opens on
-					a.doPlanCircularize()
-					return a, nil
-				case key.Matches(m, a.keys.PlanDeorbit):
-					a.doPlanDeorbit()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanDeorbitOnly):
-					a.doPlanDeorbitOnly()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.PlanRendezvous):
-					// handlePlanRendezvousKey may itself route to the
-					// Rendezvous Planner picker (a.active = screenOrbit
-					// with the picker armed) — closeManeuverToOrbit
-					// after it is still correct: same target screen,
-					// and it clears the planner's own edit/cursor state.
-					a.doPlanRendezvous()
-					a.closeManeuverToOrbit()
-					return a, nil
-				case key.Matches(m, a.keys.Porkchop):
-					if a.doOpenPorkchop() {
-						a.maneuver.ResetEditing()
-						a.world.Clock.Paused = false
-					}
-					return a, nil
-				case key.Matches(m, a.keys.RefinePlan):
-					a.doRefinePlan()
-					a.closeManeuverToOrbit()
+				case key.Matches(m, a.keys.PlanMenu):
+					a.askPlan()
 					return a, nil
 				}
 			}
@@ -1465,7 +1429,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			own := key.Matches(m, a.keys.Back, a.keys.Help, a.keys.Save, a.keys.Load)
 			if a.active == screenBodyInfo {
-				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanTransfer, a.keys.Porkchop)
+				own = own || key.Matches(m, a.keys.NextBody, a.keys.PrevBody, a.keys.CycleTarget, a.keys.PlanMenu)
 			}
 			if !own {
 				return a, nil
@@ -1747,75 +1711,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(m, a.keys.SpawnCraft):
 			a.openSpawn()
 			return a, nil
-		case key.Matches(m, a.keys.PlanTransfer):
-			// v0.9.0+: H consumes World.Target instead of the implicit
-			// body cursor. TargetCraft is the v0.9.3 rendezvous-tooling
-			// surface and routes through `R` once that lands; here it
-			// flashes a redirect rather than silently no-opping. #428
-			// mechanical fix: TargetNone now refuses out loud too
-			// (doPlanTransfer) instead of the old deliberate silence.
-			a.doPlanTransfer()
+		case key.Matches(m, a.keys.PlanMenu):
+			a.askPlan()
 			return a, nil
-		case key.Matches(m, a.keys.PlanIncl):
-			// v0.9.0+: I consumes World.Target — see doPlanPlaneMatch
-			// for the full TargetBody / TargetCraft / None breakdown.
-			//
-			// Pre-v0.9 this block read App.selectedBody, the implicit
-			// body cursor driven by ←/→. selectedBody now drives only
-			// body-info / porkchop / SELECTED HUD pane.
-			a.doPlanPlaneMatch()
-			return a, nil
-		case key.Matches(m, a.keys.PlanCircularize):
-			// v0.9.4+: `C` plants a prograde burn at next apoapsis sized
-			// to circularise. Pairs with the LAUNCH HUD's ORBIT READY
-			// callout — when the player sees ORBIT READY (apoapsis is
-			// in space) they press `C`, coast to apoapsis, the planted
-			// node fires, periapsis rises to match apoapsis, mission
-			// passes. Mirrors v0.7.4's `I` planter shape.
-			a.doPlanCircularize()
-			return a, nil
-		case key.Matches(m, a.keys.PlanDeorbit):
-			a.doPlanDeorbit()
-			return a, nil
-		case key.Matches(m, a.keys.PlanDeorbitOnly):
-			a.doPlanDeorbitOnly()
-			return a, nil
-		case key.Matches(m, a.keys.PlanRendezvous):
-			// v0.10.2+: `K` plants the recommended single-burn nudge
-			// toward the current craft target. Reads from
-			// world.RecommendedRendezvousBurn (Lambert intercept →
-			// project onto velocity-frame axes → verify via
-			// NextClosestApproach). Mirrors PlanCircularize shape; the
-			// HUD's TARGET block already shows the advisory's
-			// achievable-CA / Δv readouts when the gate passes.
-			//
-			// #282: this used to silently no-op when the active vessel
-			// wasn't visible in the current system (browsing another
-			// system via CycleSystem) — a session host read the dead
-			// key as broken. That guard now says why.
-			//
-			// Only the map reaches K: body info and the mission ladder
-			// take only their own keys (Jason, 2026-12-15).
-			//
-			// ADR 0045 S6 (#399): K became modal — a close, near-matched
-			// pair still plants directly (unchanged from v0.10.2); a
-			// phase-mismatched pair opens the Rendezvous Planner picker
-			// instead of refusing. See doPlanRendezvous / handlePlanRendezvousKey.
-			a.doPlanRendezvous()
-			return a, nil
-		case key.Matches(m, a.keys.Porkchop):
-			// #282 sweep: on the orbit screen this key was silently
-			// ignored without a visible target or a vessel to plan
-			// from — same state-guard shape as the K/E fix, so it gets
-			// the same one-phrase treatment.
-			// #495 (B3): also reachable from body info, where [t] then
-			// [P] plots the shown body. Other screens never get here.
-			if a.active == screenOrbit || a.active == screenBodyInfo {
-				a.doOpenPorkchop()
-			}
-			return a, nil
-		// v0.8.6: ClearNodes global binding retired — clear-all now
-		// lives in the maneuver-form footer (`m` then ctrl+k).
 		case key.Matches(m, a.keys.Save):
 			a.flashStatus("save", a.doSave())
 			return a, nil
@@ -1918,9 +1816,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.toast("proximity view: " + refusal)
 				case entered:
 					if st, ok := a.world.ProximityState(); ok && st.Docked {
-						a.toast(fmt.Sprintf("proximity view: docked with %s; [o] returns to the map", st.TargetName))
+						a.toast(fmt.Sprintf("proximity view: docked with %s; [G] returns to the map", st.TargetName))
 					} else {
-						a.toast(fmt.Sprintf("proximity view: %s centred; [o] returns to the map", a.world.TargetName()))
+						a.toast(fmt.Sprintf("proximity view: %s centred; [G] returns to the map", a.world.TargetName()))
 					}
 				default:
 					a.toast("proximity view off: back on the map")
@@ -1957,9 +1855,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			default:
 				a.refuse("end flight", "vessel is not wreckage")
 			}
-			return a, nil
-		case key.Matches(m, a.keys.RefinePlan):
-			a.doRefinePlan()
 			return a, nil
 
 		// v0.7.3+ manual flight controls. v0.7.3.2 split the engage
@@ -2200,12 +2095,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return a, func() tea.Msg { return TransferControlMsg{} }
 			}
 			a.flash("transfer: not flying a cross-player stack")
-			return a, nil
-		case key.Matches(m, a.keys.Ascent):
-			a.startAscent()
-			return a, nil
-		case key.Matches(m, a.keys.SetOrbitAltitude):
-			a.startOrbitAltitude()
 			return a, nil
 		case key.Matches(m, a.keys.Deploy):
 			// v0.23 / ADR 0028: release the top carried payload, keep flying the
@@ -2772,6 +2661,7 @@ const (
 	cardDeleteSite
 	cardAscent
 	cardStopAscent
+	cardPlan
 )
 
 // card row IDs for the flight asks.
@@ -2807,17 +2697,61 @@ func (a *App) handleCardKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if a.card.kind != cardQuit && a.sizeGated() {
 		return a, nil
 	}
-	switch s := m.String(); s {
+	s := m.String()
+	if row, ok := a.card.Letter(s); ok { // before j/k: the plan menu has a k row
+		return a.cardPicked(row)
+	}
+	switch s {
+	case "esc":
+		if a.card.kind == cardPlan { // a menu, not a question: no way-out row
+			a.card = nil
+		}
 	case "up", "k":
 		a.card.Up()
 	case "down", "j":
 		a.card.Down()
 	case "enter":
 		return a.cardPicked(a.card.Choice())
-	default:
-		if row, ok := a.card.Letter(s); ok {
-			return a.cardPicked(row)
-		}
+	}
+	return a, nil
+}
+
+// askPlan opens the plan menu over the map, the planner or body info.
+func (a *App) askPlan() {
+	k := a.raiseCard(cardPlan, screens.NewPlanMenu(a.screensTheme(), a.world), (*App).answerPlan)
+	k.stamp, k.stamped = a.currentAskContext(), true
+}
+
+// answerPlan runs the plan picked. From the planner the map comes back first,
+// so a card or a box the plan opens is stamped with the screen it draws on.
+func (a *App) answerPlan(id string) (tea.Model, tea.Cmd) {
+	if a.active == screenManeuver {
+		a.closeManeuverToOrbit()
+	}
+	switch id {
+	case screens.PlanAscent:
+		a.active = screenOrbit
+		a.startAscent()
+	case screens.PlanCircularize:
+		a.doPlanCircularize()
+	case screens.PlanPlaneMatch:
+		a.doPlanPlaneMatch()
+	case screens.PlanTransfer:
+		a.doPlanTransfer()
+	case screens.PlanPorkchop:
+		a.doOpenPorkchop()
+	case screens.PlanRefine:
+		a.doRefinePlan()
+	case screens.PlanRendezvous:
+		a.active = screenOrbit
+		a.doPlanRendezvous()
+	case screens.PlanOrbitAltitude:
+		a.active = screenOrbit
+		a.startOrbitAltitude()
+	case screens.PlanLand:
+		a.doPlanDeorbit()
+	case screens.PlanDeorbitOnly:
+		a.doPlanDeorbitOnly()
 	}
 	return a, nil
 }
@@ -4727,7 +4661,7 @@ func (a *App) handlePlanRendezvousKey() {
 // rendezvousPickerOpenFlash is the footer line K's picker opens with. Kept
 // under ~105 cells so it fits the 140-cell Design Size floor with room
 // (Wave B review LOW 147: the first wording was 118).
-const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out, then [G] warp to the burn"
+const rendezvousPickerOpenFlash = "rendezvous plan: warp 1x, burns ~5 min out, then [;] warp to the burn"
 
 // handleRendezvousPickerKey routes every keypress while the Rendezvous Planner
 // picker (ADR 0045 S6, #399) is open. Mirrors the chat/end-flight-confirm
@@ -4745,7 +4679,7 @@ func (a *App) handleRendezvousPickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		a.orbitView.RendezvousPickerUp()
 	case key.Matches(m, a.keys.PickerDown):
 		a.orbitView.RendezvousPickerDown()
-	case key.Matches(m, a.keys.PlanRendezvous):
+	case key.Matches(m, a.keys.ResolveLadder):
 		// The expired-row refusal says "press [K]": K inside the open
 		// picker re-solves the ladder from now (same Place), so the
 		// pilot never has to Esc out and back in. Warp drops to 1x again
@@ -4793,7 +4727,7 @@ func (a *App) handleSpacingPickerKey(m tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		a.orbitView.CloseSpacingPicker()
-		a.flash("comsat spacing: 2 burns planted, [G] warps to each")
+		a.flash("comsat spacing: 2 burns planted, [;] warps to each")
 	case key.Matches(m, a.keys.Back):
 		a.orbitView.CloseSpacingPicker()
 	}
@@ -5329,7 +5263,7 @@ func (a *App) doPlanTransfer() {
 			a.flash(cmp)
 		}
 	case sim.TargetCraft:
-		a.flash("H targets bodies: for vessels, plan via [m]")
+		a.flash("transfer targets bodies: for vessels, plan via [m]")
 	default:
 		// #428 mechanical fix: this used to be a deliberate silent
 		// no-op (there was "genuinely nothing to name" for TargetNone)

@@ -22,7 +22,7 @@ func TestBodyInfoFooterNamesLiveKeys(t *testing.T) {
 	b.Head = PageHead{Back: "fly", Status: "target: Mars"}
 	lines := strings.Split(stripANSI(b.Render(w, 0, 100, 40)), "\n")
 	footer := lines[len(lines)-1]
-	for _, k := range []string{"[←/→] prev/next body", "[t] target", "[H] transfer", "[P] porkchop", "[esc] fly"} {
+	for _, k := range []string{"[←/→] prev/next body", "[t] target", "[p] plan", "[esc] fly"} {
 		if !strings.Contains(footer, k) {
 			t.Errorf("key line lacks %q: %q", k, footer)
 		}

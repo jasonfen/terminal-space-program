@@ -132,7 +132,7 @@ The trailing `2` is what makes the **canonical manual flip** work: it
 drops the whole LM as one craft, leaving the `[SM, CM]` core firing the
 SPS, ready to slew and re-dock. Staging the LM one Stage at a time
 (the bug from the `[1,1,1]` interim) would strand the Descent and split
-the lander. The one-shot **Transposition** key (`D`) is the alternative
+the lander. The one-shot **Transposition** key (`I`) is the alternative
 at the same `[Descent, Ascent, SM, CM]` state: it reorders to `[SM, CM,
 Descent, Ascent]` and registers the LM as a docked **nose payload** that
 **Undock** releases (clearing the unconsumed trailing `2` so the core
@@ -374,7 +374,7 @@ be a bad idea).
 **Orbit Floor gates ORBIT READY** (ADR 0051 decision 10, re-grill Q7):
 a second role for the same **Orbit Floor** above, replacing the old flat
 `sim.LaunchMissionFloorM` (200 km on every world) as the threshold at
-which the `● ORBIT READY [C]` cue lights on NAVIGATION's title (and on
+which the `● ORBIT READY [p c]` cue lights on NAVIGATION's title (and on
 the LAUNCH strip). Earth's threshold drops from 200 km to 175 km; every
 airless world reads 25 km. The floor's number is never shown to the
 player anywhere, on the cue, the strip, the Pe cell or MISSION: the cue
@@ -760,7 +760,7 @@ screen-down), showing both vessels as **Turned hulls** at true scale, the predic
 dock gate as a place on screen; a Target hull out of the picture's plane is
 drawn as a dotted **Hull outline**. The picture for the last kilometers that the world-frame
 OrbitView cannot hold steady. Entered and left by a toggling jump key
-(`o`); entry is a Framing Event fitted from current range (2.25 x the range
+(`G`); entry is a Framing Event fitted from current range (2.25 x the range
 between the vessels' anchors, 25 m at least, so entering inside the gate shows
 hulls, not glyphs; the 50 m gate ring is then clipped top and bottom). Target-gated —
 only a Vessel or a remote player's ghost can be the centre — but NOT a
@@ -778,7 +778,7 @@ second recorded exception to the whole-metre rule after `port:`. The launch/surf
 (`V`) is the same shape — its own toggling jump key, altitude-derived
 entry scale, also outside the `v` cycle — and the two can stack (jumping
 to Proximity from inside the chase-cam and back).
-On a surface target (a **Site** or landed vessel) `o` opens the **Landing View** instead.
+On a surface target (a **Site** or landed vessel) `G` opens the **Landing View** instead.
 _Avoid_: Docking view, RPO screen.
 
 **Centerline scope** (ADR 0055, amended 2026-10-23; was **Centerline view**):
@@ -933,7 +933,7 @@ site (one kind of Site), Flag (the glyph, not the noun).
 A numbered landing place at a **Site**: `LZ-1`, `LZ-2`. A flag is its own LZ-1;
 the shipped zones (`LC-13`, `Kern LZ`, `Tranquility Base`, `Sinus Medii`) have two.
 An LZ is a circle 86 m across (`SiteLZRadiusM` 43); a touchdown inside one plants
-no flag. `N`, `B` and `q` claim the lowest free LZ at the press; a vessel
+no flag. `p n`, `p b` and `q` claim the lowest free LZ at the press; a vessel
 standing in the circle, or holding a claim, takes it. On screen the name is the
 site's, a space, the LZ's (`Flag-1 LZ-2`).
 _Avoid_: Pad (the launch pad only), Landing site.
@@ -942,7 +942,7 @@ _Avoid_: Pad (the launch pad only), Landing site.
 The pad card's choice per droppable stage (one that can land: legs, a command
 source and an engine): an **LZ** at a site near the pad, a **drone ship**, or
 none. Saved on the stage. At the drop the stage takes the place as its own
-target and `N` is pressed on it, the pilot's `t` target untouched. A drone ship
+target and `p n` is pressed on it, the pilot's `t` target untouched. A drone ship
 is a site with one LZ stationed a typed distance downrange of the pad along the
 launch heading, named `Drone Ship`; it follows the vessel's ground track until the
 cutoff and never moves after it.
@@ -973,7 +973,7 @@ holds less than a one-engine cutoff would. No readout names the count yet.
 _Avoid_: Triple burn, extra engines.
 
 **Landing Autopilot** (ADR 0067; `Site+`):
-The vessel flies its own landing on the targeted **Site**: `N` plants the
+The vessel flies its own landing on the targeted **Site**: `p n` plants the
 deorbit burn, puts the navball on `[SITE]` and engages it; it coasts to the
 brake cue, then **brake**, **approach** (path steeper than 45 degrees) and
 **final** (ground speed under 3 m/s: 3 m/s sink at 100 m, 1 m/s under 30 m),
@@ -983,7 +983,7 @@ to touchdown, on any vessel that can brake, active or not. The hold row reads
 brake, straight up in final) that leaves engine and throttle to the pilot.
 `e` is `Site−`, straight up. `Z`/`X` or `z`/`x` hand the throttle to the pilot;
 `b` or any hold key takes the autopilot off; `q` flies the nose hold again.
-Under `N`, `e`/`q` click the descent rate (**ROD**, 1 m/s, `alt` 0.3). A reach
+Under `p n`, `e`/`q` click the descent rate (**ROD**, 1 m/s, `alt` 0.3). A reach
 test refuses a site it cannot make (`OutOfReachAuthorityFrac`, 0.10 of the
 stopping distance); while it flies, `miss:` and `cross:` read its own
 forecast, and warp is capped at 10x while it burns. Real terms: Apollo
@@ -991,7 +991,7 @@ P64 to P66 (ROD is P66).
 _Avoid_: Auto-land.
 
 **Reserve** (ADR 0067; `rsv`):
-The share of throttle the brake plan keeps in hand: the cue, `stop:`, `N` and
+The share of throttle the brake plan keeps in hand: the cue, `stop:`, `p n` and
 the autopilot all plan the brake at `1 - BrakeReserveFrac` (90%) for every
 vessel, and the ENGINE row says so, `▸ brake at 73.2 km  T-16m44s  rsv 10%`.
 Before it, the cue assumed 100% and a pilot lighting at the cue ended 43 km
@@ -1000,7 +1000,7 @@ short on the Lander.
 **One-burn landing** (ADR 0069 decision 10; `landing_throttle` on the part):
 A part marked for it (the Falcon 9 first stage and Side Boosters at 1/9, one
 engine of nine; Packet-1; Dragon at 1) lands on one burn timed to end at the
-ground at 2 m/s (`OneBurnContactMps`). The cue and `N` plan at the reserve
+ground at 2 m/s (`OneBurnContactMps`). The cue and `p n` plan at the reserve
 throttle of the **landing throttle**, the autopilot never asks for more, and
 there is no descent-rate schedule, no `e`/`q` clicks and no second try. Landers
 (LM-class) are unmarked and keep the schedule on every body. A Dragon's mark is
@@ -1020,14 +1020,14 @@ _Avoid_: Nav error (the mechanism, not the thing the pilot sees).
 
 **Aim Point** (ADR 0067):
 The landing aim the pilot has moved off the Computer's Site, in metres along
-and across the track. Under `N`, arrows move it by ground range to the site
+and across the track. Under `p n`, arrows move it by ground range to the site
 (1 km beyond 50 km, 250 m to 5 km, 25 m inside; `alt` 10 m, 2.5 m inside
 5 km) and `|` clears it; read as `aim:` on the LANDING chip and, while set,
 as the third cell of TARGET's `miss:` row. Under the `q` nose hold the same
 arrows trim the nose instead (**Pitch Trim**).
 
 **Landing View** (ADR 0067):
-`o` with a **Site** or landed vessel targeted: the **Proximity View**'s
+`G` with a **Site** or landed vessel targeted: the **Proximity View**'s
 horizon-frame sibling, a side picture through the track plane at the site
 (ground arc under the air's haze over a body with air, the body below it painted in its ground colour, ocean under a drone ship, the stop arc ending at `⊙`, `⚑` / `⌖`, the vessel sprite), the
 LANDING chip (`alt rate:`, `fwd vel:`, `lat vel:`, `stop:`, `twr:`,
@@ -1057,32 +1057,32 @@ retrograde markers use. Five values:
 (velocity over the Primary's rotating surface), **NavTarget**
 (velocity relative to the target, only meaningful when a TargetCraft Target is bound),
 **NavPort** (the aimed **Docking Port**'s frame: in and out along its axis,
-up/down and left/right across its face; `;` offers it only when the Target
+up/down and left/right across its face; `tab` offers it only when the Target
 has a port, the self-switch never enters it, and it drops to NavOrbit when
 the Target changes or loses its port, and a `Port` hold resets to **Inertial**
 when it does), **NavSite** (`SITE`, ADR 0067: the surface target's horizon frame,
-up, along the track and across it; `;` offers it only with a Site or landed
+up, along the track and across it; `tab` offers it only with a Site or landed
 vessel aimed and the vessel off the ground, and it drops when that stops being
 true). `Port+` is the hold that puts your nose on the port axis, the
 docking attitude. Reaching PORT turns nothing on any vessel; the flash reads
 `nav: PORT`. In PORT the navball's text row reads `pitch` / `yaw` to the port
 axis (see **Misalign**) instead of the surface `pitch` / `hdg`, and the arrow
 keys trim the nose across the port face (see **Pitch Trim**).
-Like Target, each Vessel remembers its own NavMode (ADR 0067 P22): `;` on one
+Like Target, each Vessel remembers its own NavMode (ADR 0067 P22): `tab` on one
 never changes another's, and on switching to a Vessel its frame comes back,
 dropping to ORBIT if it can no longer offer it (no target, port or site).
 
 **NAVIGATION's `speed:` follows NavMode and names it** (#601, ADR 0051 13d):
 `0.00 m/s (surface)` on the pad (speed over the turning ground),
 `7617 m/s (orbit)` in orbit (the number insertion and Δv use),
-`3.00 m/s (target)` relative to the Target. **`;` cycles by hand and NavMode
+`3.00 m/s (target)` relative to the Target. **`tab` cycles by hand and NavMode
 also moves itself, KSP's way, on crossings only:** SURF to ORBIT climbing
 through 6 atmosphere scale heights (clamped to the atmosphere cutoff; Earth
 51 km; airless bodies 10 km, at most a tenth of the radius), ORBIT back to
 SURF descending through 80% of that altitude. **It never moves itself to TGT**
-(Jason, review #629): near a rendezvous target the frame stays put and `;`
+(Jason, review #629): near a rendezvous target the frame stays put and `tab`
 reaches TGT by hand. An automatic switch is an edge, not a level, and only
-leaves the frame it is meant to leave, so a manual `;` choice is kept until the
+leaves the frame it is meant to leave, so a manual `tab` choice is kept until the
 next crossing.
 Not saved: after a load the crossing memory re-seeds silently.
 
@@ -1150,14 +1150,13 @@ Over-budget Node.
 _Avoid_: Invalid node, Unaffordable (as a refusal: the game warns, it
 does not refuse).
 
-**Quick Plans**:
-The block in the planner listing the one-key planners (`H` transfer,
-`I` plane match, `C` circularize, `K` rendezvous, `P` porkchop, `R`
-refine) that are legal right now, each dimmed when its precondition isn't met.
-Pressing a dimmed one's key says why.
-Pressing the key inside the planner does exactly what it does on the
-map. The planner is the one screen that knows every way to plan a Burn.
-_Avoid_: Auto-planners (bare), Shortcuts, Macros.
+**Plan Menu**:
+The card `p` opens on the map, in the planner and on body info: every plan by
+its own letter (`l` ascent, `c` circularize, `i` plane match, `h` transfer, `p`
+porkchop, `r` refine, `k` rendezvous, `o` orbit altitude or comsat spacing, `n`
+land, `b` deorbit burn only). A plan that would refuse now is dimmed; picking
+it says why. Written `p h` in text: `p`, then `h`.
+_Avoid_: Quick plans, Auto-planners (bare), Shortcuts, Macros.
 
 **Burn Mode**:
 The direction selector for a Maneuver Node or Manual Burn. Two families:
@@ -1475,7 +1474,7 @@ launch azimuth (as a player-facing label; the row says `heading:`),
 Locked.
 
 **Launch Autopilot** (ADR 0081, #1197):
-The pilot's one number, an orbit altitude (`L`), flown to a round orbit by the
+The pilot's one number, an orbit altitude (`p l`), flown to a round orbit by the
 Vessel itself: from the pad or an airless surface, or taken over part way up.
 It holds the plane of the commanded heading, drops spent stages (never the
 payload), cuts at a safe low orbit and flies the finishing burn at the high
@@ -1503,7 +1502,7 @@ holds, and `→` moves the nose *away* from a prograde marker), a signed
 **Pitch Trim in SITE** (ADR 0067 P33; amends the entry above):
 Under the `q` nose hold `←` / `→` lean the guidance nose 5° (`alt` 1°) as on
 any hold, and the first `↑` / `↓` takes the cross axis from the guidance
-until `|` hands both back; `miss:` / `cross:` include the trim. Under `N`
+until `|` hands both back; `miss:` / `cross:` include the trim. Under `p n`
 (`Site+ auto`) the arrows move the **Aim Point** instead.
 
 **Pitch Trim in PORT** (ADR 0055 slice 3; amends the entry above):
@@ -1526,11 +1525,11 @@ heading follows the target's own direction of travel. `lead` is the target's
 lead angle at that pass. When the pad's latitude is above the plane's tilt
 (KSC to the Moon) no heading ever lines up, and the row reads the best
 the pad will do instead, `window best 9.17° T-2h46m`. TARGET's `Δincl:` keeps
-ticking for the heading actually commanded. Auto-Warp (`G` / `[»Burn]`)
+ticking for the heading actually commanded. Auto-Warp (`;` / `[»Burn]`)
 on the pad warps to 30 s before the window (the best moment when there is
 no pass) and sets the **Heading Trim** to the heading the row names, to the
 whole degree, once at engage (`↑` / `↓` during the warp stick); inside the last 30 s
-there is nothing to warp to, so `G` only turns the heading to the window's
+there is nothing to warp to, so `;` only turns the heading to the window's
 and says so (`heading 045° for the launch window`, #582 L3; `|` still
 clears both trims); with no
 pass, that is the heading the best figure is measured for (due east for a
@@ -1627,7 +1626,7 @@ coordinates, still drifts, #881); rendering uses the composed-stage sprite
 in `ColorDim` with no engine flame, and a `☠` **Site** of kind wreck is
 planted at the point.
 Crashed Vessels persist in the slate as visible wreckage at the
-impact point until the player invokes **End Flight** (`E` key,
+impact point until the player invokes **End Flight** (`N` key,
 confirm prompt) to remove them from the world; the wreck Site stays.
 
 Player concept: the Vessel is destroyed; the wreckage is a marker,
@@ -2327,7 +2326,7 @@ Plan** carries one or more **Deployable Payloads**. The Carrier stays
 active after each **Deploy** press, allowing a single launch to deploy a
 full constellation: `Y` one at a time, or `U` all at once on a **Batch**
 (ADR 0059). After a batch release the carrier carries its **Batch Id** as
-the lead, and `alt+l` on it opens the **Spread**. `Lunar Relay Carrier x3` is the
+the lead, and `p o` on it opens the **Spread**. `Lunar Relay Carrier x3` is the
 second catalog carrier (ADR 0065): the same NTR Tug with three Lunar
 Relays, dropped one per pass on the **Frozen Ellipse**. No special
 type or flag — "Carrier" is a descriptive role (see **Role**) for any
@@ -2404,7 +2403,7 @@ word), Registry, Tail number.
 
 **Ascent** (ADR 0081):
 The launch autopilot's flight of one **Vessel** to a typed orbit altitude,
-started with `L` on the pad, in flight, or landed (on an airless world:
+started with `p l` on the pad, in flight, or landed (on an airless world:
 straight up about 10 s, then over). It
 levels off low and cuts the engine when the high point is that altitude
 (first cutoff), then plants the finishing **Burn** at the high point, coasts
@@ -2420,15 +2419,15 @@ landing one is `Site+ auto`).
 **Commanded Raise** (ADR 0059):
 An order on an electric Vessel (full-thrust acceleration under 1 mm/s²: a
 Hall or ion thruster, not the Ion Keeper's 2,500 N) to climb or descend to
-a typed circular altitude by itself. Set with `alt+l` (an altitude box, then a
+a typed circular altitude by itself. Set with `p o` (an altitude box, then a
 card). The Vessel flies an analytic tangential-thrust spiral, propagated
 per tick in closed form like a Kepler coast, so warp is never capped: it
-is not a **Burn** (no `ActiveBurn`, no 10x cap, `G` ignores it). The lit
+is not a **Burn** (no `ActiveBurn`, no 10x cap, `;` ignores it). The lit
 tank's propellant is debited as it goes (argon on a Starlink, xenon on the
 Gateway pair; the mass falls with it; 290 km to 550 km takes 146.7 m/s,
 5.0 kg and 8d01h at 0.17 N). `U` or dropping a stage (`space`) stops it. It ends with an
 Event Flash (`raise complete, 550 km`; a descent reads `lower complete,
-N km`), on `alt+l` again (`raise stopped at 412 km`) or when the tank is dry
+N km`), on `p o` again (`raise stopped at 412 km`) or when the tank is dry
 (`argon exhausted at 412 km`, `xenon exhausted at 412 km` on a xenon one). ENGINE's title reads `● RAISE` and its node
 row `▸ raise → 550 km  now 412 km  T-4d06h` (`starts in 4h12m` while the
 order waits); a descent reads `lower →` and wears the same badge.
@@ -2444,7 +2443,7 @@ _Avoid_: Autopilot (it is an order the sat executes, not a hold), Burn
 Electric burn, Low-thrust burn.
 
 **Spread** (ADR 0059):
-One command on a **Batch** (`alt+l` on its carrier or a member, an altitude
+One command on a **Batch** (`p o` on its carrier or a member, an altitude
 box, then a card) that gives every member a **Commanded Raise** to one
 altitude and solves each member's start time from its own longitude,
 mean motion and climb (its final angle in the target orbit's frame is
@@ -2456,7 +2455,7 @@ just released this is close to one start every (360° / N) / (n_start −
 n_end): 4,038 s (1.12 h) a slot for 24 from 290 km to 550 km, 21,826 s
 (6.06 h) from 500 km; the card prints the first and last start. A SPREAD
 notice stands while any member is waiting or climbing. A member raised by
-hand leaves the schedule; `alt+l` on the carrier again asks to stop it, which
+hand leaves the schedule; `p o` on the carrier again asks to stop it, which
 drops the waiting orders and lets the climbing ones finish. Refused when
 the members are not in one plane (0.5°) or on one orbit, when one is
 already at the target (within 1 km), when one's raise would be refused,
@@ -2468,7 +2467,7 @@ _Avoid_: Auto-phasing, Deployment
 the mechanism; the command is Spread), Constellation planner.
 
 **Comsat Spacing** (#1169):
-`alt+l` on a Vessel with an ordinary engine: a list of lap counts, like the **Lap
+`p o` on a Vessel with an ordinary engine: a list of lap counts, like the **Lap
 Ladder**, that plans the two burns moving a **Carrier** one slot round its own
 orbit so it can **Deploy** the next comsat there. Works on orbital period only:
 burn 1 ends at the *phasing period*, T x (mN + 1) / (mN) for N satellites and m
@@ -2753,7 +2752,7 @@ start, leaving the sim at 1× so the player can watch the Burn arm and fire.
   (#572), and is the one Auto-Warp that also steers: it sets the
   **Heading Trim** to the window's heading when engaged (#574). It
   disengages if the target is cleared or the Vessel lifts off. Inside the
-  window's last 30 s, `G` does not engage: it re-trims the heading and says so.
+  window's last 30 s, `;` does not engage: it re-trims the heading and says so.
 - It ignores a **Commanded Raise**: a raise is not a Burn and has no start
   to warp to (ADR 0059).
 
@@ -2915,7 +2914,7 @@ If, when the pair Engages, neither a planted node nor the current-course
 search finds an encounter, the Agreement still forms, with **no plan
 yet** (ADR 0045 S7, #400): the pair is coupled (ordinary min-wins
 warp) but Auto-Warp has no TCA to coast toward. The initiator is told to
-pick a Rendezvous with `K` and Engage again to commit it (the new arm
+pick a Rendezvous with `p k` and Engage again to commit it (the new arm
 replaces the empty one); the accepter holds for the initiator's call and
 adopts the committed waypoint when it relays. The RENDEZVOUS readout names
 this state as its own ("no plan yet"), distinct from the Terminal Phase,
@@ -3144,7 +3143,7 @@ raise's far apsis off the target's orbit ring by the impact parameter
 a radial plunge when coplanar). The Δv *comparison* between the two
 stays centre-aimed so the offset never flips strategy selection. The
 HUD shows both candidate costs. This retires the old
-`I`-plane-match-then-`H` dance as a *requirement* (the manual tools
+`p i`-plane-match-then-`p h` dance as a *requirement* (the manual tools
 remain available).
 _Avoid_: Trajectory (the whole flight path; the Plan is the burns).
 The planner's internal `TransferNode` is not glossary-worthy — it's a
@@ -3367,12 +3366,12 @@ _Avoid_: Approach (too generic — also covers planetary flybys),
 Intercept (military / kinetic connotation), Catch (informal only).
 
 **Rendezvous Planner** (ADR 0045 S2/S5/S6, #398/#399):
-The map's escalation path when `K`'s own single-burn **Nudge** can't
+The map's escalation path when `p k`'s own single-burn **Nudge** can't
 close the gap: too far apart in phase, but the two orbits' *shapes*
 already match (a **Shape-Match Gate** pass). Opens as the `RENDEZVOUS
 PLAN` picker, a **Notice** that holds keyboard focus (it never folds or
 shrinks while open); the help overlay's own section is `RENDEZVOUS
-PLANNER`. Distinct from `K`'s direct nudge, which plants immediately
+PLANNER`. Distinct from `p k`'s direct nudge, which plants immediately
 with no picker when the gap is already small. Code and player text use
 the same word: `planner.RendezvousOrbit`, `RecommendRendezvousLadder`,
 `ErrRendezvousSizeMismatch`, `OpenRendezvousPicker`.
@@ -3418,7 +3417,7 @@ outright, structurally, only when the orbits differ in *shape*:
 `ErrRendezvousShapeMismatch`, surfaced as `orbits differ in shape:
 circularize [C] first`. (The old radius-outside-apsides refusal,
 `ErrRendezvousSizeMismatch`, is gone.) Each row's burn lies about five
-minutes ahead (the lead time) and shows its own `burn T-` countdown; `K`
+minutes ahead (the lead time) and shows its own `burn T-` countdown; `p k`
 inside the open picker re-solves every row from now.
 _Avoid_: Meeting Ladder, Burn ladder (bare).
 
@@ -3465,7 +3464,7 @@ surfaced verbatim: "orbit shape mismatch"; the player sees "orbits differ
 in shape — circularize [C] or plan a transfer [H] first". Needed because
 a position-only nudge answers "where", not "what shape" — between orbits
 of genuinely different shape each burn improves **Closest Approach**
-slightly while making the next one worse, so iterating `K` diverges
+slightly while making the next one worse, so iterating `p k` diverges
 instead of converging (#290). Keyed on eccentricity rather than
 semi-major axis deliberately: a pure *size* mismatch produces a large Δv
 that the **Nudge Ceiling** already catches, so gating on size too would
@@ -3684,7 +3683,7 @@ per the **Camera Contract** (ADR 0021), none of these ever picks
 the camera's center or zoom, only which projection. The other three —
 **ViewLaunch** (the chase-cam, auto-routed on pad launch, or
 player-jumped), **Proximity View** and the **Chase view** — are scenes, not cycle stops:
-each is its own toggling jump key (`V`, `o`, `F4`) that re-centres and
+each is its own toggling jump key (`V`, `G`, `F4`) that re-centres and
 re-scales the camera on entry as its own Framing Event, and pressing
 the key again returns to the map exactly as it was left. The v0.17.3
 **ViewTarget** and v0.18.0 **ViewSOIPass** modes — which also set
@@ -4018,7 +4017,7 @@ Flashes too; every Flash goes through one helper in one voice: verb,
 what, and the number that matters ("node 1 burned — 3054 m/s, 2
 remaining"). A **Standing Alert** is an alert-coloured **Notice** (ADR
 0051 retired "Chip" as the word for this) that persists for as long as
-its state does: VESSEL DESTROYED (naming the exits, `E` end flight /
+its state does: VESSEL DESTROYED (naming the exits, `N` end flight /
 `F9` quickload). No CommNet signal is not a Standing Alert any more: on
 a vessel the link actually command-gates it is COMMS's own alert-coloured
 row (`⚠ NO SIGNAL`); on a crewed vessel COMMS reads the real link state
@@ -4144,7 +4143,7 @@ the row Warning. `Δv:` reads stage / vehicle. The F1 READOUT GLOSSARY
 `TWR`, `Ap`/`Pe`, `Δv`/`Δincl`, `T-`/`T+`, `incl (min N°)`, `depart`
 from ADR 0049/0050, plus the **Trend arrow** and **Plan arrow** (one
 shared line), `⚠` on a node, `plan`, `dir`, `speed`, `(max N)`, and
-`● ORBIT READY [C]` from ADR 0051, then to 19 under #478: `dir`
+`● ORBIT READY [p c]` from ADR 0051, then to 19 under #478: `dir`
 retired in favour of `pro`/`retro` (the tag that replaced its own
 `dir:` cell on `incl:`), plus two new lines, `(ORBIT/SURF/TGT)` (one
 frame spelling everywhere it's named) and `rcs` (finally given the line
@@ -4185,7 +4184,7 @@ _Avoid_: node-angle row, AN/DN row, primary row.
 
 **Title badge** (ADR 0051):
 A short state word on an Instrument Box's title instead of a row:
-`● BURN` (ENGINE), `DOCK READY` (TARGET), `● ORBIT READY [C]` and a
+`● BURN` (ENGINE), `DOCK READY` (TARGET), `● ORBIT READY [p c]` and a
 world's name (NAVIGATION on the map), a landed site
 (`landed 28.61°, -80.60°`) or a descent alarm (`⚠ TIGHT`,
 `⚠ NO STOP`), all on NAVIGATION's title, mutually exclusive by phase.
@@ -4205,7 +4204,7 @@ _Avoid_: burn at (the retired row label), stop margin.
 
 **Launch strip**:
 The LAUNCH view's one-row `T+ … downrange: … Q: … (max …)` line under
-the picture, carrying `● ORBIT READY [C]` at the end while the cue
+the picture, carrying `● ORBIT READY [p c]` at the end while the cue
 applies (ADR 0051 decision 3). It dropped its own `vert:` reading
 (NAVIGATION's is the only one, so the two views can't disagree the way
 the old strip and the old ORBIT chip once did). Distinct from the

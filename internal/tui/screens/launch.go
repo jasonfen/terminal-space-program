@@ -1686,7 +1686,7 @@ func (v *LaunchView) launchOrbitReadyBadge(c *spacecraft.Spacecraft) string {
 		return ""
 	}
 	orbitReadyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#3DDC84")).Bold(true)
-	return orbitReadyStyle.Render("● ORBIT READY [C]")
+	return orbitReadyStyle.Render("● ORBIT READY [p c]")
 }
 
 // greatCircleDistanceM returns the great-circle distance over the

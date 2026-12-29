@@ -204,7 +204,7 @@ func (v *OrbitView) navigationTitle(w *sim.World, c *spacecraft.Spacecraft) stri
 		if _, apoAltM, _, ok := craftLiveElements(c); ok {
 			if apoAltM > sim.OrbitFloorForCraft(c) {
 				orbitReadyStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#3DDC84")).Bold(true)
-				title += "  " + orbitReadyStyle.Render("● ORBIT READY [C]")
+				title += "  " + orbitReadyStyle.Render("● ORBIT READY [p c]")
 			}
 		}
 	default:

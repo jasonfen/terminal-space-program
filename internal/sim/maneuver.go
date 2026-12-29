@@ -1840,7 +1840,7 @@ func (tc TransferComparison) Format() string {
 	if !math.IsInf(tc.CombinedDv, 0) && !math.IsNaN(tc.CombinedDv) {
 		combined = fmt.Sprintf("%.2f", tc.CombinedDv/1000)
 	}
-	return fmt.Sprintf("[H] combined %s / split %.2f km/s → planted %s",
+	return fmt.Sprintf("transfer: combined %s / split %.2f km/s → planted %s",
 		combined, tc.SplitDv/1000, tc.Strategy)
 }
 
@@ -3078,7 +3078,7 @@ var (
 	errDepartureBurnShort    = transferError("departure burn does not reach the aimed apoapsis")
 	errNoRefineTarget        = transferError("no pending transfer to refine")
 	errRefineBeforeDeparture = transferError("departure burn not flown")
-	errSamePrimaryUseHohmann = transferError("target shares vessel's primary, use [H] auto-Hohmann instead of porkchop")
+	errSamePrimaryUseHohmann = transferError("target shares vessel's primary, use [p h] auto-Hohmann instead of porkchop")
 
 	// errPlaneMatchDegenerateTarget: PlanVesselPlaneMatch (ADR 0045 S4,
 	// #397) can't derive a target plane from a degenerate relative

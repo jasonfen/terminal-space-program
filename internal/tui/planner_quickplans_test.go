@@ -27,7 +27,7 @@ func TestPlanTransferRefusesLoudlyWithNoTarget(t *testing.T) {
 		t.Fatal("fresh world: active craft should be visible in its own system")
 	}
 
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 
 	want := "transfer: no target, press t to aim at a body"
 	if a.statusMsg != want {
@@ -101,7 +101,7 @@ func TestManeuverPlannerQuickPlanHDispatchesAndReturnsToMap(t *testing.T) {
 	a.active = screenManeuver
 	before := len(a.world.ActiveCraft().Nodes)
 
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 
 	if a.active != screenOrbit {
 		t.Errorf("active screen = %v after H in the planner, want screenOrbit", a.active)
@@ -130,7 +130,7 @@ func TestManeuverPlannerQuickPlanGatedOffWhileTextFieldFocused(t *testing.T) {
 	}
 	before := len(a.world.ActiveCraft().Nodes)
 
-	pressKey(a, 'H')
+	pressPlan(a, 'h')
 
 	if a.active != screenManeuver {
 		t.Errorf("active screen = %v after H with a text field focused, want screenManeuver (H must not fire)", a.active)

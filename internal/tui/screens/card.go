@@ -38,6 +38,8 @@ type CardRow struct {
 	// Letters are the keys that pick this row at once ("y", "Y"; "n", "N",
 	// "esc"). A destructive extra row has none: it takes ↓/click and enter.
 	Letters []string
+	// Dim draws the row as one that would refuse now; it can still be picked.
+	Dim bool
 }
 
 // Card is one question. The zero value is not usable; build it with NewCard.
@@ -46,6 +48,7 @@ type Card struct {
 	title  string
 	note   string
 	rows   []CardRow
+	legend string // the key line
 	cursor int              // index into rows
 	now    func() time.Time // the highlighted choice's marquee clock; tests pin it
 }
@@ -57,7 +60,7 @@ func NewCard(th Theme, title, note string, rows []CardRow, open int) *Card {
 	if open < 0 || open >= len(rows) {
 		open = 0
 	}
-	return &Card{theme: th, title: title, note: note, rows: rows, cursor: open, now: time.Now}
+	return &Card{theme: th, title: title, note: note, rows: rows, legend: "[↑/↓] pick  [enter] choose", cursor: open, now: time.Now}
 }
 
 // Up / Down move the ▸, wrapping at either end.
@@ -169,13 +172,15 @@ func (c *Card) Render() string {
 				label = marquee(r.Label, w-1, c.now())
 			}
 			label = c.theme.Primary.Render(label)
+		} else if r.Dim {
+			label = c.theme.Dim.Render(label)
 		}
 		lines = append(lines, "  "+cursor+padCells(label, w)+c.theme.Dim.Render(r.Key))
 	}
 	for len(lines)+5 < c.Height() { // a short card pads to its height
 		lines = append(lines, "")
 	}
-	lines = append(lines, "", "  "+c.theme.Footer.Render("[↑/↓] pick  [enter] choose"))
+	lines = append(lines, "", "  "+c.theme.Footer.Render(c.legend))
 	return strings.Join(formBox(c.theme, title, lines, CardW), "\n")
 }
 

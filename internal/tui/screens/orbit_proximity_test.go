@@ -310,7 +310,7 @@ func TestProximityNoTargetShowsRefusal(t *testing.T) {
 	if !strings.Contains(out, "needs a VESSEL target") {
 		t.Errorf("no-target frame doesn't say what's missing\n%s", out)
 	}
-	if !strings.Contains(out, "[t] target a vessel") || !strings.Contains(out, "[o] back to the map") {
+	if !strings.Contains(out, "[t] target a vessel") || !strings.Contains(out, "[G] back to the map") {
 		t.Errorf("no-target frame doesn't offer a way out\n%s", out)
 	}
 }

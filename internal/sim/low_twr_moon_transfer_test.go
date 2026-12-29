@@ -160,7 +160,7 @@ func TestComsatCarrierHohmannDepartureReachesMoonSOI(t *testing.T) {
 	_, _, closest, rSOI := comsatMoonDeparture(t, 0)
 	t.Logf("closest Moon approach after the departure: %.0f km (SOI %.0f km)", closest/1e3, rSOI/1e3)
 	if closest > rSOI {
-		t.Errorf("the flown [H] departure passes the Moon at %.0f km, outside its %.0f km SOI: the transfer misses",
+		t.Errorf("the flown [p h] departure passes the Moon at %.0f km, outside its %.0f km SOI: the transfer misses",
 			closest/1e3, rSOI/1e3)
 	}
 }

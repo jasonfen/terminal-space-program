@@ -1230,16 +1230,7 @@ func (m *Maneuver) panelLines(w *sim.World, dv float64, proj plannerProjection, 
 		}
 	}
 
-	// The one-key planners (ADR 0047 §4 / #428), dim when the key would refuse;
-	// the key says why. app.go runs it.
-	add(m.theme.Dim.Render("Quick plans"))
-	for _, q := range quickPlanRows(w) {
-		row := fmt.Sprintf("  [%s] %s", q.key, q.label)
-		if !q.ok {
-			row = m.theme.Dim.Render(row)
-		}
-		add(row)
-	}
+	add(m.theme.Dim.Render("[p] plan menu"))
 	// PROJECTED ORBIT (Plan Cursor, ADR 0047 §1 / #428): always the
 	// orbit AFTER the node under the cursor, never a leftover draft
 	// masquerading as the plan — the #428 finding was a form's
@@ -1315,32 +1306,6 @@ const (
 	plannerLabelW = 11
 	plannerProjW  = 14
 )
-
-// quickPlanRow describes one row of the planner's QUICK PLANS block
-// (ADR 0047 §4 / #428).
-type quickPlanRow struct {
-	key   string
-	label string
-	ok    bool
-}
-
-// quickPlanRows is each one-key planner and whether its key would act now, by
-// the SAME guards its app.go handler applies (CraftVisibleHere, World.Target,
-// ResolveTargetCraft, HasRefinablePlan). The key itself says why not.
-func quickPlanRows(w *sim.World) []quickPlanRow {
-	visible := w.CraftVisibleHere()
-	_, _, vesselTarget := w.ResolveTargetCraft()
-	_, _, porkchop := w.PorkchopTarget() // #502: P plots the TARGET body
-	return []quickPlanRow{
-		{"H", "transfer to target body", visible && w.Target.Kind == sim.TargetBody},
-		{"I", "plane match", visible},
-		{"C", "circularize", visible},
-		{"K", "close on target vessel", visible && vesselTarget},
-		{"N", "deorbit onto target site", visible && w.DeorbitPreflight() == nil},
-		{"P", "porkchop plot", visible && porkchop},
-		{"R", "refine plan", visible && w.HasRefinablePlan()},
-	}
-}
 
 // formPanelWidth mirrors Resize's canvasCols split so the form panel's
 // own wrap width (#428 mechanical fix) matches what's actually

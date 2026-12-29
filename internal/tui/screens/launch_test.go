@@ -111,8 +111,8 @@ func TestFormatLaunchHUD(t *testing.T) {
 			"T+ 01:09:05  downrange: 300.0 km  Q: 0.000 kPa (max 0.500)"},
 		// A non-empty badge appends after Q's max with the strip's two-space
 		// gap; same numbers as the tracer bullet, so only the badge differs.
-		{"orbit ready badge", 2*time.Minute + 34*time.Second, 15_400, 18_345, 24_500, "● ORBIT READY [C]",
-			"T+ 00:02:34  downrange: 15.40 km  Q: 18.34 kPa (max 24.50)  ● ORBIT READY [C]"},
+		{"orbit ready badge", 2*time.Minute + 34*time.Second, 15_400, 18_345, 24_500, "● ORBIT READY [p c]",
+			"T+ 00:02:34  downrange: 15.40 km  Q: 18.34 kPa (max 24.50)  ● ORBIT READY [p c]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

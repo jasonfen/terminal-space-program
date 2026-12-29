@@ -294,7 +294,7 @@ func TestRendezvousPickerKeepsPlainArrows(t *testing.T) {
 	a := rendezvousPickerPhaseMismatchApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	a.View()
-	pressRune(a, 'K')
+	pressPlan(a, 'k')
 	if !a.orbitView.RendezvousPickerOpen() {
 		t.Fatal("setup: picker did not open")
 	}
@@ -362,7 +362,7 @@ func TestTransposeAsksBeforeActing(t *testing.T) {
 	if c.Stages[0].Name != "Descent" {
 		t.Fatalf("setup: Stages[0] = %q, want Descent", c.Stages[0].Name)
 	}
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	if c.Stages[0].Name != "Descent" {
 		t.Fatal("D transposed on the spot, it must ask first")
 	}
@@ -378,12 +378,12 @@ func TestTransposeAsksBeforeActing(t *testing.T) {
 	if cardKindUp(a, cardTranspose) || c.Stages[0].Name != "Descent" {
 		t.Error("n did not cancel cleanly")
 	}
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	a.Update(keyType(tea.KeyEsc))
 	if cardKindUp(a, cardTranspose) || c.Stages[0].Name != "Descent" {
 		t.Error("esc did not cancel cleanly")
 	}
-	a.Update(keyRunes("D"))
+	a.Update(keyRunes("I"))
 	yesFromWayOut(t, a)
 	if got := a.world.ActiveCraft().Stages[0].Name; got != "SM" {
 		t.Errorf("y: Stages[0] = %q, want SM (transposed)", got)
@@ -442,7 +442,7 @@ func TestDeployAsksBeforeActing(t *testing.T) {
 func TestVerbRefusesBeforeAsking(t *testing.T) {
 	for _, c := range []struct{ name, key, refusal string }{
 		{"deploy", "Y", "deploy:"},
-		{"transpose", "D", "transpose:"},
+		{"transpose", "I", "transpose:"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a, _ := padApp(t)
@@ -703,7 +703,7 @@ func starlinkApp(t *testing.T, altM float64) (*App, *spacecraft.Spacecraft) {
 
 // typeAltitude presses L, types s into the box, and presses enter.
 func typeAltitude(a *App, s string) {
-	a.Update(altL())
+	pressPlan(a, 'o')
 	for i := 0; i < 12; i++ { // clear the default
 		a.Update(keyType(tea.KeyBackspace))
 	}
@@ -734,7 +734,7 @@ func TestLRaiseCardNamesXenonForPPE(t *testing.T) {
 // rounded 147 m/s (S4 log).
 func TestLRaiseBoxThenCardThenOrder(t *testing.T) {
 	a, c := starlinkApp(t, 290e3)
-	a.Update(altL())
+	pressPlan(a, 'o')
 	if !a.altBox.CapturingText() || !a.capturingText() {
 		t.Fatal("L did not open the altitude box as a free-text surface")
 	}
@@ -771,7 +771,7 @@ func TestLRaiseBoxThenCardThenOrder(t *testing.T) {
 	}
 	// The next L opens at the altitude last typed, once the order is stopped.
 	c.Raise = nil
-	a.Update(altL())
+	pressPlan(a, 'o')
 	if got := a.altBox.Value(); got != "550" {
 		t.Errorf("default = %q, want the last typed 550", got)
 	}
@@ -781,7 +781,7 @@ func TestLRaiseBoxThenCardThenOrder(t *testing.T) {
 func TestLRaiseBoxSwallowsFlightKeys(t *testing.T) {
 	a, c := starlinkApp(t, 290e3)
 	c.Throttle = 0.5
-	a.Update(altL())
+	pressPlan(a, 'o')
 	a.Update(keyRunes("z"))
 	a.Update(keyRunes("x"))
 	if c.Throttle != 0.5 {
@@ -800,7 +800,7 @@ func TestLWhileRaisingAsksToStop(t *testing.T) {
 	if err := a.world.CommandRaise(0, 550e3); err != nil {
 		t.Fatal(err)
 	}
-	a.Update(altL())
+	pressPlan(a, 'o')
 	if !cardKindUp(a, cardStopRaise) || a.altBox.CapturingText() {
 		t.Fatal("L on a climbing sat did not raise the stop card")
 	}
@@ -814,7 +814,7 @@ func TestLWhileRaisingAsksToStop(t *testing.T) {
 	if c.Raise == nil {
 		t.Fatal("keep climbing dropped the order")
 	}
-	a.Update(altL())
+	pressPlan(a, 'o')
 	yesFromWayOut(t, a)
 	if c.Raise != nil {
 		t.Fatal("stop left the order")
@@ -840,7 +840,7 @@ func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
 	c.Stages = []spacecraft.Stage{spacecraft.NewFromLoadout("Falcon-9-Starlink-24").Stages[1]} // F9-S2
 	c.SyncFields()
 	c.State.M = c.TotalMass()
-	a.Update(altL())
+	pressPlan(a, 'o')
 	if a.altBox.CapturingText() || a.card != nil || !a.orbitView.SpacingPickerOpen() || !a.capturingText() {
 		t.Fatalf("L did not open the spacing list alone (flash %q)", a.statusMsg)
 	}
@@ -873,14 +873,14 @@ func TestLSpacesComsatsOnAChemicalVessel(t *testing.T) {
 	if a.orbitView.SpacingPickerOpen() || len(c.Nodes) != 0 {
 		t.Fatal("esc left the list up or planted a burn")
 	}
-	a.Update(altL())
+	pressPlan(a, 'o')
 	a.Update(keyType(tea.KeyEnter))
 	if a.orbitView.SpacingPickerOpen() || len(c.Nodes) != 2 {
 		t.Fatalf("enter planted %d burns (flash %q), want 2 and the list closed", len(c.Nodes), a.statusMsg)
 	}
 
 	// The list belongs to the vessel it was opened on.
-	a.Update(altL())
+	pressPlan(a, 'o')
 	other := *c
 	other.ID = 99
 	a.world.Crafts = append(a.world.Crafts, &other)
@@ -897,8 +897,8 @@ func TestLSpacingRefusalFlashes(t *testing.T) {
 	c.Stages = []spacecraft.Stage{spacecraft.NewFromLoadout("Falcon-9-Starlink-24").Stages[1]}
 	c.SyncFields()
 	c.State.V = c.State.V.Scale(1.05)
-	a.Update(altL())
-	if a.orbitView.SpacingPickerOpen() || a.altBox.CapturingText() || a.statusMsg != "spacing: orbit not round: circularize [C] first" {
+	pressPlan(a, 'o')
+	if a.orbitView.SpacingPickerOpen() || a.altBox.CapturingText() || a.statusMsg != "spacing: orbit not round: circularize [p c] first" {
 		t.Errorf("flash = %q, list open %v", a.statusMsg, a.orbitView.SpacingPickerOpen())
 	}
 }
@@ -977,7 +977,7 @@ func TestLSpreadCardsFromTheCarrier(t *testing.T) {
 		t.Fatalf("after y: %+v ok=%v", st, ok)
 	}
 
-	a.Update(altL())
+	pressPlan(a, 'o')
 	if !cardKindUp(a, cardStopSpread) || a.altBox.CapturingText() {
 		t.Fatal("L on the carrier of a running spread did not ask to stop")
 	}
@@ -991,7 +991,7 @@ func TestLSpreadCardsFromTheCarrier(t *testing.T) {
 	if st, _ := a.world.SpreadStatus(id); st.Waiting != 23 {
 		t.Fatalf("esc dropped orders: %+v", st)
 	}
-	a.Update(altL())
+	pressPlan(a, 'o')
 	yesFromWayOut(t, a)
 	st, ok = a.world.SpreadStatus(id)
 	if !ok || st.Waiting != 0 || st.Climbing != 1 {
@@ -1035,7 +1035,7 @@ func TestLSpreadCardFromAMember(t *testing.T) {
 	if c == nil {
 		t.Fatal("no waiting member after spread all")
 	}
-	a.Update(altL())
+	pressPlan(a, 'o')
 	if cardKindUp(a, cardStopRaise) || !a.altBox.CapturingText() {
 		t.Fatal("L on a waiting member did not open the altitude box")
 	}
@@ -1049,7 +1049,7 @@ func TestLSpreadCardFromAMember(t *testing.T) {
 		t.Errorf("the hand-raised member is still in the schedule: %+v", st)
 	}
 	// ...and now that it climbs, L asks to stop it.
-	a.Update(altL())
+	pressPlan(a, 'o')
 	if !cardKindUp(a, cardStopRaise) {
 		t.Error("L on a climbing member did not ask to stop the raise")
 	}
@@ -1131,7 +1131,7 @@ func circApp(t *testing.T, periAlt, apoAlt float64, flyby bool) (*App, *spacecra
 // Esc plants none, and no flight key gets through while it is up.
 func TestCCardPicksHighOrLowPoint(t *testing.T) {
 	a, c := circApp(t, 200e3, 600e3, false)
-	a.Update(keyRunes("C"))
+	pressPlan(a, 'c')
 	if !a.orbitView.CircularizePickerOpen() || !a.capturingText() || len(c.Nodes) != 0 {
 		t.Fatalf("C did not open the card alone (flash %q, nodes %d)", a.statusMsg, len(c.Nodes))
 	}
@@ -1151,7 +1151,7 @@ func TestCCardPicksHighOrLowPoint(t *testing.T) {
 	if a.orbitView.CircularizePickerOpen() || len(c.Nodes) != 0 {
 		t.Fatal("esc left the card up or planted a burn")
 	}
-	a.Update(keyRunes("C"))
+	pressPlan(a, 'c')
 	a.Update(keyType(tea.KeyDown))
 	a.Update(keyType(tea.KeyEnter))
 	if a.orbitView.CircularizePickerOpen() || len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextPeri || c.Nodes[0].Mode != spacecraft.BurnRetrograde {
@@ -1161,7 +1161,7 @@ func TestCCardPicksHighOrLowPoint(t *testing.T) {
 		t.Errorf("flash = %q", a.statusMsg)
 	}
 	// The high point replaces it, never stacks.
-	a.Update(keyRunes("C"))
+	pressPlan(a, 'c')
 	a.Update(keyType(tea.KeyUp))
 	a.Update(keyType(tea.KeyEnter))
 	if len(c.Nodes) != 1 || c.Nodes[0].Event != spacecraft.TriggerNextApo {
@@ -1183,7 +1183,7 @@ func TestCInLaunchViewAsksOnceInOrbit(t *testing.T) {
 			c.State.R, c.State.V = c.State.R.Unit().Scale(ra), c.State.V.Unit().Scale(math.Sqrt(mu*(2/ra-2/(rp+ra))))
 		}
 		a.world.ViewMode = sim.ViewLaunch
-		a.Update(keyRunes("C"))
+		pressPlan(a, 'c')
 		if open := a.orbitView.CircularizePickerOpen(); open != tc.card || (len(c.Nodes) == 1) == tc.card {
 			t.Errorf("low point %.0f km: card %v, %d nodes, want card %v", tc.peri/1000, open, len(c.Nodes), tc.card)
 		}
@@ -1197,7 +1197,7 @@ func TestCInLaunchViewAsksOnceInOrbit(t *testing.T) {
 // point, and Enter on the dimmed row does nothing.
 func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 	a, c := circApp(t, 300e3, 300e3, true)
-	a.Update(keyRunes("C"))
+	pressPlan(a, 'c')
 	view := ansi.Strip(a.View().Content)
 	for _, want := range []string{"flyby, low point 300 km", "high point  none (escape path)", "▸ low point"} {
 		if !strings.Contains(view, want) {
@@ -1212,7 +1212,7 @@ func TestCCardOnAFlybyStartsOnLowPoint(t *testing.T) {
 	}
 	// Both rows refused: the card offers no key that would do nothing.
 	round, _ := circApp(t, 500e3, 500e3, false)
-	round.Update(keyRunes("C"))
+	pressPlan(round, 'c')
 	view = ansi.Strip(round.View().Content)
 	if !strings.Contains(view, "already round") || !strings.Contains(view, "[esc] close") || strings.Contains(view, "[enter] plant") {
 		t.Errorf("round orbit card:\n%s", view)

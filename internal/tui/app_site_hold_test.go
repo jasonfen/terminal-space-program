@@ -53,7 +53,7 @@ func siteHoldApp(t *testing.T) (*App, *spacecraft.Spacecraft) {
 // q never lights anything, so there is nothing to refuse).
 func TestSiteFrameFlashAndUnderWeightNoseHold(t *testing.T) {
 	a, c := siteHoldApp(t)
-	pressKey(a, ';')
+	a.Update(keytest.Code(tea.KeyTab))
 	if a.world.NavMode != sim.NavSite || a.statusMsg != "nav: SITE" {
 		t.Fatalf("; -> nav %v, flash %q, want SITE and %q", a.world.NavMode, a.statusMsg, "nav: SITE")
 	}
@@ -194,7 +194,7 @@ func TestBTakesTheEngineFromSitePlus(t *testing.T) {
 func TestNEngagesSitePlus(t *testing.T) {
 	a, c := siteHoldApp(t)
 	a.world.NavMode = sim.NavSurface
-	pressKey(a, 'N')
+	pressPlan(a, 'n')
 	if c.Landing == nil || !c.Landing.Engaged || c.AttitudeMode != spacecraft.BurnSite || a.world.NavMode != sim.NavSite {
 		t.Errorf("after N (%q): landing=%+v hold=%v nav=%v, want Site+ engaged on SITE", a.statusMsg, c.Landing, c.AttitudeMode, a.world.NavMode)
 	}
@@ -205,12 +205,12 @@ func TestNEngagesSitePlus(t *testing.T) {
 func TestBPlantsDeorbitAndEngagesNothing(t *testing.T) {
 	aN, _ := siteHoldApp(t)
 	aN.world.NavMode = sim.NavSurface
-	pressKey(aN, 'N')
+	pressPlan(aN, 'n')
 
 	a, c := siteHoldApp(t)
 	a.world.NavMode = sim.NavSurface
 	hold := c.AttitudeMode
-	pressKey(a, 'B')
+	pressPlan(a, 'b')
 	if c.Landing != nil && c.Landing.Engaged {
 		t.Errorf("B engaged the autopilot (%q)", a.statusMsg)
 	}

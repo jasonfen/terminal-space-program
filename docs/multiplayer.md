@@ -68,8 +68,8 @@ block names the rendezvous orbit when one was planted (their orbit / your
 orbit / the crossing) and how many laps.
 
 Either side cancels with `/`, and only with `/`: the manual warp keys and the
-auto-warp toggle (`G` / `[»Burn]`) are inert while the coast runs (it owns the
-rate), so a stray `.` or `G` can't tear the rendezvous down. If the encounter
+auto-warp toggle (`;` / `[»Burn]`) are inert while the coast runs (it owns the
+rate), so a stray `.` or `;` can't tear the rendezvous down. If the encounter
 drifts off the committed approach mid-coast, a warning chip says so. You arrive
 at closest approach at 1x, already coupled, and slide straight into the final
 approach.
@@ -143,7 +143,7 @@ Dock your vessel to theirs and you fly one shared stack.
   `J` to take the stick themselves. An empty seat needs nobody's permission.
 - After an undock, the pair is held apart even once you settle back into the
   docking gate, so a stray touch doesn't silently re-fuse two vessels you
-  meant to keep apart. The dock-gate ring in Proximity View (`o`) shows amber
+  meant to keep apart. The dock-gate ring in Proximity View (`G`) shows amber
   while it's held. Backing the ports more than 5 m apart, or waiting it out, releases the hold;
   pressing `alt+u` re-arms right where you are.
 

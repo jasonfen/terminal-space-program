@@ -233,7 +233,7 @@ func TestBuildMissionBoxShowsSendoff(t *testing.T) {
 // never resize).
 func TestMissionChipHintWrapsInsteadOfWideningTheBox(t *testing.T) {
 	v := NewOrbitView(chipTestTheme())
-	longHint := "Warp to your burn ([G]) or fire it manually ([b]) once the countdown reaches zero and the node is armed."
+	longHint := "Warp to your burn ([;]) or fire it manually ([b]) once the countdown reaches zero and the node is armed."
 	m := &missions.Mission{
 		ID:      "tut",
 		Name:    "Flight School",
