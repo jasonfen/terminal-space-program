@@ -91,7 +91,7 @@ func TestDiagFastSweep(t *testing.T) {
 				}
 			}
 			for leg := 0; leg < 6 && len(c.Nodes) > 0 && !c.Crashed; leg++ {
-				if !w.EngageAutoWarp() {
+				if w.AutoWarp == nil && !w.EngageAutoWarp() {
 					break
 				}
 				tickUntil(w, 5_000_000, func() bool { return w.AutoWarp == nil || c.Crashed })
@@ -109,6 +109,7 @@ func TestDiagFastSweep(t *testing.T) {
 					burn()
 					model := pre.V.Add(spacecraft.NodeBurnDirection(next, pre.R, pre.V).Scale(next.DV)).Norm()
 					pcV = fmt.Sprintf("|v| %.0f->%.0f (model %.0f, theta %.0f)", pre.V.Norm(), c.State.V.Norm(), model, next.PlaneChangeRad*180/math.Pi)
+					w.EngageAutoWarp() // cross into the Moon's sphere at warp, as a player does
 					tickUntil(w, 5_000_000, func() bool { return c.Primary.ID == "moon" || c.Crashed })
 					if c.Primary.ID == "moon" {
 						el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
@@ -144,5 +145,76 @@ func TestDiagFastSweep(t *testing.T) {
 			t.Logf("%-17s +%2dd %-8s dv %5.0f/%5.0f PC@%-5s %-40s HUD Pe %6.0f flown Pe %6.0f capture %+5.2fh from perilune -> Pe %6.0f km: %s",
 				id, d, strategy, need, dvHave, pcFrame, pcV, hud, flownPe, -tpCap, capPe, outcome)
 		}
+	}
+}
+
+// flyToMoonEntry flies the fresh game's planned Moon transfer through its
+// plane change and returns the world on the coast before Moon entry.
+func flyToMoonEntry(t *testing.T) (*World, *spacecraft.Spacecraft) {
+	t.Helper()
+	w := mustWorld(t)
+	w.OpenFreshGame()
+	c := w.ActiveCraft()
+	mi := moonIndex(w)
+	w.SetTargetBody(mi)
+	if _, err := w.PlanTransfer(mi); err != nil {
+		t.Fatal(err)
+	}
+	for left := len(c.Nodes) - 1; left >= 1; left-- {
+		w.EngageAutoWarp()
+		if _, ok := tickUntil(w, 5_000_000, func() bool { return len(c.Nodes) == left && c.ActiveBurn == nil }); !ok {
+			t.Fatalf("burn never finished, %d nodes left", len(c.Nodes))
+		}
+	}
+	if c.Primary.ID != "earth" {
+		t.Fatalf("already at %s before the coast", c.Primary.ID)
+	}
+	return w, c
+}
+
+// TestMoonEntrySameAtEveryWarp (#635): the switch to the Moon's gravity
+// happens where the path crosses its sphere, so the pass is the same however
+// fast the coast is warped.
+func TestMoonEntrySameAtEveryWarp(t *testing.T) {
+	var refPeri time.Time
+	var refPe float64
+	for idx, factor := range WarpFactors {
+		w, c := flyToMoonEntry(t)
+		w.Clock.WarpIdx = idx
+		if _, ok := tickUntil(w, 5_000_000, func() bool { return c.Primary.ID == "moon" }); !ok {
+			t.Fatalf("%vx: never entered", factor)
+		}
+		tp, _ := orbital.TimeToPeriapsisHyperbolic(orbital.Vec3State{R: c.State.R, V: c.State.V}, c.Primary.GravitationalParameter())
+		peri := w.Clock.SimTime.Add(time.Duration(tp * float64(time.Second)))
+		pe := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter()).Periapsis()
+		if idx == 0 {
+			refPeri, refPe = peri, pe
+			continue
+		}
+		if d := peri.Sub(refPeri).Abs(); d > 2*time.Second {
+			t.Errorf("%vx: perilune %v away from the 1x pass", factor, d)
+		}
+		if d := math.Abs(pe - refPe); d > 1e3 {
+			t.Errorf("%vx: perilune altitude %.1f km away from the 1x pass", factor, d/1e3)
+		}
+	}
+}
+
+// TestFreshMoonCaptureClearOfSurface (#635): the default flight, warped burn
+// to burn, captures into an orbit well clear of the Moon.
+func TestFreshMoonCaptureClearOfSurface(t *testing.T) {
+	w, c := flyToMoonEntry(t)
+	w.EngageAutoWarp()
+	tickUntil(w, 5_000_000, func() bool { return len(c.Nodes) == 0 || c.Crashed })
+	for i := 0; i < 3; i++ {
+		tickUntil(w, 5_000_000, func() bool { return c.ActiveBurn == nil || c.BurnStalled() || c.Crashed })
+		if c.BurnStalled() {
+			w.StageActive(w.ActiveCraftIdx)
+		}
+	}
+	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
+	pe := (el.Periapsis() - c.Primary.RadiusMeters()) / 1e3
+	if c.Crashed || c.ActiveBurn != nil || c.Primary.ID != "moon" || el.E >= 1 || pe < 150 {
+		t.Errorf("capture ended at %s, Pe %.0f km, e %.3f, crashed %v; want a lunar orbit above 150 km", c.Primary.ID, pe, el.E, c.Crashed)
 	}
 }

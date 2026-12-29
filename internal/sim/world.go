@@ -2197,10 +2197,18 @@ func (w *World) integrateOneCraftOn(c *spacecraft.Spacecraft, simDelta time.Dura
 	if c.Raise != nil && w.advanceRaise(c, simDelta) {
 		return
 	}
-	if w.canKeplerStep(c, simDelta) {
-		if w.keplerStepWithSOICheck(c, simDelta) {
+	for w.canKeplerStep(c, simDelta) {
+		left, ok := w.keplerStepWithSOICheck(c, w.Clock.SimTime.Add(-simDelta), simDelta)
+		if !ok {
+			break
+		}
+		if left <= 0 {
 			return
 		}
+		// Crossed into another sphere: the rest of the tick runs under its gravity.
+		simDelta, secs = left, left.Seconds()
+		mu = c.Primary.GravitationalParameter()
+		period = orbitalPeriod(c.State, mu)
 	}
 
 	maxStep := period / 100.0
@@ -2853,29 +2861,44 @@ func canKeplerStepState(s physics.StateVector, mu float64, primary bodies.Celest
 // the same SOI region within a single tick would otherwise risk a
 // missed crossing at high warp.
 //
-// Returns ok=false if any chunk's KeplerStep fails (e.g. eccentricity
-// crossed into hyperbolic mid-propagation due to a primary switch);
-// caller then falls back to Verlet for the remaining time.
-func (w *World) keplerStepWithSOICheck(c *spacecraft.Spacecraft, simDelta time.Duration) bool {
-	return w.chunkedSOIStep(c, simDelta.Seconds(), func(mu, chunk float64) bool {
+// The step begins at start. On an SOI crossing it stops where the path meets
+// the sphere, rebased, and returns the time left (#635): the path past it is
+// usually unbound there, which KeplerStep cannot fly.
+//
+// Returns ok=false, c untouched, if a KeplerStep fails or the path meets the
+// ground or air; caller then falls back to Verlet for the whole span.
+func (w *World) keplerStepWithSOICheck(c *spacecraft.Spacecraft, start time.Time, simDelta time.Duration) (left time.Duration, ok bool) {
+	at, ok := w.chunkedSOIStep(c, start, simDelta.Seconds(), true, func(mu, chunk float64) bool {
 		newState, ok := physics.KeplerStep(c.State, mu, chunk)
 		if ok {
 			c.State = newState
 		}
 		return ok
 	})
+	if !ok {
+		return simDelta, false
+	}
+	if at >= simDelta.Seconds() {
+		return 0, true
+	}
+	return simDelta - time.Duration(at*float64(time.Second)), true
 }
+
+// soiCrossingTolSec is how closely a coast's SOI crossing is timed.
+const soiCrossingTolSec = 0.01
 
 // chunkedSOIStep is keplerStepWithSOICheck's chunk loop with the per-chunk
 // propagation swapped out: step advances c.State by chunk seconds under mu
 // and reports success. The commanded raise (raise.go) reuses it so a spiral
 // is SOI-checked the way a coast is (ADR 0059 decision 4).
-func (w *World) chunkedSOIStep(c *spacecraft.Spacecraft, secs float64, step func(mu, chunk float64) bool) bool {
+//
+// Bodies are placed at each chunk's own time, counted from start. With
+// stopAtCrossing (a pure coast: step must be repeatable) a crossing is
+// bisected to its time and the step ends there; otherwise the switch happens
+// at the end of the chunk that crossed. at is the time covered.
+func (w *World) chunkedSOIStep(c *spacecraft.Spacecraft, start time.Time, secs float64, stopAtCrossing bool, step func(mu, chunk float64) bool) (at float64, ok bool) {
 	sys, calc := w.ephemerisFor(c) // v0.16 / ADR 0015: SOI checks against the Vessel's own System and its ephemeris.
-	positions := make(map[string]orbital.Vec3, len(sys.Bodies))
-	for _, b := range sys.Bodies {
-		positions[b.ID] = bodyPositionIn(sys, calc, b, w.Clock.SimTime)
-	}
+	clockAt := func(s float64) time.Time { return start.Add(time.Duration(s * float64(time.Second))) }
 	// v0.11.4-followup: snapshot the entry state + primary so a mid-
 	// loop bail (KeplerStep failure or surface-impact predicate)
 	// rewinds cleanly. Without the snapshot, partial analytic
@@ -2927,31 +2950,62 @@ func (w *World) chunkedSOIStep(c *spacecraft.Spacecraft, secs float64, step func
 			if tAir, inAir := airEntryIn(c); periAlt < comReach(c) && !(inAir && tAir > 2*secs) {
 				c.State = entryState
 				c.Primary = entryPrimary
-				return false
+				return 0, false
 			}
 		}
+		before := c.State
 		if !step(mu, chunk) {
 			c.State = entryState
 			c.Primary = entryPrimary
-			return false
+			return 0, false
+		}
+		at = float64(i+1) * chunk
+		if stillInPrimaryIn(&sys, calc, c.Primary, c.State.R, clockAt(at)) {
+			continue
+		}
+		if stopAtCrossing {
+			// lo is still inside, hi (c.State) is across.
+			for lo, hi := 0.0, chunk; hi-lo > soiCrossingTolSec; {
+				mid, across := (lo+hi)/2, c.State
+				c.State = before
+				if !step(mu, mid) {
+					c.State = across
+					break
+				}
+				if stillInPrimaryIn(&sys, calc, c.Primary, c.State.R, clockAt(float64(i)*chunk+mid)) {
+					lo, c.State = mid, across
+				} else {
+					hi, at = mid, float64(i)*chunk+mid
+				}
+			}
 		}
 
-		inertial := positions[c.Primary.ID].Add(c.State.R)
-		cand := physics.FindPrimary(sys, inertial, positions)
+		t := clockAt(at)
+		positions := make(map[string]orbital.Vec3, len(sys.Bodies))
+		for _, b := range sys.Bodies {
+			positions[b.ID] = bodyPositionIn(sys, calc, b, t)
+		}
+		cand := physics.FindPrimary(sys, positions[c.Primary.ID].Add(c.State.R), positions)
 		if cand.Body.ID != c.Primary.ID {
-			vOld := bodyVelocityIn(sys, calc, c.Primary, w.Clock.SimTime)
-			vNew := bodyVelocityIn(sys, calc, cand.Body, w.Clock.SimTime)
+			vOld := bodyVelocityIn(sys, calc, c.Primary, t)
+			vNew := bodyVelocityIn(sys, calc, cand.Body, t)
 			c.State = physics.Rebase(c.State, positions[c.Primary.ID], cand.Inertial, vOld.Sub(vNew))
 			c.Primary = cand.Body
 			mu = c.Primary.GravitationalParameter()
 		}
+		if stopAtCrossing {
+			break
+		}
+	}
+	if at > secs-soiCrossingTolSec {
+		at = secs // the whole span, less rounding
 	}
 	// One row for the whole step, and only now: a bail above restores
 	// entryPrimary and the Verlet fallback redoes the switch.
 	if c.Primary.ID != entryPrimary.ID {
 		w.recordSOI(c, entryPrimary.EnglishName)
 	}
-	return true
+	return at, true
 }
 
 // chunkDtCap returns the maximum analytic-step duration for the

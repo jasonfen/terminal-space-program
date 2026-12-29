@@ -137,17 +137,21 @@ func (w *World) advanceRaise(c *spacecraft.Spacecraft, simDelta time.Duration) b
 			return false
 		}
 		o.Started = true
-		if lead := o.StartAt.Sub(w.Clock.SimTime.Add(-simDelta)).Seconds(); lead > 0 {
+		tickStart := w.Clock.SimTime.Add(-simDelta)
+		if lead := o.StartAt.Sub(tickStart); lead > 0 {
+			secs -= lead.Seconds()
 			if canKeplerStepState(c.State, c.Primary.GravitationalParameter(), c.Primary) {
-				w.keplerStepWithSOICheck(c, time.Duration(lead*float64(time.Second)))
+				if left, ok := w.keplerStepWithSOICheck(c, tickStart, lead); ok {
+					secs += left.Seconds() // entered another sphere: the raise takes over there
+				}
 			}
-			secs -= lead
 		}
 	}
 	if secs <= 0 {
 		return true
 	}
-	if !w.chunkedSOIStep(c, secs, func(mu, chunk float64) bool { return w.raiseChunk(c, mu, chunk) }) {
+	start := w.Clock.SimTime.Add(-time.Duration(secs * float64(time.Second)))
+	if _, ok := w.chunkedSOIStep(c, start, secs, false, func(mu, chunk float64) bool { return w.raiseChunk(c, mu, chunk) }); !ok {
 		if c.Raise != nil { // the orbit left the spiral's reach (unbound, or periapsis under the surface)
 			w.StopRaise(w.craftIndex(c))
 		}
