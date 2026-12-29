@@ -689,10 +689,8 @@ carries a `⚠ exceeds budget by …` marker so it never comes as a surprise
 (the map's ENGINE box shows the same thing as a bare `⚠` on its title row, beside the `+N [m]` queued count,
 with the words in the F1 readout glossary).
 
-Below the planned nodes, **Quick plans** lists the same seven one-key planners as
-the map; whichever ones aren't legal right now (no target, no vessel target,
-no planted transfer, …) are dimmed, not hidden. Pressing
-a dimmed one's key says why.
+Below the planned nodes, `[p] plan menu` opens the same menu as on the map. The
+plan you pick returns you to the map.
 
 - The Δv you enter sets the burn's length automatically; vessels with no
   engine fall back to an instant nudge.

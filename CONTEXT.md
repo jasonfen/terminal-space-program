@@ -1150,14 +1150,13 @@ Over-budget Node.
 _Avoid_: Invalid node, Unaffordable (as a refusal: the game warns, it
 does not refuse).
 
-**Quick Plans**:
-The block in the planner listing the one-key planners (`p h` transfer,
-`p i` plane match, `p c` circularize, `p k` rendezvous, `p p` porkchop, `R`
-refine) that are legal right now, each dimmed when its precondition isn't met.
-Pressing a dimmed one's key says why.
-Pressing the key inside the planner does exactly what it does on the
-map. The planner is the one screen that knows every way to plan a Burn.
-_Avoid_: Auto-planners (bare), Shortcuts, Macros.
+**Plan Menu**:
+The card `p` opens on the map, in the planner and on body info: every plan by
+its own letter (`l` ascent, `c` circularize, `i` plane match, `h` transfer, `p`
+porkchop, `r` refine, `k` rendezvous, `o` orbit altitude or comsat spacing, `n`
+land, `b` deorbit burn only). A plan that would refuse now is dimmed; picking
+it says why. Written `p h` in text: `p`, then `h`.
+_Avoid_: Quick plans, Auto-planners (bare), Shortcuts, Macros.
 
 **Burn Mode**:
 The direction selector for a Maneuver Node or Manual Burn. Two families:
