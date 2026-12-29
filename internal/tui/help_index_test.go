@@ -119,7 +119,7 @@ func TestHelpFirstFlightPage(t *testing.T) {
 		t.Errorf("no position line on the first-flight page:\n%s", v)
 	}
 	orbit := strings.Index(v, "ORBIT START")
-	pad := strings.Index(v, "THE PAD")
+	pad := strings.Index(v, "PAD START")
 	if orbit < 0 || pad < 0 || orbit > pad {
 		t.Fatalf("orbit start must precede the pad (orbit=%d pad=%d):\n%s", orbit, pad, v)
 	}

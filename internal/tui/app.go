@@ -3737,7 +3737,7 @@ func helpPageFor(s screenID) string {
 	case screenSession:
 		return "MULTIPLAYER"
 	case screenManeuver, screenPorkchop:
-		return "PLAN BURNS"
+		return "MANEUVER PLANNING"
 	case screenSaves:
 		return "SAVES"
 	case screenMissions:

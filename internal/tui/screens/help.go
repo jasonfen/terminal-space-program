@@ -102,7 +102,7 @@ var helpSections = []helpSection{
 			{"r", "engine: main / rcs; a Dragon also has superdraco (landing burn, [N] uses it either way)"},
 			{"p", "rcs pulse step: 0.1 / 0.01 / 0.001 m/s (fine trim)"},
 		}},
-		{"POINT THE NOSE", [][2]string{
+		{"ATTITUDE", [][2]string{
 			{"w / s", "attitude prograde / retrograde (rcs: pulse-fire); PORT: up / down across the port"},
 			{"a / d", "attitude normal+ / normal- (rcs: pulse-fire); PORT: left / right across the port"},
 			{"q / e", "attitude radial+ / radial- (TGT: at / away from target; rcs: pulse); PORT: in / out (q holds Port+)"},
@@ -127,7 +127,7 @@ var helpSections = []helpSection{
 			{"; (self-switch)", "Surface → Orbit climbing through the upper atmosphere (Earth 51 km), back coming down"},
 			{"; (to a target)", "altitude never picks Target, Port or Site; [N] switches to Site, undocking can bring Port back"},
 		}},
-		{"LANDING ON A SITE", [][2]string{
+		{"POWERED DESCENT", [][2]string{
 			{"q (SITE)", "guidance nose (Site+ brake), up in final; throttle stays yours; arrows trim; [N] flies it all"},
 			{"e (SITE)", "hold straight up (Site−), no guidance; under [N]: sinks in approach and final, else ends [N]"},
 			{"e / q (Site+ auto)", "approach and final: e sinks 1 m/s slower, q faster (booster: e ends [N]); [z] [x] [Z] [X] throttle"},
@@ -168,11 +168,11 @@ var helpSections = []helpSection{
 			{"o (ground target)", "site, flag or landed vessel targeted: landing view, stop ⊙, LANDING chip, OVERHEAD inset"},
 			{"F4", "chase view: behind and above your vessel, looking where it is going (again to return)"},
 		}},
-		{"TURN AND TILT", [][2]string{
+		{"CAMERA ROTATION", [][2]string{
 			{"> / <", "tilt the view up / down 5° (follow from 35°, chase from 14°, tilted 3D); camera only, never the vessel"},
 			{"{ / }", "turn the view left / right in 5° steps (follow and tilted views, each keeps its own angle; chase too)"},
 		}},
-		{"LOOKS AND LAYERS", [][2]string{
+		{"DISPLAY OPTIONS", [][2]string{
 			{"F3", "surface marks card: landed v, flags f, wrecks w, ships s, points o, partners p, coverage c"},
 			{"F2", "declutter: hide instrument boxes, navball, Centerline scope, OVERHEAD inset; lit ENGINE, PROPELLANT stay"},
 			{"F6", "ground in the solid looks: clouds and relief, relief only, clouds only, neither (saved)"},
@@ -181,8 +181,8 @@ var helpSections = []helpSection{
 			{"F8 (boxes)", "boxes on screen: press F8 again, or use Cascadia Mono, Iosevka, JuliaMono"},
 		}},
 	}},
-	{"PLAN BURNS", []helpGroup{
-		{"THE MANEUVER PLANNER", [][2]string{
+	{"MANEUVER PLANNING", []helpGroup{
+		{"MANEUVER PLANNER", [][2]string{
 			{"m", "open the maneuver planner"},
 			{"↑ / ↓", "planner: move through the fields, planned nodes and + new node; tab: fields only"},
 			{"pgup / pgdn", "planner: scroll the column when the screen is too short for it"},
@@ -191,7 +191,7 @@ var helpSections = []helpSection{
 			{"ctrl+k", "planner: clear all planned nodes for the active vessel"},
 			{"c", "planner: refused (on the map it is the throttle target); clear all is [ctrl+k]"},
 		}},
-		{"ONE-KEY PLANS", [][2]string{
+		{"STANDARD MANEUVERS", [][2]string{
 			{"H", "plant transfer to [t] target (plane-aware); refused with a burn planted or another planet's moon"},
 			{"I", "plant plane match ([t] target body / vessel / equatorial); also works inside the planner"},
 			{"C", "circularize at the next high point on the climb; in orbit: a card picks high or low point"},
@@ -200,7 +200,7 @@ var helpSections = []helpSection{
 			{"K", "close on target vessel: plant nudge; too far in phase: open the Rendezvous Planner"},
 			{"R", "on the coast to a body: burn back to the planned arrival, arrival burn re-sized; also in the planner"},
 		}},
-		{"PORKCHOP", [][2]string{
+		{"PORKCHOP PLOT", [][2]string{
 			{"P", "porkchop plot to your target planet; also works inside the planner"},
 			{"o", "porkchop: transfer options (nRev / direction / branch)"},
 			{"n / r / b", "porkchop options: cycle nRev / retrograde / short-vs-long"},
@@ -229,7 +229,7 @@ var helpSections = []helpSection{
 		}},
 	}},
 	{"READOUT GLOSSARY", []helpGroup{
-		{"ANY BOX", [][2]string{
+		{"COMMON READOUTS", [][2]string{
 			{"Ap / Pe", "apoapsis / periapsis: height above the surface, like every altitude"},
 			{"Δv", "delta-v"},
 			{"T- / T+", "T- counts down to an event, T+ counts up since it"},
@@ -344,19 +344,19 @@ var helpSections = []helpSection{
 		}},
 	}},
 	{"VESSEL", []helpGroup{
-		{"SPAWN AND SWITCH", [][2]string{
+		{"ACTIVE VESSEL", [][2]string{
 			{"n", "New vessel: pick the vessel, then where it starts"},
 			{"f", "New vessel: show every system's vessels / only this system's"},
 			{"[ / ]", "cycle active vessel"},
 			{"1-9", "jump to vessel N (refused when the slot is empty)"},
 		}},
-		{"STAGE AND RELEASE", [][2]string{
+		{"STAGING AND DEPLOYMENT", [][2]string{
 			{"space", "drop bottom stage, pad included (a chute capsule: arm, then cut); never parts docked vessels"},
 			{"Y", "deploy the top carried payload (asks first); keep flying the carrier"},
 			{"D", "transpose (asks first): SM → firing core, LM → releasable nose payload"},
 			{"E", "end flight: clear a crashed vessel from the slate (asks first)"},
 		}},
-		{"DOCKED AND CARRIED", [][2]string{
+		{"UNDOCKING AND PAYLOADS", [][2]string{
 			{"U", "undock: pick a vessel (0.05 m/s, dockees go too) or S-IVB only; on a friend's stack: free your vessel"},
 			{"U (batch)", "carrier built with 2+ payloads: release all in a fan (asks first); refused within 10° of the velocity"},
 			{"batch", "a released stack of payloads is one row in the target menu"},
@@ -364,7 +364,7 @@ var helpSections = []helpSection{
 			{"u", "docked to a Cargo Hold: every cargo load of yours aboard moves into it, one way"},
 			{"alt+u", "re-arm docking for the [t] target (or every latch on the active vessel)"},
 		}},
-		{"ASCENT AND ORBIT", [][2]string{
+		{"ASCENT AND ORBIT RAISING", [][2]string{
 			{"L", "ascent from the pad or in flight: type an altitude (asks first); again: stop"},
 			{"↑ / ↓ (under L)", "turn the autopilot's plane; it flies pitch (← / → do nothing); a hold key, [z] [x] [Z] [X] or [b] takes over"},
 			{"alt+l", "orbit altitude (electric vessel; asks first, any warp; again: stop); ordinary engine: COMSAT SPACING"},
@@ -408,21 +408,21 @@ var helpSections = []helpSection{
 		}},
 	}},
 	{"NEW VESSEL (opens with n)", []helpGroup{
-		{"ANY STEP", [][2]string{
+		{"FORM CONTROLS", [][2]string{
 			{"steps", "1 the vessel, 2 where it starts; Custom… builds the stack in between"},
 			{"↑ / ↓", "move (also k / j, the mouse wheel on step 1); where it starts: tab / shift+tab too"},
 			{"enter", "next step; where it starts: spawn the vessel from any row"},
 			{"esc", "back one step, every pick kept; vessel step: leave without spawning"},
 			{"F1", "help from anywhere on this form; esc or F1 brings you back as you left it"},
 		}},
-		{"VESSEL STEP", [][2]string{
+		{"VESSEL SELECTION", [][2]string{
 			{"/", "type to find a vessel by name; ↑ / ↓ walk the matches, enter goes on, esc clears"},
 			{"f", "show every system's vessels / only this system's"},
 		}},
-		{"STACK STEP", [][2]string{
+		{"CUSTOM STACK", [][2]string{
 			{"a / x / d", "add the picked part / remove the top stage / cycle the dock seam; ← / → pick the part"},
 		}},
-		{"WHERE IT STARTS", [][2]string{
+		{"START CONDITIONS", [][2]string{
 			{"← / →", "change the row; Altitude and Inclination: step to the next stop"},
 			{"← / → (the Moon)", "one step past the ceiling: frozen ellipse (1,748 x 17,409 km, 57°, 30 h); spawns slot a fifth of a lap apart"},
 			{"0-9 / backspace", "Altitude, Inclination, drone ship: a digit opens the number box; type / erase"},
@@ -437,7 +437,7 @@ var helpSections = []helpSection{
 		}},
 	}},
 	{"VEHICLE ASSEMBLY (VAB)", []helpGroup{
-		{"MOVE AND FIND", [][2]string{
+		{"PART SELECTION", [][2]string{
 			{"esc → b", "open the VAB from the pause menu (Build)"},
 			{"tab", "other column (palette / vehicle), the only column switch"},
 			{"↑ / ↓", "move cursor in the active column (the wheel does too, here and in the design list)"},
@@ -457,7 +457,7 @@ var helpSections = []helpSection{
 			{"b", "lights with stage above: on [b], as the vessel's boosters"},
 			{"t", "Δv goal: set a Σ Δv target (a tank row then hints the count to reach it)"},
 		}},
-		{"SAVE AND OPEN", [][2]string{
+		{"DESIGN FILES", [][2]string{
 			{"s / o", "save the design (name it) / open a design, a subassembly or a built-in vessel"},
 			{"S", "save from here up as a subassembly (payload or stage)"},
 			{"enter (name box)", "keep the typed name and save the design; another design's name asks first; esc cancels"},
@@ -470,7 +470,7 @@ var helpSections = []helpSection{
 		}},
 	}},
 	{"PAUSE MENU (esc from the map)", []helpGroup{
-		{"IN THE MENU", [][2]string{
+		{"MENU CONTROLS", [][2]string{
 			{"esc", "fly again: the menu stops the clock (PAUSED); closing gives the clock back as it was"},
 			{"↑ / ↓", "pick a row (it is highlighted); enter opens it"},
 			{"e s l n M O b t h", "beside each row: main menu, save, load, new vessel, missions, multiplayer, build, settings, help"},
@@ -562,7 +562,7 @@ var firstFlight = []helpSection{
 			{"b", "with no burn planted: light and cut by hand, PROPELLANT's Δv counts down; Flight School clears above 700 km"},
 		}},
 	}},
-	{"THE PAD (a Saturn V on the launchpad)", []helpGroup{
+	{"PAD START (a Saturn V on the launchpad)", []helpGroup{
 		{"", [][2]string{
 			{"n", "open New vessel: pick Saturn V, enter, set Start to launchpad"},
 			{"z", "on the pad, throttle to full"},
@@ -587,9 +587,9 @@ var helpWhen = map[string]string{
 	"PAUSE MENU":         "you pressed esc on the map, or are on the start menu: save, load, settings, quit",
 	"CAMERA AND VIEW":    "the map is too crowded, too far, or from the wrong angle",
 	"TIME AND WARP":      "you are waiting on a burn or an orbit",
-	"MANUAL FLIGHT":      "you are flying by hand: throttle, engine, pointing the nose, landing on a site",
+	"MANUAL FLIGHT":      "you are flying by hand: throttle, engine, attitude, powered descent",
 	"NAVIGATION":         "you want info on a body, a target, or your mission progress",
-	"PLAN BURNS":         "you are planning a transfer, a circularization, a deorbit or a node",
+	"MANEUVER PLANNING":  "you are planning a transfer, a circularization, a deorbit or a node",
 	"RENDEZVOUS PLANNER": "you are closing on another vessel and the Rendezvous Planner opened",
 	"COMSAT SPACING":     "you pressed alt+l on a comsat carrier and the spacing list opened",
 	"VESSEL":             "you are spawning, switching, staging, undocking, or flying the ascent autopilot",

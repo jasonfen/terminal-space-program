@@ -25,7 +25,7 @@ behind a one-row `▸ +N hidden` marker rather than overlap each other.
   - [Time](#time)
   - [Manual flight](#manual-flight)
   - [Targets and the map cursor](#targets-and-the-map-cursor)
-  - [Planning burns](#planning-burns)
+  - [Maneuver planning](#maneuver-planning)
   - [Vessels, staging, and docking](#vessels-staging-and-docking)
   - [Multiplayer](#multiplayer)
   - [Mouse](#mouse)
@@ -309,7 +309,7 @@ refuse in one phrase.
 | `→` / `←` (target menu) | On a vessel with several ports (an arrow `▷`): `→` shows its ports under it, `←` folds them. A port says `open` or the name of the vessel docked there (dim, skipped by the cursor). `enter` on a port aims there, even if another is closer; `enter` on the vessel aims at the open port nearest your nose. Reopening the menu shows the port you chose, and a save keeps it (schema 26) |
 | `l` / `h` | Move the map cursor to the next / previous body |
 
-### Planning burns
+### Maneuver planning
 
 | Key | Action |
 |---|---|
@@ -653,7 +653,7 @@ Only the rows that apply are shown. `F1` here opens the NEW VESSEL help page and
 | `ctrl+D` | Delete the node under the cursor, or the one you're editing |
 | `ctrl+K` | Clear every planned burn for this vessel |
 | `c` | Refuses: clear-all is `ctrl+K` now, not this key |
-| `H` `I` `C` `N` `B` `K` `P` `R` | Run that one-key planner (see [Planning burns](#planning-burns)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
+| `H` `I` `C` `N` `B` `K` `P` `R` | Run that one-key planner (see [Maneuver planning](#maneuver-planning)) right here, then return to the map. Only fires when a text field (Δv / throttle) doesn't have focus |
 
 The **Plan Cursor** is the highlighted row under **Planned nodes**: below the fields
 `↑`/`↓` move it, the header names which node it's on ("Burn plan, node 2 of 3"), and

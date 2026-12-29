@@ -117,12 +117,12 @@ func helpScreenCases() []helpScreenCase {
 			}
 			return a
 		}, "zq"},
-		{"maneuver planner", screenManeuver, "    PLAN BURNS ", func(t *testing.T) *App {
+		{"maneuver planner", screenManeuver, "    MANEUVER PLANNING ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "m")
 			return a
 		}, ""},
-		{"maneuver planner dv box with a half-typed number", screenManeuver, "    PLAN BURNS ", func(t *testing.T) *App {
+		{"maneuver planner dv box with a half-typed number", screenManeuver, "    MANEUVER PLANNING ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "m")
 			for i := 0; i < 2 && !a.maneuver.TextFieldFocused(); i++ {
@@ -136,7 +136,7 @@ func helpScreenCases() []helpScreenCase {
 			press(a, "9")
 			return a
 		}, "429"},
-		{"porkchop", screenPorkchop, "    PLAN BURNS ", func(t *testing.T) *App {
+		{"porkchop", screenPorkchop, "    MANEUVER PLANNING ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			a.world.SetTargetBody(bodyIdx(t, a, "venus"))
 			press(a, "P")
