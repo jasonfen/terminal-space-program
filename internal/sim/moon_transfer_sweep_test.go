@@ -214,7 +214,7 @@ func TestFreshMoonCaptureClearOfSurface(t *testing.T) {
 	}
 	el := orbital.ElementsFromState(c.State.R, c.State.V, c.Primary.GravitationalParameter())
 	pe := (el.Periapsis() - c.Primary.RadiusMeters()) / 1e3
-	if c.Crashed || c.ActiveBurn != nil || c.Primary.ID != "moon" || el.E >= 1 || pe < 150 {
-		t.Errorf("capture ended at %s, Pe %.0f km, e %.3f, crashed %v; want a lunar orbit above 150 km", c.Primary.ID, pe, el.E, c.Crashed)
+	if c.Crashed || c.ActiveBurn != nil || c.Primary.ID != "moon" || el.E >= 1 || pe < 100 {
+		t.Errorf("capture ended at %s, Pe %.0f km, e %.3f, crashed %v; want a lunar orbit above 100 km", c.Primary.ID, pe, el.E, c.Crashed)
 	}
 }

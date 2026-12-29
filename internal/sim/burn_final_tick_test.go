@@ -74,3 +74,28 @@ func TestPlantedBurnDeliversItsDV(t *testing.T) {
 		})
 	}
 }
+
+// TestPlannedBurnDeliversAllItsDv (#635): a planned burn ends when its Δv is
+// delivered, not a fraction of a step early on its clock. The Δv values walk
+// the burn's end across one tick.
+func TestPlannedBurnDeliversAllItsDv(t *testing.T) {
+	for dv := 3059.0; dv < 3061.5; dv += 0.25 {
+		w := mustWorld(t)
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: "S-IVB-1", ParentBodyID: "earth", AltitudeM: 500e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dur := c.BurnTimeForDV(dv)
+		w.PlanNode(ManeuverNode{TriggerTime: w.Clock.SimTime.Add(dur/2 + time.Second), Mode: spacecraft.BurnPrograde, DV: dv, Duration: dur, PrimaryID: "earth"})
+		if _, ok := tickUntil(w, 1000, func() bool { return c.ActiveBurn != nil }); !ok {
+			t.Fatal("never lit")
+		}
+		ab := c.ActiveBurn
+		if _, ok := tickUntil(w, 10_000, func() bool { return c.ActiveBurn == nil }); !ok {
+			t.Fatal("never ended")
+		}
+		if ab.DVRemaining > 1e-6 {
+			t.Errorf("%.2f m/s burn ended with %.3f m/s undelivered", dv, ab.DVRemaining)
+		}
+	}
+}

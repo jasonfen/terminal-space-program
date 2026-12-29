@@ -2458,7 +2458,7 @@ func (w *World) thrustingAt(c *spacecraft.Spacecraft, tickStart time.Time, dt fl
 			return false
 		}
 		subStart := tickStart.Add(time.Duration(float64(i) * dt * float64(time.Second)))
-		return subStart.Before(c.ActiveBurn.EndTime)
+		return subStart.Before(w.burnTimeLimit(c.ActiveBurn))
 	}
 	return c.ManualBurn != nil
 }
@@ -2770,7 +2770,15 @@ func (w *World) burnExhausted(c *spacecraft.Spacecraft, burnReady bool) bool {
 	if !burnReady {
 		return false // held for want of a resolvable target — not exhausted
 	}
-	return !w.Clock.SimTime.Before(c.ActiveBurn.EndTime)
+	return !w.Clock.SimTime.Before(w.burnTimeLimit(c.ActiveBurn))
+}
+
+// burnTimeLimit is when a planned burn stops with Δv still owed. Each step is
+// counted at its starting mass, so a burn runs up to half a step past the
+// EndTime the rocket equation gives; one base step of grace lets it deliver
+// the last of its Δv (#635: 0.13 m/s short moved a Moon pass 500 km).
+func (w *World) burnTimeLimit(ab *ActiveBurn) time.Time {
+	return ab.EndTime.Add(w.Clock.BaseStep)
 }
 
 // canKeplerStep reports whether the analytic warp-lock fast path is
