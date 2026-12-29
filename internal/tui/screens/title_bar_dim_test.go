@@ -96,7 +96,7 @@ func TestHelpMoreBelowCueNotDim(t *testing.T) {
 	th := plainThemeColored()
 	th.Footer = lipgloss.NewStyle().Foreground(lipgloss.Color("8")).Italic(true)
 	h := NewHelp(th)
-	h.OpenPage(5)
+	h.OpenPage(2)
 	out := h.Render(100, 16, keylayout.QWERTY)
 	if !strings.Contains(out, th.Primary.Render("▼ more")) {
 		t.Errorf("more-below cue not in Primary style:\n%q", out)

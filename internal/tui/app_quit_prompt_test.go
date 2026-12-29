@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jasonfen/terminal-space-program/internal/keylayout"
 	"github.com/jasonfen/terminal-space-program/internal/save"
@@ -345,7 +346,11 @@ func TestQuitCardNamesUnsavedVABEdits(t *testing.T) {
 	press(a, "b")
 	says := func() bool {
 		a.Update(keytest.Code('c', tea.ModCtrl))
-		s := strings.Contains(a.View().Content, "discards the unsaved VAB edits")
+		v := ansi.Strip(a.View().Content)
+		s := strings.Contains(v, "discards the unsaved VAB edits")
+		if s != strings.Contains(v, "▸ Back") {
+			t.Errorf("edits to lose %v, but the card opens elsewhere:\n%s", s, v)
+		}
 		press(a, "esc")
 		return s
 	}
@@ -361,6 +366,12 @@ func TestQuitCardNamesUnsavedVABEdits(t *testing.T) {
 		t.Error("nor from F1 over the VAB")
 	}
 	press(a, "esc")
+	press(a, "`")
+	if a.active != screenBoss || !says() {
+		t.Error("nor from the boss key over the VAB")
+	}
+	a.Update(keytest.Code('d', tea.ModCtrl))
+	a.layout = keylayout.QWERTZ // the VAB's card answers the typed letter too
 	press(a, "esc")
 	press(a, "y")
 	if a.active == screenVAB || says() {

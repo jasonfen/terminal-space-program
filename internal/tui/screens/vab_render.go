@@ -215,9 +215,13 @@ func (v *VAB) handleNamingKey(key string) VABAction {
 		// name asks, as S does for a subassembly.
 		id := slugifyDesign(v.name)
 		v.refreshDesigns()
-		if i := slices.IndexFunc(v.designs, func(d spacecraft.Design) bool { return d.ID() == id }); i >= 0 && id != v.openID {
+		if i := slices.IndexFunc(v.designs, func(d spacecraft.Design) bool { return d.ID() == id }); (i >= 0 || spacecraft.DesignFileExists(id)) && id != v.openID {
+			name := strings.TrimSpace(v.name) // a file the list can't read has no name to show
+			if i >= 0 {
+				name = v.designs[i].Name()
+			}
 			v.flash = ""
-			v.askReplace(v.designs[i].Name(), "")
+			v.askReplace(name, "")
 			return VABActionNone
 		}
 		v.saveDesign()
@@ -491,6 +495,9 @@ func (v *VAB) cardKey(key string) VABAction {
 		did := v.designs[v.loadIdx].ID()
 		if err := spacecraft.DeleteDesign(did); err == nil {
 			v.refreshDesigns()
+			if did == v.openID { // the screen now holds the only copy
+				v.openID, v.clean = "", ""
+			}
 			v.flash = fmt.Sprintf("deleted %q", did)
 		} else {
 			v.flash = "delete failed: " + err.Error()
@@ -618,7 +625,12 @@ func (v *VAB) handleSubKey(key string) VABAction {
 			return VABActionNone
 		}
 		v.flash = ""
-		if old, ok := v.subByID[slugifyDesign(name)]; ok {
+		old, ok := v.subByID[slugifyDesign(name)]
+		if !ok && spacecraft.SubassemblyFileExists(slugifyDesign(name)) {
+			v.askReplace(name, "")
+			return VABActionNone
+		}
+		if ok {
 			note := ""
 			if old.Shipped() {
 				note = fmt.Sprintf("replaces the built-in %q", old.Name())

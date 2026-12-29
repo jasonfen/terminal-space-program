@@ -70,7 +70,7 @@ func helpScreenCases() []helpScreenCase {
 			press(a, "esc")
 			return a
 		}, ""},
-		{"spawn form on ALTITUDE", screenSpawn, "    SPAWN FORM ", func(t *testing.T) *App {
+		{"spawn form on ALTITUDE", screenSpawn, "    NEW VESSEL ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
 			press(a, "enter")
@@ -78,7 +78,7 @@ func helpScreenCases() []helpScreenCase {
 			press(a, "down")
 			return a
 		}, ""},
-		{"spawn ALTITUDE box with a half-typed number", screenSpawn, "    SPAWN FORM ", func(t *testing.T) *App {
+		{"spawn ALTITUDE box with a half-typed number", screenSpawn, "    NEW VESSEL ", func(t *testing.T) *App {
 			a := helpTestApp(t)
 			press(a, "n")
 			press(a, "enter")
@@ -301,7 +301,7 @@ func TestQuestionMarkOpensHelpOnTheFormsPage(t *testing.T) {
 	a := helpTestApp(t)
 	press(a, "n")
 	press(a, "?")
-	if a.active != screenHelp || !strings.Contains(ansi.Strip(a.View().Content), "    SPAWN FORM ") {
+	if a.active != screenHelp || !strings.Contains(ansi.Strip(a.View().Content), "    NEW VESSEL ") {
 		t.Fatalf("? on the spawn form: active=%v", a.active)
 	}
 }

@@ -2,6 +2,8 @@ package screens
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -344,11 +346,17 @@ func TestVABAsksBeforeLosingEdits(t *testing.T) {
 		v.HandleKey("enter")
 	}
 	for name, edit := range map[string]func(){
-		"empty":            func() {},
-		"only empty stage": v.newStage,
-		"saved":            func() { add(); save() },
-		"put back":         func() { add(); save(); v.newStage(); v.removeStageAt(1) },
-		"opened":           func() { v.HandleKey("o"); v.HandleKey("enter") },
+		"empty":         func() {},
+		"saved":         func() { add(); save() },
+		"put back":      func() { add(); save(); v.newStage(); v.removeStageAt(1) },
+		"opened":        func() { v.HandleKey("o"); v.HandleKey("enter") },
+		"stripped bare": func() { add(); save(); v.removeStageAt(0) },
+		"count up and down": func() {
+			add()
+			v.addComponentToCurrent("tank")
+			save()
+			v.stages[0].components = []string{"tank", "eng"} // what + then - on the engine leaves
+		},
 		"saved whole as subassembly": func() {
 			add()
 			v.stageIdx = 0
@@ -394,5 +402,96 @@ func TestVABAsksBeforeLosingEdits(t *testing.T) {
 	v.HandleKey("esc")
 	if act := v.HandleKey("y"); act != VABActionCancel || v.ActiveCard() != nil {
 		t.Error("y did not leave")
+	}
+}
+
+// Edits the last save does not hold still ask: a part of the vehicle saved as a
+// subassembly, and an open design deleted from under the screen.
+func TestVABAsksWhenNoFileHoldsTheVehicle(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	build := func() {
+		v.Reset(testVABComps())
+		v.addComponentToCurrent("eng")
+		v.newStage()
+		v.addComponentToCurrent("eng2")
+	}
+	build()
+	v.stageIdx = 1
+	v.HandleKey("S")
+	v.subName = "Top"
+	if v.HandleKey("enter"); !v.Unsaved() {
+		t.Error("saving the top stage as a subassembly counted as saving the vehicle")
+	}
+	build()
+	v.HandleKey("s")
+	v.name = "Gone"
+	if v.HandleKey("enter"); v.Unsaved() {
+		t.Fatal("setup: the save did not count")
+	}
+	for _, k := range []string{"o", "x", "y"} {
+		v.HandleKey(k)
+	}
+	if len(v.designs) != 0 || !v.Unsaved() {
+		t.Errorf("%d designs, Unsaved %v after deleting the open design", len(v.designs), v.Unsaved())
+	}
+}
+
+// Which design is open follows the `o` list, and a file the list can't read is
+// still not replaced without asking.
+func TestVABReplaceAskFollowsTheOpenDesignAndTheFile(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	save := func(key, name string) bool { // reports whether it asked, and backs out
+		v.HandleKey(key)
+		v.name, v.subName = name, name
+		v.HandleKey("enter")
+		asked := v.ActiveCard() != nil
+		if asked {
+			v.HandleKey("n")
+			v.HandleKey("esc")
+		}
+		return asked
+	}
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	save("s", "Mine")
+	v.Reset(testVABComps())
+	v.HandleKey("o")
+	v.HandleKey("enter")
+	if v.name != "Mine" || save("s", "Mine") {
+		t.Error("saving the design opened from the list asked")
+	}
+	v.HandleKey("o")
+	v.loadIdx = 1 // the first built-in
+	if v.HandleKey("enter"); v.openID != "" || !save("s", "Mine") {
+		t.Error("a built-in opened after a design saved over it without asking")
+	}
+	for key, dir := range map[string]string{"s": spacecraft.DesignsDir(), "S": spacecraft.SubassembliesDir()} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "broken.json"), []byte("{"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if !save(key, "Broken") {
+			t.Errorf("%s replaced a file the list can't read without asking", key)
+		}
+	}
+}
+
+// The wheel holds still under the open card, or y would open another row.
+func TestVABWheelHoldsUnderTheOpenCard(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	v := NewVAB(Theme{})
+	v.Reset(testVABComps())
+	v.addComponentToCurrent("eng")
+	v.HandleKey("o")
+	v.HandleKey("enter")
+	if v.ActiveCard() == nil {
+		t.Fatal("setup: no card")
+	}
+	if v.Wheel(1); v.loadIdx != 0 {
+		t.Error("the wheel moved the list under the card")
 	}
 }

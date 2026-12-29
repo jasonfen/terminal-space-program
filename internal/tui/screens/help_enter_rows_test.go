@@ -21,11 +21,11 @@ func TestHelpKeyLabelsFitTheKeyColumn(t *testing.T) {
 	}
 	// The rows this slice owns carry no em dash.
 	owned := map[string]bool{
-		"SPAWN FORM (n)": true, "VEHICLE ASSEMBLY (VAB)": true,
+		"NEW VESSEL (opens with n)": true, "VEHICLE ASSEMBLY (VAB)": true,
 		"SAVES (menu → Save / Load Game)": true,
 	}
 	touched := map[string]bool{"H": true, "enter (any screen)": true, "F1 / ?": true, "F1 (in a box)": true,
-		"in Settings": true, "in Keyboard layout": true, "enter (invite box)": true, "x (what it does)": true,
+		"↑ / ↓ (Settings)": true, "in Keyboard layout": true, "enter (invite box)": true, "kick": true,
 		"asks first": true, "d": true, "; (self-switch)": true, "; (to a target)": true, "h": true, "i / r / x": true, "F4": true, "F2": true}
 	for _, s := range helpSections {
 		for _, r := range s.rows() {

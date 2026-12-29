@@ -97,7 +97,7 @@ func TestHelpDockingArrowsRowQuotesTheSteps(t *testing.T) {
 	if text == "" {
 		t.Fatal("DOCKING page has no arrows (PORT) row")
 	}
-	for _, want := range []string{"1°", "0.25°", "| clears"} {
+	for _, want := range []string{"1°", "0.25°", "[|] clears"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("arrows row %q does not quote %q", text, want)
 		}
