@@ -111,18 +111,17 @@ func TestDockedTitleNameCutsNameFirstThenTheTailNeverTheCount(t *testing.T) {
 	if _, f := dockedTitleName("Sol · ", "Kern-1", 0, ""); f(100) != "Sol · Kern-1" {
 		t.Errorf("a lone vessel gets a count: %q", f(100))
 	}
-	// With parts after the name (`focus:`) and a `VESSEL n/m` in the head, those
-	// go BEFORE the count does (review L3 F4): it was cut from the right, count first.
+	// `focus:` goes before the name gives a cell; the `VESSEL n/m` in the head
+	// goes after it, and before the count does (review L3 F4).
 	_, fit2 := dockedTitleName("Sol · VESSEL 1/2 · ", "Gateway-1", 3, " · focus: Earth")
 	for _, tc := range []struct {
 		avail int
 		want  string
 	}{
 		{53, "Sol · VESSEL 1/2 · Gateway-1 +3 docked · focus: Earth"}, // equal: nothing cut
-		{52, "Sol · VESSEL 1/2 · Gateway… +3 docked · focus: Earth"},
-		{46, "Sol · VESSEL 1/2 · Gateway-1 +3 · focus: Earth"}, // short tail beside the whole focus
-		{38, "Sol · VESSEL 1/2 · … +3 · focus: Earth"},
-		{37, "Sol · VESSEL 1/2 · Gateway… +3 docked"}, // the focus goes before the count shortens again
+		{52, "Sol · VESSEL 1/2 · Gateway-1 +3 docked"},                // one short: the focus goes, the name stays whole
+		{38, "Sol · VESSEL 1/2 · Gateway-1 +3 docked"},                // equal
+		{37, "Sol · VESSEL 1/2 · Gateway… +3 docked"},
 		{31, "Sol · VESSEL 1/2 · Gateway-1 +3"},
 		{22, "Sol · VESSEL 1… · … +3"}, // the head gives way last; the count is whole
 	} {

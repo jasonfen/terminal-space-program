@@ -191,12 +191,9 @@ func DeleteSubassembly(id string) error {
 var shippedBlocks = embeddedSubassemblies()
 
 // BlockName is the name of the shipped subassembly whose parts are exactly
-// stages, bottom up, or "" for one stage or no match. A stack that stages down
+// stages, bottom up, or "" for no match. A stack that stages down
 // to a whole named block takes its name (Gateway, not PPE).
 func BlockName(stages []Stage) string {
-	if len(stages) < 2 {
-		return ""
-	}
 	for _, b := range shippedBlocks {
 		parts := b.Loadout.Parts
 		if len(parts) != len(stages) {

@@ -299,6 +299,7 @@ stored under `$XDG_CONFIG_HOME/terminal-space-program/subassemblies/`; seven
 ship (Comsat, Starlink, LM, CSM+LM, Dragon, Cargo Dragon, Orion) as embedded data a user file can replace by ID. A
 released payload block is named after the subassembly (`Comsat-1`), and so is
 a vessel that stages down to exactly a shipped block (`Gateway`, not `PPE`).
+Any other stage drop leaves the vessel's name alone (`Apollo TLI-1` all the way).
 _Avoid_: Design (a whole vehicle the New vessel screen lists), Part (one catalog
 stage), Module, Block, Kit, Bundle, Sub-assembly (hyphenated).
 

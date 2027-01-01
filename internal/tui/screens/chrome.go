@@ -229,7 +229,7 @@ func formBox(th Theme, title string, lines []string, w int) []string {
 }
 
 // dockedTitleName is the active vessel's title name with its docked count:
-// `Gateway-1 +3 docked`. fit(avail) cuts the NAME first (ADR 0074 settled 1),
+// `Gateway-1 +3 docked`. fit(avail) drops rest first, then cuts the NAME (ADR 0074 settled 1),
 // keeping at least dockedNameMin cells of it beside the long tail; below that
 // the tail shortens to `+3` and the name takes the room back; the count is
 // never cut. head and rest are the title text before and after the name.
@@ -243,26 +243,22 @@ func dockedTitleName(head, name string, docked int, rest string) (full string, f
 		}
 		return fmt.Sprintf(" +%d docked", docked)
 	}
-	build := func(n string, short bool) string { return head + n + tail(short) + rest }
-	full = build(name, false)
+	full = head + name + tail(false) + rest
 	fit = func(avail int) string {
 		if lipgloss.Width(full) <= avail {
 			return full
 		}
-		// Cut in this order: the name, the long tail (both below), then the
-		// parts after the name (`focus:`), then the head after the system name
-		// (`VESSEL n/m`). The count is the last thing to go, never cut (ADR 0074).
-		for _, tailRest := range []string{rest, ""} {
-			b := func(n string, short bool) string { return head + n + tail(short) + tailRest }
-			for _, short := range []bool{false, true} {
-				lo := dockedNameMin
-				if short {
-					lo = 1
-				}
-				for k := lipgloss.Width(name); k >= lo; k-- {
-					if c := b(ansi.Truncate(name, k, "…"), short); lipgloss.Width(c) <= avail {
-						return c
-					}
+		// Cut in this order: the parts after the name (`focus:`), the name, the
+		// long tail, then the head after the system name (`VESSEL n/m`). The
+		// count is the last thing to go, never cut (ADR 0074).
+		for _, short := range []bool{false, true} {
+			lo := dockedNameMin
+			if short {
+				lo = 1
+			}
+			for k := lipgloss.Width(name); k >= lo; k-- {
+				if c := head + ansi.Truncate(name, k, "…") + tail(short); lipgloss.Width(c) <= avail {
+					return c
 				}
 			}
 		}

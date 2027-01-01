@@ -82,7 +82,7 @@ func TestFalcon9DragonPadAndStaging(t *testing.T) {
 		if got := spacecraft.LitStageIdx(c.Stages); got != 1 || c.Thrust != 1600 {
 			t.Errorf("%s after two presses: lit %d thrust %g, want the Dragon (1) at 1600", id, got, c.Thrust)
 		}
-		if want := c.Stages[1].Name; c.Name != want { // the vessel is named for the stage that flies it, not the inert trunk under it
+		if want := spacecraft.BlockName(c.Stages); want == "" || c.Name != want { // the payload's own name, not the inert trunk's
 			t.Errorf("%s after two presses: vessel named %q, want %q", id, c.Name, want)
 		}
 	}
@@ -126,7 +126,7 @@ func TestFalconHeavyPadAndBoosterDrop(t *testing.T) {
 				s.DryMass, s.Thrust, s.CanSoftLand, s.FuelMass, h.Role, h.Controllable)
 		}
 	}
-	if c.Name != "F9-S1" || len(c.Stages) != 2 || c.Stages[0].Name != "F9-S1" || c.Stages[1].Name != "F9-S2" || c.BoosterThrottle != nil {
-		t.Errorf("core after drop = %q %+v throttle %v, want F9-S1 [F9-S1 F9-S2] nil", c.Name, c.Stages, c.BoosterThrottle)
+	if c.Name != parent || len(c.Stages) != 2 || c.Stages[0].Name != "F9-S1" || c.Stages[1].Name != "F9-S2" || c.BoosterThrottle != nil {
+		t.Errorf("core after drop = %q %+v throttle %v, want %q [F9-S1 F9-S2] nil", c.Name, c.Stages, c.BoosterThrottle, parent)
 	}
 }
