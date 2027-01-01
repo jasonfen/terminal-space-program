@@ -2413,11 +2413,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// v0.12 / ADR 0009: surface the transposition hint the
 				// moment a stage drop leaves the Apollo stack in the
 				// pre-transposition shape [Descent, Ascent, SM, CM] — the
-				// player needs to know `D` flips the SM to the firing core
+				// player needs to know `I` flips the SM to the firing core
 				// (or stage once more to drop the LM for a manual flip).
 				// Without this the wrong-engine state is silent.
 				if sim.TransposeReady(a.world.ActiveCraft()) {
-					a.flash("TRANSPOSE READY: press D to flip (SM → firing core; LM becomes nose payload)")
+					a.flash("TRANSPOSE READY: press I to flip (SM → firing core; LM becomes nose payload)")
 				}
 			case errors.Is(err, sim.ErrStageOnlyOne):
 				// v0.12 Slice 3 (ADR 0008): once the vessel is reduced to

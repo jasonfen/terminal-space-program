@@ -33,7 +33,7 @@ func TestCompositeAfterNoseToNoseDockHasNoFreePort(t *testing.T) {
 	}
 }
 
-// After `space` + `D` the Apollo CSM and LM are a composite: the LM descent
+// After `space` + `I` the Apollo CSM and LM are a composite: the LM descent
 // engine is not a port.
 func TestTransposedApolloCompositeHasNoFreePort(t *testing.T) {
 	w, err := NewWorld()

@@ -86,8 +86,8 @@ var (
 
 // A stack that is not a landing configuration: each line names the next step.
 var (
-	ErrDeorbitDropSIVB  = errors.New("drop the S-IVB, then transpose (D)")
-	ErrDeorbitTranspose = errors.New("transpose first (D)")
+	ErrDeorbitDropSIVB  = errors.New("drop the S-IVB, then transpose (I)")
+	ErrDeorbitTranspose = errors.New("transpose first (I)")
 	ErrDeorbitUndockLM  = errors.New("undock the LM first (U)")
 	ErrDeorbitUndock    = errors.New("undock first (U)")
 )

@@ -1208,9 +1208,9 @@ func TestDeorbitRefusesUnreadyStack(t *testing.T) {
 		name, loadout, want string
 		setup               func(t *testing.T, w *World)
 	}{
-		{"S-IVB on", "Apollo-TLI", "drop the S-IVB, then transpose (D)", func(*testing.T, *World) {}},
-		{"whole Saturn on", "Apollo-Stack", "drop the S-IVB, then transpose (D)", func(*testing.T, *World) {}},
-		{"S-IVB dropped", "Apollo-TLI", "transpose first (D)", stageOnce},
+		{"S-IVB on", "Apollo-TLI", "drop the S-IVB, then transpose (I)", func(*testing.T, *World) {}},
+		{"whole Saturn on", "Apollo-Stack", "drop the S-IVB, then transpose (I)", func(*testing.T, *World) {}},
+		{"S-IVB dropped", "Apollo-TLI", "transpose first (I)", stageOnce},
 		{"transposed, docked", "Apollo-TLI", "undock the LM first (U)", transposed},
 		{"SM staged, still docked", "Apollo-TLI", "undock the LM first (U)", func(t *testing.T, w *World) {
 			transposed(t, w)

@@ -498,7 +498,7 @@ func (w *World) focusNewCraft() {
 // This reuses dockedComponentFromStages — the same helper Transpose
 // (staging.go) uses to wrap the CSM core and LM nose payload — so a
 // spawned composite is byte-for-byte the configuration a hand-flown
-// dock or the `D` transpose key produces, and rides the identical
+// dock or the `I` transpose key produces, and rides the identical
 // Undock / save-load machinery (no schema bump).
 func newCustomCraft(stages []spacecraft.Stage, nosePayloadPlan []int) *spacecraft.Spacecraft {
 	c := spacecraft.NewFromStages(stages)

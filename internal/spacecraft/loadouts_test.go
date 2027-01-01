@@ -380,7 +380,7 @@ func TestApolloCSMLMCompositeModule(t *testing.T) {
 // unchanged. The DecouplePlan [1,1,1,2] drops the three Saturn stages one
 // at a time, then releases the LM (Descent + Ascent) as a single 2-stage
 // craft — so the canonical manual flip (drop LM, slew, dock) keeps the
-// lander intact; the one-shot transpose key (D) is the alternative that
+// lander intact; the one-shot transpose key (I) is the alternative that
 // reorders the LM to a docked nose payload (ADR 0009).
 func TestApolloStackShape(t *testing.T) {
 	l, ok := Loadouts[LoadoutApolloStackID]
