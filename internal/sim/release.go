@@ -413,9 +413,7 @@ func (w *World) ReleaseSIVB(idx, k int) bool {
 	}
 	wasName := comps[k].Name
 	comps[k] = spacecraft.RebuildComponentAround(comps[k], rest)
-	if n := rest[spacecraft.LitStageIdx(rest)].Name; n != "" {
-		comps[k].Name = n
-	}
+	comps[k].Name = nameAfterDrop(wasName, dropped, rest)
 	c.DockedComponents = comps
 	if c.Name == wasName {
 		c.Name = comps[k].Name

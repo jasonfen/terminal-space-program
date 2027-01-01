@@ -44,7 +44,7 @@ func TestSpaceRelightsDryOrderThroughKeys(t *testing.T) {
 	if c.ManualBurn == nil {
 		t.Fatalf("space did not relight (flash %q)", a.statusMsg)
 	}
-	if c.Name != "Ascent" || c.EffectiveThrottle() != 1 {
-		t.Errorf("after space: stage %q throttle %v, want Ascent at 1", c.Name, c.EffectiveThrottle())
+	if c.Stages[0].Name != "Ascent" || c.EffectiveThrottle() != 1 {
+		t.Errorf("after space: stage %q throttle %v, want Ascent at 1", c.Stages[0].Name, c.EffectiveThrottle())
 	}
 }

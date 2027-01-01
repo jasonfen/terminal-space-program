@@ -183,19 +183,8 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 			ab.EndTime = end
 		}
 	}
-	// Rename the active craft to reflect the new bottom stage. A
-	// Saturn V whose S-IC has dropped is effectively an S-II/S-IVB
-	// stack; after S-II drops it's just an S-IVB. The loadout-level
-	// name ("Saturn V") was correct for the full chain but stops
-	// matching reality once stages decouple. Skip when the new
-	// bottom stage has no name set (defensive — real loadouts
-	// always populate Stages[i].Name).
-	// Named for the lit stage: an inert stage under it (a Dragon's trunk) is cargo, not the vessel.
-	if n := c.Stages[spacecraft.LitStageIdx(c.Stages)].Name; n != "" && !keepName {
-		c.Name = n
-		if b := spacecraft.BlockName(c.Stages); b != "" {
-			c.Name = b // what is left is a whole named block: Gateway, not PPE
-		}
+	if !keepName {
+		c.Name = nameAfterDrop(c.Name, dropped, c.Stages)
 	}
 
 	// ADR 0058 decision 5: a marked stage models a pair of boosters, so
@@ -234,6 +223,27 @@ func (w *World) StageActive(craftIdx int) (newActiveIdx, jettisonedIdx int, err 
 		w.StartManualBurn() // clears DryOrder on success; a refusal keeps the order standing
 	}
 	return newActiveIdx, jettisonedIdx, nil
+}
+
+// nameAfterDrop is a vessel's name once the dropped stages are gone and left
+// remains: the name it was flying under, unless what is left is exactly a
+// shipped block (Gateway, Dragon), which has its own. A vessel named for a
+// stage it just dropped (a save from when every drop renamed the vessel, a
+// spent S-IVB under an LM) cannot keep that name: it takes the lit stage's.
+func nameAfterDrop(name string, dropped, left []spacecraft.Stage) string {
+	if b := spacecraft.BlockName(left); b != "" {
+		return b
+	}
+	prefix, _ := splitNumericSuffix(name)
+	for _, s := range dropped {
+		if s.Name == "" || (s.Name != name && s.Name != prefix) {
+			continue
+		}
+		if n := left[spacecraft.LitStageIdx(left)].Name; n != "" {
+			return n
+		}
+	}
+	return name
 }
 
 // dropPartsDockedVessels reports whether dropping the bottom g stages would take
@@ -305,6 +315,9 @@ const stagingPushVMS = 0.5
 func buildJettisonedCraft(stages []spacecraft.Stage, parent *spacecraft.Spacecraft, end orbital.Vec3) *spacecraft.Spacecraft {
 	bottom := stages[0]
 	name := bottom.Name
+	if b := spacecraft.BlockName(stages); b != "" {
+		name = b // an LM dropped whole is LM, not Descent
+	}
 	if name == "" {
 		name = bottom.LoadoutID
 	}

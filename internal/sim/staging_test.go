@@ -2,6 +2,7 @@ package sim
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,13 +70,6 @@ func TestStageActiveOnSaturnVPopsBottomStage(t *testing.T) {
 		t.Errorf("active stage count: got %d, want %d (one popped)",
 			len(active.Stages), beforeStageCount-1)
 	}
-	// v0.9.4+: active craft renames to the new bottom stage (S-II
-	// after S-IC drops) — the loadout-level "Saturn V" name no
-	// longer matches reality once stages decouple.
-	if active.Name != active.Stages[0].Name {
-		t.Errorf("active name after staging: got %q, want %q (new bottom stage's name)",
-			active.Name, active.Stages[0].Name)
-	}
 	if jettIdx != len(w.Crafts)-1 {
 		t.Errorf("jettisoned idx: got %d, want %d (end of slate)",
 			jettIdx, len(w.Crafts)-1)
@@ -112,6 +106,88 @@ func TestStageActiveOnSaturnVPopsBottomStage(t *testing.T) {
 	if jett.CurrentAttitudeDir != parentCmd {
 		t.Errorf("jettisoned CurrentAttitudeDir: got %+v, want %+v (parent's at decouple)",
 			jett.CurrentAttitudeDir, parentCmd)
+	}
+}
+
+// A stage drop does not rename the vessel (Jason, 2027-01-01). Replaces the
+// rename check in TestStageActiveOnSaturnVPopsBottomStage.
+func TestVesselKeepsItsNameWhenItDropsAStage(t *testing.T) {
+	for _, tc := range []struct {
+		loadout, rename string // rename: the name it flies under, "" = as spawned
+		want            []string
+	}{
+		{"Saturn-V", "", []string{"Saturn V-1", "Saturn V-1"}},
+		{"Kern-Stack", "", []string{"Kern Stack-1", "Kern Stack-1", "Kern Stack-1"}},
+		// Down to exactly a shipped block: the block's own name, which then stays.
+		{"Falcon-Heavy-Gateway", "", []string{"Falcon Heavy + Gateway-1", "Falcon Heavy + Gateway-1", "Gateway"}},
+		{"Falcon-Heavy-Europa-Clipper", "", []string{"Falcon Heavy + Clipper-1", "Falcon Heavy + Clipper-1", "Europa Clipper"}}, // a block of one part
+		{"Falcon-9-Dragon", "", []string{"Falcon 9 - Crew Dragon-1", "Dragon", "Dragon"}},
+		// Named for the stage it drops (an older save): not after it is gone.
+		{"Saturn-V", "S-IC", []string{"S-II", "S-IVB"}},
+		{"Saturn-V", "S-IC-2", []string{"S-II", "S-IVB"}},
+	} {
+		w := mustWorld(t)
+		w.Crafts, w.ActiveCraftIdx = nil, -1
+		c, err := w.SpawnCraft(SpawnSpec{LoadoutID: tc.loadout, ParentBodyID: "earth", AltitudeM: 400e3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.rename != "" {
+			c.Name = tc.rename
+		}
+		for i, want := range tc.want {
+			if _, _, err := w.StageActive(0); err != nil {
+				t.Fatalf("%s drop %d: %v", tc.loadout, i+1, err)
+			}
+			if c.Name != want {
+				t.Errorf("%s (%q) after drop %d: %q, want %q", tc.loadout, tc.rename, i+1, c.Name, want)
+			}
+		}
+	}
+
+	// Apollo: transposing makes it CSM, undocking makes the lander LM, and
+	// both keep those names as they stage. By hand (a second press) the LM
+	// drops whole and is LM too.
+	for _, byHand := range []bool{false, true} {
+		w := mustWorld(t)
+		c := w.Crafts[0]
+		launch := c.Name
+		stage := func(i int) {
+			t.Helper()
+			if _, _, err := w.StageActive(i); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stage(0)
+		if c.Name != launch {
+			t.Errorf("S-IVB gone: %q, want %q", c.Name, launch)
+		}
+		csm, lm := "CSM", "LM"
+		if byHand {
+			csm, lm = launch, "LM-1"
+			stage(0)
+		} else {
+			if err := w.Transpose(0); err != nil {
+				t.Fatal(err)
+			}
+			if !w.Undock(0) {
+				t.Fatal("undock refused")
+			}
+		}
+		li := slices.IndexFunc(w.Crafts, func(v *spacecraft.Spacecraft) bool { return v.Stages[0].Name == "Descent" })
+		if li < 0 {
+			t.Fatal("no LM")
+		}
+		lander := w.Crafts[li]
+		for range 2 { // whole, then without the descent stage and the SM
+			if w.Crafts[0].Name != csm || lander.Name != lm {
+				t.Errorf("by hand %v: %q and %q, want %q and %q", byHand, w.Crafts[0].Name, lander.Name, csm, lm)
+			}
+			if len(lander.Stages) == 2 {
+				stage(li)
+				stage(0)
+			}
+		}
 	}
 }
 

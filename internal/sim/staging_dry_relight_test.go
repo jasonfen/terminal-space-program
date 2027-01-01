@@ -81,8 +81,8 @@ func TestStagingMidBurnWithFuelLeftCarriesBurn(t *testing.T) {
 	if _, _, err := w.StageActive(w.ActiveCraftIdx); err != nil {
 		t.Fatalf("StageActive: %v", err)
 	}
-	if c.ManualBurn == nil || c.Name != "Ascent" {
-		t.Fatalf("burn lost or wrong stage after mid-burn stage: burn=%v name=%q", c.ManualBurn != nil, c.Name)
+	if c.ManualBurn == nil || c.Stages[0].Name != "Ascent" {
+		t.Fatalf("burn lost or wrong stage after mid-burn stage: burn=%v name=%q", c.ManualBurn != nil, c.Stages[0].Name)
 	}
 	if StackDryArmed(c) {
 		t.Error("dry-armed set though the lit stage had fuel")

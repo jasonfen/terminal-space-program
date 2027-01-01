@@ -696,14 +696,14 @@ func TestAscentStagesItselfFromThePad(t *testing.T) {
 	w.SetActiveCraftIdx(1) // a side booster
 	flyAscent(w, c, 30*time.Minute)
 	pe, ap := orbitKm(c)
-	if len(w.Crafts) != 4 || len(c.Stages) != 3 || c.Name != "F9-S2" || math.Abs(pe-200) > 2 || math.Abs(ap-400) > 1 {
-		t.Errorf("%d vessels, %q %d stages, %.1f x %.1f, want 4, F9-S2 with 3, 200 x 400", len(w.Crafts), c.Name, len(c.Stages), pe, ap)
+	if len(w.Crafts) != 4 || len(c.Stages) != 3 || c.Stages[0].Name != "F9-S2" || math.Abs(pe-200) > 2 || math.Abs(ap-400) > 1 {
+		t.Errorf("%d vessels, %q %d stages, %.1f x %.1f, want 4, F9-S2 with 3, 200 x 400", len(w.Crafts), c.Stages[0].Name, len(c.Stages), pe, ap)
 	}
 	var texts []string
 	for _, e := range w.PendingRaiseEvents {
 		texts = append(texts, e.Text)
 	}
-	for _, want := range []string{"F9-S1: dropped Side Boosters, 4 stages left", "F9-S2: dropped F9-S1, 3 stages left"} {
+	for _, want := range []string{c.Name + ": dropped Side Boosters, 4 stages left", c.Name + ": dropped F9-S1, 3 stages left"} {
 		if !slices.Contains(texts, want) {
 			t.Errorf("flashes %v, want %q", texts, want)
 		}
@@ -736,7 +736,7 @@ func TestAscentStagingEdges(t *testing.T) {
 	drain(c)
 	w.Tick()
 	w.Tick()
-	if c.Ascent != nil || len(c.Stages) != 3 || !strings.HasPrefix(w.PendingRaiseEvents[0].Text, "F9-S2: propellant depleted") {
+	if c.Ascent != nil || len(c.Stages) != 3 || !strings.HasPrefix(w.PendingRaiseEvents[0].Text, c.Name+": propellant depleted") {
 		t.Errorf("dry orbit stage: ascent %v, %d stages, %v", c.Ascent != nil, len(c.Stages), w.PendingRaiseEvents)
 	}
 	// by hand a spent stage stays until space
@@ -783,8 +783,8 @@ func TestAscentStagingEdges(t *testing.T) {
 			t.Fatal(err)
 		}
 		flyAscent(w, c, 30*time.Minute)
-		if c.Ascent == nil || c.Name != "Core" {
-			t.Fatalf("no coast on the Core: %q %+v", c.Name, c.Ascent)
+		if c.Ascent == nil || c.Stages[0].Name != "Core" {
+			t.Fatalf("no coast on the Core: %q %+v", c.Stages[0].Name, c.Ascent)
 		}
 		if inBurn {
 			w.Clock.WarpIdx = 2
@@ -794,8 +794,8 @@ func TestAscentStagingEdges(t *testing.T) {
 		}
 		drain(c)
 		finishAscent(t, w, c, 400)
-		if c.Name != "ICPS" {
-			t.Errorf("in burn %v: on %q, want the ICPS", inBurn, c.Name)
+		if c.Stages[0].Name != "ICPS" {
+			t.Errorf("in burn %v: on %q, want the ICPS", inBurn, c.Stages[0].Name)
 		}
 	}
 }
