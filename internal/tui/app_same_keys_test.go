@@ -353,10 +353,26 @@ func apolloReadyApp(t *testing.T) *App {
 	return a
 }
 
-// TestTransposeAsksBeforeActing (decision 7): D raises a card; n and esc keep
+// TestTransposeAsksBeforeActing (decision 7): I raises a card; n and esc keep
 // the stack; y transposes; other keys are
 // swallowed while asking.
 func TestTransposeAsksBeforeActing(t *testing.T) {
+	// Every hint that names the key names the bound one (it said D after #1258 made it I).
+	testStateDirs(t)
+	h, err := New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := h.keys.Transpose.Keys()[0]
+	pressKey(h, ' ')
+	if want := "press " + k + " to flip"; !strings.Contains(h.statusMsg, want) {
+		t.Errorf("S-IVB dropped: %q, want %q", h.statusMsg, want)
+	}
+	for _, err := range []error{sim.ErrDeorbitDropSIVB, sim.ErrDeorbitTranspose} {
+		if got := deorbitRefusal(err); !strings.HasSuffix(got, "("+k+")") {
+			t.Errorf("%q does not name the transpose key %s", got, k)
+		}
+	}
 	a := apolloReadyApp(t)
 	c := a.world.ActiveCraft()
 	if c.Stages[0].Name != "Descent" {
@@ -364,10 +380,10 @@ func TestTransposeAsksBeforeActing(t *testing.T) {
 	}
 	a.Update(keyRunes("I"))
 	if c.Stages[0].Name != "Descent" {
-		t.Fatal("D transposed on the spot, it must ask first")
+		t.Fatal("I transposed on the spot, it must ask first")
 	}
 	if !cardKindUp(a, cardTranspose) || !strings.Contains(a.View().Content, "Transpose?") {
-		t.Fatalf("D raised no transpose card:\n%s", a.View().Content)
+		t.Fatalf("I raised no transpose card:\n%s", a.View().Content)
 	}
 	// A stray flight key is swallowed, the ask stays.
 	a.Update(keyRunes("w"))

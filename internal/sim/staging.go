@@ -408,8 +408,8 @@ func retrogradeUnit(v, r orbital.Vec3) orbital.Vec3 {
 
 // TransposeReady reports whether a craft is in the pre-transposition
 // shape [Descent, Ascent, SM, CM] — the state left after the three
-// Saturn stages decouple, where the transpose key (D) is actionable.
-// The HUD uses it to surface the "TRANSPOSE READY — press D" hint, and
+// Saturn stages decouple, where the transpose key (I) is actionable.
+// The HUD uses it to surface the "TRANSPOSE READY — press I" hint, and
 // Transpose uses it as its precondition.
 func TransposeReady(c *spacecraft.Spacecraft) bool {
 	return c != nil && len(c.Stages) == 4 &&

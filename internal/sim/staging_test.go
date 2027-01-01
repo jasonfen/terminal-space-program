@@ -316,7 +316,7 @@ func TestApolloStackManualFlipDropsLMAsOneCraft(t *testing.T) {
 	}
 }
 
-// TestTransposeClearsDecouplePlan — after a one-shot transpose (D), the
+// TestTransposeClearsDecouplePlan — after a one-shot transpose (I), the
 // leftover loadout plan (the trailing LM "2" group, unconsumed because
 // the player transposed instead of staging the LM off) must be cleared.
 // Otherwise the next space press would pop the [SM, CM] core as a group
@@ -388,7 +388,7 @@ func TestTransposeRejectsWrongShape(t *testing.T) {
 // Apollo-Stack is [S-IC, S-II, S-IVB, Descent, Ascent, SM, CM] with a
 // DecouplePlan [1,1,1]. Three single decouples drop S-IC → S-II → S-IVB,
 // leaving the pre-transposition stack [Descent, Ascent, SM, CM]. The
-// transpose key (D) then reorders it to [SM, CM, Descent, Ascent] (SM =
+// transpose key (I) then reorders it to [SM, CM, Descent, Ascent] (SM =
 // firing core) with the LM registered as a docked nose payload, which
 // Undock releases as a 2-stage LM craft, leaving the SM/CM core.
 //

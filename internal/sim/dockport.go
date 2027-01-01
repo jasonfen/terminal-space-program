@@ -367,7 +367,7 @@ func portGeometryOf(stages []spacecraft.Stage, attitude, side orbital.Vec3, seam
 }
 
 // VesselPortGeometry is PortGeometryOf for a live vessel, less the ports a
-// dock seam has consumed. A composite (a nose-to-nose fuse, `D`, or a spawn
+// dock seam has consumed. A composite (a nose-to-nose fuse, `I`, or a spawn
 // nose payload plan) is drawn with every block above a seam flipped so its top
 // meets the seam (ADR 0053 "Settled here" item 1). Each seam therefore
 // consumes the nose port of the block below it and of the block above it, and
