@@ -79,6 +79,7 @@ type inkScratch struct {
 	tagUnder  []bool         // pixel tag index (0-based) -> Under
 	paletteOf map[render.Color]uint16
 	sgr       map[sgrKey]sgrWrap // styledRun's per-colour escape cache
+	colors256 bool               // the terminal draws 256 colours (SetColors256)
 }
 
 // sgrKey identifies one rendered style: the foreground (nil for none) and the
@@ -105,17 +106,23 @@ func (s *inkScratch) styledRunBG(fg termColor, bg render.Color, text string) str
 	if w := s.wrapFor(fg, bg); w.ok {
 		return w.prefix + text + w.suffix
 	}
-	return runStyle(fg, bg).Render(text)
+	return s.runStyle(fg, bg).Render(text)
 }
 
 // runStyle is the lipgloss style of a run: fg nil and bg "" are left unset.
-func runStyle(fg termColor, bg render.Color) lipgloss.Style {
+func (s *inkScratch) runStyle(fg termColor, bg render.Color) lipgloss.Style {
+	pick := func(c termColor) termColor {
+		if s.colors256 {
+			return render.Nearest256(c)
+		}
+		return c
+	}
 	st := lipgloss.NewStyle()
 	if fg != nil {
-		st = st.Foreground(fg)
+		st = st.Foreground(pick(fg))
 	}
 	if bg != "" {
-		st = st.Background(lipgloss.Color(string(bg)))
+		st = st.Background(pick(lipgloss.Color(string(bg))))
 	}
 	return st
 }
@@ -127,7 +134,7 @@ func (s *inkScratch) wrapFor(fg termColor, bg render.Color) sgrWrap {
 	w, seen := s.sgr[key]
 	if !seen {
 		const sentinel = "x"
-		out := runStyle(fg, bg).Render(sentinel)
+		out := s.runStyle(fg, bg).Render(sentinel)
 		if i := strings.Index(out, sentinel); i >= 0 && strings.Count(out, sentinel) == 1 {
 			w = sgrWrap{prefix: out[:i], suffix: out[i+len(sentinel):], ok: true}
 		}

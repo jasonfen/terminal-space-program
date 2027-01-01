@@ -238,6 +238,7 @@ func (v *LaunchView) Render(w *sim.World, totalCols, totalRows int) string {
 	v.Resize(totalCols, totalRows)
 	if v.hudSource != nil {
 		v.canvas.SetLook(canvasLook(v.hudSource.settings))
+		v.canvas.SetColors256(v.hudSource.colors256)
 	}
 	v.canvas.Clear()
 

@@ -119,6 +119,7 @@ func (v *OrbitView) overheadCanvas() *widgets.Canvas {
 		v.ov = widgets.NewCanvas(4, 4)
 	}
 	v.ov.SetLook(canvasLook(v.settings))
+	v.ov.SetColors256(v.colors256)
 	return v.ov
 }
 

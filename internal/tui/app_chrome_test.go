@@ -761,4 +761,23 @@ func TestColorUpgradeRedrawsOnce(t *testing.T) {
 			t.Errorf("report %d (%v): redraw %v, want %v", i, tc.p, got, tc.want)
 		}
 	}
+
+	// The map picks its own palette numbers on a 256-colour terminal only, and
+	// still does after New flight replaced the App.
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	picks := func() bool { return strings.Contains(a.orbitView.Render(a.world, a.selectedBody, 140, 40), "[38;5;") }
+	a.toMap()
+	if picks() {
+		t.Error("24-bit terminal: the map wrote palette numbers")
+	}
+	a.Update(tea.ColorProfileMsg{Profile: colorprofile.ANSI256})
+	if !picks() {
+		t.Error("256-colour terminal: the map left the rounding to the library")
+	}
+	if err := a.newFlight(); err != nil {
+		t.Fatal(err)
+	}
+	if !picks() {
+		t.Error("New flight forgot the terminal draws 256 colours")
+	}
 }
