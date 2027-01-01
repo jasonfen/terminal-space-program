@@ -149,6 +149,7 @@ func (a *App) newFlight() error {
 	a.session.Port = old.session.Port
 	a.SetLookDefault(old.orbitView.Settings().LookDefault)
 	a.Update(tea.WindowSizeMsg{Width: old.width, Height: old.height})
+	a.Update(tea.ColorProfileMsg{Profile: old.colors}) // the terminal says it only once
 	return nil
 }
 

@@ -100,6 +100,7 @@ func (v *OrbitView) centerlineCanvas() *widgets.Canvas {
 		v.cl = widgets.NewCanvas(4, 4)
 	}
 	v.cl.SetLook(canvasLook(v.settings))
+	v.cl.SetColors256(v.colors256)
 	return v.cl
 }
 

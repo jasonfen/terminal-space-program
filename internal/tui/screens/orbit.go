@@ -260,7 +260,8 @@ type OrbitView struct {
 	// settings.json. Read by the chip render rule (enabled && relevant
 	// && !declutter). The launch screen shares this OrbitView as its
 	// hudSource, so it inherits the same preferences.
-	settings settings.Settings
+	settings  settings.Settings
+	colors256 bool // the terminal draws 256 colours (SetColors256)
 
 	// declutter is the transient F2 "hide all overlays" state (slice 4
 	// wires the keybinding). While true the chip render rule suppresses
@@ -526,6 +527,13 @@ func (v *OrbitView) SetSettings(s settings.Settings) {
 	// The map canvas follows the player's Look (ADR 0072); the launch view and
 	// the Proximity inset canvases read it at draw time.
 	v.canvas.SetLook(canvasLook(s))
+}
+
+// SetColors256 tells the map, launch and inset pictures that the terminal draws
+// 256 colours, not 24-bit (#1005).
+func (v *OrbitView) SetColors256(on bool) {
+	v.colors256 = on
+	v.canvas.SetColors256(on)
 }
 
 // crossArmMasks are the pixels of your vessel's cross arms for a vessel on

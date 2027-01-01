@@ -1316,3 +1316,23 @@ func TestSolidLookOverlayBackgroundThresholdIsFourPixels(t *testing.T) {
 		}
 	}
 }
+
+// #1005: a 256-colour canvas writes palette numbers for ink and tint alike, and
+// switching back (the terminal answers late over ssh) writes 24-bit again.
+func TestColors256WritesPaletteNumbers(t *testing.T) {
+	c := NewCanvas(20, 10)
+	c.Clear()
+	c.SetCellLabelColored(0, 0, "x", lipgloss.Color("#304927"))
+	full := c.String()
+	c.SetColors256(true)
+	if got := c.String(); !strings.Contains(got, "38;5;238m") || strings.Contains(got, "38;2;") {
+		t.Errorf("256 colours: %q, want ink 238 and no 24-bit colour", got)
+	}
+	if got := c.ink.styledRunBG(nil, "#304927", "x"); !strings.Contains(got, "48;5;238m") {
+		t.Errorf("tint: %q, want background 238", got)
+	}
+	c.SetColors256(false)
+	if got := c.String(); got != full || !strings.Contains(got, "38;2;48;73;39m") {
+		t.Errorf("back to 24-bit: %q, want %q", got, full)
+	}
+}

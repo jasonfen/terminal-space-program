@@ -318,6 +318,9 @@ func (m *Maneuver) SetSettings(s settings.Settings) {
 	m.canvas.SetLook(canvasLook(s))
 }
 
+// SetColors256 is OrbitView's, for the planner's picture (#1005).
+func (m *Maneuver) SetColors256(on bool) { m.canvas.SetColors256(on) }
+
 // ResetEditing clears the click-to-edit state so the next commit
 // plants a fresh node rather than replacing one. Called on `m`-key
 // open (new-node intent) and after every BurnExecutedMsg / Esc so

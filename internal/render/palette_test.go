@@ -3,6 +3,9 @@ package render
 import (
 	"testing"
 
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 )
 
@@ -188,5 +191,60 @@ func TestStellarTintBuckets(t *testing.T) {
 				prev, c.name, got)
 		}
 		seen[got] = c.name
+	}
+}
+
+// #1005: on a 256-colour terminal a green may fade to grey but never turns
+// olive, dark ocean never turns navy, and a desert stays tan. Earth's own map
+// colours, at every step from night to noon.
+func TestNearest256KeepsEarthsHues(t *testing.T) {
+	at := func(c Color) (n, r, g, b int) {
+		i := Nearest256(lipgloss.Color(string(c)))
+		r16, g16, b16, _ := i.RGBA()
+		return int(i.(ansi.IndexedColor)), int(r16 >> 8), int(g16 >> 8), int(b16 >> 8)
+	}
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	greens := 0
+	for _, s := range systems {
+		for _, b := range s.Bodies {
+			if b.ID != "earth" {
+				continue
+			}
+			for _, base := range compileBodyTexture(b).mapColors {
+				for f := 5; f <= 100; f += 5 {
+					c := Shade(base, float64(f)/100)
+					r0, g0, b0, _ := lipgloss.Color(string(c)).RGBA()
+					if g0 <= r0 || g0 <= b0 {
+						continue
+					}
+					greens++
+					if n, r, g, b := at(c); !(r == g && g == b) && (g <= r || g <= b) {
+						t.Errorf("green %s draws as %d #%02x%02x%02x, neither green nor grey", c, n, r, g, b)
+					}
+				}
+			}
+		}
+	}
+	if greens < 20 {
+		t.Fatalf("only %d green shades checked: Earth's map colours are not being read", greens)
+	}
+	for c, want := range map[Color]int{
+		"#304927": 238, // the issue's olive land (58 by rounding)
+		"#5C8C49": 65,
+		"#1F5F94": 24,
+		"#000000": 16,
+		"#FFFFFF": 231,
+	} {
+		if n, _, _, _ := at(c); n != want {
+			t.Errorf("%s draws as %d, want %d", c, n, want)
+		}
+	}
+	for _, c := range []ansi.IndexedColor{3, 16, 255} {
+		if got := Nearest256(c); got != c {
+			t.Errorf("palette number %d became %v", c, got)
+		}
 	}
 }

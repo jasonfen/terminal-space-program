@@ -32,6 +32,14 @@ func (c *Canvas) SetLook(l Look) {
 	c.pixelTags.trackUnder(l != LookDots)
 }
 
+// SetColors256 makes the canvas pick its own 256-colour numbers, for a terminal
+// without 24-bit colour: the library's rounding turned dusk land olive (#1005).
+func (c *Canvas) SetColors256(on bool) {
+	if c.ink.colors256 != on {
+		c.ink.colors256, c.ink.sgr = on, nil
+	}
+}
+
 // Look reports the canvas's look.
 func (c *Canvas) Look() Look { return c.look }
 

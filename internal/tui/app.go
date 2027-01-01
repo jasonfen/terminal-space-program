@@ -690,6 +690,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.ColorProfileMsg:
 		upgraded := a.colors != colorprofile.Unknown && a.colors != m.Profile
 		a.colors = m.Profile
+		a.orbitView.SetColors256(m.Profile == colorprofile.ANSI256)
+		a.maneuver.SetColors256(m.Profile == colorprofile.ANSI256)
 		if upgraded { // cells already drawn keep the old colors until they change
 			return a, tea.ClearScreen
 		}
