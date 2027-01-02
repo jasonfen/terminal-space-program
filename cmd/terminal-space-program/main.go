@@ -3,9 +3,11 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -121,7 +123,7 @@ func main() {
 	}
 
 	if listSystems || listBodies || listLoadout || listSites {
-		printLists(systems, raw.system, listSystems, listBodies, listLoadout, listSites)
+		printLists(os.Stdout, systems, raw.system, listSystems, listBodies, listLoadout, listSites)
 		return
 	}
 
@@ -288,26 +290,27 @@ func main() {
 
 // printLists handles the --list-* discovery flags. --list-bodies scopes to
 // --system when given, else lists every system's bodies.
-func printLists(systems []bodies.System, systemFilter string, sys, bodiesL, loadouts, sites bool) {
+func printLists(out io.Writer, systems []bodies.System, systemFilter string, sys, bodiesL, loadouts, sites bool) {
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0) // columns as wide as their longest entry
 	if sys {
-		fmt.Println("Systems:")
+		fmt.Fprintln(w, "Systems:")
 		for _, s := range systems {
-			fmt.Printf("  %-8s (%d bodies)\n", s.Name, len(s.Bodies))
+			fmt.Fprintf(w, "  %s\t(%d bodies)\n", s.Name, len(s.Bodies))
 		}
 	}
 	if bodiesL {
-		fmt.Println("Bodies:")
+		fmt.Fprintln(w, "Bodies:")
 		for _, s := range systems {
 			if systemFilter != "" && !strings.EqualFold(s.Name, systemFilter) {
 				continue
 			}
-			fmt.Printf("  [%s]\n", s.Name)
+			fmt.Fprintf(w, "  [%s]\n", s.Name)
 			for _, b := range s.Bodies {
 				parent := b.ParentID
 				if parent == "" {
 					parent = "—"
 				}
-				fmt.Printf("    %-12s %-14s parent=%s\n", b.ID, b.EnglishName, parent)
+				fmt.Fprintf(w, "    %s\t%s\tparent=%s\n", b.ID, b.EnglishName, parent)
 			}
 		}
 	}
@@ -315,31 +318,32 @@ func printLists(systems []bodies.System, systemFilter string, sys, bodiesL, load
 		// Reflect the merged catalog (embedded + user overlay, ADR 0026) so a
 		// modder can confirm their loadouts/*.json loaded: each loadout with
 		// its resolved stage names, then the full parts catalog.
-		fmt.Println("Loadouts:")
+		fmt.Fprintln(w, "Loadouts:")
 		for _, id := range spacecraft.LoadoutOrder {
 			l := spacecraft.Loadouts[id]
 			names := make([]string, len(l.Stages))
 			for i, s := range l.Stages {
 				names[i] = s.Name
 			}
-			fmt.Printf("  %-16s %-16s [%s]\n", id, l.Name, strings.Join(names, ", "))
+			fmt.Fprintf(w, "  %s\t%s\t[%s]\n", id, l.Name, strings.Join(names, ", "))
 		}
-		fmt.Println("Parts:")
+		fmt.Fprintln(w, "Parts:")
 		pids := make([]string, 0, len(spacecraft.StageCatalog))
 		for pid := range spacecraft.StageCatalog {
 			pids = append(pids, pid)
 		}
 		sort.Strings(pids)
 		for _, pid := range pids {
-			fmt.Printf("  %-16s %s\n", pid, spacecraft.StageCatalog[pid].Name)
+			fmt.Fprintf(w, "  %s\t%s\n", pid, spacecraft.StageCatalog[pid].Name)
 		}
 	}
 	if sites {
-		fmt.Println("Launch sites:")
+		fmt.Fprintln(w, "Launch sites:")
 		for _, s := range sim.LaunchSites {
-			fmt.Printf("  %-12s %-28s %7.3f°N  %8.3f°E\n", s.Key, s.Name, s.LatitudeDeg, s.LongitudeEastDeg)
+			fmt.Fprintf(w, "  %s\t%s\t%7.3f°N  %8.3f°E\n", s.Key, s.Name, s.LatitudeDeg, s.LongitudeEastDeg)
 		}
 	}
+	w.Flush()
 }
 
 // alignHostAfterReset puts the fresh host World on the reset epoch and writes

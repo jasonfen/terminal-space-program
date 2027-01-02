@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jasonfen/terminal-space-program/internal/bodies"
 	"github.com/jasonfen/terminal-space-program/internal/save"
@@ -321,5 +322,33 @@ func TestResolveLoad(t *testing.T) {
 	}
 	if _, _, err := resolveLoad("x", nil); err == nil || !strings.Contains(err.Error(), "no saves") {
 		t.Errorf("empty dir: err = %v", err)
+	}
+}
+
+// Every --list-* table starts its second column in one place, however long the names.
+func TestListColumnsLineUp(t *testing.T) {
+	systems := loadFlagsTestCatalog(t)
+	for i, name := range []string{"systems", "bodies", "loadouts", "sites"} {
+		var b strings.Builder
+		printLists(&b, systems, "", i == 0, i == 1, i == 2, i == 3)
+		col, rows := -1, 0
+		for _, ln := range strings.Split(strings.TrimRight(b.String(), "\n"), "\n") {
+			body := strings.TrimLeft(ln, " ")
+			cut := strings.Index(body, "  ")
+			if cut < 0 { // a heading starts a new table
+				col = -1
+				continue
+			}
+			rest := strings.TrimLeft(body[cut:], " ")
+			at := utf8.RuneCountInString(ln) - utf8.RuneCountInString(rest)
+			if col >= 0 && at != col {
+				t.Errorf("%s: second column at %d, want %d: %q", name, at, col, ln)
+			}
+			col = at
+			rows++
+		}
+		if rows < 4 {
+			t.Errorf("%s: %d rows read, the check saw nothing", name, rows)
+		}
 	}
 }

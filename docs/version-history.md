@@ -2,6 +2,19 @@
 
 Newest first. One headline per release, then the concrete changes and the issues they closed.
 
+### v1.0.2
+
+Your vessel keeps its name, and a few small repairs (PRs `#1266` to `#1271`; closes `#1005`; tag `v1.0.2`). Save schema 30, unchanged.
+
+- **Dropping a stage no longer renames your vessel.** `Apollo TLI-1` used to become `Descent`, in the title, the saves and the suggested save name. Transposing still makes it `CSM` and undocking makes the lander `LM`; both keep those names as they stage. A stack down to only its payload takes the payload's name (`Gateway`, `Dragon`).
+- **Title bar**: when space is short, `focus:` goes before the vessel's name is cut.
+- **New vessel**: each moon follows its planet on the Body row, so the Moon is one press from Earth, not six.
+- **Transpose messages name the right key**, `I`. They still said `D`.
+- **256-color terminals** get the closest palette color by eye: dusk land no longer turns olive, oceans navy or deserts yellow.
+- **`--list-*` columns line up.**
+- **Ubuntu** gets the `.deb` packages from its own package index, which was empty.
+- Bubble Tea 2.5.0.
+
 ### v1.0.1
 
 The planned Moon flight arrives where it says it will (PRs `#1261` to `#1264`; closes `#635`, `#1260`; tag `v1.0.1`). Save schema 30, unchanged.
