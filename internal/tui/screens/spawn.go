@@ -191,6 +191,36 @@ const (
 // NewSpawnCraft constructs the screen.
 func NewSpawnCraft(th Theme) *SpawnCraft { return &SpawnCraft{theme: th} }
 
+// moonsAfterPlanets is the Body row's order: each moon right after its planet,
+// where the catalog lists every planet and then every moon. A copy: other code
+// keeps indexes into the system's own list.
+func moonsAfterPlanets(in []bodies.CelestialBody) []bodies.CelestialBody {
+	out := make([]bodies.CelestialBody, 0, len(in))
+	added := make([]bool, len(in))
+	var add func(i int)
+	add = func(i int) {
+		if added[i] {
+			return
+		}
+		added[i] = true
+		out = append(out, in[i])
+		for k := range in {
+			if in[k].ParentID != "" && in[k].ParentID == in[i].ID {
+				add(k)
+			}
+		}
+	}
+	for i := range in {
+		if in[i].ParentID == "" {
+			add(i)
+		}
+	}
+	for i := range in { // a parent this list does not have: keep the body, at the end
+		add(i)
+	}
+	return out
+}
+
 // Reset prepares the form for a fresh open. systemBodies is the
 // list of bodies in the active system; defaultParentID is the body
 // the parent-field cursor lands on initially (typically the active
@@ -221,9 +251,9 @@ func (s *SpawnCraft) Reset(systemBodies []bodies.CelestialBody, defaultParentID 
 	s.systemName = systemName
 	s.latIdx = sim.DefaultLaunchSiteIndex(systemName) // KSC, except Lumen (equatorial, #461)
 	s.retrograde = false
-	s.parentBodies = systemBodies
+	s.parentBodies = moonsAfterPlanets(systemBodies)
 	s.parentIdx = 0
-	for i, b := range systemBodies {
+	for i, b := range s.parentBodies {
 		if b.ID == defaultParentID {
 			s.parentIdx = i
 			break
@@ -836,7 +866,7 @@ func wrapIdx(i, n int) int {
 // currentSystem reconstructs the bodies.System that sim.OrbitBandFor /
 // sim.OrbitStops / sim.ClampToOrbitBand need (ParentOf + a Bodies[0]
 // fallback for planets with no authored parentId) from the form's flat
-// parent list. parentBodies is exactly the systemBodies Reset received, so
+// parent list. parentBodies holds the systemBodies Reset received, moons after their planets, so
 // this round-trips the same data those functions read — deliberately NOT a
 // second injected System reference through Reset, and NOT a re-derivation
 // of the band arithmetic itself, which stays in package sim.

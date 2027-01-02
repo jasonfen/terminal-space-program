@@ -29,6 +29,50 @@ func TestSpawnListOffersFind(t *testing.T) {
 	}
 }
 
+// The Body row steps from a planet to its own moons before the next planet, in
+// every system, and loses no body; the system's own list keeps its order.
+func TestSpawnBodyRowPutsMoonsAfterTheirPlanet(t *testing.T) {
+	systems, err := bodies.LoadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(bs []bodies.CelestialBody) string {
+		var out []string
+		for _, b := range bs {
+			out = append(out, b.ID)
+		}
+		return strings.Join(out, " ")
+	}
+	for _, sys := range systems {
+		before := ids(sys.Bodies)
+		s := NewSpawnCraft(Theme{})
+		s.Reset(sys.Bodies, "earth", nil, "", sys.Name, nil)
+		if len(s.parentBodies) != len(sys.Bodies) || ids(sys.Bodies) != before {
+			t.Errorf("%s: %d bodies on the row, want %d, the system's list unchanged", sys.Name, len(s.parentBodies), len(sys.Bodies))
+		}
+		planet := ""
+		for _, b := range s.parentBodies {
+			if b.ParentID == "" {
+				planet = b.ID
+			} else if b.ParentID != planet {
+				t.Errorf("%s: %s comes after %s, want it after %s", sys.Name, b.ID, planet, b.ParentID)
+			}
+		}
+		if sys.Name == "Sol" {
+			if got := s.parentBodies[s.parentIdx].ID; got != "earth" {
+				t.Errorf("the row opens on %q, want earth", got)
+			}
+			if got := ids(s.parentBodies[3:8]); got != "earth moon mars phobos deimos" {
+				t.Errorf("Sol from Earth on: %q", got)
+			}
+		}
+	}
+	// A moon whose planet the list lacks stays, at the end.
+	if got := ids(moonsAfterPlanets([]bodies.CelestialBody{{ID: "x", ParentID: "gone"}, {ID: "a"}, {ID: "b"}, {ID: "m", ParentID: "a"}})); got != "a m b x" {
+		t.Errorf("orphan moon: %q, want %q", got, "a m b x")
+	}
+}
+
 // selectCustom walks step 1 to the "Custom…" row.
 func selectCustom(s *SpawnCraft) {
 	s.step = stepVessel
